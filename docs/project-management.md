@@ -1191,7 +1191,9 @@ Owner: Tars, at the user's request. Design approved by the user: course prod, su
 | Restricted GitHub App and course Actions credentials | Installed on the one deployment repository; App authentication and scope verified; encrypted secret and App ID saved; temporary key removed |
 | Workflow review and merge | PR #345 merged at 38cbeee6; independent review approved |
 | Private source checkout and detailed screenshot guide | PR #346 merged at 8bba6f08; source tests and actionlint passed |
-| Release runner | Hosted CI run 41249841693 blocked by account billing before tests. Owner selected the existing self-hosted runner for CI and sync; configuration prepared |
-| Real prod-branch pipeline run | Awaiting the runner configuration merge and a new prod push |
+| Release runner | Hosted CI run 41249841693 blocked by account billing before tests. Owner selected runner CI on Cybera; PR #347 merged at 719470e3 |
+| Real prod-branch pipeline run | Prod CI 41250170369 and automatic sync 41251999586 passed; SAPAA-Dev main equals 719470e3; Vercel build completed |
+| New stable production promotion | Verified in Brave: DoNvxUMvkCSk8XhUy6XUA6Zvykfu, Ready / Production Current, Source main at 719470e3, stable domain assigned |
+| Read-only production checks | Map tiles/pins, 270 sites A–Z, expand/global zoom, and real S3 photo pixels loaded |
 
-See the [production guide](sapaa-dev-production-deployment.md) for the release procedure. Do not call the automatic pipeline complete until the real run and Vercel staged source are verified.
+See the [production guide](sapaa-dev-production-deployment.md) for the release procedure. The first full CI → sync → Vercel build → manual promotion cycle was verified at 719470e3. Every later release needs its own source and domain checks.

@@ -2,6 +2,8 @@
 
 *Inherited from the Winter 2026 team. The Fall 2026 team updated the environment variables, the production branch and the database steps. The rest is unchanged.*
 
+**For the SAPAA Dev production app, use the [current step-by-step release guide](sapaa-dev-production-deployment.md).** It covers course `prod`, SAPAA-Dev `main`, the Cybera CI runner, and the Vercel promotion button. The general setup and earlier `release` route below are retained for reference.
+
 ## Table of Contents
 
 1. [Overview](#overview)

@@ -17,7 +17,7 @@ Verified on **October 31, 2026**. This guide describes the SAPAA Dev web app. It
 
 GitHub organizations are not shared login usernames. Sign in with your own GitHub account that has repository access. Supabase organization membership, Vercel membership, and app admin approval are separate permissions.
 
-The course `main` was copied to SAPAA-Dev `main` at `f5843c5def8104c872bfe479b4dc41d77a8e47f5`. Vercel deployment [H8mg9EMYMCyTbf4XE9qoEfwpsbAZ](https://vercel.com/sapaa-devs-projects/w26-project-sapaa-dev-team/H8mg9EMYMCyTbf4XE9qoEfwpsbAZ) showed **Ready**, source **main**, and the stable production domain. Do not deploy from `feat/ui-prototypes`.
+The first verified pipeline release is `719470e3f68e6ad2e16699401b4f86c332ac0220`. Course `main`, course `prod`, and SAPAA-Dev `main` had that same commit. Vercel deployment [DoNvxUMvkCSk8XhUy6XUA6Zvykfu](https://vercel.com/sapaa-devs-projects/w26-project-sapaa-dev-team/DoNvxUMvkCSk8XhUy6XUA6Zvykfu) was promoted and checked as **Ready / Production Current**, source **main**, with the stable domain attached. Do not deploy from `feat/ui-prototypes`.
 
 The approved release flow is:
 
@@ -33,7 +33,23 @@ Course main → course prod → CI passes → SAPAA-Dev main
 
 Vercel tracks SAPAA-Dev **main**. **Auto-assign Custom Production Domains is disabled**, as verified in Settings → Environments → Production on October 31. A new build must be promoted before it changes the stable website. The existing live deployment stays in place while the next build runs.
 
-The sync workflow was merged to course `main` in [PR #345](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/345). The restricted App and Actions credentials are configured. The first hosted run was blocked before tests by the course account billing settings. The owner selected the existing self-hosted runner for CI and release sync. The full run must still be verified after that configuration is merged. See section 6 for setup and release checks. A push to course `main` alone is not a release. The course repository is private: use a GitHub account with course access for its links. SAPAA-Dev and Vercel access are separate.
+The sync workflow was merged to course `main` in [PR #345](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/345). The restricted App and Actions credentials are configured. The first hosted run was blocked before tests by the course account billing settings. The owner selected the existing self-hosted runner for CI and release sync. PR #347 merged that configuration. The first complete prod CI and automatic sync passed at `719470e3`; Vercel reported its build complete. The same deployment was then promoted in Brave and checked on the stable address; see the release record below. See section 6 for setup and release checks. A push to course `main` alone is not a release. The course repository is private: use a GitHub account with course access for its links. SAPAA-Dev and Vercel access are separate.
+
+### Release verification — October 31, 2026
+
+This record describes one checked release. For the next release, repeat section 6 with its own commit ID.
+
+| Step | Evidence | Result |
+| --- | --- | --- |
+| Reviewed source | `719470e3f68e6ad2e16699401b4f86c332ac0220` on course main and prod | Same commit verified |
+| Main CI | [Run 41250160889](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/41250160889) | Web app, docs, and hook tests passed; 2046 Jest tests passed, 36 skipped |
+| Prod CI | [Run 41250170369](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/41250170369) | All three jobs passed, including type check, tests, build, lint, and sync safety tests |
+| Automatic sync | [Run 41251999586](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/41251999586) | Passed; SAPAA-Dev main verified at the exact source commit |
+| Vercel build | [DoNvxUMvkCSk8XhUy6XUA6Zvykfu](https://vercel.com/sapaa-devs-projects/w26-project-sapaa-dev-team/DoNvxUMvkCSk8XhUy6XUA6Zvykfu) | Vercel commit status reports deployment complete |
+| Stable-domain promotion | Vercel deployment above, checked after promotion in Brave on October 31 | Ready / Production / Current; Source main at 719470e3; Current Domains includes the stable address |
+| Read-only app checks | Stable production app | 270 sites in A–Z order, Protomaps tiles and pins, expanded global map, photo gallery with 137 photos from 16 sites, and the shared list of 2654 reports loaded |
+
+The setup screenshots later in this guide show queued or empty states on purpose. Use the linked successful runs above as the completed CI and sync evidence. The production screenshot below proves the final domain and source check. A completed build alone does not prove that the stable production address changed.
 
 ## 2. PostgreSQL usernames and connection details
 
@@ -212,7 +228,7 @@ Frank does not need a terminal, database password, AWS key, or App private key t
    This creates `prod` on the first release. Never force push it. If the push fails, inspect the branch difference. Do not delete or reset a branch to clear the failure.
 3. Open [course GitHub Actions → CI](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/workflows/ci.yaml). Select the newest run for **prod**, not a feature branch or the main merge run. Open its **Summary**. Check that the commit ID matches the one recorded in step 2. Wait for **webapp-tests**, **docs-build**, and **hook-tests** to pass. A failed CI run does not sync to the deployment repository.
 
-   The screenshot shows the first run waiting in **Queued**. Queued is not a pass. All CI jobs and the release sync use the existing self-hosted runner. A release can wait behind other jobs. GitHub-hosted jobs are not used for this pipeline because the course account blocked them before startup.
+   The screenshot shows the first run waiting in **Queued**. Queued is not a pass. All CI jobs and the release sync use the existing self-hosted runner named **CI** on the team’s **Cybera instance**. A release can wait behind other jobs. GitHub-hosted jobs are not used for this pipeline because the course account blocked them before startup.
 
    ![GitHub CI Summary shows the prod branch, commit, overall status and three jobs. This example is queued and must not be treated as passed.](images/deployment/github-prod-ci.png)
 4. Open [Actions → Stage SAPAA Dev release](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/workflows/sapaa-dev-release.yaml). A run starts automatically after successful prod CI. There is no separate Run workflow button. Select the run for that release, open **sync-main**, and expand **Copy the checked release to SAPAA-Dev main**. The sync step must say that SAPAA-Dev main is at the exact release commit. The screenshot below shows the workflow before its first completed CI run. The run list fills automatically after CI passes; an empty list is not a successful release.
@@ -232,9 +248,9 @@ Frank does not need a terminal, database password, AWS key, or App private key t
 4. Open the stable app in a separate tab: [w26-project-sapaa-dev-team.vercel.app](https://w26-project-sapaa-dev-team.vercel.app). Reload it. Use the read-only checks in section 7. Do not use a generated preview address as proof that the public website changed.
 5. Record the production deployment link, source commit, promotion time, and check result. If the result fails, use section 10. Do not delete the old deployment before the check.
 
-The screenshot below is the verified main release at `f5843c5d`. It shows the fields to compare: **Ready**, **Production**, **Current Domains**, and **Source → main + commit**. Each new release must show its own commit.
+The screenshot below is the verified pipeline release at `719470e3`. It shows the fields to compare: **Ready**, **Production**, **Current Domains**, and **Source → main + commit**. Each new release must show its own commit. After manual promotion, the earlier build step can still show **Assigning Custom Domains: Skipped**. Check **Current Domains** and **Production Current** for the final assignment.
 
-![Verified production deployment from SAPAA-Dev main, with Ready status, the stable domain, and commit f5843c5d.](images/deployment/vercel-main-production-ready.png)
+![Verified production deployment from SAPAA-Dev main at 719470e3. Ready, Production Current, the stable domain, and the source commit are visible.](images/deployment/vercel-main-pipeline-production.png)
 
 The older screenshot below shows the promotion review controls. Its feature branch is a historical example. In this pipeline, stop if the source is anything other than **SAPAA-Dev main**.
 
@@ -282,6 +298,16 @@ Use the stable address, then reload the page. Check the release from an approved
 - **Logs:** check Vercel runtime logs for failed API calls. An empty gallery and a failed gallery are different results.
 
 Record the production deployment URL, source commit, checked pages, and limits of the check. A desktop phone emulator does not prove behavior on a physical iPhone.
+
+### Read-only check examples from the pipeline release
+
+The promoted stable app loaded map tiles and site pins. Expand hides the panels; repeated minus clicks allow a global view. Restore brings the panels back. This check did not upload a boundary file or change site data.
+
+![Promoted production map expanded and zoomed out to a global view, with continents and Alberta site pins visible.](images/deployment/production-world-map-verified.png)
+
+The gallery loaded 137 photo records from 16 sites and visible S3 image pixels. This checks existing reads; it does not test a new upload, deletion, or metadata write.
+
+![Existing production photos load as image pixels, with gallery count and site filters.](images/deployment/production-photo-gallery.png)
 
 ## 8. Photos and S3 troubleshooting
 
