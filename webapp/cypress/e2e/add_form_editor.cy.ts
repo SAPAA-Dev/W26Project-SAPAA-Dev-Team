@@ -24,7 +24,7 @@ function hamburgerNavigateTo(label: string) {
 // US 1.0.17 – (Admin) Add Questions Site Inspections Form
 describe('Admin Form Editor - Adding Questions', () => {
   beforeEach(() => {
-    cy.visit('http://localhost:3000/');
+    cy.visit('/');
     cy.get('#email').click().type(Cypress.env('ADMIN_EMAIL'));
     cy.get('#password').click().type(Cypress.env('ADMIN_PASSWORD'));
     cy.get('button.font-bold').click();
@@ -69,7 +69,7 @@ describe('Admin Form Editor - Adding Questions', () => {
     });
 
      // Navigate directly — form editor and new-report pages have no reliable navbar
-      cy.visit('http://localhost:3000/sites');
+      cy.visit('/sites');
       cy.url().should('include', '/sites', { timeout: 10000 });
       dismissTutorialIfPresent();
 
@@ -91,7 +91,7 @@ describe('Admin Form Editor - Adding Questions', () => {
 // Users who are not admins cannot add questions to the form
 describe('User View - No Admin Form Editor', () => {
   it('should disallow users from accessing the admin panel', () => {
-    cy.visit('http://localhost:3000/');
+    cy.visit('/');
     cy.get('#email').click().type(Cypress.env('STEWARD_EMAIL'));
     cy.get('#password').click().type(Cypress.env('STEWARD_PASSWORD'));
     cy.get('button.font-bold').click();

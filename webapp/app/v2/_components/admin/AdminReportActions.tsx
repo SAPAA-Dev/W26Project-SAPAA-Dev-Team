@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Archive, Download, Eye, EyeOff, MoreHorizontal, PencilLine } from 'lucide-react';
+import { Archive, Download, Eye, EyeOff, MoreHorizontal, PencilLine, UserRoundCog } from 'lucide-react';
+import { getAllUsers, reassignReportOwner, type User } from '@/utils/admin-actions';
+import { invalidate } from '@/app/v2/_lib/useApi';
 import type { Report } from '@/lib/api/v1/types';
 import {
   archiveSiteInspectionReport,
@@ -9,13 +11,13 @@ import {
   setFormResponseActive,
   type SiteInspectionReportDeleteImpact,
 } from '@/utils/supabase/queries';
-import { Sheet } from '@/app/v2/_components/flows/ui';
+import { btn, inputCls, Sheet } from '@/app/v2/_components/flows/ui';
 import { formatDate } from '@/app/v2/_components/flows/format';
 import { EditReportSheet } from '@/app/v2/_components/flows/EditReport';
 import { Confirm, errMsg, ImpactList, MenuRow, MenuRule, refreshSite, toast, useIsAdmin } from './shared';
 import { PdfSheet } from './pdf';
 
-type Panel = 'menu' | 'edit' | 'pdf' | 'archive';
+type Panel = 'menu' | 'edit' | 'pdf' | 'archive' | 'owner';
 
 /**
  * The admin row under a report in the site timeline: a Disabled tag when stewards cannot see the report,
@@ -81,6 +83,7 @@ export default function AdminReportActions({ report }: { report: Report }) {
             description={`${report.siteName}, ${formatDate(report.date, 'long')}`}
           >
             <MenuRow icon={PencilLine} label="Edit answers" hint="Fix typos and wrong answers" onClick={() => setPanel('edit')} />
+            <MenuRow icon={UserRoundCog} label="Change report owner" hint="Assign this report to an approved account" onClick={() => setPanel('owner')} />
             <MenuRow
               icon={active ? EyeOff : Eye}
               label={active ? 'Disable report' : 'Enable report'}
@@ -99,7 +102,8 @@ export default function AdminReportActions({ report }: { report: Report }) {
             />
           </Sheet>
 
-          {/* Saves through PUT /api/v1/reports/:id, so the hidden-answer choices survive an admin edit. */}
+          {panel === 'owner' && <ReportOwnerSheet report={report} onClose={close} />}
+
           <EditReportSheet
             open={panel === 'edit'}
             onClose={close}
@@ -131,6 +135,58 @@ export default function AdminReportActions({ report }: { report: Report }) {
         </>
       )}
     </>
+  );
+}
+
+function ReportOwnerSheet({ report, onClose }: { report: Report; onClose: () => void }) {
+  const [users, setUsers] = useState<User[] | null>(null);
+  const [userId, setUserId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    getAllUsers().then((accounts) => {
+      if (live) setUsers(accounts.filter((account) => account.authenticated && ['admin', 'steward'].includes(account.role)));
+    }).catch(() => { if (live) setError('Accounts did not load. Close and try again.'); });
+    return () => { live = false; };
+  }, []);
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await reassignReportOwner(report.id, userId);
+      refreshSite(report.siteSlug);
+      invalidate('me');
+      invalidate('profile');
+      toast('Report owner changed.');
+      onClose();
+    } catch (saveError) {
+      setError(errMsg(saveError, 'The report owner was not changed. Try again.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet open onClose={() => { if (!busy) onClose(); }} title="Change report owner"
+      description="Q11 is a contact email. Changing it does not change the report owner.">
+      <p className="mb-4 text-sm text-[var(--ink-2)]">
+        The selected account can edit this report and read its hidden answers and photos.
+        The previous owner loses owner access. Saved answers and dates stay unchanged.
+      </p>
+      <label htmlFor="report-owner" className="font-semibold">New report owner</label>
+      <select id="report-owner" value={userId} onChange={(event) => setUserId(event.target.value)}
+        disabled={busy || users === null} className={inputCls}>
+        <option value="">{users === null ? 'Loading accounts…' : 'Select an approved account'}</option>
+        {users?.map((user) => <option key={user.id} value={user.id}>{user.email}</option>)}
+      </select>
+      {users?.length === 0 && <p role="status">No approved accounts are available.</p>}
+      {error && <p role="alert" className="mt-3 text-[var(--clay-ink)]">{error}</p>}
+      <button type="button" onClick={save} disabled={busy || !userId} className={`${btn.primary} mt-4 w-full`}>
+        {busy ? 'Saving…' : 'Save report owner'}
+      </button>
+    </Sheet>
   );
 }
 

@@ -20,8 +20,10 @@ export default function MarkdownText({ content, className }: MarkdownTextProps) 
         components={{
           p: ({ children }) => <span>{children}</span>,
           a: ({ href, children }) => {
-            const url =
-              href && !/^(https?:\/\/|mailto:|tel:)/i.test(href) ? `https://${href}` : href;
+            if (!href || (/^[a-z][a-z\d+.-]*:/i.test(href) && !/^(https?:\/\/|mailto:|tel:)/i.test(href))) {
+              return <span>{children}</span>;
+            }
+            const url = /^(https?:\/\/|mailto:|tel:)/i.test(href) ? href : `https://${href.replace(/^\/\//, '')}`;
             return (
               <a
                 href={url}

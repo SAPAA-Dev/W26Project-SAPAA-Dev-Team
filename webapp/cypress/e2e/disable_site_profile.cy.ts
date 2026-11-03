@@ -20,7 +20,7 @@ describe('Admin Disable Site Profile', () => {
   });
 
   function loginAsAdmin() {
-    cy.visit('http://localhost:3000/');
+    cy.visit('/');
     cy.get('#email').type(Cypress.env('ADMIN_EMAIL'));
     cy.get('#password').type(Cypress.env('ADMIN_PASSWORD'));
     cy.get('button.font-bold').click();
@@ -68,7 +68,7 @@ describe('Admin Disable Site Profile', () => {
     // After save, app may redirect to dashboard — navigate back to admin/sites
     cy.url().then((url) => {
       if (!url.includes('/admin/sites')) {
-        cy.visit('http://localhost:3000/admin/sites');
+        cy.visit('/admin/sites');
         cy.url().should('include', '/admin/sites', { timeout: 10000 });
       }
     });
@@ -86,7 +86,7 @@ describe('Admin Disable Site Profile', () => {
     cy.get('[data-testid="edit-site-save-button"]').click();
     cy.get('[data-testid="edit-site-modal"]').should('not.exist');
 
-    cy.visit('http://localhost:3000/sites');
+    cy.visit('/sites');
     cy.url().should('include', '/sites', { timeout: 10000 });
     dismissTutorialIfPresent();
 
@@ -96,7 +96,7 @@ describe('Admin Disable Site Profile', () => {
   it('should not allow users to view the detail page of a disabled site', () => {
     cy.task('setSiteActive', { namesite: DISABLE_TEST_SITE, is_active: false });
 
-    cy.visit('http://localhost:3000/');
+    cy.visit('/');
     cy.get('#email').type(Cypress.env('ADMIN_EMAIL'));
     cy.get('#password').type(Cypress.env('ADMIN_PASSWORD'));
     cy.get('button.font-bold').click();
@@ -104,7 +104,7 @@ describe('Admin Disable Site Profile', () => {
     cy.wait(3000);
     dismissTutorialIfPresent();
 
-    cy.visit(`http://localhost:3000/detail/${encodeURIComponent(DISABLE_TEST_SITE)}`);
+    cy.visit(`/detail/${encodeURIComponent(DISABLE_TEST_SITE)}`);
     cy.url().should('include', '/detail', { timeout: 10000 });
     dismissTutorialIfPresent();
 
@@ -137,7 +137,7 @@ describe('Admin Disable Site Profile', () => {
       .contains('Inactive')
       .should('not.exist');
 
-    cy.visit('http://localhost:3000/sites');
+    cy.visit('/sites');
     cy.url().should('include', '/sites', { timeout: 10000 });
     dismissTutorialIfPresent();
     cy.contains(DISABLE_TEST_SITE).should('be.visible');
@@ -146,7 +146,7 @@ describe('Admin Disable Site Profile', () => {
 
 describe('Non-Admin Cannot Disable Site Profile', () => {
   it('should not expose the admin panel or visibility toggle to steward users', () => {
-    cy.visit('http://localhost:3000/');
+    cy.visit('/');
     cy.get('#email').type(Cypress.env('STEWARD_EMAIL'));
     cy.get('#password').type(Cypress.env('STEWARD_PASSWORD'));
     cy.get('button.font-bold').click();
@@ -160,7 +160,7 @@ describe('Non-Admin Cannot Disable Site Profile', () => {
      // close menu
 
     // Non-admin cannot access admin sites page directly
-    cy.visit('http://localhost:3000/admin/sites');
+    cy.visit('/admin/sites');
     cy.url().should('include', '/admin/sites', { timeout: 10000 });
 
     cy.get('[data-testid^="edit-site-button-"]').should('not.exist');

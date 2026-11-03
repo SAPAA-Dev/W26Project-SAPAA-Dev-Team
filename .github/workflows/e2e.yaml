@@ -87,6 +87,12 @@ jobs:
         if: env.DEPLOYED_URL == ''
         run: supabase start -x studio,postgres-meta,edge-runtime,logflare,vector,mailpit,realtime,supavisor
 
+      # The self-hosted runner keeps the stack between jobs, so "start" finds it running and skips
+      # the migrations and seed.sql. The reset gives each run the seeded data the specs count on.
+      - name: Reset the local database
+        if: env.DEPLOYED_URL == ''
+        run: supabase db reset
+
       - uses: actions/cache@v4
         with:
           path: ~/.cache/Cypress

@@ -16,7 +16,7 @@ function dismissTutorialIfPresent() {
 }
 
 function loginAsAdmin() {
-  cy.visit('http://localhost:3000/');
+  cy.visit('/');
   cy.get('#email').type(Cypress.env('ADMIN_EMAIL'));
   cy.get('#password').type(Cypress.env('ADMIN_PASSWORD'));
   cy.get('button.font-bold').click();
@@ -35,7 +35,7 @@ function loginAsAdmin() {
 }
 
 function navigateToSiteDetails() {
-  cy.visit('http://localhost:3000/admin/sites');
+  cy.visit('/admin/sites');
   cy.url().should('include', '/admin/sites', { timeout: 10000 });
   dismissTutorialIfPresent();
 
@@ -63,7 +63,7 @@ describe('PDF Export - Admin Access Only', () => {
 
   it('Bulk PDF button is accessible on the Admin sites list', () => {
     loginAsAdmin();
-    cy.visit('http://localhost:3000/admin/sites');
+    cy.visit('/admin/sites');
     cy.url().should('include', '/admin/sites', { timeout: 10000 });
     dismissTutorialIfPresent();
     cy.contains('Bulk PDF').should('be.visible');
@@ -186,7 +186,7 @@ describe('PDF Export - Generates PDF Given Criteria', () => {
   });
 
   it('Generates a bulk multi-site PDF', () => {
-    cy.visit('http://localhost:3000/admin/sites');
+    cy.visit('/admin/sites');
     cy.url().should('include', '/admin/sites', { timeout: 10000 });
     dismissTutorialIfPresent();
 

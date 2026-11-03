@@ -28,7 +28,7 @@ function dismissTutorialIfPresent() {
 }
 
 function login(email: string, password: string) {
-  cy.visit('http://localhost:3000/');
+  cy.visit('/');
   cy.get('#email').click().type(email);
   cy.get('#password').click().type(password, { log: false });
   cy.get('button.font-bold').click();
@@ -60,6 +60,16 @@ function restHeaders(token: string) {
   return { apikey: env('SUPABASE_ANON_KEY'), Authorization: `Bearer ${token}` };
 }
 
+// Removes every chosen tag of a TagPicker, one at a time, because each removal re-renders the list.
+function clearTags(label: string) {
+  cy.contains('fieldset', label).then(($fieldset) => {
+    const remove = $fieldset.find('button[aria-label^="Remove "]');
+    if (remove.length === 0) return;
+    cy.wrap(remove.first()).click();
+    clearTags(label);
+  });
+}
+
 describe('Profile on a real database (US 1.0.2)', () => {
   it('US 1.0.2 AT5: keeps saved profile edits after signing out and back in', () => {
     const email = env('PROFILE_USER_A_EMAIL');
@@ -70,10 +80,16 @@ describe('Profile on a real database (US 1.0.2)', () => {
     const contactEmail = `cypress-${stamp}@example.com`;
 
     login(email, password);
-    cy.visit('http://localhost:3000/profile');
+    cy.visit('/profile');
     cy.contains('button', 'Edit profile').click();
     cy.contains('label', 'Display name').find('input').clear().type(displayName);
-    cy.contains('label', 'Skills').find('input').clear().type(skill);
+    // US 1.0.6: Skills is a picker. Clear the earlier runs' skills (it holds 12 at most), then add a new one.
+    clearTags('Skills');
+    cy.contains('fieldset', 'Skills').within(() => {
+      cy.get('select').select('__other__');
+      cy.get('input[aria-label="Other skills"]').type(skill);
+      cy.contains('button', 'Add').click();
+    });
     cy.contains('form label', 'Email').find('input').clear().type(contactEmail);
     cy.contains('button', 'Save changes').click();
     cy.contains('h1', displayName).should('exist');
@@ -82,7 +98,7 @@ describe('Profile on a real database (US 1.0.2)', () => {
     cy.url().should('include', '/login');
 
     login(email, password);
-    cy.visit('http://localhost:3000/profile');
+    cy.visit('/profile');
     cy.contains('h1', displayName).should('exist');
     cy.contains(skill).should('exist');
     cy.get('[data-testid="profile-contact"]').should('contain', contactEmail);
@@ -106,10 +122,10 @@ describe('Profile on a real database (US 1.0.2)', () => {
 
         // The app route: B's PATCH can only ever reach B's own row.
         login(emailB, passwordB);
-        cy.request('GET', 'http://localhost:3000/api/profile').then(({ body: own }) => {
+        cy.request('GET', '/api/profile').then(({ body: own }) => {
           expect(own.profile.id).not.to.equal(personA.id);
           const nameB = `Cypress B ${Date.now()}`;
-          cy.request('PATCH', 'http://localhost:3000/api/profile', {
+          cy.request('PATCH', '/api/profile', {
             personId: personA.id,
             displayName: nameB,
             skills: own.profile.skills,
@@ -119,7 +135,7 @@ describe('Profile on a real database (US 1.0.2)', () => {
             expect(saved.profile.displayName).to.equal(nameB);
           });
         });
-        cy.request('GET', `http://localhost:3000/api/profile?personId=${personA.id}`)
+        cy.request('GET', `/api/profile?personId=${personA.id}`)
           .its('body.profile.displayName')
           .should('equal', personA.display_name);
 

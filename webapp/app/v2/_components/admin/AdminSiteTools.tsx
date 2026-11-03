@@ -97,10 +97,20 @@ export default function AdminSiteTools({ slug, site }: { slug: string; site?: Si
             Inactive
           </span>
         )}
+        {site && (
+          <button
+            type="button"
+            onClick={(event) => { trigger.current = event.currentTarget; setPanel('steward'); }}
+            aria-haspopup="dialog"
+            className="press pointer-events-auto flex min-h-11 items-center rounded-full bg-[var(--forest)] px-4 text-[15px] font-semibold text-[var(--birch)]"
+          >
+            {site.steward ? 'Change steward' : 'Assign steward'}
+          </button>
+        )}
         <button
           ref={trigger}
           type="button"
-          onClick={() => setPanel('menu')}
+          onClick={(event) => { trigger.current = event.currentTarget; setPanel('menu'); }}
           disabled={!site}
           aria-haspopup="dialog"
           className="press pointer-events-auto flex h-11 items-center gap-2 rounded-full bg-[rgba(18,42,28,0.55)] px-4 text-[15px] font-semibold text-[var(--birch)] hover:bg-[var(--forest)] disabled:opacity-50"

@@ -15,7 +15,7 @@ function dismissTutorialIfPresent() {
 describe("User Image Gallery", () => {
   beforeEach(() => {
     cy.viewport(1280, 720);
-    cy.visit("http://localhost:3000/");
+    cy.visit("/");
     cy.get("#email").click();
     cy.get("#email").type(Cypress.env('STEWARD_EMAIL'));
     cy.get("#password").click();

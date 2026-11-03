@@ -799,3 +799,34 @@ Steward owner edits retain required-field validation. New report validation is u
 A missing visit answer is loaded from `form_responses.inspection_date` when available. Editing
 does not autofill profile values or today's date; a blank update date retains the saved header
 date. No schema change is required.
+
+
+## Go-live report corrections — November 1, 2026
+
+`PUT /api/v1/reports/:id` uses the same admin exception as the shared edit page.
+The server obtains the caller through `requireReportWriter`; a request body cannot grant
+admin rights. An approved admin may omit required historic answers, including the visit
+answer. A blank or absent visit answer retains the stored header date. Supplied dates,
+answer types, options, comments, and hidden IDs still have validation. Steward edits and
+new reports retain required-field validation. Questions no longer on the active form keep
+their stored answers.
+
+`reassignReportOwner(responseId, userId)` in `utils/admin-actions.ts` is a server action.
+It requires an approved admin before reading the target account or the report. The report
+ID must be a positive safe integer and the target must be a UUID for an existing approved
+admin or steward account. The action updates only `form_responses.user_id` for an unarchived
+report. An absent or archived report, an invalid target, and a database error fail the action.
+It does not change answers, Q11, dates, inspection numbers, or account email addresses.
+The UI refreshes report and profile caches after success.
+
+Admin route: main navigation → Users → Accounts and approvals.
+Site route: site details → Assign steward / Change steward → search by name → Assign.
+Report route: report Manage → Change report owner → select an approved account by email →
+Save report owner. The menu is available on site report history and report details.
+
+Changing Q11 edits the contact email recorded in a report. It does not reassign that report.
+Changing an account email also retains that account's ID; it does not transfer reports
+between accounts. To transfer a report, use Change report owner. The target gains owner
+access, including hidden answers and photos; the previous owner loses owner access.
+No bulk transfer, account merge, or change to the named production examples is performed.
+No schema change or deployment is part of this fix.

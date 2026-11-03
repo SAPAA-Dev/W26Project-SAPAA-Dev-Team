@@ -15,7 +15,7 @@ function dismissTutorialIfPresent() {
 }
 
 function navigateToFormEditor() {
-  cy.visit('http://localhost:3000/');
+  cy.visit('/');
   cy.get('#email').click().type(Cypress.env('ADMIN_EMAIL'));
   cy.get('#password').click().type(Cypress.env('ADMIN_PASSWORD'));
   cy.get('button.font-bold').click();
@@ -29,7 +29,7 @@ function navigateToFormEditor() {
   cy.contains('Go to admin dashboard').click();
   cy.url({ timeout: 15000 }).should('include', '/admin/dashboard');
 
-  cy.visit('http://localhost:3000/admin/form-editor');
+  cy.visit('/admin/form-editor');
   cy.url({ timeout: 15000 }).should('include', '/admin/form-editor');
 }
 
@@ -56,7 +56,7 @@ describe('Admin Form Editor - Question Visibility', () => {
     });
 
     // Navigate home via direct visit — form editor has no navbar
-    cy.visit('http://localhost:3000/sites');
+    cy.visit('/sites');
     cy.url().should('include', '/sites', { timeout: 10000 });
     dismissTutorialIfPresent();
 
@@ -82,13 +82,13 @@ describe('Admin Form Editor - Question Visibility', () => {
     cy.get(`[data-testid="back-button"]`).click();
 
     cy.wait(2000);
-    cy.visit(`http://localhost:3000/detail/Riverlot%2056%20(NA)/edit-report/${TEST_RESPONSE_ID}`);
+    cy.visit(`/detail/Riverlot%2056%20(NA)/edit-report/${TEST_RESPONSE_ID}`);
     cy.contains('Edit Inspection Report', { timeout: 10000 }).should('be.visible');
     cy.get(`[data-testid="Email (Q11)-question-title"]`, { timeout: 10000 }).should('not.exist');
   });
 
   it('should verify hidden questions still have their answers shows in past reports', () => {
-    cy.visit('http://localhost:3000/sites');
+    cy.visit('/sites');
     cy.url().should('include', '/sites', { timeout: 10000 });
     dismissTutorialIfPresent();
 
@@ -121,7 +121,7 @@ describe('Admin Form Editor - Question Visibility', () => {
         }
       });
 
-    cy.visit('http://localhost:3000/sites');
+    cy.visit('/sites');
     cy.url().should('include', '/sites', { timeout: 10000 });
     dismissTutorialIfPresent();
 
@@ -147,7 +147,7 @@ describe('Admin Form Editor - Question Visibility', () => {
     cy.get(`[data-testid="back-button"]`).click();
 
     cy.wait(2000);
-    cy.visit(`http://localhost:3000/detail/Riverlot%2056%20(NA)/edit-report/${TEST_RESPONSE_ID}`);
+    cy.visit(`/detail/Riverlot%2056%20(NA)/edit-report/${TEST_RESPONSE_ID}`);
     cy.contains('Edit Inspection Report', { timeout: 10000 }).should('be.visible');
     cy.contains('WhoRYou', { timeout: 15000 }).click();
     cy.get(`[data-testid="Email (Q11)-question-title"]`, { timeout: 10000 }).should('exist');

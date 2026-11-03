@@ -47,7 +47,7 @@ describe('Admin Edit Site Profile', () => {
   });
 
   function loginAsAdmin() {
-    cy.visit('http://localhost:3000/');
+    cy.visit('/');
     cy.get('#email').type(Cypress.env('ADMIN_EMAIL'), { force: true });
     cy.get('#password').type(Cypress.env('ADMIN_PASSWORD'), { force: true });
     cy.get('button.font-bold').click({ force: true });
@@ -60,7 +60,7 @@ describe('Admin Edit Site Profile', () => {
     cy.url().should('include', '/admin/dashboard', { timeout: 10000 });
 
     // Navigate directly to avoid dropdown redirect race condition
-    cy.visit('http://localhost:3000/admin/sites');
+    cy.visit('/admin/sites');
     cy.url().should('include', '/admin/sites', { timeout: 10000 });
     cy.get('[data-testid^="edit-site-button-"]', { timeout: 15000 }).should('have.length.greaterThan', 0);
   }
@@ -96,7 +96,7 @@ describe('Admin Edit Site Profile', () => {
 
     cy.url().then((url) => {
       if (!url.includes('/admin/sites')) {
-        cy.visit('http://localhost:3000/admin/sites');
+        cy.visit('/admin/sites');
         cy.url().should('include', '/admin/sites', { timeout: 10000 });
       }
     });
@@ -110,7 +110,7 @@ describe('Admin Edit Site Profile', () => {
 
     cy.url().then((url) => {
       if (!url.includes('/admin/sites')) {
-        cy.visit('http://localhost:3000/admin/sites');
+        cy.visit('/admin/sites');
         cy.url().should('include', '/admin/sites', { timeout: 10000 });
       }
     });
@@ -121,7 +121,7 @@ describe('Admin Edit Site Profile', () => {
 
 describe('Non-Admin Cannot Edit Site Profile', () => {
   it('should not show the admin panel or edit buttons to steward users', () => {
-    cy.visit('http://localhost:3000/');
+    cy.visit('/');
     cy.get('#email').type(Cypress.env('STEWARD_EMAIL'), { force: true });
     cy.get('#password').type(Cypress.env('STEWARD_PASSWORD'), { force: true });
     cy.get('button.font-bold').click({ force: true });
@@ -133,7 +133,7 @@ describe('Non-Admin Cannot Edit Site Profile', () => {
     cy.contains('Admin').should('not.exist');
     cy.get('div.fixed.inset-0').click({ force: true });
 
-    cy.visit('http://localhost:3000/admin/sites');
+    cy.visit('/admin/sites');
     cy.url().should('include', '/admin/sites', { timeout: 10000 });
     cy.get('[data-testid^="edit-site-button-"]').should('not.exist');
   });

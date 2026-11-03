@@ -624,3 +624,22 @@ and clears the error after a successful read. See [Branch Integration Audit](bra
 This is a release configuration change with no app UI change. No Cypress test applies. The workflow is checked with `actionlint`; the full cross-repository run also requires the App installation and a reviewed workflow on course main.
 
 Release runner check: CI and sync use the existing `self-hosted` runner after the owner decision. `actionlint` checks both workflows. The hosted run [41249841693](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/41249841693) failed before startup because of account billing; it is not a failed application test or a completed pipeline check.
+
+
+## Go-live email — November 1, 2026
+
+These feedback IDs distinguish the new email from the October 31 V3 improvements.
+Each row covers the success path and the failed or unauthorized path. Tests mock data.
+
+| Feedback / AT | Expected result and failure case | Test path | Status |
+| --- | --- | --- | --- |
+| GL-04 AT1 (#349) | Admin API edits permit missing required history; steward edits and new reports reject missing required answers; malformed dates remain invalid | `webapp/__tests__/lib/apiV1Reports.test.ts`, `webapp/__tests__/pages/UserEditSiteInspectionForm.test.tsx` | Automated |
+| GL-08 AT1 (#350) | Content links open in a new tab; unsafe schemes render as text; normal app links retain their destinations | `webapp/__tests__/components/MarkdownText.test.tsx`, `webapp/__tests__/app/v2/reportDetailLinks.test.tsx` | Automated |
+| GL-09 AT1 (#351) | Saved visit date and other answers remain; unknown historic dates are not filled with today; a new report still gets date autofill | `webapp/__tests__/lib/apiV1Reports.test.ts`, `webapp/__tests__/app/v2/reportFormRetention.test.tsx`, `webapp/__tests__/components/queries.report-writes.test.ts` | Automated |
+| GL-10 AT1 (#352) | Admin navigation links to user approvals; a steward has no Users link | `webapp/__tests__/app/v2/adminGoLive.test.tsx`, `webapp/__tests__/lib/admin-actions.test.ts` | Automated |
+| GL-11S AT1 (#353) | Direct assignment opens the existing search and saves a selected steward; save failure retains search; stewards have no control | `webapp/__tests__/app/v2/adminGoLive.test.tsx` | Automated |
+| GL-11 AT1 (#354) | Explicit approved-account selection changes only the report owner; invalid IDs, unapproved targets, unauthorized callers, lookup and update failures cannot succeed | `webapp/__tests__/app/v2/adminGoLive.test.tsx`, `webapp/__tests__/lib/admin-actions.test.ts` | Automated |
+
+No Cypress tests were added or run: repository rules prohibit Cypress because some tasks
+write to production. React interaction tests cover the controls. Human review and real
+browser acceptance remain pending. No production record was changed for these checks.

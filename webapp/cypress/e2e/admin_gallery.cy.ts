@@ -14,7 +14,7 @@ function dismissTutorialIfPresent() {
 
 describe("Admin Image Gallery", () => {
   beforeEach(() => {
-    cy.visit("http://localhost:3000/");
+    cy.visit("/");
     cy.get("#email").click().type(Cypress.env('ADMIN_EMAIL'));
     cy.get("#password").click().type(Cypress.env('ADMIN_PASSWORD'));
     cy.get("button.font-bold").click();
@@ -84,7 +84,7 @@ describe("Admin Image Gallery", () => {
       },
     }).as("getHomepageImages");
 
-    cy.visit("http://localhost:3000/admin/gallery");
+    cy.visit("/admin/gallery");
     cy.url().should("include", "/admin/gallery");
     cy.wait(["@getGallery", "@getHomepageImages"]);
   });

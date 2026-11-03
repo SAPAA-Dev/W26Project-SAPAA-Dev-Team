@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Trees, FileText, Image as ImageIcon, CircleUser } from 'lucide-react';
 import { api } from '@/lib/api/v1/client';
-import { prefetch } from '../_lib/useApi';
+import { prefetch, useApi } from '../_lib/useApi';
 import { whenIdle } from './sites/useSites';
 
 const TABS = [
@@ -24,6 +24,8 @@ export const NAV_HEIGHT = 60;
  */
 export default function BottomNav() {
   const path = usePathname();
+  const isAdmin = useApi('me', api.me).data?.role === 'admin';
+  const tabs = isAdmin ? [...TABS, { href: '/v2/admin/accounts', label: 'Users', icon: CircleUser }] : TABS;
   // Every tab starts from /me and /sites. Hold both in memory once the first page is idle (the layout
   // preloaded them), so switching tabs paints from cache instead of a skeleton.
   useEffect(
@@ -43,7 +45,7 @@ export default function BottomNav() {
       className="fixed inset-x-0 bottom-0 z-40 bg-[var(--forest)] pb-[var(--safe-b)] md:inset-x-auto md:bottom-[max(16px,var(--safe-b))] md:left-1/2 md:-translate-x-1/2 md:rounded-full md:p-1.5 md:shadow-[0_10px_30px_-6px_rgba(18,42,28,0.35)]"
     >
       <ul className="mx-auto flex h-[var(--nav-h)] max-w-md md:h-11 md:max-w-none md:gap-1">
-        {TABS.map(({ href, label, icon: Icon }) => {
+        {tabs.map(({ href, label, icon: Icon }) => {
           const active = path.startsWith(href);
           return (
             <li key={href} className="flex-1 md:flex-none">

@@ -6,24 +6,24 @@ const NEW_VALUE = 'Thank you Frank Potter for hosting this field trip!';
 describe("W26 US 1.0.22 - Editing Site Inspection Form", () => {
 
   beforeEach(() => {
-    cy.visit("http://localhost:3000/");
+    cy.visit("/");
     cy.get("#email").type(Cypress.env('ADMIN_EMAIL'));
     cy.get("#password").type(Cypress.env('ADMIN_PASSWORD'));
     cy.get("button.font-bold").click();
     cy.get("button.text-white").click();
     cy.wait(4000);
-    cy.visit(`http://localhost:3000/detail/Riverlot%2056%20(NA)`);
+    cy.visit(`/detail/Riverlot%2056%20(NA)`);
     cy.wait(3000);
     cy.contains('Riverlot 56').should('be.visible');
   });
   
   it("user can navigate to an edit report they own", () => {
-    cy.visit(`http://localhost:3000/detail/Riverlot%2056%20(NA)/edit-report/${TEST_RESPONSE_ID}`);
+    cy.visit(`/detail/Riverlot%2056%20(NA)/edit-report/${TEST_RESPONSE_ID}`);
     cy.contains('Edit Inspection Report', { timeout: 10000 }).should('be.visible');
   });
   
   it("user can navigate through all sections and verify inputs exist", () => {
-    cy.visit(`http://localhost:3000/detail/Riverlot%2056%20(NA)/edit-report/${TEST_RESPONSE_ID}`);
+    cy.visit(`/detail/Riverlot%2056%20(NA)/edit-report/${TEST_RESPONSE_ID}`);
     cy.contains('Edit Inspection Report', { timeout: 10000 }).should('be.visible');
   
     // ── WhoRYou (default) ────────────────────────────────────────────────────
@@ -66,7 +66,7 @@ describe("W26 US 1.0.22 - Editing Site Inspection Form", () => {
   });
 
   it("edited value persists after submission", () => {
-    cy.visit(`http://localhost:3000/detail/Riverlot%2056%20(NA)/edit-report/${TEST_RESPONSE_ID}`);
+    cy.visit(`/detail/Riverlot%2056%20(NA)/edit-report/${TEST_RESPONSE_ID}`);
     cy.contains('Edit Inspection Report', { timeout: 10000 }).should('be.visible');
 
     cy.contains('button', 'Close').click();
@@ -76,7 +76,7 @@ describe("W26 US 1.0.22 - Editing Site Inspection Form", () => {
 
     cy.url().should('include', '/sites');
 
-    cy.visit(`http://localhost:3000/detail/Riverlot%2056%20(NA)/edit-report/${TEST_RESPONSE_ID}`);
+    cy.visit(`/detail/Riverlot%2056%20(NA)/edit-report/${TEST_RESPONSE_ID}`);
     cy.wait(5000);
     cy.contains('button', 'Close').click();
     cy.get('[data-testid="question-input-28"]', { timeout: 10000 }).should('be.visible');

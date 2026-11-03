@@ -5,7 +5,7 @@ beforeEach(() => {
 });
 
 function login() {
-  cy.visit('http://localhost:3000/');
+  cy.visit('/');
   cy.get('#email').type(Cypress.env('ADMIN_EMAIL'));
   cy.get('#password').type(Cypress.env('ADMIN_PASSWORD'));
   cy.contains('button', 'Sign In').click();

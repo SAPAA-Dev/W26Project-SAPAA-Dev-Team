@@ -15,7 +15,7 @@ function dismissTutorialIfPresent() {
 describe('Admin Form Editor - Editing Questions', () => {
   beforeEach(() => {
     cy.viewport(1280, 720);
-    cy.visit('http://localhost:3000/');
+    cy.visit('/');
     cy.get('#email').click().type(Cypress.env('ADMIN_EMAIL'));
     cy.get('#password').click().type(Cypress.env('ADMIN_PASSWORD'));
     cy.get('button.font-bold').click();
@@ -27,7 +27,7 @@ describe('Admin Form Editor - Editing Questions', () => {
     cy.contains('Go to admin dashboard').click();
     cy.url().should('include', '/admin/dashboard', { timeout: 10000 });
 
-    cy.visit('http://localhost:3000/admin/form-editor');
+    cy.visit('/admin/form-editor');
     cy.url().should('include', '/admin/form-editor', { timeout: 10000 });
   });
 
@@ -116,7 +116,7 @@ describe('Admin Form Editor - Editing Questions', () => {
     });
 
     // Form editor has no navbar — navigate directly
-    cy.visit('http://localhost:3000/sites');
+    cy.visit('/sites');
     cy.url().should('include', '/sites', { timeout: 10000 });
     dismissTutorialIfPresent();
 
@@ -163,7 +163,7 @@ describe('Admin Form Editor - Editing Questions', () => {
 
 describe('User View - No Admin Form Editor', () => {
   it('should disallow users from accessing the admin panel that contains the form editor', () => {
-    cy.visit('http://localhost:3000/');
+    cy.visit('/');
     cy.get('#email').click().type(Cypress.env('STEWARD_EMAIL'));
     cy.get('#password').click().type(Cypress.env('STEWARD_PASSWORD'));
     cy.get('button.font-bold').click();

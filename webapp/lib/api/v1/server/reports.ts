@@ -172,7 +172,7 @@ interface ParsedInput {
 }
 
 /** Validates answers, comments and hidden ids against the active form. Shared by createReport and updateReport. */
-async function parseInput(input: { answers?: unknown; comments?: unknown; hidden?: unknown }): Promise<ParsedInput> {
+async function parseInput(input: { answers?: unknown; comments?: unknown; hidden?: unknown }, allowIncomplete = false): Promise<ParsedInput> {
   const raw = input.answers;
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new HttpError(400, 'answers must be an object.');
 
@@ -237,14 +237,14 @@ async function parseInput(input: { answers?: unknown; comments?: unknown; hidden
   const missing = [...questions.values()].filter(
     (q) => q.is_required && q.question_type !== 'image' && !answers.has(q.id)
   );
-  if (missing.length) {
+  if (!allowIncomplete && missing.length) {
     throw new HttpError(400, `Required: ${missing.map((q) => q.form_question).join(', ')}`);
   }
   const dateQuestionId = await getDateOfVisitQuestionId();
   const inspectionDate = dateQuestionId !== null ? answers.get(dateQuestionId) : undefined;
-  if (typeof inspectionDate !== 'string') throw new HttpError(400, 'The date of visit is required.');
+  if (!allowIncomplete && typeof inspectionDate !== 'string') throw new HttpError(400, 'The date of visit is required.');
 
-  return { questions, answers, comments, hidden, inspectionDate };
+  return { questions, answers, comments, hidden, inspectionDate: typeof inspectionDate === 'string' ? inspectionDate : '' };
 }
 
 interface AnswerRow {
@@ -329,11 +329,11 @@ function reportId(idParam: string): number {
  */
 export async function updateReport(idParam: string, body: unknown): Promise<{ id: number }> {
   const id = reportId(idParam);
-  await asOwnerOrAdmin(WRITE_DENIED, () => requireReportWriter(id));
+  const writer = await asOwnerOrAdmin(WRITE_DENIED, () => requireReportWriter(id));
   const input = body as Partial<ReportUpdateInput> | null;
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new HttpError(400, 'Invalid report.');
 
-  const parsed = await parseInput(input);
+  const parsed = await parseInput(input, writer.isAdmin === true);
   const rows = await buildRows(parsed);
   const { data, error } = await db().from('answers').select('question_id, obs_value, obs_comm, is_hidden').eq('response_id', id);
   if (error) throw new Error(error.message);

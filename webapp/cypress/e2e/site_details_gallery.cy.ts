@@ -79,7 +79,7 @@ const homePageItemsForSelectedSite = [
 ]
 
 function loginWithCurrentPattern() {
-  cy.visit("http://localhost:3000/");
+  cy.visit("/");
   cy.get("#email").click();
   cy.get("#email").type(Cypress.env('ADMIN_EMAIL'));
   cy.get("#password").click();

@@ -1,5 +1,6 @@
 'use server';
 
+import { createServerSupabase } from './supabase/server';
 import { supabaseAdmin } from '../utils/supabase/admin';
 import { requireApprovedAdmin } from './auth-checks';
 import type { AdminUserAttributes, User as AuthUser } from '@supabase/supabase-js';
@@ -46,6 +47,30 @@ export async function getAllUsers(): Promise<User[]> {
     role: u.app_metadata?.role ?? 'steward',
     authenticated: u.app_metadata?.authenticated ?? false
   }));
+}
+
+export async function reassignReportOwner(responseId: number, userId: string): Promise<void> {
+  await requireApprovedAdmin('Only admins can reassign reports.');
+  if (!Number.isSafeInteger(responseId) || responseId <= 0) throw new Error('Invalid report.');
+  if (typeof userId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
+    throw new Error('Select an approved account.');
+  }
+
+  const { data, error } = await supabaseAdmin.auth.admin.getUserById(userId);
+  if (error) throw new Error('The account could not be checked. Try again.');
+  if (!data.user || data.user.app_metadata?.authenticated !== true ||
+      !['admin', 'steward'].includes(data.user.app_metadata?.role)) {
+    throw new Error('Select an approved account.');
+  }
+
+  const { error: updateError } = await createServerSupabase()
+    .from('form_responses')
+    .update({ user_id: userId })
+    .eq('id', responseId)
+    .is('archived_at', null)
+    .select('id')
+    .single();
+  if (updateError) throw new Error('The report owner was not changed. Try again.');
 }
 
 export async function addUser(newUser: { email: string; password: string; role?: string; authenticated?:boolean}) {

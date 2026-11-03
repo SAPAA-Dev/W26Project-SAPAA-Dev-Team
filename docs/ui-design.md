@@ -1868,3 +1868,25 @@ These changes apply to the v2 web interface and its shared report/upload forms.
 See the V3 feedback section in [Traceability](traceability-matrix.md) for interaction tests.
 Cypress is excluded because repository rules prohibit production-writing tests. Browser phone
 emulation is a release check; it does not replace testing on a physical phone.
+
+
+## Go-live email controls — November 1, 2026
+
+- **Findability:** admins have a Users tab in the main navigation. It opens the existing
+  Accounts and approvals page. Settings still has the same account link. A steward has no Users tab.
+- **User control:** site details show Assign steward or Change steward beside Manage. The
+  button opens the existing person search and retains the search if save fails. Use the
+  account list for account approval; site stewardship uses the existing person records.
+- **Error prevention:** a report's Manage menu has Change report owner. The dialog states
+  that Q11 contact email does not control ownership. It also states that the selected
+  account can read hidden answers and photos and can edit the report. An admin must select
+  an approved account and press Save report owner. A failed save retains that selection.
+- **Links:** report values and notes use the shared Markdown link component. External
+  content links open a new tab with `noopener noreferrer`; unsupported schemes render as text.
+  App navigation remains in the same tab.
+- **Keyboard:** the controls use buttons, links, and a labelled native select. Existing
+  sheets contain focus and support Escape. The steward dialog returns focus to its trigger.
+  No owner is selected by default. The save button is disabled until a target is selected.
+- **Contrast:** the controls retain the forest/birch and ink/surface colour tokens. No new
+  colour pair is added. Errors have text and an alert role; colour is not their only signal.
+  Contrast ratios and the five-tab layout on a physical phone still need human checks.

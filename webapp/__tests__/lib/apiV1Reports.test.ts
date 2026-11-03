@@ -283,6 +283,33 @@ describe('writing reports', () => {
     await expect(updateReport('42', { answers: { 21: '2026-10-02' } })).rejects.toMatchObject({ status: 400 });
   });
 
+  it('(GL-04 AT1, GL-09 AT1) lets an admin correct incomplete history without supplying a new visit date', async () => {
+    fakeDb({ questions: form, answers: [{ question_id: 77, obs_value: 'historic', obs_comm: null, is_hidden: false }] });
+    (queries.requireReportWriter as jest.Mock).mockResolvedValue({ isAdmin: true });
+    (queries.updateSiteInspectionAnswers as jest.Mock).mockResolvedValue(null);
+    await updateReport('42', { answers: { 5: 'corrected@example.com' } });
+    expect(queries.updateSiteInspectionAnswers).toHaveBeenCalledWith(42, [
+      { question_id: 5, obs_value: null, obs_comm: 'corrected@example.com', is_hidden: false },
+      { question_id: 77, obs_value: 'historic', obs_comm: null, is_hidden: false },
+    ], '');
+  });
+
+  it('(GL-04 AT1) keeps required fields for a steward edit and a new report', async () => {
+    fakeDb({ sites_pa: [site], questions: form });
+    (queries.requireReportWriter as jest.Mock).mockResolvedValue({ isAdmin: false });
+    await expect(updateReport('42', { answers: { 5: 'hello' } })).rejects.toMatchObject({ status: 400 });
+    await expect(createReport({ siteSlug: 'Beaver Hills', answers: { 5: 'hello' } })).rejects.toMatchObject({ status: 400 });
+    expect(queries.updateSiteInspectionAnswers).not.toHaveBeenCalled();
+    expect(queries.addSiteInspectionReport).not.toHaveBeenCalled();
+  });
+
+  it('(GL-04 AT1) rejects malformed dates even for an admin', async () => {
+    fakeDb({ questions: form });
+    (queries.requireReportWriter as jest.Mock).mockResolvedValue({ isAdmin: true });
+    await expect(updateReport('42', { answers: { 21: '2023-02-30' } })).rejects.toMatchObject({ status: 400 });
+    expect(queries.updateSiteInspectionAnswers).not.toHaveBeenCalled();
+  });
+
   it('getReportAnswers splits the Other text out and passes the hidden ids', async () => {
     (queries.getFormResponseById as jest.Mock).mockResolvedValue({ 5: 'hi', 8: ['Other'], '8_comm': 'moss' });
     (queries.getHiddenQuestionIdsByResponseId as jest.Mock).mockResolvedValue([5, 6]);

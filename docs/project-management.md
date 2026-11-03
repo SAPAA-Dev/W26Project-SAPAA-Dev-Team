@@ -1197,3 +1197,27 @@ Owner: Tars, at the user's request. Design approved by the user: course prod, su
 | Read-only production checks | Map tiles/pins, 270 sites A–Z, expand/global zoom, and real S3 photo pixels loaded |
 
 See the [production guide](sapaa-dev-production-deployment.md) for the release procedure. The first full CI → sync → Vercel build → manual promotion cycle was verified at 719470e3. Every later release needs its own source and domain checks.
+
+
+## Go-live email fixes — November 1, 2026
+
+Owner: Tars, at the user's request. Issues were created before code changes. This is a
+review branch based on current `main`; it does not deploy or change production records.
+The older `sprint-4` branch does not contain the current v2 interface.
+
+| Issue | Task | Status |
+| --- | --- | --- |
+| [#349](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/349) | Keep the admin exception for incomplete history in the report API as well as the shared editor | Implemented; local checks recorded in the PR |
+| [#350](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/350) | Render links in report values and notes through the existing safe link component | Implemented; local checks recorded in the PR |
+| [#351](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/351) | Verify saved visit dates and blank historic dates remain unchanged | Existing form fix verified; API regression coverage added |
+| [#352](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/352) | Add a visible Users link for admins | Implemented; local checks recorded in the PR |
+| [#353](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/353) | Open the existing steward selector directly from site details | Implemented; local checks recorded in the PR |
+| [#354](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/354) | Add explicit report owner selection with server checks | Implemented; local checks recorded in the PR |
+
+Human review and acceptance remain pending. Cypress is not run because repository rules
+prohibit it. No account email, steward assignment, or report owner was changed in production.
+Steward retirement and historical assignment rules remain future scope in #353.
+
+Local validation: 2,070 Jest tests passed and 36 were skipped. TypeScript and lint on the
+changed files passed. The documentation build passed. An independent code and security
+review found no blockers. Its focus-return suggestion was fixed and has an interaction test.

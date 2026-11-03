@@ -7,7 +7,8 @@
 
 export {};
 
-const APP = 'http://localhost:3000';
+// Relative: Cypress adds baseUrl, which CI sets to the port its server got (CYPRESS_BASE_URL).
+const APP = '';
 const FREE_AREA = 'E2E Unlinked Fen';
 const EXISTING_SITE = 'Riverlot 56 (NA)';
 

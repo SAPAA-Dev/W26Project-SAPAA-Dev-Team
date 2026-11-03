@@ -19,7 +19,7 @@ beforeEach(() => {
   });
 
   function login(email: string, password: string) {
-    cy.visit('http://localhost:3000/');
+    cy.visit('/');
     cy.get('#email').click().type(email);
     cy.get('#password').click().type(password, { log: false });
     cy.get('button.font-bold').click();
@@ -66,12 +66,12 @@ beforeEach(() => {
       expectNoAuthCookies();
 
       // Opening protected pages again in the same browser must land on the sign-in page.
-      cy.visit('http://localhost:3000/sites');
+      cy.visit('/sites');
       cy.url().should('include', '/login');
       cy.get('#email').should('be.visible');
-      cy.visit('http://localhost:3000/profile');
+      cy.visit('/profile');
       cy.url().should('include', '/login');
-      cy.request({ url: 'http://localhost:3000/api/profile', failOnStatusCode: false, followRedirect: false })
+      cy.request({ url: '/api/profile', failOnStatusCode: false, followRedirect: false })
         .its('status')
         .should('not.eq', 200);
     });
@@ -97,7 +97,7 @@ beforeEach(() => {
 
     it('US 5.0.4 AT3: user can sign out from a page other than the sites list', () => {
       login(adminEmail, adminPassword);
-      cy.visit('http://localhost:3000/profile');
+      cy.visit('/profile');
       cy.url().should('include', '/profile');
 
       logout();

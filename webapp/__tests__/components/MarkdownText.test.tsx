@@ -74,6 +74,18 @@ describe('MarkdownText', () => {
       expect(screen.getByRole('link')).toHaveAttribute('href', 'https://iNaturalist.ca');
     });
 
+    it.each(['javascript:alert(1)', 'data:text/html,bad', 'vbscript:bad'])('(GL-08 AT1) renders unsafe URL %s as text', (url) => {
+      render(<MarkdownText content={`[Unsafe](${url})`} />);
+      expect(screen.queryByRole('link')).not.toBeInTheDocument();
+      expect(screen.getByText('Unsafe')).toBeInTheDocument();
+    });
+
+    it('(GL-08 AT1) keeps a protocol-relative external link in a new tab', () => {
+      render(<MarkdownText content="[Site](//example.com/path)" />);
+      expect(screen.getByRole('link')).toHaveAttribute('href', 'https://example.com/path');
+      expect(screen.getByRole('link')).toHaveAttribute('target', '_blank');
+    });
+
     it('opens links in a new tab', () => {
       render(<MarkdownText content="[Site](https://example.com)" />);
       expect(screen.getByRole('link')).toHaveAttribute('target', '_blank');

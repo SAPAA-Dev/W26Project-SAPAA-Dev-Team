@@ -14,7 +14,7 @@ function dismissTutorialIfPresent() {
 
 describe("Admin Image Gallery", () => {
   beforeEach(() => {
-    cy.visit("http://localhost:3000/");
+    cy.visit("/");
     cy.get("#email").click().type(Cypress.env('ADMIN_EMAIL'));
     cy.get("#password").click().type(Cypress.env('ADMIN_PASSWORD'));
     cy.get("button.font-bold").click();

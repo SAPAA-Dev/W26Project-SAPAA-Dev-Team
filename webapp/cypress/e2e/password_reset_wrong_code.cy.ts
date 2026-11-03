@@ -7,7 +7,8 @@
 
 export {};
 
-const APP = 'http://localhost:3000';
+// Relative: Cypress adds baseUrl, which CI sets to the port its server got (CYPRESS_BASE_URL).
+const APP = '';
 
 beforeEach(() => {
   cy.viewport(1280, 1000);

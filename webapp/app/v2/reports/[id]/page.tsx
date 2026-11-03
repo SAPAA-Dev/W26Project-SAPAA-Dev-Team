@@ -9,7 +9,9 @@ import type { Report } from '@/lib/api/v1/types';
 import { useApi } from '@/app/v2/_lib/useApi';
 import { formatDate, questionNumber, reportPerson, siteHref } from '@/app/v2/_components/flows/format';
 import { EditReportSheet } from '@/app/v2/_components/flows/EditReport';
+import { AdminReportActions } from '@/app/v2/_components/admin/lazy';
 import { HiddenTag } from '@/app/v2/_components/flows/HiddenTag';
+import MarkdownText from '@/components/MarkdownText';
 import SirPdfExportButton from '@/components/SirPdfExportButton';
 import PhotoHero from '@/app/v2/_components/sites/PhotoHero';
 import { HEADING } from '@/app/v2/_components/sites/ui';
@@ -146,6 +148,8 @@ export default function ReportDetailPage() {
               </button>
             )}
 
+            <AdminReportActions report={r} />
+
             {sections.length === 0 ? (
               <p className="mt-8 text-[16px] text-[var(--ink-2)]">No answers were recorded for this report.</p>
             ) : (
@@ -162,11 +166,11 @@ export default function ReportDetailPage() {
                             {row.hidden && <HiddenTag />}
                           </dt>
                           <dd className="mt-1 text-[16px] leading-relaxed font-semibold whitespace-pre-line">
-                            {row.values.length ? row.values.join(', ') : <span className="font-normal text-[var(--ink-2)]">Not answered</span>}
+                            {row.values.length ? <MarkdownText content={row.values.join(', ')} /> : <span className="font-normal text-[var(--ink-2)]">Not answered</span>}
                           </dd>
                           {row.notes.map((n, i) => (
                             <dd key={i} className="mt-1 text-[15px] leading-relaxed whitespace-pre-line text-[var(--ink-2)]">
-                              {n}
+                              <MarkdownText content={n} />
                             </dd>
                           ))}
                         </div>

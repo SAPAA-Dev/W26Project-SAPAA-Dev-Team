@@ -14,7 +14,7 @@ function dismissTutorialIfPresent() {
 
 describe('Rich Text Editor - Formatting', () => {
   beforeEach(() => {
-    cy.visit('http://localhost:3000/')
+    cy.visit('/')
     cy.get('#email').click();
     cy.get('#email').type(Cypress.env('ADMIN_EMAIL'));
     cy.get('#password').click();
@@ -24,7 +24,7 @@ describe('Rich Text Editor - Formatting', () => {
     dismissTutorialIfPresent();
     cy.url().should('include', '/sites');
 
-    cy.visit('http://localhost:3000/admin/form-editor');
+    cy.visit('/admin/form-editor');
     cy.url().should('include', '/admin/form-editor', { timeout: 10000 });
 
     cy.get('[data-testid^="section-button-"]').first().click();

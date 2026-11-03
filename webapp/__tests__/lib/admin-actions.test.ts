@@ -4,6 +4,7 @@ const mockUpdateUserById = jest.fn();
 const mockDeleteUser = jest.fn();
 const mockGetUserById = jest.fn();
 const mockCreateClient = jest.fn();
+const mockCreateServerSupabase = jest.fn();
 
 jest.mock("../../utils/supabase/admin", () => ({
   supabaseAdmin: {
@@ -21,10 +22,12 @@ jest.mock("../../utils/supabase/admin", () => ({
 
 jest.mock("../../utils/supabase/server", () => ({
   createClient: (...args: unknown[]) => mockCreateClient(...args),
+  createServerSupabase: (...args: unknown[]) => mockCreateServerSupabase(...args),
 }));
 
 import {
   getAllUsers,
+  reassignReportOwner,
   addUser,
   updateUser,
   deleteUser,
@@ -44,6 +47,55 @@ function mockCaller(role: string | null, authenticated = true) {
 
 describe("admin-actions", () => {
   beforeEach(() => jest.clearAllMocks());
+
+  describe('report ownership (GL-11 AT1)', () => {
+    const targetId = '11111111-1111-4111-8111-111111111111';
+    function database(error: unknown = null) {
+      const query = {
+        update: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(),
+        is: jest.fn().mockReturnThis(), select: jest.fn().mockReturnThis(),
+        single: jest.fn().mockResolvedValue({ error }),
+      };
+      mockCreateServerSupabase.mockReturnValue({ from: jest.fn(() => query) });
+      return query;
+    }
+    it('changes only the owner of an unarchived report for an approved admin', async () => {
+      mockCaller('admin');
+      mockGetUserById.mockResolvedValue({ data: { user: { app_metadata: { role: 'steward', authenticated: true } } }, error: null });
+      const query = database();
+      await reassignReportOwner(42, targetId);
+      expect(query.update).toHaveBeenCalledWith({ user_id: targetId });
+      expect(query.eq).toHaveBeenCalledWith('id', 42);
+      expect(query.is).toHaveBeenCalledWith('archived_at', null);
+    });
+    it.each([['steward', true], ['admin', false], [null, true]])('rejects caller %s with approval %s before reading data', async (role, approved) => {
+      mockCaller(role, approved);
+      await expect(reassignReportOwner(42, targetId)).rejects.toThrow('Only admins');
+      expect(mockGetUserById).not.toHaveBeenCalled();
+      expect(mockCreateServerSupabase).not.toHaveBeenCalled();
+    });
+    it.each([null, { app_metadata: { role: 'steward', authenticated: false } }, { app_metadata: { role: 'unknown', authenticated: true } }])('rejects an unavailable or unapproved target', async (user) => {
+      mockCaller('admin');
+      mockGetUserById.mockResolvedValue({ data: { user }, error: null });
+      await expect(reassignReportOwner(42, targetId)).rejects.toThrow('Select an approved account');
+      expect(mockCreateServerSupabase).not.toHaveBeenCalled();
+    });
+    it('rejects invalid identifiers before reading the target', async () => {
+      mockCaller('admin');
+      await expect(reassignReportOwner(-1, targetId)).rejects.toThrow('Invalid report');
+      await expect(reassignReportOwner(42, 'bad')).rejects.toThrow('Select an approved account');
+      expect(mockGetUserById).not.toHaveBeenCalled();
+    });
+    it('reports account lookup and report update errors', async () => {
+      mockCaller('admin');
+      mockGetUserById.mockResolvedValueOnce({ data: {}, error: { message: 'failed' } });
+      await expect(reassignReportOwner(42, targetId)).rejects.toThrow('could not be checked');
+      expect(mockCreateServerSupabase).not.toHaveBeenCalled();
+      mockGetUserById.mockResolvedValueOnce({ data: { user: { app_metadata: { role: 'admin', authenticated: true } } }, error: null });
+      database({ message: 'not found or archived' });
+      await expect(reassignReportOwner(42, targetId)).rejects.toThrow('was not changed');
+    });
+  });
 
   describe("getAllUsers", () => {
     it("returns nothing for a steward and reads nothing", async () => {

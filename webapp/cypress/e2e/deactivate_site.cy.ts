@@ -7,7 +7,8 @@
 
 export {};
 
-const APP = 'http://localhost:3000';
+// Relative: Cypress adds baseUrl, which CI sets to the port its server got (CYPRESS_BASE_URL).
+const APP = '';
 const SITE = 'Riverlot 56 (NA)';
 
 beforeEach(() => {
@@ -51,19 +52,28 @@ function toggleVisibility(expectedAfter: 'true' | 'false') {
   cy.get('[data-testid="edit-site-modal"]').should('not.exist');
 }
 
-// What a steward sees: the site cards and the map search on /sites.
+// What a steward sees since the go-live (/sites redirects to /v2/sites): the site list and its
+// search, then the protected-area search on the map view.
 function stewardFindsSite(found: boolean) {
   login('STEWARD');
-  cy.get('input[aria-label="Search"]').type('Riverlot');
-  if (found) cy.contains('h3', SITE).should('be.visible');
-  else cy.contains('No sites found').should('be.visible');
+  cy.get('#site-search').type('Riverlot');
+  if (found) {
+    cy.contains('#sites-list p[aria-live="polite"]', /^1 site,/).should('be.visible');
+    cy.get('#sites-list').should('contain', SITE);
+  } else {
+    cy.contains('#sites-list p[aria-live="polite"]', /^0 sites,/).should('be.visible');
+    cy.get('#sites-list').should('contain', 'No sites match').and('not.contain', SITE);
+  }
 
-  cy.contains('button', 'Map View').click();
-  cy.contains(/protected areas? found/).should('be.visible');
+  cy.get('[role="group"][aria-label="Show sites as"]').contains('button', 'Map').click();
+  cy.get('section[aria-label="Sites"]').should('be.visible');
+  // Another area matching first shows the boundaries have loaded, so a missing match below is real.
+  cy.get('input[aria-label="Search"]').type('Lamont');
+  cy.get('ul[aria-label="Matching protected areas"]').should('contain', 'E2E Lamont Meadow');
   cy.get('input[aria-label="Search"]').clear().type('Riverlot');
   if (found) cy.get('ul[aria-label="Matching protected areas"]').should('contain', SITE);
   else {
-    cy.contains('0 protected areas found').should('be.visible');
+    cy.contains('section[aria-label="Sites"] p[aria-live="polite"]', /^0 sites,/).should('be.visible');
     cy.get('ul[aria-label="Matching protected areas"]').should('not.exist');
   }
 }
@@ -96,8 +106,10 @@ describe('Deactivate and reactivate a site (US 2.0.3)', () => {
 
   it('(2.0.3 AT3) failure case: a steward has no control to deactivate or reactivate a site', () => {
     login('STEWARD');
-    cy.get('button[title="Open menu"]').click();
-    cy.contains('Go to admin dashboard').should('not.exist');
+    // The v2 site list shows admin tools only to admins; the eyebrow says /me has answered as a steward.
+    cy.contains('p.eyebrow', /steward/i).should('be.visible');
+    cy.get('[role="toolbar"][aria-label="Admin"]').should('not.exist');
+    cy.get('nav[aria-label="Main"]').should('not.contain', 'Users');
 
     cy.visit(`${APP}/admin/sites`);
     cy.get('[data-testid="add-site-button"]').should('not.exist');

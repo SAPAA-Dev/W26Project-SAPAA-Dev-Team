@@ -2,7 +2,7 @@
 
 describe("Unauthorized user check (US 3.0.8, #5)", () => {
   beforeEach(() => {
-    cy.visit("http://localhost:3000/");
+    cy.visit("/");
     
     cy.get("#email").type(Cypress.env('UNAPPROVED_EMAIL'));
     cy.get("#password").type(Cypress.env('UNAPPROVED_PASSWORD'));
