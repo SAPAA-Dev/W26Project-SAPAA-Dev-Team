@@ -7,13 +7,11 @@
 
 export {};
 
-// Relative: Cypress adds baseUrl, which CI sets to the port its server got (CYPRESS_BASE_URL).
-const APP = '';
 
 beforeEach(() => {
   cy.viewport(1280, 1000);
   cy.clearCookies();
-  cy.visit(`${APP}/forgot-password`);
+  cy.visit('/forgot-password');
 });
 
 function requestCode() {

@@ -10,6 +10,7 @@ export interface User {
   email: string;
   role: string;
   authenticated: boolean;
+  accessRejected?: boolean;
 }
 
 const NOT_ADMIN_ERROR = 'Only admins can manage user accounts.';
@@ -45,7 +46,8 @@ export async function getAllUsers(): Promise<User[]> {
     id: u.id,
     email: u.email ?? '',
     role: u.app_metadata?.role ?? 'steward',
-    authenticated: u.app_metadata?.authenticated ?? false
+    authenticated: u.app_metadata?.authenticated ?? false,
+    ...(u.app_metadata?.access_rejected === true && { accessRejected: true }),
   }));
 }
 
@@ -123,29 +125,44 @@ export async function deleteUser(userId: string) {
 }
 
 
-export async function updateUser(data: { id: string; email: string; password?: string; role: string; authenticated:boolean }) {
+export async function updateUser(data: {
+  id: string;
+  email: string;
+  password?: string;
+  role: string;
+  authenticated: boolean;
+  accessRejected?: boolean;
+}) {
   try {
-    try {
-      await requireApprovedAdmin(NOT_ADMIN_ERROR);
-    } catch (error) {
-      if (error instanceof Error && error.message === NOT_ADMIN_ERROR) {
-        return { success: false, error: NOT_ADMIN_ERROR };
-      }
-      throw error;
+    const caller = await requireApprovedAdmin(NOT_ADMIN_ERROR);
+    const { id, email, password, role, authenticated, accessRejected } = data;
+    if (accessRejected !== undefined && typeof accessRejected !== 'boolean') {
+      return { success: false, error: 'Invalid account rejection value.' };
     }
-
-    const { id, email, password, role, authenticated } = data;
+    if (accessRejected && authenticated !== false) {
+      return { success: false, error: 'An account cannot be approved and rejected at the same time.' };
+    }
+    if (accessRejected && caller.userId === id) {
+      return { success: false, error: 'You cannot reject your own account.' };
+    }
 
     const { data: existing, error: lookupError } = await supabaseAdmin.auth.admin.getUserById(id);
     if (lookupError || !existing?.user) {
       return { success: false, error: lookupError?.message ?? 'User not found.' };
     }
 
-    // The admin update replaces app_metadata, so keep the existing keys (such as the
-    // provider entries) and only change the role and the approval flag.
+    // Preserve provider metadata. Approval clears any earlier account rejection.
+    const rejection = authenticated ? false : accessRejected;
+    const updateRejection = rejection === true ||
+      (rejection === false && existing.user.app_metadata?.access_rejected === true);
     const attrs: AdminUserAttributes = {
       email,
-      app_metadata: { ...existing.user.app_metadata, role, authenticated }
+      app_metadata: {
+        ...existing.user.app_metadata,
+        role,
+        authenticated,
+        ...(updateRejection && { access_rejected: rejection }),
+      }
     };
     if (password) attrs.password = password;
 
@@ -156,6 +173,9 @@ export async function updateUser(data: { id: string; email: string; password?: s
 
     return { success: true, data: updatedUser };
   } catch (e) {
+    if (e instanceof Error && e.message === NOT_ADMIN_ERROR) {
+      return { success: false, error: NOT_ADMIN_ERROR };
+    }
     console.error('Update user failed', e);
     return { success: false, error: errorMessage(e) };
   }

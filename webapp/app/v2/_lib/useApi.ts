@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { freshReads } from '@/lib/api/v1/client';
+import { freshReads } from '@/lib/api/v1/readCache';
 
 const FRESH_MS = 30_000;
 const cache = new Map<string, { data: unknown; savedAt: number }>();
@@ -76,6 +76,14 @@ export function invalidate(prefix: string) {
     inflight.delete(key);
   }
   for (const revalidate of live) revalidate(prefix);
+}
+
+export function refreshReportViews(reportId: number, siteName: string) {
+  [
+    'reports', `report:${reportId}`, 'profile:', 'sites', 'boundaries',
+    `site:${siteName}`, `site-reports:${siteName}`, `site-photos:${siteName}`,
+    'photos', `admin:responses:${siteName}`, `admin:pdf-reports:${siteName}`,
+  ].forEach(invalidate);
 }
 
 export function prefetch<T>(key: string, fetcher: () => Promise<T>) {

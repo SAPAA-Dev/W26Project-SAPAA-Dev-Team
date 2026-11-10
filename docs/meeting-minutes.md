@@ -33,8 +33,11 @@ Agenda.
 
 P = present, L = late, A = absent. Alex (TA) attended Meetings #0, #1, #3, #6 and #8. The notes of
 Meeting #6 are titled "MEETING WITH ALEX". Frank (client)
-attended Meetings #4, #5, #7 and #9. For Meetings #5 to #9 the sources did not record every member.
-Saumya confirmed on October 11 that all seven members attended them.
+attended Meetings #4, #5, #7, #9, #10, #11 and #12. For Meetings #5 to #9 the sources did not record every member.
+Saumya confirmed on October 11 that all seven members attended them. The values for Meetings #10 and #11
+come from their minutes. For Meeting #12, the transcript names only some members. "-" means that no
+source records the attendance. There are no minutes of the TA labs after October 7, because no notes or
+transcripts of them are in `docs/meetings/`.
 
 | Meeting | Date | Chris | Aaron | Saumya | Alissa | Zanab | Abhinav | Jayden |
 |---|---|---|---|---|---|---|---|---|
@@ -48,6 +51,9 @@ Saumya confirmed on October 11 that all seven members attended them.
 | #7 Client meeting | Oct 2 | P | P | P | P | P | P | P |
 | #8 Lab with TA | Oct 7 | P | P | P | P | P | P | P |
 | #9 Client meeting | Oct 9 | P | P | P | P | P | P | P |
+| #10 Client meeting | Oct 16 | P | P | P | P | P | P | P |
+| #11 Client meeting | Oct 23 | P | P | A | P | A | P | P |
+| #12 Client meeting | Oct 30 | P | P | P | - | - | P | - |
 
 ### Sprint 1
 
@@ -608,7 +614,11 @@ The work due before this meeting (slide 13 of the October 2 deck):
 
 ---
 
-# October 16, 2026 – Meeting #10: Client meeting with Frank
+### Sprint 3
+
+---
+
+#### October 16, 2026 – Meeting #10: Client meeting with Frank
 
 | Field | Details |
 |---|---|
@@ -622,7 +632,7 @@ The work due before this meeting (slide 13 of the October 2 deck):
 | Minute-taker | No minute-taker; rebuilt from the transcript. |
 | Source | Raw transcript ([week7/2026_10_16_meeting_frank.txt](meetings/week7/2026_10_16_meeting_frank.txt)). The transcript continues after the meeting ends; the post-meeting chatter is excluded. |
 
-## Agenda
+##### Agenda
 
 1. Sprint 2 status and the Sprint 3 plan.
 2. The map decision: which map and why.
@@ -631,13 +641,13 @@ The work due before this meeting (slide 13 of the October 2 deck):
 5. Frank's presentation on versions 4 and 5 (proof of concept).
 6. Round table and next steps.
 
-## Summary
+##### Summary
 
 The team reported that Sprint 2 is finished, with every planned issue done plus some extra bug fixes. They presented the Sprint 3 plan and demoed the app. Frank was positive and asked for three changes: colour-coded map markers, dropdowns for skills and focus areas, and stewards who do not need an account. Frank then presented the roadmap for versions 4 and 5 (asset and work management for organizations that own a site) and asked the team to build a working proof of concept by the end of the semester.
 
-## Key Discussions & Decisions
+##### Key Discussions & Decisions
 
-### Sprint 3 plan
+###### Sprint 3 plan
 - Link sites to government (protected area) boundaries and show all sites on one map, with inspections linked to the map.
 - Load and store GPX files as well as KML. The parser is working so far and already handles some edge cases but only works for KML/KMZ
 - Password reset. Today a reset has to go through Frank, so this is a quality-of-life change.
@@ -650,14 +660,14 @@ The team reported that Sprint 2 is finished, with every planned issue done plus 
 - Sprints 4 and 5 have room for Frank's requests once he has tried the app. Will likely be POC related
 - Explained Map decision to Frank (using Protomaps for tiling with OpenStreetMap data)
 
-### Client feedback on Demo of Sprint 2 features
+###### Client feedback on Demo of Sprint 2 features
 - Frank liked what he saw and the direction of the work.
 - **Map colours:** The map should use colour coding like the website, for example to tell provincial parks from recreation areas. The team had already planned this and expects it next sprint.
 - **Skills and focus areas:** These are free text for now. Frank wants dropdowns with an "Other" option, similar-match suggestions while typing, and editable values. No admin approval is needed, and skills stay self-declared.
 - **Stewards:** Stewards currently need an account. The team will let an admin add a steward with a name, email and phone number and no account. Frank said the essential point is that a person can be listed on the site.
 - **Testing access:** Frank will get a link and login for the pre-production site. It holds only test data and does not touch production. He wants the team to try to break it, because each break becomes a new test case.
 
-### Frank's presentation: versions 4 and 5
+###### Frank's presentation: versions 4 and 5
 - Versions 2 and 3 are about reporting by visitors and stewards. Versions 4 and 5 are for organizations that own or manage an area, such as a Crown lease holder, who check what needs doing: is a sign still there, what condition is the gate in, does it need a work order?
 - Example: someone drives 100 km and sees a sign but cannot tell whether another sign blew down earlier. The work shifts from reporting to asset management.
 - High-level requirements:
@@ -674,14 +684,14 @@ The team reported that Sprint 2 is finished, with every planned issue done plus 
 - The next semester's team starts from the proof of concept. Frank wants to be able to tell organizations "here is the app, go use it."
 - The team's recommendation should say whether an existing work-order tool could be bought instead of built.
 
-## Action Items
+##### Action Items
 
-### Fixes and changes to the current implementation (requested by Frank)
+###### Fixes and changes to the current implementation (requested by Frank)
 - Add colour coding to map markers to match the website, so provincial parks, recreation areas and other types can be told apart (Team, next sprint).
 - Change skills and focus areas from free text to dropdowns with an "Other" option, similar-match suggestions while typing, and editing of entered values. No admin approval and no blocking of new skills (Team).
 - Let admins add a steward by name, email and phone number without an account, and show these on the site page (Team).
 
-### Other
+###### Other
 - Release to the public version early next week (Team).
 - Send Frank the link and login for the pre-production site (Team).
 - Review Frank's version 4 and 5 document and prepare questions and proposed focus areas for the proof of concept (Team, before next Friday).
@@ -689,7 +699,7 @@ The team reported that Sprint 2 is finished, with every planned issue done plus 
 - Put together the advisory panel for the proof of concept (Frank).
 - Check last week's open items with Frank: the sample GPX files, Supaview, and column G of his list (Saumya and Frank).
 
-## Next Meeting Agenda
+##### Next Meeting Agenda
 
 - Release of the new version, with the release status.
 - The team's questions and focus areas for the version 4 and 5 proof of concept.
@@ -700,7 +710,7 @@ Next meeting: Friday, October 23, 2026.
 
 ---
 
-# October 23, 2026 – Meeting #11: Client meeting with Frank
+#### October 23, 2026 – Meeting #11: Client meeting with Frank
  
 | Field | Details |
 |---|---|
@@ -714,7 +724,7 @@ Next meeting: Friday, October 23, 2026.
 | Minute-taker | No minute-taker; rebuilt from the transcript. |
 | Source | Raw transcript ([week8/2026_10_23_meeting_frank.txt](meetings/week8/2026_10_23_meeting_frank.txt)). |
  
-## Agenda
+##### Agenda
  
 1. Progress since last Friday (completed work)
 2. Work still in progress and plan for Tuesday's release
@@ -723,26 +733,26 @@ Next meeting: Friday, October 23, 2026.
 5. Roadmap and proof of concept for versions 4 and 5
 6. Round table
 
-## Summary
+##### Summary
  
 The team reviewed progress since last Friday, then demoed the map features (recolouring, offline maps, GPX upload), password reset and past inspection report history/hiding of answers. Frank asked that the password-reset provider and credentials be documented in the final report, and raised a new requirement: users must accept data-privacy terms when registering. He then walked through the vision for versions 4 and 5 (organizational steward features, proof of concept methodology, advisory panel, candidate organization rubric).
  
-## Key Discussions & Decisions
+##### Key Discussions & Decisions
  
-### Password reset and documentation
+###### Password reset and documentation
 - Password reset currently works locally via Supabase and a local email service (Mailpit); the reset code expires after 10 minutes.
 - The email provider is not chosen yet. Options found: Resend (about 100 emails/day) and Brevo about 300/day but with only one domain account. The team leans toward the first.
 - The system is built so providers can be switched with a small code change (same approach as the mapping provider).
 - Frank needs production Supabase credentials shared with the team.
 - **Decision/requirement:** the final project report must record which provider was chosen, the plan tier, where the credentials are, and who holds the password, so a future team can find it in two years. Frank stressed this level of documentation is expected.
-### GPX display and relevance
+###### GPX display and relevance
 - Frank wants GPX display driven by recency by count, not time: show the last 5 GPX files per site by default, with older ones available on request.
 - GPX uploads should be tied to a site visit rather than arbitrary, to avoid clutter (e.g. hundreds of files a year on a busy site like River Lot 56).
-### New requirement: terms and conditions on registration
+###### New requirement: terms and conditions on registration
 - Frank showed his existing terms-and-conditions page on the SAPAA site (spreadsheet BFE, F-005 reference) and the access-request form fields: name, email, optional phone, reason for access (with an "other" text box).
 - Users must tick both acknowledgement boxes (accessing potentially private information; not misusing it) before registering. Frank wants acceptance before the "please let me in" button, not a separate request-access step.
 - Needed before the team finishes. Not a crisis. A future team may add annual recertification.
-### Roadmap, versions 4 and 5 and proof of concept
+###### Roadmap, versions 4 and 5 and proof of concept
 - Versions 2 and 3 (current work) are individual stewards; version 4 introduces organizational stewards (e.g. a volunteer who knows a site intimately versus a one-off visitor).
 - Examples: noticing a missing sign among three; tracking volunteer hours and activities for grant reporting; certifications (chainsaw, ATV) tied to work orders; organization and crown lease data structures.
 - Volunteer safety (GIS), biophysical monitoring and knowledge keeper ideas are out of scope for the proof of concept.
@@ -752,7 +762,7 @@ The team reviewed progress since last Friday, then demoed the map features (reco
 - Frank is drafting requirements documents; they serve as a common reference point, and he encouraged using, not just reading, them.
 - Sprints 4 and 5 will focus on this material; Frank invited ideas by email or in meetings.
 
-## Action Items
+##### Action Items
  
 | # | Action | Owner | Due |
 |---|---|---|---|
@@ -760,6 +770,121 @@ The team reviewed progress since last Friday, then demoed the map features (reco
 | 2 | Choose an email provider for password reset, set up with production Supabase credentials, and document the provider, plan, credentials location and password holder in the final report | Alissa / Team | Info next week; final report |
 | 3 | Share production Supabase credentials with the team | Frank | Not set |
 | 4 | Review the proof of concept methodology and roadmap/requirements documents ahead of sprints 4 and 5; send sprint 4 and 5 ideas | Team / Frank | Not set |
+
+---
+
+### Sprint 4
+
+---
+
+#### October 30, 2026 – Meeting #12: Client meeting with Frank
+
+| Field | Details |
+|-------|---------|
+| **Company** | SAPAA |
+| **Project** | SAPAA SIR |
+| **Date** | October 30, 2026 |
+| **Time** | Not recorded |
+| **Location** | Online video call |
+| **Attendees** | Frank (client), Saumya, Chris, Aaron, Abhinav. Saumya presents the deck and Chris speaks in the transcript. Aaron and Abhinav are named as present. The transcript does not record the other members. |
+| **Absentees** | Not recorded |
+| **Minute-taker** | No minute-taker; rebuilt from the transcript. |
+| **Source** | [Raw transcript](meetings/week9/transcript.txt) and [deck](meetings/week9/SAPAA-2026-10-30.pptx) |
+
+##### Agenda
+
+The deck lists three items, then questions from the team and a summary:
+
+1. What is new since last Friday (October 23 to October 30).
+2. Sprint 4: what comes next (October 28 to November 17).
+3. What the team needs from Frank. The team asked for his input on the proof of concept.
+
+##### Summary
+
+The team reported that Sprint 3 is released and that Sprint 4 started on October 28. Frank opened the
+production app and did not see the map. The team explained that the map and the new user interface were
+only on the pre-production instance. Frank told the team to push the new user interface with the maps to
+production on the same day, because he wants it for a demo to the advisory panel on Sunday. Frank then
+walked through his system design document for the proof of concept. He gave the team full freedom to
+build it before the end of the semester. The field test is on Saturday, November 28.
+
+##### Key Discussions & Decisions
+
+###### Status since October 23
+
+- Sprint 3 is released. Sprint 4 is under way. The deck gives 1,895 unit tests passed and 0 failed (local run, October 26), and three Cypress specs that fail. The team said that it is fixing them.
+- Two acceptance tests are only partly written: one for a map story and one for password reset. The team will complete them.
+- People: profile history, activity totals and password reset are out. Alissa and Jayden finished password reset. The TA (Alex) saw it and said that it works. The reset uses Supabase only. No external email provider is set up yet.
+- Maps (Saumya and Chris): the upload rejects GPX files that are not valid, offline maps work, and a user can link one GPX track to a visit. The team said that the terms and conditions from Frank's email are also done.
+- The team asked Frank if the map popup must show more than the site information. Frank did not answer this question in the meeting.
+
+###### Production release and the new user interface
+
+- Frank opened the production app from the link on the SAPAA website and did not see the map. The release on Tuesday (October 27) did not put the map or the new user interface on the production link. They were only on the pre-production instance.
+- Frank cannot open the pre-production link unless he turns off his firewall.
+- Chris explained the new user interface: it is a new design for mobile use in the field, and it makes the site information and the start of an inspection easier to find. A user can do everything from the map view or from the list view. The Sprint 3 features, for example offline maps, are in it. The old and the new user interface run in the same app (the new one is at `/v2`), so a user can go back to the old one if there is a problem.
+- Frank said that the production system has almost no users and only one real report. **Decision:** push the new user interface with the maps to production on October 30. Frank wants the current version for his panel demo on Sunday night.
+- Frank wants one production link only. The team can have as many instances as it needs behind it, but Frank does not want to see them.
+
+###### Proof of concept: the system design document
+
+- Frank meets the advisory panel on Sunday to start the proof of concept. The team joins later.
+- The system design document (a Google Doc) is for several readers: the team, the panel, the next semester's team and possibly a granting agency. Few members had read all of it before the meeting.
+- Frank's first question in his email: which one item from the system design document can the team implement in version 3.1 before November 23?
+- The proof of concept moves from the individual steward (one person who visits many sites) to the organizational steward (one organization with a site that many people visit).
+- The proof of concept is not only for the sites in the app. Example: the Edmonton Area Land Trust has a site that is not in the app. Frank needs to show that an organization can add that site and upload its boundary polygon.
+- Frank has a list of about 180 organizations. Between 25 and 70 of them can be users. The team focuses on the seven panel organizations. Each one is different, so the team must find what they have in common.
+- The high-level business processes: key resources and contacts, secondary details such as an emergency contact, volunteer hours (a person starts and stops a clock on a work order), volunteer skills and certifications (for example, only a person with a chainsaw certificate can do chainsaw work), equipment inventory (items that a person can carry, such as a chainsaw), site assets (a gate, each sign, a trail) and site condition.
+- Work orders: a standing work order repeats, for example a weekly trail walk. An ad hoc work order is for one problem, for example a broken gate. Several nearby problems can go into one work order, so that one crew goes out and not three.
+- The document has mock-ups of a volunteer profile, a site condition report, a work order page (date, time, lead, first aider, roles and assigned people) and a list of certificates. Frank has the data in a Google Sheet on the shared Drive. The team will use it as data for the proof of concept.
+- The team can design its own certificate. Frank suggested that the team looks at how other safety apps show a certificate.
+
+###### Proof of concept: approach
+
+- Frank gives the team full freedom. He wants a working proof of concept, not a perfect one. The team has about 35 working days.
+- Security is not a priority for the proof of concept. The team can copy production into a separate proof of concept environment and relax the security rules there. Only the seven panel members get the link, and the link expires on January 31.
+- A failed proof of concept is also a result: it shows that the requirements are not understood yet.
+- The design document is a living document. The team updates the master version when it finds a problem.
+- For the first one or two weeks, Frank wants more ideas. At about November 20, he starts to cut the scope. The proof of concept is locked at the field test.
+- The team can send Frank a version during the week to get his feedback. Frank accepts that he must turn off his firewall to see it.
+- The team asked how the proof of concept fits the course marking. The team can write its own user stories and acceptance tests. Frank offered to speak to the course instructor, and asked the team to escalate to him if there is a problem. He asked the team to use the term "proof of concept" with the TA and the instructor, and to show the TA the design document.
+
+###### Field test
+
+- **Decision:** the field test is on Saturday, November 28, from 10:00 to 14:00. The team chose November because of December finals. Frank said that the field test is a walk-through at River Lot 56: record a site condition, make a work order and do the work as a work party.
+
+##### Status of previous action items
+
+The action items of Meeting #11 (October 23), checked against this transcript and the deck.
+
+| Action item (owner) | Status on October 30 | Evidence |
+|---|---|---|
+| Create a new story: show the last 5 GPX files of a site by default, and tie GPX uploads to a site visit (Team) | The deck lists the two GPX items as a new story with no points yet. The team said that a user can link one GPX track to a visit. | This transcript; deck |
+| Choose an email provider for password reset and document it in the final report (Alissa / Team) | Not done. Password reset uses Supabase only. No provider is set up. | This transcript |
+| Share the production Supabase credentials with the team (Frank) | Not recorded | - |
+| Review the proof of concept methodology and the requirements documents (Team / Frank) | Partly done. Few members had read all of the system design document. | This transcript |
+
+##### Action Items
+
+| # | Action | Owner | Due |
+|---|---|---|---|
+| 1 | Push the new user interface with the maps to production, and send Frank a note | Team | October 30, before Frank's panel demo on Sunday |
+| 2 | Fix the three failing Cypress specs and complete the two partly written acceptance tests | Team | Not set |
+| 3 | Read the system design document and answer the questions in Frank's email, including which item to implement in version 3.1 before November 23 | Team | Not set |
+| 4 | Set up a separate proof of concept environment from production | Team | Not set |
+| 5 | Try to fix the firewall problem with the pre-production link | Saumya and Chris | Not set |
+| 6 | Send Frank proof of concept versions during the week for feedback | Team | Ongoing |
+| 7 | Meet the advisory panel and demo the app | Frank | Sunday, November 1 |
+| 8 | Hold the field test | Team and Frank | Saturday, November 28, 10:00 to 14:00 |
+
+##### Next Meeting Agenda
+
+The transcript does not set an agenda. The open items from this meeting are:
+
+- The production release with the maps.
+- Feedback from Frank's meeting with the advisory panel.
+- The team's answers to the questions in Frank's email, and the first proof of concept work.
+- The map popup question.
 
 ---
 

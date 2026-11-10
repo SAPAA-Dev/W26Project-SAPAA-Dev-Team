@@ -6,6 +6,7 @@ import { s3Client } from '@/lib/s3/client';
 import { InspectionReportDocument } from './inspectionReport';
 import { fetchReportData } from './pdfDataFetcher';
 import { PdfRequest } from './types';
+import { writeJobStatus } from '@/lib/export/jobStatus';
 
 const BUCKET = process.env.AWS_S3_BUCKET_NAME!;
 
@@ -19,12 +20,18 @@ export async function processPdfJob(jobId: string) {
     .single();
   if (jobError || !job) throw new Error('Job not found');
 
+  let claimed = false;
+  let stage = 'starting the job';
+  let storagePath: string | undefined;
   try {
-    await supabase.from('S26_pdf_jobs').update({ status: 'processing' }).eq('id', jobId);
+    claimed = await writeJobStatus(supabase, 'S26_pdf_jobs', jobId, ['pending'], { status: 'processing' });
+    if (!claimed) return;
 
     const request = job.request_payload as PdfRequest;
+    stage = 'reading the reports';
     const reportData = await fetchReportData(request);
 
+    stage = 'making the PDF';
     const element = React.createElement(InspectionReportDocument, { data: reportData });
     const buffer = await renderToBuffer(element as unknown as React.ReactElement<DocumentProps>);
 
@@ -35,7 +42,9 @@ export async function processPdfJob(jobId: string) {
       : `SAPAA_MultiSite_Report_${dateStr}.pdf`;
 
     const key = `pdf-exports/${job.created_by}/${jobId}/${filename}`;
+    storagePath = key;
 
+    stage = 'saving the PDF file';
     await s3Client.send(new PutObjectCommand({
       Bucket: BUCKET,
       Key: key,
@@ -43,13 +52,21 @@ export async function processPdfJob(jobId: string) {
       ContentType: 'application/pdf',
     }));
 
-    await supabase
-      .from('S26_pdf_jobs')
-      .update({ status: 'complete', storage_path: key })
-      .eq('id', jobId);
+    stage = 'saving the job status';
+    const completed = await writeJobStatus(supabase, 'S26_pdf_jobs', jobId, ['processing'], {
+      status: 'complete', storage_path: key, error: null,
+    });
+    if (!completed) throw new Error('PDF job is no longer processing');
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'PDF generation failed';
-    await supabase.from('S26_pdf_jobs').update({ status: 'failed', error: message }).eq('id', jobId);
+    console.error('PDF job failed', { jobId, stage, storagePath, error: err });
+    try {
+      await writeJobStatus(supabase, 'S26_pdf_jobs', jobId, claimed ? ['processing'] : ['pending'], {
+        status: 'failed', error: `The export failed while ${stage}. Try again.`,
+      });
+    } catch (failureError) {
+      console.error('PDF job failure status could not be saved', { jobId, error: failureError });
+      throw failureError;
+    }
     throw err;
   }
 }

@@ -49,6 +49,10 @@ This record describes one checked release. For the next release, repeat section 
 | Stable-domain promotion | Vercel deployment above, checked after promotion in Brave on October 31 | Ready / Production / Current; Source main at 719470e3; Current Domains includes the stable address |
 | Read-only app checks | Stable production app | 270 sites in A–Z order, Protomaps tiles and pins, expanded global map, photo gallery with 137 photos from 16 sites, and the shared list of 2654 reports loaded |
 
+### Current release state — November 3, 2026
+
+Course `prod` is still at `719470e3`. No release ran after the one above: the newest **Stage SAPAA Dev release** run is [41251999586](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/41251999586). Course `main` has one later commit, `7934e449`, which changes only documents ([PR #348](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/348)). The go-live fixes in [PR #355](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/355) are in review against `main` and are not released. The proof of concept ([PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356)) is on `sprint-4` only, not on `main`.
+
 The setup screenshots later in this guide show queued or empty states on purpose. Use the linked successful runs above as the completed CI and sync evidence. The production screenshot below proves the final domain and source check. A completed build alone does not prove that the stable production address changed.
 
 ## 2. PostgreSQL usernames and connection details
@@ -161,6 +165,10 @@ git log -5 --oneline
 ```
 
 Exit code zero means the named branch is an ancestor. If a check fails, integrate and review the missing changes before release. Do not copy selected map files without their shared parsers, authorization checks, tests, and API callers.
+
+Since November 2, `sprint-4` holds the proof of concept (PR #356). Its migration, `20261102000000_create_poc_sites_assets_conditions.sql`, is for the proof of concept Supabase project only. It must not run on the production project, so production does not have the proof of concept tables. Check this before a release that includes `sprint-4`.
+
+The US 5.0.6 branch adds `20261106000000_create_access_requests.sql`. It creates the access-request tables and the active terms version. A release that includes the access-request code needs this migration in production first. A human applies it in the Supabase dashboard (see [Contributing: Production database migrations](contributing.md#production-database-migrations)).
 
 Run the web checks:
 
@@ -341,3 +349,60 @@ For a repeatable browser check, use Brave Developer Tools → Performance. Recor
 5. Keep the failing commit for diagnosis; do not rewrite shared Git history.
 
 A code rollback does not undo database writes, account changes, file uploads, or schema changes. This release uses existing tables and does not require a production migration. Proposed future SQL changes need human review and application under the repository database rules.
+
+## Export job recovery (issue #358)
+
+Both export routes request 300 seconds of execution. The owner agreed to 60 seconds of grace
+on November 8, 2026. Status recovery uses `created_at`, because these jobs start in `after()`;
+they do not wait in a separate worker queue. No new column or production migration is needed.
+The job promise is returned to `after()`, so Next can track the whole operation.
+See [Next after duration](https://nextjs.org/docs/app/api-reference/functions/after#duration)
+and [Vercel duration settings](https://vercel.com/docs/functions/configuring-functions/duration).
+
+Before the release owner promotes this fix:
+
+1. Record the affected job IDs, creator IDs, timestamps, status, request options, error and stored
+   output paths. Keep this record in the restricted issue record. Confirm Frank's browser,
+   deployment commit, request options and screenshot time zone. The screenshot alone does not
+   prove that a job is still running.
+2. Match the job IDs to Vercel runtime logs and any stored output. Separate active work, failed
+   work and stale display state. The code defect is confirmed; the cause of each old job remains
+   unconfirmed until this check is complete.
+3. Check the built PDF and ZIP function duration (300 seconds), the active Vercel runtime and
+   the memory limit. This guide does not claim that the live settings were inspected. Check
+   that no older deployment still has an active export before opening the new recovery path.
+4. Review the affected rows and the planned status changes with the owner. Recovery changes
+   only pending or processing jobs older than 360 seconds, when an authorized caller reads them.
+   PDF recovery reads are the list and per-job status routes. ZIP recovery reads are its status
+   route and the check before a new ZIP export. Completed and failed jobs stay unchanged. No
+   row, report or stored file is deleted. There is no automatic scheduled sweep.
+5. Retest with mocked or approved local data first. Then let the owner make one controlled
+   deployed request with the agreed report set and image options. Record selected report IDs,
+   duration, final state, download result and answer comparison. Check an old completed download
+   and refusal of another user's PDF status. Record the result in #358 before closing it.
+
+A timeout changes the job to failed and supplies a recovery instruction. The conditional write
+also checks the stored status and age, so a job that completed during the check stays complete.
+The server logs the old job ID, creator, creation time, status and stored path on recovery.
+If the recovery write fails, the API returns an error rather than claiming the change was saved.
+Worker errors are logged with the job ID; new PDF error text names the failed step without
+exposing database or storage details. If an upload succeeds but the completion write fails,
+use the logged storage path to inspect that output before any later owner-approved cleanup.
+
+Local Node 22 regression fixtures render real PDFs for 51 reports without photos, 60 reports
+with photos, and 270 sites with one report per site with photos on and off. The photo fixture
+is a one-pixel PNG and all answers are synthetic. These tests prove inclusion of each fixture
+report, answer and comment. They do not measure production database latency or full-size photos.
+
+Measured on November 8, 2026 with Node 22.23.4. Time covers rendering, not process startup or
+database and upload calls. Peak RSS covers the separate renderer process.
+
+| Reports | Sites | Fixture photo per report | Render time | Peak RSS | PDF bytes |
+|---|---|---|---|---|---|
+| 51 | 1 | No | 342 ms | 229264 KiB | 113832 |
+| 60 | 1 | Yes | 428 ms | 244592 KiB | 140578 |
+| 270 | 270 | No | 1307 ms | 410672 KiB | 501771 |
+| 270 | 270 | Yes | 1580 ms | 397296 KiB | 553297 |
+
+Large photo workloads and the existing ZIP memory limit still need the controlled retest.
+Cypress coverage is written in `webapp/cypress/e2e/pdf_job_status.cy.ts`; only a human runs it.

@@ -1,5 +1,13 @@
 # Branch integration audit — October 31, 2026
 
+> **Dated record.** This page records the branch audit for the V3 integration PR
+> [#344](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/344), which merged into `main` on
+> October 31, 2026 as `6fd9e58e`. We do not update it. The branch names and hashes below are the
+> state on October 31. Branches made after the audit, for example `feat/poc-sites-and-conditions`
+> (merged into `sprint-4` in [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356))
+> and `fix/frank-go-live-feedback` (open in [PR #355](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/355)),
+> are not in it. For the current branches, run `git fetch origin` and `git branch -r`.
+
 This audit supports the requested integration PR into the course repository's `main`.
 The source snapshot had **165 references and 105 distinct branch heads**. Of those heads,
 99 had commits ahead of `origin/main` (`d5264583`). The initial integration head was

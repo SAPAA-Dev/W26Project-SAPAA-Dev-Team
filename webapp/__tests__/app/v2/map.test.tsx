@@ -1,11 +1,13 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import type { SiteSummary } from '@/lib/api/v1/types';
 import type { BoundaryProperties } from '@/lib/map/boundaries';
 
 const mockUpdate = jest.fn();
 const mockRefetchTracks = jest.fn();
 let mockTrackError: Error | null = null;
 let mockSelected: string | null = null;
+let mockSearch = '';
 const mockSiteArrays: unknown[] = [];
 let mockRole: 'steward' | 'admin' = 'steward';
 jest.mock('@/app/v2/_components/admin/lazy', () => ({ KmlImportSheet: () => <div role="dialog" aria-label="Upload site data" /> }));
@@ -16,34 +18,49 @@ jest.mock('next/dynamic', () => () => function Canvas(props: { sites: { name: st
 jest.mock('motion/react', () => ({ AnimatePresence: ({ children }: React.PropsWithChildren) => children, useReducedMotion: () => true }));
 jest.mock('motion/react-m', () => ({ div: ({ children }: React.PropsWithChildren) => <div>{children}</div> }));
 jest.mock('@/app/v2/_lib/MotionProvider', () => ({ __esModule: true, default: ({ children }: React.PropsWithChildren) => children }));
-jest.mock('@/app/v2/_components/sites/QueryBar', () => ({ __esModule: true, default: () => null, SiteSort: () => null }));
-jest.mock('@/app/v2/_components/sites/SiteRow', () => ({ __esModule: true, default: ({ site }: { site: { name: string } }) => <span>{site.name}</span> }));
-jest.mock('@/app/v2/_components/sites/useSites', () => ({ prefetchSite: jest.fn() }));
-jest.mock('@/app/v2/_components/map/MapControls', () => ({ MapButtons: () => null, MapKey: () => null, CHROME: '' }));
+jest.mock('@/app/v2/_components/sites/useSites', () => ({
+  prefetchSite: jest.fn(),
+  useSites: () => ({ sites: mockSites, me: null, meSettled: true }),
+}));
+jest.mock('@/app/v2/_components/map/MapControls', () => ({
+  ...jest.requireActual('@/app/v2/_components/map/MapControls'),
+  MapButtons: () => null,
+}));
 jest.mock('@/app/v2/_components/map/MapSheet', () => ({ __esModule: true, default: ({ children, preview, mode }: React.PropsWithChildren<{ preview: React.ReactNode; mode: string }>) => <>{mode === 'card' && preview}{children}</>, useHeight: () => 0 }));
 jest.mock('@/components/map/OfflineSavePanel', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/app/v2/_lib/siteQuery', () => ({
-  useSiteQuery: () => ({ query: { mode: 'map', view: 'all', status: [], county: [], sort: 'name', q: '', selected: mockSelected }, update: mockUpdate }),
-  applySiteQuery: (sites: unknown[]) => sites,
-  STATUS_LABEL: { due: 'Due' },
+  ...jest.requireActual('@/app/v2/_lib/siteQuery'),
+  useSiteQuery: () => ({ query: { mode: 'map', view: 'all', status: [], county: [], sort: 'name', q: mockSearch, selected: mockSelected }, update: mockUpdate }),
 }));
 
-const mockSites = [{ id: 1, slug: 'Natural', name: 'Natural', status: 'due', isActive: true }, { id: 2, slug: 'Reserve', name: 'Reserve', status: 'due', isActive: true }, { id: 3, slug: 'Inactive', name: 'Inactive', status: 'due', isActive: false }];
-const mockAreas = mockSites.map((site, index) => ({
+const mappedSites: SiteSummary[] = ['Natural', 'Reserve', 'Inactive'].map((name, index) => ({
+  id: index + 1, slug: name, name, status: 'due', isActive: index !== 2, center: [-113, 53],
+  county: null, lastInspection: null, daysSince: null, reportCount: 0,
+  avgNaturalness: null, steward: null, areaType: null, hectares: null,
+}));
+const siteWithoutBoundary: SiteSummary = { ...mappedSites[0], id: 4, slug: 'Aspen Meadow', name: 'Aspen Meadow', center: null };
+let mockSites = mappedSites;
+const mockAreas = mappedSites.map((site, index) => ({
   type: 'Feature', id: site.id,
   properties: {
-    name: site.name, siteSlug: site.slug,
+    name: site.name, siteSlug: site.slug, status: site.status,
+    areaType: index === 0 ? 'Natural Area' : 'Ecological Reserve', color: index === 0 ? '#3a8d54' : '#2d6f9f',
     details: { name: site.name, site_name: site.name, area_type: index === 0 ? 'Natural Area' : 'Ecological Reserve', subtype: null, oc_name: null, county: null, is_active: site.isActive } as BoundaryProperties,
   },
   geometry: { type: 'MultiPolygon', coordinates: [] },
 }));
+let mockBoundaries = mockAreas;
 jest.mock('@/app/v2/_lib/useApi', () => ({
-  useApi: (key: string) => ({ error: key === 'tracks' ? mockTrackError : null, refetch: mockRefetchTracks, data: key === 'sites:map' ? mockSites : key === 'boundaries' ? { type: 'FeatureCollection', features: mockAreas } : key === 'me' ? { role: mockRole } : undefined }),
+  useApi: (key: string) => ({ error: key === 'tracks' ? mockTrackError : null, refetch: mockRefetchTracks, data: key === 'sites:map' ? mockSites : key === 'boundaries' ? { type: 'FeatureCollection', features: mockBoundaries } : key === 'me' ? { role: mockRole } : undefined }),
 }));
 
-jest.mock('@/app/v2/_components/map/SiteCard', () => ({ __esModule: true, default: () => <div>Full site details</div> }));
-
 import SitesMap from '@/app/v2/_components/map/SitesMap';
+
+const originalResizeObserver = global.ResizeObserver;
+beforeAll(() => {
+  global.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+});
+afterAll(() => { global.ResizeObserver = originalResizeObserver; });
 
 beforeEach(() => {
   mockTrackError = null; mockRefetchTracks.mockClear();
@@ -52,20 +69,68 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockRole = 'steward';
   mockSelected = null;
+  mockSearch = '';
+  mockSites = mappedSites;
   mockSiteArrays.length = 0;
+  mockBoundaries = mockAreas;
   window.matchMedia = jest.fn().mockReturnValue({ matches: true, addEventListener: jest.fn(), removeEventListener: jest.fn() });
 });
 
 it('filters polygons, pins and list rows together, then clears the area filter', () => {
   render(<SitesMap />);
   expect(screen.getByTestId('canvas')).toHaveTextContent('Natural,Reserve:2');
-  fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+  fireEvent.click(within(screen.getByLabelText('Protected area search and filters')).getByRole('button', { name: 'Filter' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Natural Area' }));
   expect(screen.getByTestId('canvas')).toHaveTextContent('Reserve:1');
   expect(screen.queryByText('Natural', { selector: 'span' })).not.toBeInTheDocument();
   expect(screen.getByText('Reserve', { selector: 'span' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
   expect(screen.getByTestId('canvas')).toHaveTextContent('Natural,Reserve:2');
+});
+
+it('shows all fills in use for a visible type, with a text label (#330, 2.0.14 AT1)', () => {
+  const [natural, reserve, inactive] = mockAreas;
+  mockBoundaries = [
+    natural,
+    {
+      ...reserve,
+      properties: {
+        ...reserve.properties,
+        areaType: 'Natural Area',
+        color: '#FFFFFF',
+        details: { ...reserve.properties.details, area_type: 'Natural Area' },
+      },
+    },
+    {
+      ...natural,
+      id: 4,
+      properties: { ...natural.properties, color: '', siteSlug: 'Natural' },
+    },
+    { ...inactive, properties: { ...inactive.properties, color: '#0000ff' } },
+  ];
+  render(<SitesMap />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Map key' }));
+  const legend = screen.getByRole('list', { name: 'Site type colors' });
+  const rows = within(legend).getAllByRole('listitem');
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toHaveTextContent('Natural Area');
+  expect([...rows[0].querySelectorAll<HTMLElement>('span[style]')].map((swatch) => swatch.style.backgroundColor)).toEqual([
+    'rgb(58, 141, 84)', // saved on the first site
+    'rgb(233, 180, 76)', // default Due fill
+    'rgb(255, 255, 255)', // saved on the second site
+  ]);
+});
+
+it('removes a hidden type from the map key when the area filter changes (#330, 2.0.14 AT1)', () => {
+  render(<SitesMap />);
+  fireEvent.click(within(screen.getByLabelText('Protected area search and filters')).getByRole('button', { name: 'Filter' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Natural Area' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Map key' }));
+
+  const legend = screen.getByRole('list', { name: 'Site type colors' });
+  expect(legend).toHaveTextContent('Ecological Reserve');
+  expect(legend).not.toHaveTextContent('Natural Area');
 });
 
 it('clears protected-area search from an empty result', () => {
@@ -79,7 +144,7 @@ it('clears protected-area search from an empty result', () => {
 
 it('shows inactive boundaries and site pins when their status is selected', () => {
   render(<SitesMap />);
-  fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+  fireEvent.click(within(screen.getByLabelText('Protected area search and filters')).getByRole('button', { name: 'Filter' }));
   for (const name of ['Active', 'No status', 'Inactive']) fireEvent.click(screen.getByRole('checkbox', { name }));
   expect(screen.getByTestId('canvas')).toHaveTextContent('Inactive:1');
   expect(screen.getByText('Inactive', { selector: 'span' })).toBeInTheDocument();
@@ -95,6 +160,51 @@ it('opens the shared KML/KMZ uploader from the admin map', () => {
 it('does not show boundary upload to stewards', () => {
   render(<SitesMap />);
   expect(screen.queryByRole('button', { name: 'Upload KML/KMZ' })).not.toBeInTheDocument();
+});
+
+it('(2.0.1 AT1) groups a site without a boundary, finds it in site search, and opens its normal card', () => {
+  mockSites = [...mappedSites, siteWithoutBoundary];
+  const view = render(<SitesMap />);
+
+  const group = screen.getByRole('region', { name: 'No boundary yet' });
+  expect(within(group).getByRole('button', { name: /Aspen Meadow/ })).toBeVisible();
+  expect(within(group).queryByRole('button', { name: /Natural/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Natural/ })).toBeVisible();
+  expect(screen.getByTestId('canvas')).toHaveTextContent(':2');
+
+  const search = screen.getByRole('searchbox', { name: 'Search sites' });
+  fireEvent.change(search, { target: { value: 'Aspen' } });
+  fireEvent.keyDown(search, { key: 'Enter' });
+  expect(mockUpdate).toHaveBeenCalledWith({ q: 'Aspen' });
+  mockSearch = 'Aspen';
+  view.rerender(<SitesMap />);
+  expect(screen.queryByRole('button', { name: /Natural/ })).not.toBeInTheDocument();
+
+  fireEvent.click(within(group).getByRole('button', { name: /Aspen Meadow/ }));
+  expect(mockUpdate).toHaveBeenLastCalledWith({ selected: 'Aspen Meadow' });
+  mockSelected = 'Aspen Meadow';
+  view.rerender(<SitesMap />);
+
+  expect(screen.getByRole('heading', { name: 'Aspen Meadow' })).toHaveFocus();
+  expect(screen.getByRole('link', { name: 'Details' })).toHaveAttribute('href', '/v2/sites/Aspen%20Meadow');
+  expect(screen.getByText('No boundary yet')).toBeVisible();
+  expect(screen.queryByRole('link', { name: /Directions/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Add boundary' })).not.toBeInTheDocument();
+});
+
+it('(2.0.1 AT1) opens KML import for an admin from a card without a boundary on mobile', () => {
+  mockSites = [...mappedSites, siteWithoutBoundary];
+  mockRole = 'admin';
+  mockSelected = 'Natural';
+  window.matchMedia = jest.fn().mockReturnValue({ matches: false, addEventListener: jest.fn(), removeEventListener: jest.fn() });
+  const view = render(<SitesMap />);
+  expect(screen.queryByRole('button', { name: 'Add boundary' })).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /Directions/ })).toBeVisible();
+
+  mockSelected = 'Aspen Meadow';
+  view.rerender(<SitesMap />);
+  fireEvent.click(screen.getByRole('button', { name: 'Add boundary' }));
+  expect(screen.getByRole('dialog', { name: 'Upload site data' })).toBeVisible();
 });
 
 

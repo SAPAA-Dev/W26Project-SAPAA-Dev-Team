@@ -33,7 +33,7 @@ beforeEach(() => {
   });
 
   cy.clearCookies();
-  cy.visit(`${APP}/`);
+  cy.visit('/');
   cy.get('#email').type(Cypress.env('STEWARD_EMAIL'));
   cy.get('#password').type(Cypress.env('STEWARD_PASSWORD'), { log: false });
   cy.get('button.font-bold').click();

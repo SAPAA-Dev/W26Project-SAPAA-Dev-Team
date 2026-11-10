@@ -1,0 +1,244 @@
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import AccessRequestClient from '@/app/access-request/AccessRequestClient';
+
+const mockRefresh = jest.fn();
+jest.mock('next/navigation', () => ({
+  useRouter: jest.fn(() => ({ push: jest.fn(), refresh: mockRefresh })),
+}));
+
+jest.mock('@/hooks/useSignOut', () => ({
+  useSignOut: jest.fn(() => ({ signOut: jest.fn(async () => true), error: null })),
+}));
+
+const terms = {
+  version: 1,
+  termOne: 'I accept the Terms and Conditions.',
+  termTwo: 'I accept the privacy statement.',
+};
+
+const baseProps: React.ComponentProps<typeof AccessRequestClient> = {
+  userId: '11111111-1111-1111-1111-111111111111',
+  email: 'applicant@example.com',
+  initialFullName: 'Jamie Rivera',
+  providerLabel: 'Google',
+  terms,
+  existingRequest: null,
+};
+
+function renderPage(overrides: Partial<React.ComponentProps<typeof AccessRequestClient>> = {}) {
+  return render(<AccessRequestClient {...baseProps} {...overrides} />);
+}
+
+describe('Access-request page (US 5.0.6)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    global.fetch = jest.fn();
+    mockRefresh.mockClear();
+  });
+
+  it('(5.0.6 AT2) shows the access-request form when there is no request', () => {
+    renderPage();
+
+    expect(screen.getByRole('heading', { name: 'Request access' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Send access request/ })).toBeInTheDocument();
+    expect(screen.queryByText('Your request is waiting for review')).not.toBeInTheDocument();
+  });
+
+  it('(5.0.9 AT7 failure) shows both terms to an unapproved applicant opening the request form', () => {
+    renderPage();
+
+    expect(screen.getByRole('heading', { name: 'Request access' })).toBeVisible();
+    expect(screen.getByRole('checkbox', { name: terms.termOne })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: terms.termTwo })).not.toBeChecked();
+  });
+
+  it('(5.0.6 AT3) uses the provider name and email', () => {
+    renderPage();
+
+    expect(screen.getByText(/Signed in with Google/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Email$/)).toHaveValue('applicant@example.com');
+    expect(screen.getByLabelText(/Full name/)).toHaveValue('Jamie Rivera');
+  });
+
+  it('(5.0.6 AT3) still shows the email when the provider name is unknown', () => {
+    renderPage({ providerLabel: null, initialFullName: '' });
+
+    expect(screen.queryByText(/Signed in with/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Email$/)).toHaveValue('applicant@example.com');
+  });
+
+  it('(5.0.6 AT4) does not send a request with no reason and no terms', () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /Send access request/ }));
+
+    expect(screen.getByText('Enter a reason for access.')).toBeInTheDocument();
+    expect(screen.getByText('Accept both terms to continue.')).toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('(5.0.6 AT4) does not send a request when only one term is accepted', () => {
+    renderPage();
+
+    const [termOne] = screen.getAllByRole('checkbox');
+    fireEvent.click(termOne);
+    fireEvent.change(screen.getByLabelText(/Reason for access/), {
+      target: { value: 'I monitor a site in my county.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Send access request/ }));
+
+    expect(screen.getByText('Accept both terms to continue.')).toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('(5.0.6 AT4) sends a request when the reason and both terms are present', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      json: async () => ({ request: { status: 'pending', createdAt: '2026-11-06T12:00:00.000Z' } }),
+    });
+    renderPage();
+
+    fireEvent.change(screen.getByLabelText(/Reason for access/), {
+      target: { value: 'I monitor a site in my county.' },
+    });
+    const checkboxes = screen.getAllByRole('checkbox');
+    fireEvent.click(checkboxes[0]);
+    fireEvent.click(checkboxes[1]);
+    fireEvent.click(screen.getByRole('button', { name: /Send access request/ }));
+
+    await screen.findByText('Your request is waiting for review');
+    expect(global.fetch).toHaveBeenCalledWith('/api/access-request', expect.objectContaining({
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName: 'Jamie Rivera',
+        phone: '',
+        reason: 'I monitor a site in my county.',
+        otherDetails: '',
+        acceptedTermOne: true,
+        acceptedTermTwo: true,
+        termsVersion: 1,
+      }),
+    }));
+  });
+
+  it('(5.0.6 AT5) marks phone and other details as optional', () => {
+    renderPage();
+
+    expect(screen.getByLabelText(/Phone/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Other details/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Phone/).closest('div')).toHaveTextContent('(optional)');
+    expect(screen.getByLabelText(/Other details/).closest('div')).toHaveTextContent('(optional)');
+  });
+
+  it('(5.0.6 AT7) restores the draft when the applicant comes back', async () => {
+    window.localStorage.setItem(
+      `sapaa-access-request-draft:${baseProps.userId}`,
+      JSON.stringify({ fullName: 'Jamie Rivera', phone: '780-555-0100', reason: 'Saved reason', otherDetails: 'Saved details' })
+    );
+
+    renderPage();
+
+    expect(await screen.findByDisplayValue('Saved reason')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('780-555-0100')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Saved details')).toBeInTheDocument();
+  });
+
+  it('(5.0.6 AT7) shows the status and no form for an existing request', () => {
+    renderPage({
+      existingRequest: { status: 'pending', createdAt: '2026-11-06T12:00:00.000Z' },
+    });
+
+    expect(screen.getByText('Your request is waiting for review')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Send access request/ })).not.toBeInTheDocument();
+  });
+
+  it('shows a pending-review message and no form (5.0.9 AT1)', () => {
+    renderPage({
+      existingRequest: { status: 'pending', createdAt: '2026-11-07T01:00:00.000Z' },
+    });
+
+    expect(screen.getByText('Your request is waiting for review')).toBeInTheDocument();
+    expect(screen.getByText('Request sent: November 6, 2026')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Send access request/ })).not.toBeInTheDocument();
+  });
+
+  it('(5.0.6 AT9) shows an existing rejected request unchanged', () => {
+    renderPage({
+      existingRequest: { status: 'rejected', createdAt: '2026-11-06T12:00:00.000Z' },
+    });
+
+    expect(screen.getByText('Your request was rejected')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Send access request/ })).not.toBeInTheDocument();
+  });
+
+  it('shows a rejected status instead of the pending message (5.0.9 AT2)', () => {
+    renderPage({
+      existingRequest: { status: 'rejected', createdAt: '2026-11-06T12:00:00.000Z' },
+    });
+
+    expect(screen.getByText('Your request was rejected')).toBeInTheDocument();
+    expect(screen.queryByText('Your request is waiting for review')).not.toBeInTheDocument();
+  });
+
+  it('shows a new decision when the applicant checks their status (5.0.9 AT2)', () => {
+    const pending = { status: 'pending', createdAt: '2026-11-06T12:00:00.000Z' } as const;
+    const view = renderPage({ existingRequest: pending });
+    fireEvent.click(screen.getByRole('button', { name: 'Check status' }));
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+
+    view.rerender(<AccessRequestClient {...baseProps} existingRequest={{ ...pending, status: 'rejected' }} />);
+    expect(screen.getByRole('heading', { name: 'Your request was rejected' })).toBeInTheDocument();
+    expect(screen.queryByText('Your request is waiting for review')).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('shows the retry action and hides stale status and terms after a read error (5.0.9 AT1, AT2 failure)', () => {
+    renderPage({
+      existingRequest: { status: 'pending', createdAt: '2026-11-06T12:00:00.000Z' },
+      statusUnavailable: true,
+    });
+    expect(screen.getByRole('heading', { name: 'Your request status could not load' })).toBeInTheDocument();
+    expect(screen.queryByText('Your request is waiting for review')).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Check status' }));
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the approved decision while application access is still being set up (5.0.9 AT3 failure)', () => {
+    renderPage({ existingRequest: { status: 'approved', createdAt: '2026-11-06T12:00:00.000Z' } });
+    expect(screen.getByRole('heading', { name: 'Your request was approved' })).toBeInTheDocument();
+    expect(screen.getByText(/application access is still being set up/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Go to the application' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('(5.0.6 AT2) shows an unavailable message when no terms are active', () => {
+    renderPage({ terms: null });
+
+    expect(screen.getByText('Access requests are not available yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Send access request/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps the values when the server refuses the request', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: false,
+      json: async () => ({ error: 'Unable to save your access request. Try again.' }),
+    });
+    renderPage();
+
+    fireEvent.change(screen.getByLabelText(/Reason for access/), {
+      target: { value: 'I monitor a site in my county.' },
+    });
+    const checkboxes = screen.getAllByRole('checkbox');
+    fireEvent.click(checkboxes[0]);
+    fireEvent.click(checkboxes[1]);
+    fireEvent.click(screen.getByRole('button', { name: /Send access request/ }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Unable to save your access request. Try again.')).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText(/Reason for access/)).toHaveValue('I monitor a site in my county.');
+  });
+});

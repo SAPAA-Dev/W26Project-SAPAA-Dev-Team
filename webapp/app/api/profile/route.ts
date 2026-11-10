@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient, createServerSupabase } from '@/utils/supabase/server';
 import { normaliseSocials, Socials, toSocials } from '@/lib/socials';
 import { collectTagOptions } from '@/lib/profileTags';
+import { buildActivityPoints, type ActivityPointPhoto, type ActivityPointReport } from '@/lib/activityPoints';
 
 const PROFILE_SELECT = 'id, auth_user_id, display_name, skills, focus_areas';
 // socials.person_id is the primary key, so PostgREST embeds one object (or null), not a list.
@@ -33,11 +34,8 @@ type InspectionRow = {
   sites_pa: { id: number; namesite: string; archived_at: string | null; is_active: boolean | null } | null;
 };
 
-type AggregateInspectionRow = {
-  id: number;
+type AggregateInspectionRow = ActivityPointReport & {
   site_id: number | null;
-  inspection_date: string | null;
-  created_at: string | null;
   sites_pa: {
     id: number;
     namesite: string;
@@ -217,11 +215,11 @@ export async function GET(request: NextRequest) {
 
   const fetchAggregateReports = async () => {
     const reports: AggregateInspectionRow[] = [];
+    const awardColumns = isOwner ? ', sir_points, is_active, archived_at' : '';
+    const columns = `id, site_id, inspection_date, created_at, inspection_no, sites_pa(id, namesite${awardColumns}, ab_counties(id, county))`;
 
     for (let from = 0; ; from += AGGREGATE_PAGE_SIZE) {
-      const { data: reportPage, error: reportError } = await activeReports(
-        'id, site_id, inspection_date, created_at, sites_pa(id, namesite, ab_counties(id, county))',
-      )
+      const { data: reportPage, error: reportError } = await activeReports(columns)
         .order('id', { ascending: true })
         .range(from, from + AGGREGATE_PAGE_SIZE - 1)
         .overrideTypes<AggregateInspectionRow[], { merge: false }>();
@@ -236,8 +234,31 @@ export async function GET(request: NextRequest) {
     return { data: reports, error: null };
   };
 
+  const fetchPhotos = async () => {
+    const photos: ActivityPointPhoto[] = [];
+
+    for (let from = 0; ; from += AGGREGATE_PAGE_SIZE) {
+      const { data: photoPage, error: photoError } = await admin
+        .from('homepage_image_uploads')
+        .select('id, created_at, date, sites_pa(id, namesite, is_active, archived_at)')
+        .eq('user_id', profile.auth_user_id)
+        .not('site_id', 'is', null)
+        .order('id', { ascending: true })
+        .range(from, from + AGGREGATE_PAGE_SIZE - 1)
+        .overrideTypes<ActivityPointPhoto[], { merge: false }>();
+
+      if (photoError) return { data: null, error: photoError };
+
+      const pageRows = photoPage ?? [];
+      photos.push(...pageRows);
+      if (pageRows.length < AGGREGATE_PAGE_SIZE) break;
+    }
+
+    return { data: photos, error: null };
+  };
+
   // Count sites in the database because loading every report only to count it is slow.
-  const [historyResult, { data: siteCount, error: siteCountError }, aggregateResult] =
+  const [historyResult, { data: siteCount, error: siteCountError }, aggregateResult, photoResult] =
     await Promise.all([
       activeReports('id, site_id, inspection_date, created_at, sites_pa(id, namesite, archived_at, is_active)', { count: 'exact' })
         .order('inspection_date', { ascending: false, nullsFirst: false })
@@ -247,6 +268,7 @@ export async function GET(request: NextRequest) {
         .overrideTypes<InspectionRow[], { merge: false }>(),
       admin.rpc('get_distinct_inspected_site_count', { p_user_id: profile.auth_user_id }),
       fetchAggregateReports(),
+      isOwner ? fetchPhotos() : { data: [], error: null },
     ]);
 
   let { data: inspections, error: inspectionsError, count } = historyResult;
@@ -265,6 +287,11 @@ export async function GET(request: NextRequest) {
 
   const { data: aggregateReports, error: aggregateError } = aggregateResult;
   if (aggregateError || !aggregateReports) {
+    return NextResponse.json({ error: 'Unable to load profile activity.' }, { status: 500 });
+  }
+
+  const { data: photos, error: photoError } = photoResult;
+  if (photoError || !photos) {
     return NextResponse.json({ error: 'Unable to load profile activity.' }, { status: 500 });
   }
 
@@ -293,6 +320,7 @@ export async function GET(request: NextRequest) {
       distinctSiteCount: Number(siteCount ?? 0),
       ...contributionStats,
     },
+    ...(isOwner && { activityPoints: buildActivityPoints(aggregateReports, photos) }),
     history,
     pagination: { page, pageSize: PAGE_SIZE, total: count ?? 0 },
     options: isOwner ? await loadTagOptions(admin) : undefined,

@@ -72,6 +72,7 @@ const DEMO_PEOPLE = [
 ];
 
 const LABELS = ['Poor', 'Fair', 'Good', 'Excellent'];
+const VISIT_REASONS = ['Routine monitoring', 'Follow-up visit', 'Wildlife survey', 'Steward visit'];
 const NOTES = {
   Excellent: [
     'Native vegetation intact; no new disturbance since the last visit.',
@@ -181,16 +182,17 @@ async function main() {
   const stewardPerson = await ensurePerson(steward, 'Sample Steward');
   if (admin) await ensurePerson(admin, 'admin');
 
-  // Questions from supabase/seed.sql.
+  const requiredQuestionKeys = [
+    'Q21_Date_Of_Visit', 'Q31_Naturalness', 'Q32_Natural_Comm',
+    'Q13_FirstandLastNameForGuests', 'Q42_ReasonForVisit',
+  ];
   const questions = check(
-    await supabase.from('questions').select('id, "question key"').in('"question key"', [
-      'Q21_Date_Of_Visit', 'Q31_Naturalness', 'Q32_Natural_Comm', 'Q13_FirstandLastNameForGuests',
-    ]),
+    await supabase.from('questions').select('id, "question key"').in('"question key"', requiredQuestionKeys),
     'read questions'
   );
-  const q = Object.fromEntries(questions.map((row) => [row['question key'], row.id]));
-  for (const k of ['Q21_Date_Of_Visit', 'Q31_Naturalness', 'Q32_Natural_Comm', 'Q13_FirstandLastNameForGuests']) {
-    if (!q[k]) throw new Error(`Question ${k} is missing. Run supabase/seed.sql first.`);
+  const questionIds = Object.fromEntries(questions.map((row) => [row['question key'], row.id]));
+  for (const questionKey of requiredQuestionKeys) {
+    if (!questionIds[questionKey]) throw new Error(`Question ${questionKey} is missing. Run supabase/seed.sql first.`);
   }
 
   // 1. Remove the previous demo data. form_responses.site_id is ON DELETE RESTRICT, so reports go first.
@@ -303,16 +305,17 @@ async function main() {
   const reportId = new Map(inserted.map((r) => [r.inspection_no, r.id]));
 
   // Answers stored the way the new-report page stores them (obs_value / obs_comm per question config).
-  const answers = reports.flatMap((r) => {
-    const response_id = reportId.get(r.row.inspection_no);
+  const answers = reports.flatMap((report, reportIndex) => {
+    const response_id = reportId.get(report.row.inspection_no);
     const rows = [
-      { response_id, question_id: q.Q21_Date_Of_Visit, obs_value: r.row.inspection_date, obs_comm: null },
-      { response_id, question_id: q.Q13_FirstandLastNameForGuests, obs_value: null, obs_comm: r.stewardName },
+      { response_id, question_id: questionIds.Q21_Date_Of_Visit, obs_value: report.row.inspection_date, obs_comm: null },
+      { response_id, question_id: questionIds.Q13_FirstandLastNameForGuests, obs_value: null, obs_comm: report.stewardName },
+      { response_id, question_id: questionIds.Q42_ReasonForVisit, obs_value: null, obs_comm: VISIT_REASONS[reportIndex % VISIT_REASONS.length] },
     ];
-    if (r.label) {
+    if (report.label) {
       rows.push(
-        { response_id, question_id: q.Q31_Naturalness, obs_value: r.label, obs_comm: r.label },
-        { response_id, question_id: q.Q32_Natural_Comm, obs_value: null, obs_comm: r.note }
+        { response_id, question_id: questionIds.Q31_Naturalness, obs_value: report.label, obs_comm: report.label },
+        { response_id, question_id: questionIds.Q32_Natural_Comm, obs_value: null, obs_comm: report.note }
       );
     }
     return rows;

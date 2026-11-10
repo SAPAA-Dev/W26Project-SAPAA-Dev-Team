@@ -32,7 +32,12 @@ function tableBuilder(pages: unknown[][], error: unknown = null) {
 }
 
 function jobTable(created_by = "admin-uuid", updateErrors: Array<{ message: string } | null> = []) {
-  const update = jest.fn(() => ({ eq: jest.fn(() => Promise.resolve({ error: updateErrors.shift() ?? null })) }));
+  const update = jest.fn(() => {
+    const result: Record<string, jest.Mock> = {};
+    for (const method of ['eq', 'in', 'select']) result[method] = jest.fn(() => result);
+    result.maybeSingle = jest.fn(async () => ({ data: { id: 'job-1' }, error: updateErrors.shift() ?? null }));
+    return result;
+  });
   const b: Record<string, jest.Mock> = {};
   b.select = jest.fn(() => b);
   b.eq = jest.fn(() => b);

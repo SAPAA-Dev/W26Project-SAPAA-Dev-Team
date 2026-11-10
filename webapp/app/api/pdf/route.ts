@@ -3,6 +3,11 @@ import { after } from 'next/server';
 import { createClient, createServerSupabase } from '@/utils/supabase/server';
 import { PdfRequest, PdfOptions } from '@/lib/pdf/types';
 import { processPdfJob } from '@/lib/pdf/processPdfJob';
+import { reconcileJob, type JobStatusRow } from '@/lib/export/jobStatus';
+
+export const maxDuration = 300;
+
+type PdfJobListRow = JobStatusRow & { mode: PdfRequest['mode']; request_payload: PdfRequest };
 
 const DEFAULT_OPTIONS: PdfOptions = {
   includeImages: false,
@@ -56,13 +61,37 @@ function parseRequest(body: Record<string, unknown> | null): PdfRequest {
       return { mode: 'site', siteName: body.siteName, options };
 
     case 'multi-site':
-      if (!Array.isArray(body.siteNames) || body.siteNames.length === 0) {
+      if (!Array.isArray(body.siteNames) || body.siteNames.length === 0
+        || body.siteNames.some((name) => typeof name !== 'string' || !name.trim())) {
         throw new Error('Missing or invalid siteNames for multi-site mode');
       }
       return { mode: 'multi-site', siteNames: body.siteNames, options };
 
     default:
       throw new Error(`Invalid mode: ${body.mode}`);
+  }
+}
+
+export async function GET() {
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  const { data, error } = await supabase.from('S26_pdf_jobs')
+    .select('id, mode, status, created_at, request_payload, error, created_by')
+    .eq('created_by', user.id).order('created_at', { ascending: false }).limit(20);
+  if (error) return NextResponse.json({ error: 'Exports could not be read. Try again.' }, { status: 503 });
+  try {
+    const jobs = await Promise.all((data ?? []).map((job: PdfJobListRow) => reconcileJob('S26_pdf_jobs', job)));
+    return NextResponse.json({
+      jobs: jobs.map((job) => ({
+        id: job.id, mode: job.mode, status: job.status, created_at: job.created_at,
+        request_payload: job.request_payload, error: job.error ?? null, created_by: job.created_by,
+      })),
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch (error) {
+    console.error('PDF job status recovery failed', error);
+    return NextResponse.json({ error: 'Exports could not be read. Try again.' }, { status: 503 });
   }
 }
 
@@ -135,11 +164,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Failed to create export job' }, { status: 500 });
     }
 
-    after(() => {
+    after(() =>
       processPdfJob(job.id).catch((err) => {
-        console.error('PDF job processing error:', err);
-      });
-    });
+        console.error('PDF job processing error:', { jobId: job.id, error: err });
+      })
+    );
 
     return NextResponse.json({ jobId: job.id }, { status: 202 });
   } catch (err) {

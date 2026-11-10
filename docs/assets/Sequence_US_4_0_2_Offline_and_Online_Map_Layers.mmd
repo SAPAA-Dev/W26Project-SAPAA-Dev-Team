@@ -42,40 +42,62 @@ config:
 sequenceDiagram
     autonumber off
     actor Steward
-    participant Map as Web map page<br/>Leaflet (react-leaflet)
-    participant Cache as Browser tile cache<br/>(proposed)
-    participant Tiles as Tile server<br/>OpenStreetMap today
+    participant Map as Map view /v2/sites?mode=map<br/>SitesMap.tsx, MapCanvas.tsx<br/>MapLibre GL
+    participant Panel as OfflineSavePanel.tsx<br/>lib/map/offline/tileCache.ts
+    participant Store as Browser storage<br/>Cache Storage protomaps-tiles-v1<br/>localStorage sapaa-offline-regions-v1
+    participant Tiles as Protomaps<br/>api.protomaps.com
 
-    Note over Steward,Tiles: Covers US 4.0.2. Platform: web,<br/>as the client said on Sep 25. "(proposed)" = the step is not in the code today.
+    Note over Steward,Tiles: Covers US 4.0.2. Platform: web, as the client said on Sep 25. There is no service worker.<br/>The saved areas and tiles stay in this browser only. The classic map (components/map/SiteMap.tsx) uses the same panel and cache.
 
-    Steward->>Map: Select an area and Download for offline use (proposed)
-    Map->>Map: List tiles for the area and zoom levels (proposed)
-    loop Each tile in the area
-        Map->>Tiles: GET tile
-        alt Tile is received
-            Tiles-->>Map: Tile image
-            Map->>Cache: Store tile with area name (proposed)
-        else Request fails
-            Map->>Map: Count failed tile
+    Steward->>Map: Select "Save this area for offline use"
+    activate Map
+    Map->>Panel: Open the panel over the map
+    activate Panel
+    Panel-->>Steward: Show the "Saved area" frame, the zoom band (5 to 14),<br/>the tile count and the estimated size
+    alt Device is offline
+        Panel-->>Steward: Disable Save. Show "Go online to download tiles."
+    else More than 4000 tiles, or no tiles
+        Panel-->>Steward: Disable Save. Show "Too many tiles" or "No tiles in this area."
+    else Online and 1 to 4000 tiles
+        Steward->>Panel: Select Save
+        Panel->>Tiles: GET the style JSON (styles/v5/light/en.json)
+        Tiles-->>Panel: Style
+        Panel->>Store: Put the style, the TileJSON, the glyphs and the sprites
+        loop Each tile in the frame and zoom band, 6 at a time
+            Panel->>Tiles: GET tile
+            alt Tile is received
+                Tiles-->>Panel: Vector tile
+                Panel->>Store: Put the tile under its real URL
+            else Request fails
+                Panel->>Panel: Count a failed tile
+            end
+        end
+        alt Every tile failed
+            Panel-->>Steward: Show "The download stored no tiles". No area is saved.
+        else One or more tiles stored
+            Panel->>Store: Add the area (bounds, zoomMin, zoomMax, tileCount, savedAt)
+            Panel-->>Steward: Show the number of saved tiles (AT 1)
         end
     end
-    Map-->>Steward: Show download status: complete,<br/>or partial with number of failed tiles (AT 1)
+    deactivate Panel
 
     alt Device is online (AT 4)
         Steward->>Map: Pan or zoom
-        Map->>Tiles: GET live tiles
+        Map->>Tiles: GET live tiles. transformRequest does not change the URL
         Tiles-->>Map: Tiles
-        Map-->>Steward: Show live map. The cache is not used
+        Map-->>Steward: Show the live map. The cache is not read
     else Device is offline (AT 2, AT 3)
         Steward->>Map: Pan or zoom
-        Map->>Cache: Get tiles (proposed)
-        alt Tiles are inside a downloaded area
-            Cache-->>Map: Cached tiles
-            Map-->>Steward: Show map. Pan and zoom work
-        else Tiles are outside all downloaded areas
-            Cache-->>Map: No tile
-            Map-->>Steward: Show a "not downloaded" mark<br/>on each missing tile
+        Map->>Map: transformRequest rewrites each api.protomaps.com URL<br/>to sapaa-offline://
+        Map->>Store: The sapaa-offline protocol handler does cache.match(real URL)
+        alt Tile is in a saved area
+            Store-->>Map: Cached tile
+            Map-->>Steward: Show the map. Pan and zoom work. Saved areas have a dashed outline
+        else Tile is not saved
+            Store-->>Map: No match. The handler throws "Not in offline cache"
+            Map-->>Steward: Cover the land outside the saved areas.<br/>Show "N map tiles missing from saved areas."
         end
     end
+    deactivate Map
 
-    Note over Map,Tiles: The web page must also open with no network.<br/>Today middleware.ts calls Supabase Auth on each request.
+    Note over Map,Tiles: The page itself does not open with no network: there is no service worker,<br/>and middleware.ts calls Supabase Auth on each request. Open the map while online first.

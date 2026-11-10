@@ -24,12 +24,7 @@ export function toDate(iso: string) {
   return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(iso);
 }
 
-export function fmtDate(
-  iso: string | null,
-  opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' },
-) {
-  return iso ? new Intl.DateTimeFormat('en-CA', opts).format(toDate(iso)) : 'No date';
-}
+export { formatDate as fmtDate } from '@/lib/dates';
 
 /** "14 months ago", "Visited today", "Never inspected". */
 export function since(days: number | null) {

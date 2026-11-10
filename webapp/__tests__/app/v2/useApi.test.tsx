@@ -1,6 +1,28 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { invalidate, prefetch, useApi } from '@/app/v2/_lib/useApi';
-jest.mock('@/lib/api/v1/client', () => ({ freshReads: jest.fn() }));
+import { api } from '@/lib/api/v1/client';
+
+it('refreshes the cached profile only after a report is saved (1.0.5 AT1)', async () => {
+  const headers = { 'content-type': 'application/json' };
+  const fetchSpy = jest.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Could not save' }), { status: 400, headers }))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ id: 9, inspectionNo: '2026-009' }), { status: 201, headers }));
+  const readProfile = jest.fn().mockResolvedValueOnce({ total: 5 }).mockResolvedValueOnce({ total: 10 });
+  const profile = renderHook(() => useApi('profile:me', readProfile));
+  try {
+    await waitFor(() => expect(profile.result.current.data).toEqual({ total: 5 }));
+    const report = { siteSlug: 'Beaver Hills', answers: {} };
+    await expect(api.submitReport(report)).rejects.toThrow('Could not save');
+    expect(readProfile).toHaveBeenCalledTimes(1);
+
+    await act(async () => { await api.submitReport(report); });
+    expect(profile.result.current.data).toEqual({ total: 10 });
+    expect(readProfile).toHaveBeenCalledTimes(2);
+  } finally {
+    profile.unmount();
+    fetchSpy.mockRestore();
+  }
+});
 
 it('hides the previous record when the request key changes and refreshes after invalidation', async () => {
   const first = jest.fn().mockResolvedValue('first record');

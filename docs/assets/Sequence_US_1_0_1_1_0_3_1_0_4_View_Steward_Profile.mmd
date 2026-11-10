@@ -49,6 +49,7 @@ sequenceDiagram
     participant DB as Supabase<br/>PostgreSQL
 
     Note over Steward,DB: Covers US 1.0.1, 1.0.3 and 1.0.4. "(Proposed)" = the step is not in the code on main as of October 11, 2026.
+    Note over Steward,DB: v2 UI: /v2/me (own profile) and /v2/me?person={people.id} (from the steward on /v2/sites/[slug]<br/>or "Submitted by" on /v2/reports/[id]) call the same GET /api/profile. Later history pages use GET /api/v1/me/history.
 
     alt Open own profile (1.0.1 AT2)
         Steward->>Pages: Select "My profile" in HeaderDropdown (router.push('/profile'))

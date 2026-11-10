@@ -48,6 +48,13 @@ describe('SignupPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('(5.0.6 AT1) keeps the Google and Microsoft sign-up buttons available', () => {
+    render(<SignupPage />);
+
+    expect(screen.getByRole('button', { name: /Continue with Google/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Continue with Microsoft/i })).toBeEnabled();
+  });
+
   it('shows error if passwords do not match', async () => {
     render(<SignupPage />);
     const emailInput = screen.getByLabelText(/Email Address/i);
@@ -115,7 +122,7 @@ describe('SignupPage', () => {
     expect(mockPush).toHaveBeenCalledWith('/login');
   });
 
-  it('handles Google sign-in error', async () => {
+  it('(5.0.6 AT1) shows an error when Google sign-in fails', async () => {
     (auth.signInWithGoogle as jest.Mock).mockResolvedValue({ success: false, error: 'Google error' });
     render(<SignupPage />);
     const googleBtn = screen.getByRole('button', { name: /Continue with Google/i });
@@ -132,7 +139,7 @@ describe('SignupPage', () => {
     );
   });
 
-  it('handles Microsoft sign-in error', async () => {
+  it('(5.0.6 AT1) shows an error when Microsoft sign-in fails', async () => {
     (auth.signInWithMicrosoft as jest.Mock).mockResolvedValue({ success: false, error: 'Microsoft error' });
     render(<SignupPage />);
     const msBtn = screen.getByRole('button', { name: /Continue with Microsoft/i });

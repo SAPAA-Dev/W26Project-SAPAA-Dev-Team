@@ -75,3 +75,38 @@ describe('InspectionReportDocument attachments', () => {
     expect(screen.queryByText(/could not be included/)).not.toBeInTheDocument();
   });
 });
+
+it('uses the corrected visit date and answer in the PDF header and summary (4.0.4 AT4, #332)', () => {
+  const data = reportWith([]);
+  data.options.includeNaturalnessSummary = true;
+  const report = data.sites[0].responses[0];
+  report.created_at = '2026-10-01T12:00:00Z';
+  report.inspection_date = '2026-09-12';
+  report.naturalness_score = '2';
+  report.naturalness_details = 'Before correction';
+  const { rerender } = render(<InspectionReportDocument data={data} />);
+  expect(screen.getByText('Inspection - September 12, 2026')).toBeInTheDocument();
+  expect(screen.getByText('Sep 12, 2026')).toBeInTheDocument();
+
+  data.sites[0].responses[0] = {
+    ...report,
+    inspection_date: '2026-09-15',
+    naturalness_score: '3',
+    naturalness_details: 'After correction',
+  };
+  rerender(<InspectionReportDocument data={data} />);
+
+  expect(screen.getByText('Inspection - September 15, 2026')).toBeInTheDocument();
+  expect(screen.getByText('Sep 15, 2026')).toBeInTheDocument();
+  expect(screen.getByText('After correction')).toBeInTheDocument();
+  expect(screen.queryByText('Before correction')).not.toBeInTheDocument();
+  expect(screen.queryByText('Sep 12, 2026')).not.toBeInTheDocument();
+});
+
+it('uses the submission date for a legacy PDF report with no visit date (4.0.4 AT4, #332)', () => {
+  const data = reportWith([]);
+  data.sites[0].responses[0].created_at = '2026-10-01T12:00:00Z';
+  render(<InspectionReportDocument data={data} />);
+
+  expect(screen.getByText('Inspection - October 1, 2026')).toBeInTheDocument();
+});

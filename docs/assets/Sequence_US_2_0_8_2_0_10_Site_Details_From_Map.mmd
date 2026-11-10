@@ -42,60 +42,48 @@ config:
 sequenceDiagram
     autonumber off
     actor Steward
-    participant Map as Steward map page<br/>(Proposed)
-    participant Actions as Server actions<br/>utils/supabase/queries.ts
+    participant Map as Map view /v2/sites?mode=map<br/>SitesMap.tsx, SiteCard.tsx
+    participant Site as Site page<br/>/v2/sites/[slug]
+    participant Client as lib/api/v1/client.ts
+    participant Api as /api/v1/sites/[slug]<br/>/reports, /photos<br/>lib/api/v1/server
     participant DB as Supabase<br/>PostgreSQL
-    participant Site as Site page<br/>/detail/[namesite]
 
-    Note over Steward,Site: Covers US 2.0.8, and US 2.0.10 on the Site page. The map page is Proposed (see US 2.0.1).<br/>getSiteByName and getFormResponsesBySite exist. The Site page uses the same functions.
+    Note over Steward,DB: Covers US 2.0.8, and US 2.0.10 on the Site page, in the v2 UI.<br/>The map already has the Site list from GET /api/v1/sites (see US 2.0.1). The classic page /detail/[namesite] still works.
 
-    Steward->>Map: Select a Site on the map
+    Steward->>Map: Select a Site pin or a list row
     activate Map
-    Map-->>Steward: Highlight only the new selection (2.0.1 AT4)
-    Map->>Actions: getSiteByName(namesite) (exists)
-    activate Actions
-    Actions->>Actions: Check session and approved account (Proposed)
-    Note right of Actions: Missing today: no access check.<br/>createServerSupabase bypasses RLS.
-    Actions->>DB: Read sites_pa where is_active,<br/>with ab_counties and form_responses dates
-    activate DB
-    DB-->>Actions: Site row or no row
-    deactivate DB
-
-    alt Site not found or inactive
-        Actions-->>Map: Empty list
-        Map-->>Steward: Show "Site not available"
-    else Site found
-        Actions-->>Map: Name, county, last inspection date
-        Map-->>Steward: Open the detail view (AT1)
-        Note right of Map: Same values as the Site page, because<br/>both use getSiteByName (AT2).
-    end
-    deactivate Actions
-
-    opt Select "View SIRs" (AT3)
-        Steward->>Map: Select "View SIRs"
-        Map->>Site: Open /detail/[namesite]
-        activate Site
-        Site->>Actions: getFormResponsesBySite(namesite) (exists)
-        activate Actions
-        Actions->>Actions: Same session check as above (Proposed)
-        Actions->>DB: Read active form_responses and answers
-        activate DB
-        DB-->>Actions: Past SIRs
-        deactivate DB
-        Actions-->>Site: Past SIRs
-        deactivate Actions
-        Site-->>Steward: Show past SIRs of the Site
-        deactivate Site
-    end
+    Map-->>Steward: Highlight only the new selection and fly to it (2.0.1 AT4)
+    Map-->>Steward: Show the Site card: name, status, days since the last visit,<br/>naturalness, size. The values come from the same Site summary as the list (AT1, AT2)
+    Map->>Client: prefetchSite(slug): start the Site page reads now
     deactivate Map
 
-    opt Open an external link (US 2.0.10)
-        Site->>Actions: getSiteLinks(siteId) (exists, placeholder URLs, no DB read)
-        activate Actions
-        Actions-->>Site: sapaaWebsiteUrl, iNaturalistUrl
-        deactivate Actions
-        Site-->>Steward: Show "SAPAA website" and "iNaturalist" (SiteLinks.tsx).<br/>The link text is shortenUrl(url). "Not available" when a URL is null
-        Steward->>Site: Select the SAPAA website link or the iNaturalist link
-        Site-->>Steward: Open the link in a new browser tab<br/>(target="_blank" rel="noopener noreferrer")
-        Note right of Site: getSiteLinks returns the same placeholder<br/>URLs for every Site today.<br/>Open question: the link source per Site.<br/>getSiteLinks is the place to read it.<br/>A possible source: legacy<br/>sites_report_fnr_test has sapaaweb<br/>and inatmap (FNR/src/services/<br/>database.ts:503).
+    Steward->>Map: Select "Details" on the card (AT3)
+    Map->>Site: Open /v2/sites/[slug]
+    activate Site
+    Site->>Client: api.site(slug), api.siteReports(slug), api.sitePhotos(slug)
+    activate Client
+    Client->>Api: GET /api/v1/sites/[slug], /reports, /photos
+    activate Api
+    Api->>Api: route() calls requireCaller(): signed in and approved
+    Api->>Api: findSite(slug): an active Site that is not archived.<br/>An Admin can ask for inactive Sites
+    alt Site not found, inactive or archived
+        Api-->>Client: 404 "Site not found."
+        Client-->>Site: ApiError
+        Site-->>Steward: Show "We couldn't find that site."
+    else Site found
+        Api->>DB: loadSites(slug), getSiteLinks(siteId) from site_page_fields,<br/>listReports(site), listPhotos(site) (service role)
+        DB-->>Api: Site, links, past SIRs with answers, photos
+        Api-->>Client: SiteDetail, Report[], Photo[]
+        Client-->>Site: JSON
+        Site-->>Steward: Show the Site details and the past SIRs (AT3)
     end
+    deactivate Api
+    deactivate Client
+
+    opt Open an external link (US 2.0.10)
+        Site-->>Steward: Show each link in SiteDetail.links (SAPAA website, iNaturalist).<br/>A link that an Admin hid, or that has no URL, is not shown
+        Steward->>Site: Select a link
+        Site-->>Steward: Open the link in a new browser tab<br/>(target="_blank" rel="noopener noreferrer")
+        Note right of Site: getSiteLinks returns the saved value of the field.<br/>With no saved row, it returns the default in lib/sitePageFields.ts.
+    end
+    deactivate Site

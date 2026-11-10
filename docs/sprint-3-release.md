@@ -148,6 +148,19 @@ Do not publish a success claim while a gate above is open.
 | Production migrations applied by / time | Not a gate (team decision, October 26) |
 | Production smoke check by / time | Reported as passed by Saumya on October 26, 2026. The name of the person who ran it and the time are not recorded. |
 | Released commit and tag | `7e1ce196` on `release`, tag `sprint-3`, [release](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/releases/tag/sprint-3). `main` is at `a2dee785`. |
+| GitHub release published | October 27, 2026, 01:13 UTC (October 26, 19:13 MDT), before the deadline. Marked **Latest**. |
+
+### Outcome after the release
+
+Recorded on November 3, 2026, from GitHub. The release itself did not change.
+
+| Item | Result |
+|---|---|
+| CI on the released commit `7e1ce196` | Passed after the release was published. [Run 40431197366](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/40431197366) (push to `release`): `hook-tests`, `webapp-tests` and `docs-build` passed. They finished between 01:38 and 01:47 UTC on October 27, about 30 minutes after the release was published. |
+| E2E on #337 | Failed ([run 40431073435](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/40431073435)). The other PR checks on #337 passed. CI on `main` at `a2dee785` was cancelled. |
+| Human approval on #337 | None recorded. The gap above stays open. |
+| Follow-up issues | [#323](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/323) and [#324](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/324) were closed on October 27 by [PR #340](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/340) into `main`. [#325](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/325), [#326](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/326) and [#328](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/328) were closed on October 26 (MDT). The demo and retrospective issue [#218](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/218) is still open. |
+| Production route | On October 31, 2026, the owner approved a new route for the SAPAA Dev app: course `prod`, CI, SAPAA-Dev `main`, a staged Vercel build and manual promotion. It replaces the `release` hosting route in this record. See [SAPAA Dev production deployment](sapaa-dev-production-deployment.md). |
 
 ## Release notes
 

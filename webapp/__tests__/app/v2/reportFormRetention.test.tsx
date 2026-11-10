@@ -23,6 +23,12 @@ it('(V3-11 AT1) marks a missing required answer and clears the mark after correc
   expect(screen.getByRole('group', { name: 'Email' })).not.toHaveAttribute('aria-invalid'); expect(screen.queryByText('Required — answer missing')).not.toBeInTheDocument();
 });
 it('(V3-11 AT1) retains autofill for new reports', async () => {
-  const changed = jest.fn(); render(<MainContent responses={{}} currentUser={{ email: 'new@example.com' }} onResponsesChange={changed} />);
-  await waitFor(() => expect(changed).toHaveBeenCalledWith({ 11: 'new@example.com', 21: new Date().toISOString().slice(0, 10) }));
+  jest.useFakeTimers({ now: new Date('2026-10-31T01:00:00Z') });
+  try {
+    const changed = jest.fn();
+    render(<MainContent responses={{}} currentUser={{ email: 'new@example.com' }} onResponsesChange={changed} />);
+    await waitFor(() => expect(changed).toHaveBeenCalledWith({ 11: 'new@example.com', 21: '2026-10-30' }));
+  } finally {
+    jest.useRealTimers();
+  }
 });

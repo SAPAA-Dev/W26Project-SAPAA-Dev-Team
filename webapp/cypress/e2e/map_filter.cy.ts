@@ -32,7 +32,7 @@ beforeEach(() => {
   cy.task('setSiteActive', { namesite: 'Riverlot 56 (NA)', is_active: true });
 
   cy.clearCookies();
-  cy.visit(`${APP}/`);
+  cy.visit('/');
   cy.get('#email').type(Cypress.env('STEWARD_EMAIL'));
   cy.get('#password').type(Cypress.env('STEWARD_PASSWORD'), { log: false });
   cy.get('button.font-bold').click();

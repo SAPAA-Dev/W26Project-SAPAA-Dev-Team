@@ -56,6 +56,14 @@ describe("rollbackSiteInspectionSubmission (US 7.0.5)", () => {
     return eqMock;
   }
 
+  it('does not roll back a report after it was published (1.0.5 AT1 failure)', async () => {
+    mockReport({ user_id: 'owner-uuid', site_id: 207, inspection_no: '2026-001', created_at: new Date().toISOString() });
+
+    await expect(rollbackSiteInspectionSubmission(3226)).rejects.toThrow('You are not allowed to change this report.');
+    expect(mockFrom).toHaveBeenCalledTimes(1);
+    expect(deleteObjectsByKeys).not.toHaveBeenCalled();
+  });
+
   it("deletes the database rows before the response files from S3 (7.0.5 AT5)", async () => {
     mockReport();
     mockSelect([

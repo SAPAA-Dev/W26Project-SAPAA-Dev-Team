@@ -1,6 +1,7 @@
 import { reduceAnswers, type RawAnswerRow } from '@/lib/pdf/reportQueries';
 import {
   addSiteInspectionReport,
+  completeSiteInspectionSubmission,
   getDateOfVisitQuestionId,
   getFormResponseById,
   getHiddenQuestionIdsByResponseId,
@@ -12,9 +13,10 @@ import {
 } from '@/utils/supabase/queries';
 import type { NewReportInput, Report, ReportAnswersForEdit, ReportUpdateInput } from '../types';
 import { HttpError, type Caller } from './auth';
-import { db, fetchAll, naturalnessOf, questionIds, reportDate } from './db';
+import { db, fetchAll, naturalnessOf, personalQuestionIds, questionIds, reportDate } from './db';
 import { findSite } from './sites';
 import { canReadHidden, visibleAnswers } from './visibility';
+import { edmontonToday, isIsoDate } from '@/lib/dates';
 
 interface ReportRow {
   id: number;
@@ -65,6 +67,8 @@ export async function listReports(
       .range(from, to);
   });
   if (rows.length === 0) return [];
+  // A token gets no answer that identifies a person (PERSONAL_QUESTIONS in db.ts).
+  const tokenHidden = caller.token && filter.withAnswers ? new Set(await personalQuestionIds()) : null;
 
   const userIds = [...new Set(rows.map((row) => row.user_id).filter((id): id is string => Boolean(id)))];
   const [[natIds, stewardIds, answers], { data: people, error }] = await Promise.all([
@@ -131,10 +135,14 @@ export async function listReports(
     naturalness: naturalnessOf(natByReport.get(row.id)),
     ...(natHidden.has(row.id) && { naturalnessHidden: true }),
     ...(stewardHidden.has(row.id) && { stewardNameHidden: true }),
-    isOwn: row.user_id === caller.userId,
+    // A token (US 6.0.2) gets no personal data: not whose report it is, and no personal answer.
+    isOwn: !caller.token && row.user_id === caller.userId,
     isActive: row.is_active !== false,
     ...(filter.withAnswers && {
-      answers: reduceAnswers(visibleAnswers(row.answers ?? [], caller, row.user_id), NO_FILTER).answers.map((a) => ({
+      answers: reduceAnswers(
+        visibleAnswers(row.answers ?? [], caller, row.user_id).filter((a) => !tokenHidden?.has(a.question_id)),
+        NO_FILTER
+      ).answers.map((a) => ({
         section: a.section_title ?? '',
         question: a.question_text.replace(/\s*\(Q\d+[A-Za-z]?\)\s*$/, ''),
         value: a.obs_value,
@@ -145,10 +153,10 @@ export async function listReports(
   }));
 }
 
-export async function getReport(caller: Caller, idParam: string): Promise<Report> {
+export async function getReport(caller: Caller, idParam: string, includeInactive = false): Promise<Report> {
   const id = Number(idParam);
   if (!/^\d+$/.test(idParam) || !Number.isSafeInteger(id) || id <= 0) throw new HttpError(404, 'Report not found.');
-  const [report] = await listReports(caller, { reportId: id, withAnswers: true });
+  const [report] = await listReports(caller, { reportId: id, withAnswers: true, includeInactive });
   if (!report) throw new HttpError(404, 'Report not found.');
   return report;
 }
@@ -243,6 +251,8 @@ async function parseInput(input: { answers?: unknown; comments?: unknown; hidden
   const dateQuestionId = await getDateOfVisitQuestionId();
   const inspectionDate = dateQuestionId !== null ? answers.get(dateQuestionId) : undefined;
   if (!allowIncomplete && typeof inspectionDate !== 'string') throw new HttpError(400, 'The date of visit is required.');
+  // #420: a future date would sort as the newest report and hide the site from the overdue list.
+  if (typeof inspectionDate === 'string' && inspectionDate > edmontonToday()) throw new HttpError(400, 'The date of visit cannot be in the future.');
 
   return { questions, answers, comments, hidden, inspectionDate: typeof inspectionDate === 'string' ? inspectionDate : '' };
 }
@@ -293,14 +303,12 @@ export async function createReport(body: unknown): Promise<{ id: number; inspect
   try {
     const rows = (await buildRows(parsed)).map((row) => ({ ...row, response_id: id }));
     if (rows.length) await uploadSiteInspectionAnswers(rows);
+    const { inspectionNo } = await completeSiteInspectionSubmission(id);
+    return { id, inspectionNo };
   } catch (saveError) {
     await rollbackSiteInspectionSubmission(id).catch((e) => console.error('[api/v1] rollback failed', e));
     throw saveError;
   }
-
-  const { data, error: readError } = await db().from('form_responses').select('inspection_no').eq('id', id).single();
-  if (readError) throw new Error(readError.message);
-  return { id, inspectionNo: data.inspection_no };
 }
 
 // requireReportWriter and the two edit reads throw these messages for "not yours" and "not there".
@@ -366,8 +374,4 @@ export async function getReportAnswers(idParam: string): Promise<ReportAnswersFo
     else answers[Number(key)] = value;
   }
   return { answers, comments, hidden };
-}
-
-function isIsoDate(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
 }

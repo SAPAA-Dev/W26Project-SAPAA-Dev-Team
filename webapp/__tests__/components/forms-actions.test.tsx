@@ -43,6 +43,7 @@ jest.mock("@/utils/supabase/queries", () => ({
   getQuestionsOnline: jest.fn().mockResolvedValue([]),
   isSteward: jest.fn().mockResolvedValue(false),
   addSiteInspectionReport: jest.fn().mockResolvedValue({ id: 42 }),
+  completeSiteInspectionSubmission: jest.fn(),
   getSitesOnline: jest.fn().mockResolvedValue([]),
   getCurrentUserUid: jest.fn().mockResolvedValue("uid-123"),
   getCurrentSiteId: jest.fn().mockResolvedValue("site-456"),

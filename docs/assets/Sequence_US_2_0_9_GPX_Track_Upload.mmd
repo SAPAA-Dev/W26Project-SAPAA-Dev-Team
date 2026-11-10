@@ -42,71 +42,76 @@ config:
 sequenceDiagram
     autonumber off
     actor Steward
-    participant Site as Site page<br/>/detail/[namesite]
-    participant Presign as GPX presign route<br/>(Proposed)
-    participant S3 as AWS S3
-    participant Save as Server action<br/>saveGpxTrack<br/>(Proposed)
-    participant DB as Supabase<br/>PostgreSQL
+    participant Site as Site page /v2/sites/[slug]<br/>GpxTracks.tsx
+    participant Client as lib/api/v1/client.ts<br/>api.uploadTrack
+    participant Api as /api/v1/sites/[slug]/tracks<br/>and /tracks/upload-url<br/>lib/api/v1/server/tracks.ts
+    participant Save as Server action<br/>saveGpxTrack<br/>utils/gpx-track-actions.ts
+    participant Bucket as Supabase Storage<br/>bucket gpx-tracks
+    participant DB as Supabase DB<br/>gpx_tracks
 
-    Note over Steward,DB: Covers US 2.0.9. No GPX upload exists in the code. All steps are Proposed. The flow copies the image upload<br/>pattern: /api/s3/presign-homepage-images, a direct PUT to S3, then a database row (insertHomepageImageUpload).<br/>Storage is not decided. This diagram shows the minimal option: the GPX file in S3 and one track row in the database.
+    Note over Steward,DB: Covers US 2.0.9 (built in Sprint 3). Only an approved user with role steward or admin can list or upload tracks.<br/>The classic page /detail/[namesite] (components/GpxTrackUpload.tsx) puts the file in the bucket with supabase-js and calls saveGpxTrack directly.
 
-    Steward->>Site: Choose a file and select Upload
+    Steward->>Site: Open "GPX tracks", choose one or more .gpx files
     activate Site
-    Site->>Site: Check the file extension and size
-    alt Extension is not .gpx (AT2)
-        Site-->>Steward: Show "Only GPX files are accepted"
-    else File is larger than the maximum (AT5)
-        Site-->>Steward: Show a refusal that names the size limit
-    else Extension and size are correct
-        Site->>Presign: POST siteId, file name, file size
-        activate Presign
-        Presign->>Presign: getUser() and check approved account on server
-        alt No session or account not approved
-            Presign-->>Site: Refuse (401)
-            Site-->>Steward: Go to /login
-        else Extension or size is wrong (server check)
-            Presign-->>Site: Refuse (400) with the size limit
-            Site-->>Steward: Show the refusal
-        else Request is correct
-            Presign->>S3: Create a presigned PUT URL for a new key
-            S3-->>Presign: Upload URL
-            Presign-->>Site: Upload URL and storage key
-            deactivate Presign
-            Site->>S3: PUT the GPX file
-            alt Upload fails
-                S3-->>Site: Error
-                Site-->>Steward: Show "Upload failed, try again". Nothing is saved.
-            else Upload done
-                S3-->>Site: OK
-                Site->>Save: saveGpxTrack(siteId, storageKey)
-                activate Save
-                Save->>Save: Check session. Take the user id from the session, not from the client.
-                Save->>S3: Get the uploaded file
-                S3-->>Save: GPX file
-                Save->>Save: Parse the GPX and count the track points (AT3)
-                alt Not valid GPX or no track points
-                    Save->>S3: Delete the uploaded file
-                    Save-->>Site: Refuse (422)
-                    Site-->>Steward: Show "Not a valid GPX track". Nothing is saved.
-                else Valid track
-                    Save->>DB: Insert gpx_tracks row: site_id, user_id,<br/>storage key, point count (AT1)
-                    activate DB
-                    alt Insert fails
-                        DB-->>Save: Error
-                        Save->>S3: Delete the uploaded file
-                        Save-->>Site: Error (500)
-                        Site-->>Steward: Show the error. Nothing is saved.
-                    else Insert done
-                        DB-->>Save: Track id
-                        Save-->>Site: Track saved
-                        Site-->>Steward: Show "Track saved". The map can draw it (US 2.0.1 AT2).
-                    end
-                    deactivate DB
-                end
-                deactivate Save
+    loop Each chosen file
+        alt File name does not end in .gpx (AT2)
+            Site-->>Steward: Show "Only .gpx files are accepted." for that file
+        else File name ends in .gpx
+            Site->>Client: api.uploadTrack(slug, file)
+            activate Client
+            Client->>Api: POST /api/v1/sites/[slug]/tracks/upload-url
+            activate Api
+            Api->>Api: requireCaller() (approved account) and requireTrackRole()<br/>(steward or admin), then findSite(slug)
+            alt Not approved, wrong role, or no such Site
+                Api-->>Client: 403 or 404 with {error}
+            else Access allowed
+                Api->>Bucket: createSignedUploadUrl(userId/uuid/track.gpx)
+                Bucket-->>Api: path, signedUrl
+                Api-->>Client: path, signedUrl
             end
+            deactivate Api
+            opt The signed URL was received
+                Client->>Bucket: PUT the file to signedUrl (bucket limit 50 MB)
+                alt Upload fails (AT5 when the file is too large)
+                    Bucket-->>Client: Error
+                    Client-->>Site: "The upload failed. Try again."
+                else Upload done
+                    Bucket-->>Client: OK
+                    Client->>Api: POST /api/v1/sites/[slug]/tracks {path, fileName}
+                    activate Api
+                    Api->>Save: saveGpxTrack(siteId, path, fileName)
+                    activate Save
+                    Save->>Save: Check the session again: approved, steward or admin.<br/>Check the .gpx name and that the first folder is the caller's user id
+                    Save->>Bucket: Download the file
+                    Bucket-->>Save: GPX bytes
+                    Save->>Save: Check 50 MB. parseGpxTrackFile counts the track points (AT3)
+                    alt Not valid GPX, no track points, or too large
+                        Save->>Bucket: Remove the file
+                        Save-->>Api: success false with the reason
+                        Api-->>Client: 400 with the reason
+                    else Valid track
+                        Save->>DB: Insert gpx_tracks: site_id, user_id, storage_path,<br/>original_file_name, track_point_count (AT1)
+                        alt Insert fails
+                            DB-->>Save: Error
+                            Save->>Bucket: Remove the file
+                            Save-->>Api: "The track could not be saved. Try again."
+                            Api-->>Client: 400 with the reason
+                        else Insert done
+                            DB-->>Save: Track id
+                            Save-->>Api: trackId, trackPointCount
+                            Api-->>Client: id, pointCount
+                        end
+                    end
+                    deactivate Save
+                    deactivate Api
+                end
+            end
+            Client-->>Site: Result
+            deactivate Client
+            Site-->>Steward: Show "saved" or the reason for that file
         end
     end
+    Site->>Site: Invalidate the site track list and the map tracks.<br/>The map draws the new line (US 2.0.1 AT2)
     deactivate Site
 
-    Note over Steward,DB: The file is stored without change, so a read-back gives the same track points (AT4).<br/>Open questions: where tracks are stored (S3 file or points in the database), the maximum file size,<br/>and whether a Steward can also upload from inside a SIR.<br/>Open question: if the delete of an invalid or unsaved file fails, the file stays in S3. AT 3 says nothing is saved.
+    Note over Steward,DB: The file stays in the bucket without change, so a read-back gives the same track points (AT4).<br/>The uploader or an Admin can delete a track: DELETE /api/v1/sites/[slug]/tracks/[trackId].<br/>If the remove of a refused file fails, the file stays in the bucket. The server only logs it.

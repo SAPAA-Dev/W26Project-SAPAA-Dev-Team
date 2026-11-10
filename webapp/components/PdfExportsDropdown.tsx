@@ -1,12 +1,13 @@
 'use client';
 import React, { useEffect, useState } from 'react';
+import { formatDate } from '@/lib/dates';
 import { X, Clock } from 'lucide-react';
-import { createClient } from '@/utils/supabase/client';
 
 interface PdfJobRow {
   id: string;
   mode: string;
   status: string;
+  error: string | null;
   created_at: string;
   request_payload: { siteName?: string; siteNames?: string[]; responseId?: number };
 }
@@ -14,19 +15,28 @@ interface PdfJobRow {
 export default function PdfExportsDropdown({ onClose }: { onClose: () => void }) {
   const [jobs, setJobs] = useState<PdfJobRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
-      const supabase = createClient();
-      const { data } = await supabase
-        .from('S26_pdf_jobs')
-        .select('id, mode, status, created_at, request_payload')
-        .order('created_at', { ascending: false })
-        .limit(20);
-      setJobs(data ?? []);
-      setLoading(false);
+      try {
+        const response = await fetch('/api/pdf', { cache: 'no-store' });
+        if (!response.ok) throw new Error('Exports could not be read');
+        const { jobs: data }: { jobs: PdfJobRow[] } = await response.json();
+        if (stopped) return;
+        setJobs(data);
+        setFailed(false);
+        if (data.some((job) => job.status === 'pending' || job.status === 'processing')) timer = setTimeout(load, 3000);
+      } catch {
+        if (!stopped) setFailed(true);
+      } finally {
+        if (!stopped) setLoading(false);
+      }
     };
-    load();
+    void load();
+    return () => { stopped = true; clearTimeout(timer); };
   }, []);
 
   const download = async (jobId: string) => {
@@ -42,11 +52,13 @@ export default function PdfExportsDropdown({ onClose }: { onClose: () => void })
           <Clock className="w-4 h-4 text-[#356B43]" />
           Recent Exports
         </h3>
-        <button onClick={onClose}>
+        <button onClick={onClose} aria-label="Close recent exports">
           <X className="w-4 h-4 text-[#5B655D]" />
         </button>
       </div>
-      {loading ? (
+      {failed ? (
+        <p role="alert" className="p-4 text-sm text-[#B91C1C]">Exports could not be read. Close this and try again.</p>
+      ) : loading ? (
         <p className="p-4 text-sm text-[#5B655D]">Loading...</p>
       ) : jobs.length === 0 ? (
         <p className="p-4 text-sm text-[#5B655D]">No exports yet.</p>
@@ -59,14 +71,19 @@ export default function PdfExportsDropdown({ onClose }: { onClose: () => void })
                   ? job.request_payload.siteName
                   : `${job.mode} export`}
               </p>
-              <p className="text-xs text-[#5B655D]">{new Date(job.created_at).toLocaleString()}</p>
+              <p className="text-xs text-[#5B655D]">{formatDate(job.created_at, 'medium', { includeTime: true })}</p>
             </div>
             {job.status === 'complete' && (
               <button onClick={() => download(job.id)} className="text-xs font-semibold text-[#356B43] underline">
                 Download
               </button>
             )}
-            {job.status === 'failed' && <span className="text-xs text-[#B91C1C]">Failed</span>}
+            {job.status === 'failed' && (
+              <span className="max-w-[60%] text-xs text-[#B91C1C]">
+                <span className="block font-semibold">Failed</span>
+                {job.error ?? 'The export failed. Try again.'}
+              </span>
+            )}
             {(job.status === 'pending' || job.status === 'processing') && (
               <span className="text-xs text-[#5B655D]">Processing…</span>
             )}

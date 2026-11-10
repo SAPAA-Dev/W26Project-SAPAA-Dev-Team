@@ -8,27 +8,27 @@ jest.mock('next/headers', () => ({
   cookies: jest.fn(async () => ({ getAll: () => [], set: jest.fn() })),
 }));
 
+let mockCurrentUser: Record<string, unknown> = {};
+let mockExchangeError: { message: string } | null = null;
+
 jest.mock('@supabase/ssr', () => ({
   createServerClient: jest.fn(() => ({
     auth: {
-      exchangeCodeForSession: jest.fn(async () => ({
-        data: {
-          session: {
-            user: {
-              id: 'u1',
-              created_at: '2020-01-01T00:00:00Z',
-              app_metadata: { role: 'steward', authenticated: true },
-            },
-          },
-        },
-        error: null,
-      })),
+      exchangeCodeForSession: jest.fn(async () =>
+        mockExchangeError
+          ? { data: { session: null }, error: mockExchangeError }
+          : { data: { session: { user: mockCurrentUser } }, error: null }
+      ),
     },
   })),
 }));
 
+const mockUpdateUserById = jest.fn(async () => ({ data: {}, error: null }));
+
 jest.mock('@supabase/supabase-js', () => ({
-  createClient: jest.fn(),
+  createClient: jest.fn(() => ({
+    auth: { admin: { updateUserById: mockUpdateUserById } },
+  })),
 }));
 
 import { GET } from '@/app/auth/callback/route';
@@ -39,6 +39,26 @@ function callback(query: string) {
     headers: { get: () => null },
   } as unknown as Parameters<typeof GET>[0]) as unknown as Promise<{ location: string }>;
 }
+
+const approvedUser = {
+  id: 'u1',
+  email: 'approved@example.com',
+  created_at: '2020-01-01T00:00:00Z',
+  app_metadata: { role: 'steward', authenticated: true },
+};
+
+const unapprovedUser = {
+  id: 'u2',
+  email: 'pending@example.com',
+  created_at: '2020-01-01T00:00:00Z',
+  app_metadata: { role: 'steward', authenticated: false },
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockCurrentUser = approvedUser;
+  mockExchangeError = null;
+});
 
 describe('OAuth callback next parameter', () => {
   it('redirects to a same-site path', async () => {
@@ -72,5 +92,58 @@ describe('OAuth callback next parameter', () => {
     } finally {
       (process.env as Record<string, string>).NODE_ENV = previous ?? 'test';
     }
+  });
+});
+
+describe('OAuth callback access-request gate (US 5.0.6)', () => {
+  it('(5.0.6 AT2) sends an unapproved user to the access-request form', async () => {
+    mockCurrentUser = unapprovedUser;
+
+    const res = await callback('');
+
+    expect(res.location).toBe('http://localhost:3000/access-request');
+  });
+
+  it('(5.0.6 AT2) ignores next for an unapproved user', async () => {
+    mockCurrentUser = unapprovedUser;
+
+    const res = await callback('&next=/profile');
+
+    expect(res.location).toBe('http://localhost:3000/access-request');
+  });
+
+  it('(5.0.6 AT2) sets a new OAuth user unapproved and sends them to the form', async () => {
+    mockCurrentUser = {
+      id: 'u3',
+      email: 'new@example.com',
+      created_at: new Date().toISOString(),
+      app_metadata: {},
+    };
+
+    const res = await callback('');
+
+    expect(mockUpdateUserById).toHaveBeenCalledWith('u3', {
+      app_metadata: expect.objectContaining({ authenticated: false, role: 'steward' }),
+    });
+    expect(res.location).toBe('http://localhost:3000/access-request');
+  });
+
+  it('(5.0.6 AT8) lets an approved OAuth user continue to next', async () => {
+    mockCurrentUser = approvedUser;
+
+    const res = await callback('&next=/profile');
+
+    expect(res.location).toBe('http://localhost:3000/profile');
+    expect(mockUpdateUserById).not.toHaveBeenCalled();
+  });
+
+  it('(5.0.6 AT10) a failed exchange goes to the error page and creates no request', async () => {
+    mockCurrentUser = unapprovedUser;
+    mockExchangeError = { message: 'access_denied' };
+
+    const res = await callback('&next=/profile');
+
+    expect(res.location).toBe('http://localhost:3000/auth/auth-code-error');
+    expect(mockUpdateUserById).not.toHaveBeenCalled();
   });
 });

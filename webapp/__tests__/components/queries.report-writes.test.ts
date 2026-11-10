@@ -1,5 +1,6 @@
 import {
   addSiteInspectionReport,
+  completeSiteInspectionSubmission,
   getCurrentSiteId,
   getDateOfVisitQuestionId,
   getFormResponseById,
@@ -81,13 +82,13 @@ describe('report write server actions', () => {
 
   // getNextFormInspectionNumber is private, so these go through the action that calls it.
   describe('getNextFormInspectionNumber (M20)', () => {
-    const year = new Date().getFullYear();
+    const year = 2024;
 
-    async function submittedNumber(): Promise<unknown> {
-      queue('sites_pa', { data: { id: 7 }, error: null });
-      const insert = queue('form_responses', { data: { id: 99 }, error: null });
-      await addSiteInspectionReport(7, '2026-10-01');
-      return insert.insert.mock.calls[0][0].inspection_no;
+    async function submittedNumber(inspectionDate = `${year}-10-01`): Promise<unknown> {
+      queue('form_responses', { data: { inspection_date: inspectionDate }, error: null });
+      const update = queue('form_responses', { data: { inspection_no: 'saved-number' }, error: null });
+      await completeSiteInspectionSubmission(41);
+      return update.update.mock.calls[0][0].inspection_no;
     }
 
     it('starts at 001 when the year has no reports yet', async () => {
@@ -105,11 +106,21 @@ describe('report write server actions', () => {
       await expect(submittedNumber()).resolves.toBe(`${year}-005`);
     });
 
-    it('throws when the lookup fails, so no report is saved without a number', async () => {
+    it('numbers a report by the year of the visit (#423)', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2027-01-02T12:00:00.000Z'));
+      try {
+        await expect(submittedNumber('2026-12-31')).resolves.toBe('2026-001');
+        expect(mockRpc).toHaveBeenCalledWith('get_max_inspection_number', { p_year: 2026 });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('throws when the lookup fails, so no report becomes active without a number', async () => {
+      queue('form_responses', { data: { inspection_date: '2024-10-01' }, error: null });
       mockRpc.mockResolvedValue({ data: null, error: { message: 'boom' } });
-      queue('sites_pa', { data: { id: 7 }, error: null });
-      await expect(addSiteInspectionReport(7, '2026-10-01')).rejects.toThrow('boom');
-      expect(mockFrom).not.toHaveBeenCalledWith('form_responses');
+      await expect(completeSiteInspectionSubmission(41)).rejects.toThrow('boom');
+      expect(mockFrom).toHaveBeenCalledTimes(1);
     });
 
     it('is not exported, so the browser cannot call it as a server action', async () => {
@@ -175,26 +186,30 @@ describe('report write server actions', () => {
     it('lets the owner replace the answers (4.0.4 AT1)', async () => {
       queueReport(OWNER);
       queueRequiredQuestions();
-      queue('form_responses', { data: { id: 41 }, error: null });
-      queue('answers', { data: null, error: null });
-      const insert = queue('answers', { data: null, error: null });
+      mockRpc.mockResolvedValue({ data: [{ ...answers[0], response_id: 41 }], error: null });
 
       await updateSiteInspectionAnswers(41, answers, '2026-10-01');
 
-      expect(insert.insert).toHaveBeenCalledWith([{ ...answers[0], response_id: 41 }]);
+      expect(mockRpc).toHaveBeenCalledWith('replace_report_answers', {
+        p_response_id: 41,
+        p_inspection_date: '2026-10-01',
+        p_answers: answers,
+      });
+      expect(mockFrom).not.toHaveBeenCalledWith('answers');
     });
 
     it('lets an approved admin replace the answers in another user\'s report', async () => {
       mockCaller(ADMIN, 'admin');
       queueReport(OWNER);
-      queueRequiredQuestions();
-      queue('form_responses', { data: { id: 41 }, error: null });
-      queue('answers', { data: null, error: null });
-      const insert = queue('answers', { data: null, error: null });
+      mockRpc.mockResolvedValue({ data: [{ ...answers[0], response_id: 41 }], error: null });
 
       await updateSiteInspectionAnswers(41, answers, '2026-10-01');
 
-      expect(insert.insert).toHaveBeenCalledWith([{ ...answers[0], response_id: 41 }]);
+      expect(mockRpc).toHaveBeenCalledWith('replace_report_answers', expect.objectContaining({
+        p_response_id: 41,
+        p_answers: answers,
+      }));
+      expect(mockFrom).not.toHaveBeenCalledWith('questions');
     });
 
     it('refuses an update that clears a required answer and names the question (4.0.4 AT3)', async () => {
@@ -206,7 +221,7 @@ describe('report write server actions', () => {
       await expect(updateSiteInspectionAnswers(41, [], '2026-10-01')).rejects.toThrow(
         'Required questions are missing: Site condition'
       );
-      expect(mockFrom).not.toHaveBeenCalledWith('answers');
+      expect(mockRpc).not.toHaveBeenCalled();
     });
 
     it('accepts an answer to every required question (4.0.4 AT3)', async () => {
@@ -214,26 +229,51 @@ describe('report write server actions', () => {
       queueRequiredQuestions([
         { id: 3, form_question: 'Site condition', question_type: 'text' },
       ]);
-      queue('form_responses', { data: { id: 41 }, error: null });
-      queue('answers', { data: null, error: null });
-      const insert = queue('answers', { data: null, error: null });
+      mockRpc.mockResolvedValue({ data: [{ ...answers[0], response_id: 41 }], error: null });
 
       await updateSiteInspectionAnswers(41, answers, '2026-10-01');
 
-      expect(insert.insert).toHaveBeenCalledWith([{ ...answers[0], response_id: 41 }]);
+      expect(mockRpc).toHaveBeenCalledWith('replace_report_answers', expect.objectContaining({
+        p_response_id: 41,
+        p_answers: answers,
+      }));
+    });
+
+    it('sends the date and the answers in one RPC call and throws on an error (#411)', async () => {
+      queueReport(OWNER);
+      queueRequiredQuestions();
+      mockRpc.mockResolvedValue({ data: null, error: { message: 'insert failed' } });
+
+      await expect(updateSiteInspectionAnswers(41, answers, '2026-10-01')).rejects.toThrow('insert failed');
+      expect(mockRpc).toHaveBeenCalledTimes(1);
+      expect(mockFrom).not.toHaveBeenCalledWith('answers');
+    });
+
+    it('uses the saved report date when the caller sends no date (#411)', async () => {
+      mockCaller(ADMIN, 'admin');
+      queueReport(OWNER);
+      mockRpc.mockResolvedValue({ data: null, error: null });
+
+      await updateSiteInspectionAnswers(41, answers, undefined);
+
+      expect(mockRpc).toHaveBeenCalledWith('replace_report_answers', expect.objectContaining({
+        p_inspection_date: null,
+      }));
     });
   });
 
   it('(V3-04 AT1) lets an approved admin correct an incomplete historic report and keeps its date', async () => {
     mockCaller(ADMIN, 'admin');
     queue('form_responses', { data: { user_id: OWNER, site_id: 7, inspection_date: '2023-07-23' }, error: null });
-    const update = queue('form_responses', { data: { id: 41 }, error: null });
-    queue('answers', { data: null, error: null });
-    const insert = queue('answers', { data: null, error: null });
-    await updateSiteInspectionAnswers(41, [{ question_id: 11, obs_comm: 'orgbio@gmail.com', obs_value: null }], undefined);
+    const rows = [{ question_id: 11, obs_comm: 'orgbio@gmail.com', obs_value: null }];
+    mockRpc.mockResolvedValue({ data: [{ ...rows[0], response_id: 41 }], error: null });
+    await updateSiteInspectionAnswers(41, rows, undefined);
     expect(mockFrom).not.toHaveBeenCalledWith('questions');
-    expect(update.update).toHaveBeenCalledWith({ inspection_date: '2023-07-23' });
-    expect(insert.insert).toHaveBeenCalledWith([{ question_id: 11, obs_comm: 'orgbio@gmail.com', obs_value: null, response_id: 41 }]);
+    expect(mockRpc).toHaveBeenCalledWith('replace_report_answers', {
+      p_response_id: 41,
+      p_inspection_date: '2023-07-23',
+      p_answers: rows,
+    });
   });
 
   it('(V3-09 AT1) loads the original visit date when its answer row is absent', async () => {
@@ -285,16 +325,63 @@ describe('report write server actions', () => {
     });
   });
 
+  describe('completeSiteInspectionSubmission (1.0.5 AT1)', () => {
+    it('publishes an inactive submission without requiring answer rows', async () => {
+      const draft = queue('form_responses', { data: { inspection_date: '2026-10-01' }, error: null });
+      const update = queue('form_responses', { data: { inspection_no: '2026-001' }, error: null });
+
+      await expect(completeSiteInspectionSubmission(41)).resolves.toEqual({ inspectionNo: '2026-001' });
+      expect(draft.select).toHaveBeenCalledWith('inspection_date');
+      expect(draft.eq.mock.calls).toEqual([['id', 41], ['user_id', OWNER], ['is_active', false]]);
+      expect(draft.is.mock.calls).toEqual([['inspection_no', null], ['archived_at', null]]);
+      expect(update.update).toHaveBeenCalledWith({ inspection_no: '2026-001', is_active: true });
+      expect(update.eq.mock.calls).toEqual([...draft.eq.mock.calls, ['inspection_date', '2026-10-01']]);
+      expect(update.is.mock.calls).toEqual(draft.is.mock.calls);
+      expect(mockFrom).not.toHaveBeenCalledWith('answers');
+    });
+
+    it('refuses a draft owned by someone else or a report that was already published (1.0.5 AT1 failure)', async () => {
+      queue('form_responses', { data: null, error: null });
+
+      await expect(completeSiteInspectionSubmission(41)).rejects.toThrow('You are not allowed to change this report.');
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it('refuses to number a submission without a visit date (#423)', async () => {
+      queue('form_responses', { data: { inspection_date: null }, error: null });
+
+      await expect(completeSiteInspectionSubmission(41)).rejects.toThrow('The date of visit must be YYYY-MM-DD.');
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+  });
+
   describe('addSiteInspectionReport (H3)', () => {
-    it('saves the report under the signed-in user', async () => {
+    it.each(['2026-02-30', '2026-6-1'])('rejects an invalid visit date %s before any write (#423)', async (date) => {
+      await expect(addSiteInspectionReport(7, date)).rejects.toThrow('The date of visit must be YYYY-MM-DD.');
+      expect(mockFrom).not.toHaveBeenCalled();
+    });
+
+    it('rejects a visit date that is tomorrow in Edmonton before any report write (#423)', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-06-01T01:00:00.000Z'));
+      try {
+        await expect(addSiteInspectionReport(7, '2026-06-01')).rejects.toThrow('The date of visit cannot be in the future.');
+        expect(mockFrom).not.toHaveBeenCalled();
+        expect(mockRpc).not.toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('keeps the new report inactive under the signed-in user (1.0.5 AT1 failure)', async () => {
       queue('sites_pa', { data: { id: 7 }, error: null });
       const insert = queue('form_responses', { data: { id: 41 }, error: null });
 
       await expect(addSiteInspectionReport(7, '2026-10-01')).resolves.toEqual({ id: 41 });
 
       expect(insert.insert).toHaveBeenCalledWith(
-        expect.objectContaining({ site_id: 7, user_id: OWNER, inspection_date: '2026-10-01' })
+        { site_id: 7, user_id: OWNER, inspection_date: '2026-10-01', is_active: false },
       );
+      expect(mockRpc).not.toHaveBeenCalled();
     });
 
     it('refuses an unapproved caller before touching the database', async () => {

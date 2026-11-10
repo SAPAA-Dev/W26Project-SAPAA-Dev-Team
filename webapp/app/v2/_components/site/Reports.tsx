@@ -11,6 +11,7 @@ import { fmtDate, HEADING, TNUM, toDate } from '../sites/ui';
 import { NaturalBar, naturalColor } from './Naturalness';
 import { MetaLine } from '../sites/SiteRow';
 import { AdminReportActions } from '../admin/lazy';
+import { monthLabel } from '../flows/format';
 import { HiddenTag } from '../flows/HiddenTag';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -306,14 +307,14 @@ export function ByQuestion({ reports }: { slug: string; reports: Report[] }) {
                   {entries.map((e) => (
                     <li key={e.id} className="flex gap-3 py-2 text-sm">
                       <span className={`w-[76px] shrink-0 text-[var(--ink-2)] ${TNUM}`}>
-                        {fmtDate(e.date, { month: 'short', year: 'numeric' })}
+                        {monthLabel(e.date, 'short')}
                       </span>
                       <span className="min-w-0 flex-1 break-words">
                         {answerText((e.value ?? e.comment)!)}
                         {e.value && e.comment && <span className="block text-[var(--ink-2)]">“{e.comment}”</span>}
                         {e.same > 0 && (
                           <span className={`block text-[var(--ink-2)] ${TNUM}`}>
-                            Same in {e.same + 1} reports{e.since && ` since ${fmtDate(e.since, { month: 'short', year: 'numeric' })}`}
+                            Same in {e.same + 1} reports{e.since && ` since ${monthLabel(e.since, 'short')}`}
                           </span>
                         )}
                       </span>

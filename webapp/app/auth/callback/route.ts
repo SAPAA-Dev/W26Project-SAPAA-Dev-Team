@@ -59,7 +59,14 @@ export async function GET(request: NextRequest) {
         });
       }
 
-      return NextResponse.redirect(`${requestOrigin(request)}${next}`);
+      // US 5.0.6 AT2: an OAuth user who is not approved completes an access request before
+      // any protected page. `next` is ignored for this user, so a deep link cannot skip it.
+      const origin = requestOrigin(request);
+      if (session.user.app_metadata?.authenticated !== true) {
+        return NextResponse.redirect(`${origin}/access-request`);
+      }
+
+      return NextResponse.redirect(`${origin}${next}`);
     }
   }
 

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { Download, Loader2 } from 'lucide-react';
-import { createClient } from '@/utils/supabase/client';
 import { btn, EmptyState, Sheet } from '@/app/v2/_components/flows/ui';
 import { formatDate } from '@/app/v2/_components/flows/format';
 import { plural, toast } from './shared';
@@ -25,6 +24,7 @@ interface Job {
   id: string;
   mode: string;
   status: string;
+  error: string | null;
   created_at: string;
   request_payload: {
     siteName?: string;
@@ -50,16 +50,17 @@ export function ExportsSheet({ open, onClose }: { open: boolean; onClose: () => 
     let stop = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
-      const { data, error } = await createClient()
-        .from('S26_pdf_jobs')
-        .select('id, mode, status, created_at, request_payload')
-        .order('created_at', { ascending: false })
-        .limit(20);
-      if (stop) return;
-      setFailed(!!error);
-      if (!error) setJobs((data ?? []) as Job[]);
-      // Same 3 s cadence as PdfJobWatcher while a job is still running.
-      if ((data ?? []).some((j: Job) => j.status === 'pending' || j.status === 'processing')) timer = setTimeout(load, 3000);
+      try {
+        const response = await fetch('/api/pdf', { cache: 'no-store' });
+        if (!response.ok) throw new Error('Exports could not be read');
+        const { jobs: data }: { jobs: Job[] } = await response.json();
+        if (stop) return;
+        setFailed(false);
+        setJobs(data);
+        if (data.some((job) => job.status === 'pending' || job.status === 'processing')) timer = setTimeout(load, 3000);
+      } catch {
+        if (!stop) setFailed(true);
+      }
     };
     void load();
     return () => {
@@ -99,7 +100,7 @@ export function ExportsSheet({ open, onClose }: { open: boolean; onClose: () => 
       ) : jobs.length === 0 ? (
         <EmptyState title="No exports yet" body="PDFs you export from a site or the sites list show up here." />
       ) : (
-        <ul className="divide-y divide-[var(--line)]">
+        <ul className="divide-y divide-[var(--line)]" aria-live="polite">
           {jobs.map((j) => (
             <li key={j.id} className="flex min-h-16 items-center gap-3 py-2">
               <span className="min-w-0 flex-1">
@@ -118,7 +119,10 @@ export function ExportsSheet({ open, onClose }: { open: boolean; onClose: () => 
                   Download
                 </button>
               ) : j.status === 'failed' ? (
-                <span className="text-sm font-semibold text-[var(--clay-ink)]">Failed</span>
+                <span className="max-w-[60%] text-sm text-[var(--clay-ink)]">
+                  <span className="block font-semibold">Failed</span>
+                  {j.error ?? 'The export failed. Try again.'}
+                </span>
               ) : (
                 <span className="flex items-center gap-1.5 text-sm text-[var(--ink-2)]">
                   <Loader2 size={15} aria-hidden className="animate-spin" />

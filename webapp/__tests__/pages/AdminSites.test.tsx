@@ -84,7 +84,7 @@ describe('AdminSitesPage', () => {
 
     // Now verify stats cards
     expect(screen.getByText('Total Sites')).toBeInTheDocument();
-    expect(screen.getByText('Total Responses')).toBeInTheDocument();
+    expect(screen.getByText('Total Reports').closest('.stat-card')).toHaveTextContent('All non-archived reports');
   });
 
   it('filters sites based on search input', async () => {

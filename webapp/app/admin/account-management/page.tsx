@@ -5,6 +5,7 @@ import { getAllUsers, addUser, updateUser, deleteUser, User } from "../../../uti
 import AccountDetailsModal, { AccountFormData } from "./components/AccountDetailsModal";
 import { ArrowLeft, Search, UserPlus, Users, Filter, Shield, ChevronDown, Clock, CheckCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { takeBackDestination } from '@/lib/navigationStack';
 import AdminNavBar from "../../admin/AdminNavBar";
 import ProtectedRoute from "../../../components/ProtectedRoute";
 import Image from 'next/image';
@@ -14,7 +15,9 @@ export default function AccountManagementPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [addModalVisible, setAddModalVisible] = useState(false);
   const [editUser, setEditUser] = useState<User | null>(null);
-  const [sortOption, setSortOption] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"pending" | "approved" | null>(null);
+  const [roleFilter, setRoleFilter] = useState<"steward" | "admin" | null>(null);
+  const [sortOrder, setSortOrder] = useState<"emailAsc" | "emailDesc" | null>(null);
   const [sortModalVisible, setSortModalVisible] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -33,23 +36,17 @@ export default function AccountManagementPage() {
   }, []);
 
   // Filter
-  let displayedUsers = users.filter((u) =>
-    u.email.toLowerCase().includes(searchQuery.toLowerCase())
+  const displayedUsers = users.filter((u) =>
+    u.email.toLowerCase().includes(searchQuery.toLowerCase()) &&
+    (statusFilter === null || u.authenticated === (statusFilter === "approved")) &&
+    (roleFilter === null || u.role === roleFilter)
   );
 
-  // Sorting + Filters
-  if (sortOption === "emailAsc") {
+  // Sorting
+  if (sortOrder === "emailAsc") {
     displayedUsers.sort((a, b) => a.email.localeCompare(b.email));
-  } else if (sortOption === "emailDesc") {
+  } else if (sortOrder === "emailDesc") {
     displayedUsers.sort((a, b) => b.email.localeCompare(a.email));
-  } else if (sortOption === "stewardOnly") {
-    displayedUsers = displayedUsers.filter((u) => u.role === "steward");
-  } else if (sortOption === "adminOnly") {
-    displayedUsers = displayedUsers.filter((u) => u.role === "admin");
-  } else if (sortOption === "pending") {
-    displayedUsers = displayedUsers.filter((u) => !u.authenticated);
-  } else if (sortOption === "approved") {
-    displayedUsers = displayedUsers.filter((u) => u.authenticated);
   }
 
   const handleAddUser = async (data: AccountFormData) => {
@@ -87,32 +84,18 @@ export default function AccountManagementPage() {
   };
 
   const getSortLabel = () => {
-    switch (sortOption) {
-      case "emailAsc": return "Email (A-Z)";
-      case "emailDesc": return "Email (Z-A)";
-      case "stewardOnly": return "Stewards Only";
-      case "adminOnly": return "Admins Only";
-      case "pending": return "Pending Approvals";
-      case "approved": return "Approved Users";
-      default: return "All Users";
-    }
+    const labels = [
+      statusFilter === "pending" && "Pending Approvals",
+      statusFilter === "approved" && "Approved Users",
+      roleFilter === "steward" && "Stewards Only",
+      roleFilter === "admin" && "Admins Only",
+      sortOrder === "emailAsc" && "Email (A-Z)",
+      sortOrder === "emailDesc" && "Email (Z-A)",
+    ].filter(Boolean);
+    return labels.length > 0 ? labels.join(" · ") : "All Users";
   };
 
-  const handleBack = () => {
-    const stack: string[] = JSON.parse(sessionStorage.getItem('navStack') || '[]')
-
-    if (stack.length > 1) {
-      stack.pop() // remove current page
-      const previous = stack[stack.length - 1]
-      stack.pop() // remove previous since we're navigating there
-      sessionStorage.setItem('navStack', JSON.stringify(stack))
-      router.push(previous)
-    } else {
-      stack.pop() // clear current page before navigating to fallback
-      sessionStorage.setItem('navStack', JSON.stringify(stack))
-      router.push('/sites')
-    }
-  }
+  const handleBack = () => router.push(takeBackDestination());
 
   return (
     <ProtectedRoute requireAdmin={true}>
@@ -356,13 +339,14 @@ export default function AccountManagementPage() {
               <div className="p-4 space-y-2">
                 <button
                   className={`w-full text-left px-4 py-3 rounded-xl font-medium transition-all ${
-                    sortOption === null
+                    statusFilter === null && roleFilter === null && sortOrder === null
                       ? 'bg-[#356B43] text-white'
                       : 'hover:bg-[#F7F2EA] text-[#254431]'
                   }`}
                   onClick={() => {
-                    setSortOption(null);
-                    setSortModalVisible(false);
+                    setStatusFilter(null);
+                    setRoleFilter(null);
+                    setSortOrder(null);
                   }}
                 >
                   All Users
@@ -372,13 +356,12 @@ export default function AccountManagementPage() {
                   <p className="text-xs font-semibold text-[#5B655D] uppercase px-4 py-1">Approval Status</p>
                   <button
                     className={`w-full text-left px-4 py-3 rounded-xl font-medium transition-all ${
-                      sortOption === 'pending'
+                      statusFilter === 'pending'
                         ? 'bg-[#ff9800] text-white'
                         : 'hover:bg-[#F7F2EA] text-[#254431]'
                     }`}
                     onClick={() => {
-                      setSortOption("pending");
-                      setSortModalVisible(false);
+                      setStatusFilter((current) => (current === "pending" ? null : "pending"));
                     }}
                   >
                     ⏳ Pending Approvals
@@ -386,13 +369,12 @@ export default function AccountManagementPage() {
 
                   <button
                     className={`w-full text-left px-4 py-3 rounded-xl font-medium transition-all ${
-                      sortOption === 'approved'
+                      statusFilter === 'approved'
                         ? 'bg-[#4caf50] text-white'
                         : 'hover:bg-[#F7F2EA] text-[#254431]'
                     }`}
                     onClick={() => {
-                      setSortOption("approved");
-                      setSortModalVisible(false);
+                      setStatusFilter((current) => (current === "approved" ? null : "approved"));
                     }}
                   >
                     ✓ Approved Users
@@ -403,13 +385,12 @@ export default function AccountManagementPage() {
                   <p className="text-xs font-semibold text-[#5B655D] uppercase px-4 py-1">Sorting</p>
                   <button
                     className={`w-full text-left px-4 py-3 rounded-xl font-medium transition-all ${
-                      sortOption === 'emailAsc'
+                      sortOrder === 'emailAsc'
                         ? 'bg-[#356B43] text-white'
                         : 'hover:bg-[#F7F2EA] text-[#254431]'
                     }`}
                     onClick={() => {
-                      setSortOption("emailAsc");
-                      setSortModalVisible(false);
+                      setSortOrder((current) => (current === "emailAsc" ? null : "emailAsc"));
                     }}
                   >
                     📧 Email (A-Z)
@@ -417,13 +398,12 @@ export default function AccountManagementPage() {
 
                   <button
                     className={`w-full text-left px-4 py-3 rounded-xl font-medium transition-all ${
-                      sortOption === 'emailDesc'
+                      sortOrder === 'emailDesc'
                         ? 'bg-[#356B43] text-white'
                         : 'hover:bg-[#F7F2EA] text-[#254431]'
                     }`}
                     onClick={() => {
-                      setSortOption("emailDesc");
-                      setSortModalVisible(false);
+                      setSortOrder((current) => (current === "emailDesc" ? null : "emailDesc"));
                     }}
                   >
                     📧 Email (Z-A)
@@ -434,13 +414,12 @@ export default function AccountManagementPage() {
                   <p className="text-xs font-semibold text-[#5B655D] uppercase px-4 py-1">Role</p>
                   <button
                     className={`w-full text-left px-4 py-3 rounded-xl font-medium transition-all ${
-                      sortOption === 'stewardOnly'
+                      roleFilter === 'steward'
                         ? 'bg-[#356B43] text-white'
                         : 'hover:bg-[#F7F2EA] text-[#254431]'
                     }`}
                     onClick={() => {
-                      setSortOption("stewardOnly");
-                      setSortModalVisible(false);
+                      setRoleFilter((current) => (current === "steward" ? null : "steward"));
                     }}
                   >
                     📝 Stewards Only
@@ -448,13 +427,12 @@ export default function AccountManagementPage() {
 
                   <button
                     className={`w-full text-left px-4 py-3 rounded-xl font-medium transition-all ${
-                      sortOption === 'adminOnly'
+                      roleFilter === 'admin'
                         ? 'bg-[#356B43] text-white'
                         : 'hover:bg-[#F7F2EA] text-[#254431]'
                     }`}
                     onClick={() => {
-                      setSortOption("adminOnly");
-                      setSortModalVisible(false);
+                      setRoleFilter((current) => (current === "admin" ? null : "admin"));
                     }}
                   >
                     👑 Admins Only
@@ -467,7 +445,7 @@ export default function AccountManagementPage() {
                   className="w-full px-4 py-3 bg-[#E4EBE4] text-[#254431] rounded-xl font-semibold hover:bg-[#d4d4d4] transition-all"
                   onClick={() => setSortModalVisible(false)}
                 >
-                  Close
+                  OK
                 </button>
               </div>
             </div>

@@ -4,7 +4,7 @@
 import { createServerSupabase } from '@/utils/supabase/server';
 import * as queries from '@/utils/supabase/queries';
 import { HttpError, type Caller } from '@/lib/api/v1/server/auth';
-import { createReport, getReportAnswers, listReports, updateReport } from '@/lib/api/v1/server/reports';
+import { createReport, getReport, getReportAnswers, listReports, updateReport } from '@/lib/api/v1/server/reports';
 import { getInspectionHistory } from '@/lib/api/v1/server/history';
 import { getMe } from '@/lib/api/v1/server/me';
 import { loadSites } from '@/lib/api/v1/server/sites';
@@ -12,6 +12,7 @@ import { loadSites } from '@/lib/api/v1/server/sites';
 jest.mock('@/utils/supabase/server', () => ({ createServerSupabase: jest.fn(), createClient: jest.fn() }));
 jest.mock('@/utils/supabase/queries', () => ({
   addSiteInspectionReport: jest.fn(),
+  completeSiteInspectionSubmission: jest.fn(),
   getDateOfVisitQuestionId: jest.fn(),
   getFormResponseById: jest.fn(),
   getHiddenQuestionIdsByResponseId: jest.fn(),
@@ -60,7 +61,8 @@ function fakeDb(tables: Record<string, Rows>) {
   });
 }
 
-const questionsByPrefix: Rows = (log) => [{ id: log.some(([m, a]) => m === 'like' && a[1] === 'Q31%') ? 31 : 13 }];
+// Question Qnn has id nn, so a test can name a question by its key.
+const questionsByPrefix: Rows = (log) => [{ id: Number(String(log.find(([m]) => m === 'like')?.[1][1] ?? '').replace(/\D/g, '')) }];
 const mine: Caller = { userId: 'me', email: null, isAdmin: false };
 const admin: Caller = { userId: 'boss', email: null, isAdmin: true };
 
@@ -141,6 +143,28 @@ describe('hidden answers in reports', () => {
   });
 });
 
+describe('a personal access token reads reports with no personal data (6.0.2 AT2)', () => {
+  // The token's caller id is its creator, so the creator's own report must not show as "own".
+  const token: Caller = { userId: 'boss', email: null, isAdmin: true, token: { id: 5, name: 'n', expiresAt: 'x' } };
+  // Guest name, email, phone, steward name, emergency and non-public details, then one plain answer.
+  const rows = [reportRow(1, 'boss', [answer(13, null, false, 'Pat Q'), answer(11, 'pat@example.com', false), answer(14, '780-555-0100', false), answer(12, 'Pat', false), answer(2, 'Call Sam', false), answer(83, 'gate code', false), answer(8, 'open', false)])];
+  const tables = { questions: questionsByPrefix, form_responses: rows, people: [] };
+
+  it('(6.0.2 AT2) a token gets no personal answer (name, email, phone, emergency, non-public) and isOwn is false, even on its creator report', async () => {
+    fakeDb(tables);
+    const [report] = await listReports(token, { withAnswers: true });
+    expect(report.answers?.map((a) => a.question)).toEqual(['Question 8']);
+    expect(report.isOwn).toBe(false);
+  });
+
+  it('(6.0.2 AT2) a signed-in Admin still gets the steward-name answer and isOwn on their own report', async () => {
+    fakeDb(tables);
+    const [report] = await listReports(admin, { withAnswers: true });
+    expect(report.answers).toHaveLength(7);
+    expect(report.isOwn).toBe(true);
+  });
+});
+
 describe('hidden naturalness in site statistics', () => {
   const tables: Record<string, Rows> = {
     sites_pa: [{ id: 5, namesite: 'Beaver Hills', is_active: true, protected_area_id: null, ab_counties: null, protected_areas: null }],
@@ -217,13 +241,44 @@ describe('writing reports', () => {
   });
   const form = [question(21, 'date', true), question(5, 'text'), question(6, 'image')];
 
+  /** The offset of Edmonton at an instant, in milliseconds, from the timezone data of the runtime. */
+  const edmontonOffset = (instant: number) => {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Edmonton',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(new Date(instant));
+    const field = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+    const shownAsUtc = Date.UTC(field('year'), field('month') - 1, field('day'), field('hour'), field('minute'), field('second'));
+    return shownAsUtc - Math.floor(instant / 1000) * 1000;
+  };
+
+  /**
+   * The UTC instant of an Edmonton wall-clock time. A fixed offset would break when newer timezone
+   * data changes the day that daylight saving ends, which is what this boundary test sits on.
+   */
+  const edmontonInstant = (wallClock: string) => {
+    const wallClockAsUtc = Date.parse(`${wallClock}Z`);
+    // The offset can change between the first guess and the answer, so correct it once more.
+    const guess = wallClockAsUtc - edmontonOffset(wallClockAsUtc);
+    return new Date(wallClockAsUtc - edmontonOffset(guess));
+  };
+
   beforeEach(() => {
     (queries.getDateOfVisitQuestionId as jest.Mock).mockResolvedValue(21);
+    (queries.completeSiteInspectionSubmission as jest.Mock).mockResolvedValue({ inspectionNo: '2026-009' });
     (queries.getQuestionResponseType as jest.Mock).mockResolvedValue([
       { question_id: 21, obs_value: 1, obs_comm: 0 },
       { question_id: 5, obs_value: 0, obs_comm: 1 },
     ]);
   });
+
+  afterEach(() => jest.useRealTimers());
 
   it('createReport saves is_hidden for hidden questions and an empty marker for a hidden image question', async () => {
     fakeDb({ sites_pa: [site], questions: form, form_responses: [{ inspection_no: '2026-009' }] });
@@ -235,6 +290,21 @@ describe('writing reports', () => {
       { response_id: 9, question_id: 21, obs_value: '2026-10-01', obs_comm: null, is_hidden: false },
       { response_id: 9, question_id: 6, obs_value: null, obs_comm: null, is_hidden: true },
     ]);
+    expect(queries.completeSiteInspectionSubmission).toHaveBeenCalledWith(9);
+    expect((queries.completeSiteInspectionSubmission as jest.Mock).mock.invocationCallOrder[0])
+      .toBeGreaterThan((queries.uploadSiteInspectionAnswers as jest.Mock).mock.invocationCallOrder[0]);
+  });
+
+  it('rolls back a failed report without publishing it (1.0.5 AT1 failure)', async () => {
+    fakeDb({ sites_pa: [site], questions: form });
+    (queries.addSiteInspectionReport as jest.Mock).mockResolvedValue({ id: 9 });
+    (queries.uploadSiteInspectionAnswers as jest.Mock).mockRejectedValueOnce(new Error('Save failed'));
+    (queries.rollbackSiteInspectionSubmission as jest.Mock).mockResolvedValue(undefined);
+
+    await expect(createReport({ siteSlug: 'Beaver Hills', answers: { 21: '2026-10-01', 5: 'hello' } }))
+      .rejects.toThrow('Save failed');
+    expect(queries.completeSiteInspectionSubmission).not.toHaveBeenCalled();
+    expect(queries.rollbackSiteInspectionSubmission).toHaveBeenCalledWith(9);
   });
 
   it('createReport refuses a malformed hidden list', async () => {
@@ -243,6 +313,64 @@ describe('writing reports', () => {
       createReport({ siteSlug: 'Beaver Hills', answers: { 21: '2026-10-01' }, hidden: ['5'] })
     ).rejects.toMatchObject({ status: 400 });
     expect(queries.addSiteInspectionReport).not.toHaveBeenCalled();
+  });
+
+  it('createReport refuses a visit date in the future (#420)', async () => {
+    fakeDb({ sites_pa: [site], questions: form });
+    await expect(
+      createReport({ siteSlug: 'Beaver Hills', answers: { 21: '2099-01-01', 5: 'hello' } })
+    ).rejects.toMatchObject({ status: 400, message: 'The date of visit cannot be in the future.' });
+    expect(queries.addSiteInspectionReport).not.toHaveBeenCalled();
+  });
+
+  it('updateReport refuses a visit date in the future (#420)', async () => {
+    fakeDb({ questions: form, answers: [] });
+    (queries.requireReportWriter as jest.Mock).mockResolvedValue({});
+    await expect(
+      updateReport('42', { answers: { 21: '2099-01-01', 5: 'hello' } })
+    ).rejects.toMatchObject({ status: 400, message: 'The date of visit cannot be in the future.' });
+    expect(queries.updateSiteInspectionAnswers).not.toHaveBeenCalled();
+  });
+
+  it('createReport uses the Edmonton day at the midnight boundary (#420)', async () => {
+    // One second before Nov 7 starts in Edmonton, taken from the timezone data Node runs with.
+    jest.useFakeTimers().setSystemTime(new Date(edmontonInstant('2026-11-07T00:00:00').getTime() - 1000));
+    fakeDb({ sites_pa: [site], questions: form, form_responses: [{ inspection_no: '2026-009' }] });
+    (queries.addSiteInspectionReport as jest.Mock).mockResolvedValue({ id: 9 });
+
+    await expect(createReport({ siteSlug: 'Beaver Hills', answers: { 21: '2026-11-06', 5: 'hello' } })).resolves.toEqual({
+      id: 9,
+      inspectionNo: '2026-009',
+    });
+    await expect(createReport({ siteSlug: 'Beaver Hills', answers: { 21: '2026-11-07', 5: 'hello' } })).rejects.toMatchObject({
+      status: 400,
+      message: 'The date of visit cannot be in the future.',
+    });
+  });
+
+  it('updateReport uses the Edmonton day at the midnight boundary (#420)', async () => {
+    // One second before Nov 7 starts in Edmonton, taken from the timezone data Node runs with.
+    jest.useFakeTimers().setSystemTime(new Date(edmontonInstant('2026-11-07T00:00:00').getTime() - 1000));
+    fakeDb({ questions: form, answers: [] });
+    (queries.requireReportWriter as jest.Mock).mockResolvedValue({});
+    (queries.updateSiteInspectionAnswers as jest.Mock).mockResolvedValue(undefined);
+
+    await expect(updateReport('42', { answers: { 21: '2026-11-06', 5: 'hello' } })).resolves.toEqual({ id: 42 });
+    await expect(updateReport('42', { answers: { 21: '2026-11-07', 5: 'hello' } })).rejects.toMatchObject({
+      status: 400,
+      message: 'The date of visit cannot be in the future.',
+    });
+  });
+
+  it('accepts the new Edmonton day at the midnight boundary (#420)', async () => {
+    jest.useFakeTimers().setSystemTime(edmontonInstant('2026-11-07T00:00:00')); // 00:00 on Nov 7 in Edmonton
+    fakeDb({ sites_pa: [site], questions: form, form_responses: [{ inspection_no: '2026-009' }] });
+    (queries.addSiteInspectionReport as jest.Mock).mockResolvedValue({ id: 9 });
+
+    await expect(createReport({ siteSlug: 'Beaver Hills', answers: { 21: '2026-11-07', 5: 'hello' } })).resolves.toEqual({
+      id: 9,
+      inspectionNo: '2026-009',
+    });
   });
 
   it('updateReport replaces the answers, keeps hidden flags and keeps answers of questions off the form', async () => {
@@ -316,5 +444,22 @@ describe('writing reports', () => {
     expect(await getReportAnswers('42')).toEqual({ answers: { 5: 'hi', 8: ['Other'] }, comments: { 8: 'moss' }, hidden: [5, 6] });
     (queries.getFormResponseById as jest.Mock).mockRejectedValue(new Error('You are not allowed to view this report.'));
     await expect(getReportAnswers('42')).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe('opening a disabled report from data quality (F006a)', () => {
+  const activeFilter = () => (calls.form_responses ?? []).some(([method, args]) => method === 'eq' && args[0] === 'is_active');
+
+  it('reads a disabled report when an admin asks with includeInactive', async () => {
+    fakeDb({ questions: questionsByPrefix, form_responses: [{ ...reportRow(1, 'other', []), is_active: false }], people: [] });
+    const report = await getReport(admin, '1', true);
+    expect(report.isActive).toBe(false);
+    expect(activeFilter()).toBe(false);
+  });
+
+  it('keeps disabled reports out by default', async () => {
+    fakeDb({ questions: questionsByPrefix, form_responses: [reportRow(1, 'other', [])], people: [] });
+    await getReport(admin, '1');
+    expect(activeFilter()).toBe(true);
   });
 });

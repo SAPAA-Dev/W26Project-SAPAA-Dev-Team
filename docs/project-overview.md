@@ -30,6 +30,47 @@ mobile application (Expo, in the `FNR/` folder) already exists for Android and i
 data. The client said that offline capability on the web application is necessary, but it is not in a charter project
 for this term.
 
+### Project status (November 3, 2026)
+
+**Releases.** Each sprint ends with a GitHub release and a tag.
+
+| Release | Date | Contents |
+|---|---|---|
+| [Sprint 1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/releases/tag/sprint-1) | September 29, 2026 | Requirements and design documents: user stories, software design, wireframes, sprint plan and teamwork. |
+| [Sprint 2](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/releases/tag/sprint-2) | October 13, 2026 | 17 stories: steward profiles (US 1.0.1, 1.0.2), adding, updating, deactivating and deleting sites (US 2.0.2 to 2.0.5), county search on the map (US 2.0.6), site links (US 2.0.10), steward designation (US 3.0.2), optional photo identifier (US 4.0.6), sign out (US 5.0.4), image delete (US 7.0.5), report export and report delete (US 7.0.1, 7.0.6 to 7.0.8), and server-side access checks (US 3.0.8). |
+| [Sprint 3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/releases/tag/sprint-3) | October 26, 2026 | 14 stories, 68 points: profile history and activity totals (US 1.0.3, 1.0.4), skill and focus area dropdowns (US 1.0.6), the site map with site details, GPX tracks and colors by site type (US 2.0.1, 2.0.8, 2.0.9, 2.0.14), to-visit priority (US 2.0.12, 2.0.13), export of all files (US 3.0.3), offline map layers (US 4.0.2), editing of earlier reports (US 4.0.4), password reset (US 5.0.2) and site boundaries (US 6.0.1). See [Sprint 3 release checks](sprint-3-release.md). |
+
+**Current interface (V3).** On October 31, 2026, [PR #344](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/344)
+merged the new interface into `main`. It has the Sites, Map, Reports, Photos, profile, settings and
+admin pages under `/v2`, and the REST API under `/api/v1`. It also has the fixes for Frank's V3
+testing notes: A–Z order, sort controls, clear filters, admin corrections to historic reports, saved
+visit dates, batch photo fields, missing-field messages and photo detail edits.
+
+**Live deployment.** The production web application is at
+[w26-project-sapaa-dev-team.vercel.app](https://w26-project-sapaa-dev-team.vercel.app). The release
+at commit `719470e3` was promoted on October 31, 2026. A release goes from course `main` to `prod`,
+then through CI to the SAPAA-Dev repository, and an owner promotes the Vercel build by hand. See
+[SAPAA Dev production deployment](sapaa-dev-production-deployment.md).
+
+**In review.** [PR #355](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/355) has the
+fixes from Frank's go-live feedback: user and steward management for Admins, report owner changes,
+the Admin exception for missing answers on historic reports, external links and saved dates. It is
+not merged.
+
+**Proof of concept (v4.0), Sprint 4.** Frank's v4.0 document (November 1, 2026) asks for a proof of
+concept for organizational stewards: nonprofits that manage a site, for example Riverlot 56. The
+field test is on November 28, 2026, at Riverlot 56. It follows one path: a volunteer reports a
+problem on a site, an Admin makes a work order, a certified work party does the work, and the
+volunteers log their hours. The stories are in [PoC backlog](poc-backlog-polished.md) and the plan
+is in [PoC backlog review](poc-backlog-review.md). On November 2,
+[PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) merged seven PoC stories
+into `sprint-4`: US 8.0.2, 8.0.3, 8.0.6, 10.0.2, 10.0.3, 10.0.4 and 10.0.5. These are the pages
+under `/v2/org`. The PoC uses demo data. It must not use the production database.
+
+**Removed scope.** US 3.0.4 (stewards without an account) was removed on October 26, 2026, because
+Frank requires each steward to have an account. The iNaturalist photo import and the safety
+information stories are also out of the current scope.
+
 
 ## User stories
 [Click to go to the user stories.](user-stories.md)
@@ -75,7 +116,7 @@ extension of the maps on the SAPAA website. This term, site profile editing and 
 - **Protected Area:** An area of land that Alberta law protects to conserve nature. SAPAA stewards the protected areas
 under the WAERNAHR Act, for example Natural Areas and Ecological Reserves.
 
-- **Q-numbers:** The question numbers of the SIR form, for example Q31 (naturalness), Q42 (reason for the visit) and Q63 (motorized disturbance). They stay the same so that new reports can be compared with more than 40 years of past reports.
+- **Q-numbers:** The question numbers of the SIR form, for example Q31 (naturalness), Q41 (visit duration), Q42 (reason for the visit) and Q63 (motorized disturbance). They stay the same so that new reports can be compared with more than 40 years of past reports.
 - **SAPAA:** Stewards of Alberta's Protected Areas Association. A volunteer society that supports the stewardship of
 the protected natural areas of Alberta.
 
@@ -168,13 +209,16 @@ Documentation and references that the team uses this term.
 * [Expo documentation](https://docs.expo.dev/) - the StewardLog mobile application uses Expo. EAS Build is necessary for
   publication to the app stores.
 * [React Native documentation](https://reactnative.dev/docs/getting-started)
-* [Leaflet](https://leafletjs.com/reference.html) - the current map and heat map.
+* [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/) - the map of the web application.
+* [Protomaps](https://docs.protomaps.com/) - the basemap tiles of the web map (OpenStreetMap data).
+* [React Native Maps](https://github.com/react-native-maps/react-native-maps) - the map and heat map of the StewardLog
+  mobile application. The earlier Leaflet map of the web application is no longer used.
 
 **Geographic data**
 
 * [OpenStreetMap wiki](https://wiki.openstreetmap.org/) - the tile source of the map.
-* [OpenCage geocoding API](https://opencagedata.com/api) - the application uses it to find site positions from site
-  names. The free tier allows 2,500 requests each day, which is a limit for all map work.
+* [OpenCage geocoding API](https://opencagedata.com/api) - the StewardLog mobile application uses it to find site
+  positions from site names. The free tier allows 2,500 requests each day, which is a limit for all map work.
 * [GPX 1.1 schema](https://www.topografix.com/gpx.asp) - the format of uploaded GPS tracks.
 * [KML reference](https://developers.google.com/kml/documentation/kmlreference) - the format of the site boundaries
   from the Government of Alberta.

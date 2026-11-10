@@ -33,36 +33,41 @@ pull requests merged into `main` up to #155 on October 7. On October 11 the item
 then checked again against `main` at `ceb5188`, which has the Sprint 2 fix branches. "Open" means
 that no merged pull request resolves the item.
 
+**Update, November 3, 2026.** Items 1, 7, 9, 13, 16, 18, 23, 25, 26, 28, 42 and 51 were checked
+again against `sprint-4` at `7225deef`. This commit contains `main` at `7934e449` (the Sprint 3
+release, the go-live work of PRs #344 to #348) and the proof of concept of PR #356. The other
+items were not checked again.
+
 | # | Title | Area | Impact | Effort | Value | Blocked by | Status |
 |---|---|---|---|---|---|---|---|
-| 1 | Stop `/gallery` leaking every user's photos | security | 5 | S | ★★★ | | Open |
+| 1 | Stop `/gallery` leaking every user's photos | security | 5 | S | ★★★ | | Open. A photo on a hidden answer goes only to its owner or an Admin (#298). See the note in item 1 |
 | 2 | Remove committed secrets from docs and tests | security | 4 | S | ★★★ | | Partly done (#240). See the note in item 2 |
 | 3 | Rotate service role key and remove it from the mobile bundle | security | 5 | S | ★★★ | | Open |
 | 4 | Enforce caller identity on every server action | security | 5 | M | ★★★ | | Mostly done (#144, #242, #259, #279). Every exported function in `queries.ts` checks the caller or reads under RLS. See the note in item 4 |
 | 5 | Move `role` out of `user_metadata` into `app_metadata` | security | 5 | M | ★★★ | | Done: PR #144 (closes #71) |
 | 6 | Decide the canonical database schema (spike) | data | 5 | S | ★★★ | | Open |
-| 7 | Add real coordinates to sites | data | 5 | M | ★★★ | | In progress (#132, #152, #167). Sites still have no coordinates. US 6.0.1 in Sprint 3 |
+| 7 | Add real coordinates to sites | data | 5 | M | ★★★ | | Mostly done (#294, #303, #313). A site that is linked to its protected area has a stored centre point. See the note in item 7 |
 | 8 | Fix the failing test on main | infra | 2 | S | ★★★ | | Open |
-| 9 | Add `.env.example` and a working setup guide | infra | 3 | S | ★★★ | | Open |
+| 9 | Add `.env.example` and a working setup guide | infra | 3 | S | ★★★ | | Partly done (#246). `webapp/.env.example` exists. FNR has no example file |
 | 10 | Log every role change | security | 3 | S | ★★★ | 4, 5 | Open |
 | 11 | Stop mobile silently discarding offline edits | mobile | 5 | L | ★★★ | | Open |
 | 12 | Make site search work | bug | 4 | S | ★★★ | | Open |
-| 13 | Key site detail pages by id, not name | bug | 4 | S | ★★★ | | Open |
+| 13 | Key site detail pages by id, not name | bug | 4 | S | ★★★ | | Open. The `/v2` site pages also use the site name in the URL |
 | 14 | Instrument the events KPIs are built from | feature | 5 | M | ★★★ | | Open |
 | 15 | Add password reset | feature | 4 | S | ★★★ | | Done: PR #295 |
-| 16 | Show stewards a map | feature | 4 | S | ★★★ | 7 | Partly done (#159, #161, #166, #167, #241). US 2.0.6 done. US 2.0.1 in Sprint 3 |
+| 16 | Show stewards a map | feature | 4 | S | ★★★ | 7 | Mostly done (#296, #297, #301, #344). US 2.0.1 is merged, but sites with no boundary are not drawn (#329) |
 | 17 | Send the approval email the app already promises | bug | 3 | S | ★★★ | | Open |
-| 18 | Cache geocoding results and bound the quota | bug | 3 | S | ★★★ | 7 | Open. On `main`, `/api/geocode` and the heat map are for admins only, and the heat map returns at most 50 sites. No cache |
+| 18 | Cache geocoding results and bound the quota | bug | 3 | S | ★★★ | 7 | Done by removal: PR #320 removed `/api/geocode`, `/api/heatmap` and the admin dashboard map |
 | 19 | Fix logout | bug | 3 | S | ★★ | | Done: PR #120, #158, #238. US 5.0.4 (#64) done |
 | 20 | Paginate the sites list | bug | 3 | S | ★★ | | Open |
 | 21 | Build the user profile page | feature | 4 | M | ★★ | | Done: #138, #140, #141, #142. US 1.0.1 (#54) closed |
 | 22 | Port the KPIs that already exist in the mobile app | feature | 4 | M | ★★ | 14 | Open |
-| 23 | Put the database schema in version control | infra | 4 | M | ★★ | 6 | Partly done. 21 migrations in `webapp/supabase/migrations/` |
+| 23 | Put the database schema in version control | infra | 4 | M | ★★ | 6 | Partly done. 33 migrations on `main` and 34 on `sprint-4` in `webapp/supabase/migrations/` |
 | 24 | Add image deletion and clean up orphaned files | feature | 4 | M | ★★ | | Done: PR #148 (closes #65, US 7.0.5) |
-| 25 | Stand up a staging environment | infra | 4 | M | ★★ | | Open |
-| 26 | Make CI actually gate merges | infra | 3 | S | ★★ | | Mostly done (#124, #125, #235, #257, #260, #262). On `main`, lint and coverage are blocking and an E2E workflow runs. GitHub Actions cannot run now (billing), so the gates were run locally |
+| 25 | Stand up a staging environment | infra | 4 | M | ★★ | | Partly done (#345 to #348). Vercel stages each release before promotion. No staging database |
+| 26 | Make CI actually gate merges | infra | 3 | S | ★★ | | Mostly done (#124, #125, #235, #257, #260, #262, #316, #347). Lint and coverage are blocking and an E2E workflow runs. All workflows run on the self-hosted runner. See the note in item 26 |
 | 27 | Record inspection edit history | feature | 4 | M | ★★ | | Open |
-| 28 | Prepare for December field testing | infra | 4 | S | ★★ | | Open |
+| 28 | Prepare for December field testing | infra | 4 | S | ★★ | | In progress. The proof of concept field test is on November 28, 2026 |
 | 29 | Clean the naturalness data | data | 3 | M | ★★ | | Open |
 | 30 | Add "Compare by Question" to the web app | feature | 4 | M | ★★ | | Open |
 | 31 | Fix login and signup accessibility | ux | 3 | S | ★★ | | Open |
@@ -74,9 +79,9 @@ that no merged pull request resolves the item.
 | 37 | Write a backup and recovery runbook | infra | 3 | S | ★★ | | Open |
 | 38 | Reconcile `luperson` with auth accounts | data | 4 | L | ★★ | 6 | Open |
 | 39 | Unify the two question banks | data | 4 | L | ★★ | 6 | Open |
-| 40 | Add an all-inspections summary view | feature | 3 | M | ★★ | | Open |
+| 40 | Add an all-inspections summary view | feature | 3 | M | ★★ | | In progress ([#387](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/387)) |
 | 41 | Show past inspections while filling a new one | feature | 3 | M | ★★ | | Open |
-| 42 | Support non-public, SAPAA-only answers | feature | 3 | M | ★★ | | Partly done (#146). Export-time hiding only |
+| 42 | Support non-public, SAPAA-only answers | feature | 3 | M | ★★ | | Partly done (#146, #298). Export-time hiding, and a steward can hide an answer in a SIR |
 | 43 | Finish site classification by region and county | feature | 2 | S | ★★ | | Open |
 | 44 | Add photo capture to the mobile app | mobile | 4 | L | ★ | | Open |
 | 45 | Publish the mobile app so volunteers can install it | mobile | 3 | L | ★ | | Open |
@@ -85,14 +90,14 @@ that no merged pull request resolves the item.
 | 48 | Migrate 40+ years of legacy inspections | data | 5 | XL | ★ | 6, 39 | Open |
 | 49 | Give mobile and web a shared read model | data | 4 | XL | ★ | 6, 48 | Open |
 | 50 | Resolve offline edit conflicts | mobile | 4 | XL | ★ | 11 | Open |
-| 51 | Add offline support to the web app | feature | 3 | XL | ★ | | Open |
+| 51 | Add offline support to the web app | feature | 3 | XL | ★ | | Partly done (#293, #299). Map tiles of a saved area work offline. Pages and forms do not |
 | 52 | Confirm whether duplicate sites exist before building dedupe | spike | 1 | S | ★ | | Open |
 
 ## Where these items are in the user stories
 
 This backlog uses its own numbers, not story IDs. Story IDs, points and MoSCoW live in
 [User Stories](user-stories.md) and are not repeated here, except in the table below. The table
-uses the current story set (35 stories). "none" means that no current story covers the item.
+uses the current story set (43 stories). "none" means that no current story covers the item.
 
 | # | User story | MoSCoW | Points | Link |
 |---|---|---|---|---|
@@ -100,15 +105,17 @@ uses the current story set (35 stories). "none" means that no current story cove
 | 9 | none | - | - | - |
 | 11 | none | - | - | - |
 | 13 | none | - | - | - |
-| 14 | US 1.0.4 Aggregate User Activity and Contributions on a user's profile | Must | 2 | The stats need the activity records |
-| 15 | US 5.0.2 Reset a Forgotten Password | Must | 2 | Same feature |
-| 16 | US 2.0.1 View Sites and Past Visits on an Interactive Map | Should | 8 | Same feature |
-| 18 | US 6.0.1 Store Each Site's Geometry From the Shared Source | Must | 5 | Same feature. Geocoding and the centre point are out of this story |
+| 14 | US 1.0.4 Aggregate User Activity and Contributions on a user's profile | Must | 2 | The stats need the activity records. US 1.0.4 is done (Sprint 3, PR #315) |
+| 15 | US 5.0.2 Reset a Forgotten Password | Must | 2 | Same feature. Done (Sprint 3, PR #295) |
+| 16 | US 2.0.1 View Sites and Past Visits on an Interactive Map | Should | 8 | Same feature. Merged in Sprint 3. AT1 is partly covered (#329) |
+| 18 | US 6.0.1 Store Each Site's Geometry From the Shared Source | Must | 5 | Same feature. Geocoding and the centre point are out of this story. Done (Sprint 3) |
 | 21 | US 1.0.1 Add User Profiles | Must | 5 | Same feature. Done (#54 closed) |
 | 24 | US 7.0.5 Delete an Image and Clean Up After It | Should | 5 | Same feature. Done (#65 closed by PR #148) |
 | 35 | none | - | - | Decided, see item 35 |
+| 40 | US 7.0.3 See All Inspections in One View | Could | 5 | Same feature. Planned for Sprint 4, not started on November 3, 2026 |
 | 42 | US 7.0.7 Hide Fields on a SIR Before Export | Must | 5 | Related: both keep answers out of a published SIR |
 | 43 | none | - | - | - |
+| 51 | US 4.0.2 Offline and Online Map Layers | Should | 13 | Offline map tiles only. Done (Sprint 3, PR #293, PR #299) |
 
 ## Do not build these, they already exist
 
@@ -143,6 +150,11 @@ treatment. Acceptance: a steward sees only their own uploads, an admin sees all.
 Status as of October 11, 2026: open. [PR #234](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/234) hides the photos of archived and deactivated
 reports in the user gallery, but `webapp/app/api/user-gallery/sir-upload/route.ts` still reads
 `role`, ignores it, and has no owner filter.
+
+Status on `sprint-4` (November 3, 2026): open. The route refuses a user who is not approved. It
+still returns the photos of every active report to each approved user, with no owner filter.
+[PR #298](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/298) (US 1.0.3) added one rule: a photo on a hidden answer goes only to the
+owner of the report or an Admin.
 
 #### 2. Remove committed secrets from docs and tests
 `Labels: security`
@@ -275,6 +287,14 @@ Progress as of October 11, 2026: [PR #167](https://github.com/UAlberta-CMPUT401/
 column, and an Admin sets the link. The migration does not fill it for the existing sites. Sprint 3
 task [#181](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/181) (US 6.0.1) fills the link from the KML.
 
+Status on `sprint-4` (November 3, 2026): mostly done. US 6.0.1 is done
+([PR #294](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/294), [PR #303](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/303), [PR #313](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/313)). When an Admin
+imports the KML, the import links each matching site to its protected area and stores the centre
+of the area in `sites_pa.centre_latitude` and `sites_pa.centre_longitude`. The admin dashboard map
+that geocoded each site by name was removed ([PR #320](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/320)). A site with no linked area
+still has no coordinates, and the map does not draw it
+([#329](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/329)).
+
 #### 8. Fix the failing test on main
 `Labels: bug, infra`
 
@@ -287,6 +307,9 @@ in March and has been red for six months. One line.
 A clean clone does not start. `FNR/src/services/adminAuth.ts` throws on import when environment
 variables are missing, and no document lists what they should be. Acceptance: a new teammate can
 clone and run both apps using only the README.
+
+Status on `sprint-4` (November 3, 2026): partly done. `webapp/.env.example` lists the web app
+variables ([PR #246](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/246)). FNR has no example file.
 
 #### 10. Log every role change
 `Labels: security`
@@ -317,6 +340,9 @@ it fails before estimating.
 
 Site detail is routed as `/detail/[namesite]`, so renaming a site silently breaks every link to
 it, and two similarly named sites collide on the same URL. Fix before any deduplication work.
+
+Status on `sprint-4` (November 3, 2026): open. The new `/v2/sites/[slug]` pages use the site name
+as the slug (`slug: site.namesite` in `webapp/lib/api/v1/server/sites.ts`).
 
 #### 14. Instrument the events KPIs are built from
 `Labels: feature, data`
@@ -350,6 +376,13 @@ users ([PR #159](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/159)
 when it is linked to an area (see item 7). Sites and past visits on the map are US 2.0.1 in
 Sprint 3.
 
+Status on `sprint-4` (November 3, 2026): mostly done. US 2.0.1 merged in Sprint 3
+([PR #296](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/296), [PR #301](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/301)): the map shows the sites with their
+boundaries and the GPX tracks, and the site page has a "View on map" link. US 2.0.8
+([PR #297](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/297)) opens the site details from the map. The new interface of
+[PR #344](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/344) has the map at `/v2` for signed-in users. A site with no boundary is not
+drawn ([#329](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/329)).
+
 #### 17. Send the approval email the app already promises
 `Labels: bug`
 
@@ -366,6 +399,11 @@ having.
 Status on `main` at `ceb5188` (October 13, 2026): open. Only an approved admin can call
 `/api/geocode` and `/api/heatmap`, each OpenCage call has an 8 second timeout, and the heat map
 returns at most 50 sites. There is still no cache and no daily count.
+
+Status on `sprint-4` (November 3, 2026): done by removal.
+[PR #320](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/320) (Sprint 3) removed `/api/geocode`, `/api/heatmap` and the admin dashboard
+map. No code in `webapp/app` or `webapp/lib` calls OpenCage. The Sprint 3 cache task
+[#193](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/193) was closed as not planned.
 
 ### Tier 2, high value with moderate work
 
@@ -411,6 +449,11 @@ right on the report functions and the dashboard functions. The third adds
 Remaining: the production columns of the legacy tables are not in the repository (for example, the
 local `luperson` has only `id` and `email`).
 
+Status on `sprint-4` (November 3, 2026): partly done. `webapp/supabase/migrations/` has 33
+migrations on `main` and 34 on `sprint-4`. The extra file is the proof of concept schema
+(`20261102000000_create_poc_sites_assets_conditions.sql`), which must run only in the PoC Supabase
+project. The remaining gap above is not changed.
+
 #### 24. Add image deletion and clean up orphaned files
 Nothing in the codebase can delete an image. Deleting a report leaves its files in storage
 permanently, against a storage budget the client capped at CAD $50. `Labels: feature`
@@ -422,6 +465,12 @@ now deletes the S3 objects of the report. See [API Documentation](api-documentat
 #### 25. Stand up a staging environment
 Deliberately left for this team by the client. Also covers the obligation to push approved work to
 the client's own deployment after each sprint. `Labels: infra`
+
+Status on `main` (November 3, 2026): partly done. A push to `prod` runs CI. When CI passes, the
+release workflow copies the commit to SAPAA-Dev `main`, Vercel builds it as a staged deployment,
+and Frank promotes it by hand ([PR #345](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/345) to [PR #348](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/348)). There is one
+Supabase project and no staging database, so a preview build can write to production (see the
+[production guide](sapaa-dev-production-deployment.md)).
 
 #### 26. Make CI actually gate merges
 Only the webapp test job runs on pull requests. Lint and build checks are absent. The deploy job
@@ -453,6 +502,13 @@ bypass, after the CI steps ran locally on `main` at `ceb5188`. `pr-checks`, `rev
 Remaining: the rulesets require `reviewers`, not `reviewer-gate`, and `diagrams` and `cypress` are
 not required checks. See [Contributing](contributing.md#ci).
 
+Status on `sprint-4` (November 3, 2026): mostly done. Every workflow runs on the self-hosted runner
+on the team's Cybera instance ([PR #316](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/316), [PR #347](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/347)). A run on a
+GitHub-hosted runner was blocked by the account billing on October 31 (PR #347).
+`diagram-svg-check.yaml` fails a PR when a diagram SVG does not match its source
+([PR #305](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/305)). The release workflow `sapaa-dev-release.yaml` runs after `prod` CI
+passes (item 25). The ruleset gap above was not checked again.
+
 #### 27. Record inspection edit history
 Editing an inspection deletes the old answers and inserts new ones with no record of what changed.
 For conservation records spanning decades this matters. `Labels: feature, data`
@@ -460,6 +516,10 @@ For conservation records spanning decades this matters. `Labels: feature, data`
 #### 28. Prepare for December field testing
 The client brief commits to field testing in early December 2026, and timed steward scenarios are
 an established client practice. Confirm the date and work backwards. `Labels: infra`
+
+Status as of November 3, 2026: in progress. The proof of concept field test is on Saturday,
+November 28, 2026, from 10:00 to 14:00, at Riverlot 56 (see the
+[PoC backlog review](poc-backlog-review.md)).
 
 #### 29. Clean the naturalness data
 `obs_value` holds "4 - Great", "4 = Great" and "Great" interchangeably, papered over by a
@@ -528,6 +588,11 @@ the legacy data is keyed on them. `Labels: data`
 #### 40. Add an all-inspections summary view
 Asked for by the client at Dragons' Den, never built. `Labels: feature`
 
+Status on `feat/all-inspection-summary` (November 6, 2026): in progress for US 7.0.3 (#387).
+The Admin dashboard shows active SIR totals by Site, steward name, Q42 visit reason and Q31
+naturalness score, with an inclusive inspection-date filter. Jest passes. The Cypress test is not
+run.
+
 #### 41. Show past inspections while filling in a new one
 Same source, never built. `Labels: feature`
 
@@ -538,6 +603,11 @@ Winter team as US 1.0.23 and dropped. `Labels: feature`
 Status as of October 7, 2026: partly done by #146. An admin can hide questions at export time
 (`hiddenQuestionIds` on `POST /api/pdf`). Answers are not stored as non-public. US 7.0.7 (#67) and
 task #91 are still open on GitHub.
+
+Status on `sprint-4` (November 3, 2026): partly done. US 7.0.7 (#67) and task #91 are closed. Since
+US 1.0.3 ([PR #298](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/298)), a steward can hide an answer in their SIR. The answer is
+stored with `answers.is_hidden`, and only the owner or an Admin sees it. No answer is marked as
+SAPAA-only for all users.
 
 #### 43. Finish site classification by region and county
 A counties table already exists, so this is finishing rather than building. `Labels: feature`
@@ -572,6 +642,11 @@ is no version column anywhere in the schema. `Labels: mobile, data`
 
 #### 51. Add offline support to the web app
 No service worker, manifest or local storage exists. `Labels: feature`
+
+Status on `sprint-4` (November 3, 2026): partly done. US 4.0.2
+([PR #293](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/293), [PR #299](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/299)) saves the map tiles of a chosen area in the
+browser Cache API and shows them offline. The app still has no service worker or manifest, so the
+pages and the forms do not work offline.
 
 #### 52. Confirm whether duplicate sites exist before building dedupe
 Duplicate sites are mentioned in no document anywhere in this project. Worth ten minutes with the

@@ -54,7 +54,30 @@ Only the work that GitHub or the minutes record is listed.
 Only the work that GitHub records is listed. Counts are for the PRs merged into `sprint-3`.
 
 - **Scrum Master, Jayden.** Authored 2 merged PRs and submitted reviews on 9 PRs of other members, the third most. Is the assigned reviewer of the `sprint-3` to `main` PR (#319). That review is not recorded on the PR.
-- **Product Owner, Aaron.** Authored 1 merged PR, submitted a review on 1 PR, and made 3 non-merge commits. Is assigned to the Sprint 3 release notes ([#217](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/217)) and the demo ([#218](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/218)); both are open on October 26. The Sprint 3 backlog issues were written by Saumya, not by the Product Owner.
+- **Product Owner, Aaron.** Authored 1 merged PR, submitted a review on 1 PR, and made 3 non-merge commits. Is assigned to the Sprint 3 release notes ([#217](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/217)) and the demo ([#218](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/218)); both are open on October 26. #217 was closed when the release was published (October 26, 19:14 MDT). #218 is still open on November 3. The Sprint 3 backlog issues were written by Saumya, not by the Product Owner.
+
+## Mini-teams
+
+From Sprint 2, the team works in mini-teams that change each sprint (see
+[Teamwork model](project-management.md#teamwork-model)).
+
+| Sprint | Team | Members | Area |
+|--------|------|---------|------|
+| Sprint 2 | Alpha | Saumya, Aaron | Architecture / backend / data |
+| Sprint 2 | Beta | Abhinav, Alissa | Quality / reliability / dev experience |
+| Sprint 2 | Gamma | Zanab, Chris, Jayden | Platform / CI/CD / releases |
+| Sprint 3 | Red | Saumya, Chris | Platform / CI/CD / releases, and the map work |
+| Sprint 3 | Blue | Aaron, Zanab, Abhinav | Quality / reliability / dev experience |
+| Sprint 3 | Green | Alissa, Jayden | Architecture / backend / data |
+| Sprint 4 | A | Saumya, Zanab | Proof of concept: sites, assets, site conditions and work orders |
+| Sprint 4 | B | Chris, Alissa | Proof of concept: volunteers, certificates and the PoC environment |
+| Sprint 4 | C | Jayden, Abhinav, Aaron | Proof of concept: work parties, time and the hours report |
+
+The Sprint 2 and Sprint 3 teams are from [Project Management](project-management.md#sprint-2-teams).
+The Sprint 4 teams are a rough draft in the [PoC backlog review](poc-backlog-review.md#teams-rough-draft).
+On November 2, US 10.0.5 moved from Aaron to Saumya and US 12.0.4 moved from Saumya to Aaron.
+Team A merged its seven Sprint 4 stories into `sprint-4` in
+[PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) on November 2.
 
 ## Sprint 3 contributions
 

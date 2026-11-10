@@ -302,5 +302,54 @@ describe("admin-actions", () => {
         },
       });
     });
+
+    const applicantUpdate = { id: "u1", email: "x@y.com", role: "steward", authenticated: false };
+
+    it("records a rejection without deleting the login (5.0.9 AT2)", async () => {
+      mockCaller("admin");
+      mockGetUserById.mockResolvedValue({
+        data: { user: { id: "u1", app_metadata: { provider: "email", authenticated: false } } },
+        error: null,
+      });
+      mockUpdateUserById.mockResolvedValue({ data: {}, error: null });
+
+      expect((await updateUser({ ...applicantUpdate, accessRejected: true })).success).toBe(true);
+      expect(mockUpdateUserById).toHaveBeenCalledWith("u1", {
+        email: "x@y.com",
+        app_metadata: { provider: "email", role: "steward", authenticated: false, access_rejected: true },
+      });
+      expect(mockDeleteUser).not.toHaveBeenCalled();
+    });
+
+    it("clears rejection when the account is approved (5.0.9 AT3)", async () => {
+      mockCaller("admin");
+      mockGetUserById.mockResolvedValue({
+        data: { user: { id: "u1", app_metadata: { access_rejected: true } } },
+        error: null,
+      });
+      mockUpdateUserById.mockResolvedValue({ data: {}, error: null });
+
+      expect((await updateUser({ ...applicantUpdate, authenticated: true })).success).toBe(true);
+      expect(mockUpdateUserById).toHaveBeenCalledWith("u1", {
+        email: "x@y.com",
+        app_metadata: { role: "steward", authenticated: true, access_rejected: false },
+      });
+    });
+
+    it("refuses to set both approval and rejection (5.0.9 AT2, AT3 failure)", async () => {
+      mockCaller("admin");
+      const result = await updateUser({ ...applicantUpdate, authenticated: true, accessRejected: true });
+      expect(result.success).toBe(false);
+      expect(mockUpdateUserById).not.toHaveBeenCalled();
+    });
+
+    it("refuses self-rejection and rejection by a non-admin (5.0.9 AT2 failure)", async () => {
+      mockCaller("admin");
+      expect((await updateUser({ ...applicantUpdate, id: "caller-id", accessRejected: true })).success).toBe(false);
+      mockCaller("steward");
+      expect((await updateUser({ ...applicantUpdate, accessRejected: true })).success).toBe(false);
+      expect(mockGetUserById).not.toHaveBeenCalled();
+      expect(mockUpdateUserById).not.toHaveBeenCalled();
+    });
   });
 });

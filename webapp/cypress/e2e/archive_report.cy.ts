@@ -3,16 +3,14 @@
 // US 7.0.8 - Delete a Site Inspection Report (acceptance tests in docs/user-stories.md).
 // Delete archives the report (form_responses.archived_at), so it can be restored.
 // Needs the local seed (scripts/e2e_seed.js): report E2E-ARCHIVE-1 on "Riverlot 56 (NA)" with
-// one answer and one image row. Every test restores the report afterwards.
+// two answers and one image row. Every test restores the report afterwards.
 
 export {};
 
-// Relative: Cypress adds baseUrl, which CI sets to the port its server got (CYPRESS_BASE_URL).
-const APP = '';
 const SITE = 'Riverlot 56 (NA)';
 const REPORT = 'E2E-ARCHIVE-1';
 const REPORT_DATE = 'January 15, 2026';
-const ADMIN_SITE_PAGE = `${APP}/admin/sites/${encodeURIComponent(SITE)}`;
+const ADMIN_SITE_PAGE = `/admin/sites/${encodeURIComponent(SITE)}`;
 
 type Report = { id: number; site_id: number; is_active: boolean; archived_at: string | null; answers: { count: number }[] };
 
@@ -32,7 +30,7 @@ after(() => cy.task('restoreReport', REPORT));
 
 function login(user: 'ADMIN' | 'STEWARD') {
   cy.clearCookies();
-  cy.visit(`${APP}/`);
+  cy.visit('/');
   cy.get('#email').type(Cypress.env(`${user}_EMAIL`));
   cy.get('#password').type(Cypress.env(`${user}_PASSWORD`), { log: false });
   cy.get('button.font-bold').click();
@@ -52,7 +50,7 @@ function openArchiveDialog(id: number) {
   cy.visit(ADMIN_SITE_PAGE);
   cy.get(`[data-testid="archive-report-button-${id}"]`).click();
   cy.get('[role="dialog"]').should('contain', REPORT).and('contain', SITE);
-  cy.contains('1 answers will be preserved').should('be.visible');
+  cy.contains('2 answers will be preserved').should('be.visible');
 }
 
 describe('Archive a Site Inspection Report (US 7.0.8)', () => {
@@ -71,7 +69,7 @@ describe('Archive a Site Inspection Report (US 7.0.8)', () => {
 
   it('(7.0.8 AT2) after confirming, the report leaves the site and report lists and shows under archived reports', () => {
     login('ADMIN');
-    cy.visit(`${APP}/detail/${encodeURIComponent(SITE)}`);
+    cy.visit(`/detail/${encodeURIComponent(SITE)}`);
     cy.contains(REPORT_DATE).should('exist');
 
     report().then(({ id }) => {
@@ -85,11 +83,11 @@ describe('Archive a Site Inspection Report (US 7.0.8)', () => {
       cy.reload();
       cy.contains('h1, h2', SITE).should('exist');
       cy.get(`[data-testid="archive-report-button-${id}"]`).should('not.exist');
-      cy.visit(`${APP}/detail/${encodeURIComponent(SITE)}`);
+      cy.visit(`/detail/${encodeURIComponent(SITE)}`);
       cy.contains('h1', SITE).should('be.visible');
       cy.contains(REPORT_DATE).should('not.exist');
 
-      cy.visit(`${APP}/admin/reports/archived`);
+      cy.visit('/admin/reports/archived');
       cy.get(`[data-testid="archived-report-row-${id}"]`).should('contain', REPORT).and('contain', SITE);
     });
   });
@@ -98,7 +96,7 @@ describe('Archive a Site Inspection Report (US 7.0.8)', () => {
     login('ADMIN');
     report().then(({ id, site_id }) => {
       const responseIds = () =>
-        cy.request(`${APP}/api/sites/${site_id}/gallery`).its('body.items').then((items: { response_id: number }[]) => items.map((item) => item.response_id));
+        cy.request(`/api/sites/${site_id}/gallery`).its('body.items').then((items: { response_id: number }[]) => items.map((item) => item.response_id));
 
       responseIds().should('include', id);
       cy.visit(ADMIN_SITE_PAGE);
@@ -163,7 +161,7 @@ describe('Archive a Site Inspection Report (US 7.0.8)', () => {
       cy.get(`[data-testid="archive-report-button-${id}"]`).should('be.visible');
       report().should((row) => {
         expect(row.archived_at).to.equal(null);
-        expect(row.answers[0].count).to.equal(1);
+        expect(row.answers[0].count).to.equal(2);
       });
     });
   });

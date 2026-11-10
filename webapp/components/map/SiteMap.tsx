@@ -6,6 +6,7 @@ import type { GeoJSONSource, MapLayerMouseEvent } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import '@/components/map/enableMapLibreWorker';
 import { Download, KeyRound } from 'lucide-react';
+import { formatDate } from '@/lib/dates';
 import {
   DEFAULT_BOUNDARY_FILL_COLOR,
   DEFAULT_BOUNDARY_OUTLINE_COLOR,
@@ -149,22 +150,15 @@ const BOUNDARY_SUMMARY_FIELDS: ReadonlyArray<PopupField> = [
   { label: 'IUCN', key: 'iucn' },
   { label: 'Order in Council', key: 'oc_no' },
   { label: 'Area', key: 'hectares', unit: ' ha', measurement: true },
-  { label: 'Established', key: 'date_est' },
+  { label: 'Established', key: 'date_est', date: true },
 ];
 
 const BOUNDARY_EXTRA_FIELDS: ReadonlyArray<PopupField> = [
   { label: 'Name', key: 'name' },
   { label: 'Acres', key: 'acres', measurement: true },
-  { label: 'Order date', key: 'oc_date' },
+  { label: 'Order date', key: 'oc_date', date: true },
   { label: 'Order name', key: 'oc_name' },
 ];
-
-// The same format as the Site card, so the popup and the card show one date (US 2.0.8 AT2).
-const INSPECTION_DATE_FORMAT: Intl.DateTimeFormatOptions = {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-};
 
 const SECTION_LABEL_CLASS = 'text-[10px] font-bold uppercase tracking-[0.14em] text-[#6B7A6B]';
 const SECTION_TITLE_CLASS = 'mt-1 text-xl font-bold leading-tight text-[#254431]';
@@ -177,6 +171,7 @@ interface PopupField {
   key: string;
   unit?: string;
   measurement?: boolean;
+  date?: boolean;
 }
 
 /**
@@ -186,6 +181,7 @@ interface PopupField {
 function readPopupValue(properties: unknown, field: PopupField): string | null {
   const value = readProperty(properties, field.key);
   if (value === null) return null;
+  if (field.date) return formatDate(value);
 
   const number = Number(value);
   const text =
@@ -289,9 +285,7 @@ function createSiteSection(properties: unknown): HTMLElement {
 
   const inspectionRow = createDetailRow(
     'Last inspection',
-    lastInspectionDate === null
-      ? 'Never inspected'
-      : new Date(lastInspectionDate).toLocaleDateString('en-US', INSPECTION_DATE_FORMAT)
+    formatDate(lastInspectionDate, 'medium', { missingLabel: 'Never inspected' })
   );
   inspectionRow.dataset.lastInspection = 'true';
   siteInfo.appendChild(inspectionRow);

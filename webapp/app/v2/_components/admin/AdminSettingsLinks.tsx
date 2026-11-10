@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowUpRight, ChevronRight, ClipboardList, LayoutDashboard, UsersRound } from 'lucide-react';
+import { ArrowUpRight, Building2, ChevronRight, ClipboardList, KeyRound, LayoutDashboard, UsersRound } from 'lucide-react';
 import { api } from '@/lib/api/v1/client';
 import { useApi } from '@/app/v2/_lib/useApi';
 import { card, SectionTitle } from '@/app/v2/_components/flows/ui';
@@ -36,6 +36,26 @@ export default function AdminSettingsLinks() {
                   {plural(pending, 'person', 'people')} waiting for approval
                 </span>
               )}
+            </span>
+            <ChevronRight size={18} aria-hidden className="text-[var(--ink-2)]" />
+          </Link>
+        </li>
+        <li>
+          <Link href="/v2/org" className={ROW}>
+            <Building2 size={20} aria-hidden className={ICON} />
+            <span className="min-w-0 flex-1">
+              Organization tools
+              <span className="block text-sm font-normal text-[var(--ink-2)]">Sites, site conditions and work orders</span>
+            </span>
+            <ChevronRight size={18} aria-hidden className="text-[var(--ink-2)]" />
+          </Link>
+        </li>
+        <li>
+          <Link href="/v2/admin/api-tokens" className={ROW}>
+            <KeyRound size={20} aria-hidden className={ICON} />
+            <span className="min-w-0 flex-1">
+              API tokens
+              <span className="block text-sm font-normal text-[var(--ink-2)]">Read-only data access for outside groups</span>
             </span>
             <ChevronRight size={18} aria-hidden className="text-[var(--ink-2)]" />
           </Link>

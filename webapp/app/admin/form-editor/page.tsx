@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from 'next/navigation';
+import { takeBackDestination } from '@/lib/navigationStack';
 import {
   Plus,
   GripVertical,
@@ -298,21 +299,7 @@ export default function FormEditorPage() {
   };
 
   // ─── Handle Back Button Navigation ────────────────────────────────────────────────
-  const handleBack = () => {
-    const stack: string[] = JSON.parse(sessionStorage.getItem('navStack') || '[]')
-
-    if (stack.length > 1) {
-      stack.pop() // remove current page
-      const previous = stack[stack.length - 1]
-      stack.pop() // remove previous since we're navigating there
-      sessionStorage.setItem('navStack', JSON.stringify(stack))
-      router.push(previous)
-    } else {
-      stack.pop() // clear current page before navigating to fallback
-      sessionStorage.setItem('navStack', JSON.stringify(stack))
-      router.push('/sites')
-    }
-  }
+  const handleBack = () => router.push(takeBackDestination());
 
   // ─── Loading State ───────────────────────────────────────────────
   if (loading) {

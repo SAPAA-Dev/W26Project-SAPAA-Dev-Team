@@ -114,8 +114,8 @@ SAPAA currently manages site inspection data through a manual pipeline. Stewards
 
 > **Acceptance Tests**
 
-> 1. User can enter reasoning for visiting the site (Q41) and additional details (Q41.1) 
-> 2. User can input duration of trip and comments (Q42) 
+> 1. User can input the duration of the visit (Q41) and additional duration details (Q41.1)
+> 2. User can enter the reason for the visit and comments (Q42)
 > 3. User can input visit details (Q43) 
 > 4. Q41 and Q42 are required; Q41.1 and Q43 are not 
 > 5. Footer shows error for missing required Q41/Q42 but accepts missing optional Q41.1/Q43

@@ -1,0 +1,293 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import WorkOrdersPage from '@/app/v2/org/work-orders/page';
+import { ApiError, api } from '@/lib/api/v1/client';
+import type { WorkOrder } from '@/lib/api/v1/types';
+
+let mockParams = new URLSearchParams();
+jest.mock('next/navigation', () => ({ usePathname: () => '/v2/org/work-orders', useSearchParams: () => mockParams }));
+const mockInvalidate = jest.fn();
+jest.mock('@/app/v2/_lib/useApi', () => ({
+  invalidate: (...a: unknown[]) => mockInvalidate(...a),
+  useApi: (key: string | null, fetcher: () => Promise<unknown>) => {
+    const { useEffect, useState } = jest.requireActual('react');
+    const [data, setData] = useState();
+    useEffect(() => {
+      if (key) void fetcher().then(setData);
+    }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+    return { data: key ? data : undefined, error: null, loading: !data, refetch: jest.fn() };
+  },
+}));
+jest.mock('@/lib/api/v1/client', () => ({
+  ApiError: class ApiError extends Error {
+    constructor(public status: number, message: string) {
+      super(message);
+    }
+  },
+  api: { sites: jest.fn(), siteAssets: jest.fn(), conditions: jest.fn(), workOrders: jest.fn(), createWorkOrder: jest.fn() },
+}));
+
+const order = (over: Partial<WorkOrder> = {}): WorkOrder => ({
+  id: 5,
+  siteId: 7,
+  siteSlug: 'Riverlot 56',
+  siteName: 'Riverlot 56',
+  assetId: 3,
+  kind: 'repair',
+  title: 'Replace the gate sign',
+  locationNote: 'North gate',
+  targetDate: '2026-11-20',
+  estimatedHours: 4.5,
+  skillsNeeded: ['carpentry', 'ladder'],
+  status: 'open',
+  conditionIds: [],
+  inspectionVisits: [],
+  createdAt: '2026-11-02T00:00:00Z',
+  ...over,
+});
+const openCondition = { id: 11, siteSlug: 'Riverlot 56', category: 'missing_sign', status: 'reported', workOrderId: null };
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockParams = new URLSearchParams();
+  (api.sites as jest.Mock).mockResolvedValue([{ id: 7, slug: 'Riverlot 56', name: 'Riverlot 56' }]);
+  (api.siteAssets as jest.Mock).mockResolvedValue([{ id: 3, name: 'North gate', kind: 'gate' }]);
+  (api.conditions as jest.Mock).mockResolvedValue([
+    openCondition,
+    { ...openCondition, id: 12, status: 'resolved' },
+    { ...openCondition, id: 13, workOrderId: 2 },
+  ]);
+  (api.workOrders as jest.Mock).mockResolvedValue([order()]);
+});
+
+async function fill(over: { date?: string } = {}) {
+  await screen.findByRole('option', { name: 'Riverlot 56' });
+  fireEvent.change(screen.getByLabelText(/^Site/), { target: { value: 'Riverlot 56' } });
+  await screen.findByRole('option', { name: 'North gate' });
+  fireEvent.change(screen.getByLabelText('Asset'), { target: { value: '3' } });
+  fireEvent.change(screen.getByLabelText(/^What to do/), { target: { value: 'Replace the gate sign' } });
+  fireEvent.change(screen.getByLabelText('Where'), { target: { value: 'North gate' } });
+  fireEvent.change(screen.getByLabelText(/^Target date/), { target: { value: over.date ?? '2026-11-20' } });
+  fireEvent.change(screen.getByLabelText('Estimated hours'), { target: { value: '4.5' } });
+  fireEvent.change(screen.getByLabelText('Skills needed'), { target: { value: 'carpentry, ladder,, ' } });
+}
+
+it('(US 10.0.4) saves a work order with what, where, date, hours and skills, and lists it (AT1)', async () => {
+  (api.createWorkOrder as jest.Mock).mockResolvedValue(order());
+  render(<WorkOrdersPage />);
+  await fill();
+  fireEvent.click(screen.getByRole('button', { name: 'Save work order' }));
+
+  await waitFor(() =>
+    expect(api.createWorkOrder).toHaveBeenCalledWith({
+      siteSlug: 'Riverlot 56',
+      title: 'Replace the gate sign',
+      locationNote: 'North gate',
+      assetId: 3,
+      targetDate: '2026-11-20',
+      estimatedHours: 4.5,
+      skillsNeeded: ['carpentry', 'ladder'],
+      conditionIds: [],
+    }),
+  );
+  expect(await screen.findByText('Work order #5 saved.')).toBeInTheDocument();
+  expect(mockInvalidate).toHaveBeenCalledWith('org-work-orders');
+  // The listed order shows the details.
+  expect(screen.getByText('Replace the gate sign', { selector: 'p' })).toBeInTheDocument();
+  expect(screen.getByText('carpentry, ladder')).toBeInTheDocument();
+  expect(screen.getByText('4.5')).toBeInTheDocument();
+  expect(screen.getByText(/Nov 20, 2026/)).toBeInTheDocument();
+  expect(await screen.findByText(/North gate · North gate/)).toBeInTheDocument(); // asset name, then where
+});
+
+it('(US 10.0.4) prefills the site and ticks the conditions from the URL, and lists only unlinked unresolved ones (AT2)', async () => {
+  mockParams = new URLSearchParams('site=Riverlot 56&conditions=11,12');
+  (api.createWorkOrder as jest.Mock).mockResolvedValue(order({ conditionIds: [11] }));
+  render(<WorkOrdersPage />);
+
+  const box = await screen.findByRole('checkbox', { name: /Condition 11/ });
+  expect(box).toBeChecked();
+  expect(screen.queryByRole('checkbox', { name: /Condition 12/ })).not.toBeInTheDocument(); // resolved
+  expect(screen.queryByRole('checkbox', { name: /Condition 13/ })).not.toBeInTheDocument(); // already in an order
+  expect(screen.getByLabelText(/^Site/)).toHaveValue('Riverlot 56');
+
+  fireEvent.change(screen.getByLabelText(/^What to do/), { target: { value: 'Replace sign' } });
+  fireEvent.change(screen.getByLabelText(/^Target date/), { target: { value: '2026-11-20' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save work order' }));
+
+  await waitFor(() => expect(api.createWorkOrder).toHaveBeenCalledWith(expect.objectContaining({ conditionIds: [11] })));
+  expect(mockInvalidate).toHaveBeenCalledWith('org-conditions');
+});
+
+it('(US 10.0.4) shows the linked condition ids on the order (AT2)', async () => {
+  (api.workOrders as jest.Mock).mockResolvedValue([order({ conditionIds: [11, 14] })]);
+  render(<WorkOrdersPage />);
+  expect(await screen.findByText('#11, #14')).toBeInTheDocument();
+});
+
+it('(US 10.0.4) shows the refusal of a past target date and keeps what was typed (AT3)', async () => {
+  (api.createWorkOrder as jest.Mock).mockRejectedValue(new Error('The target date is in the past.'));
+  render(<WorkOrdersPage />);
+  await fill({ date: '2020-01-01' });
+  fireEvent.click(screen.getByRole('button', { name: 'Save work order' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('The target date is in the past.');
+  expect(screen.getByLabelText(/^What to do/)).toHaveValue('Replace the gate sign');
+  expect(screen.queryByText(/saved\./)).not.toBeInTheDocument();
+  expect(mockInvalidate).not.toHaveBeenCalled();
+});
+
+it('(US 10.0.4) shows an empty state before the first order', async () => {
+  (api.workOrders as jest.Mock).mockResolvedValue([]);
+  render(<WorkOrdersPage />);
+  expect(await screen.findByText('No work orders yet')).toBeInTheDocument();
+});
+
+it('(US 10.0.5) shows each task of a combined order with its photo and pin (AT1, AT2)', async () => {
+  (api.workOrders as jest.Mock).mockResolvedValue([order({ conditionIds: [21, 22] })]);
+  (api.conditions as jest.Mock).mockResolvedValue([
+    { ...openCondition, id: 21, status: 'in_work_order', workOrderId: 5, latitude: 53.61, longitude: -113.32, photoUrl: 'https://s/sign.jpg' },
+    { ...openCondition, id: 22, category: 'fallen_tree', status: 'in_work_order', workOrderId: 5, latitude: 53.6105, longitude: -113.3195, photoUrl: null },
+    { ...openCondition, id: 23, workOrderId: null, latitude: 0, longitude: 0, photoUrl: null },
+  ]);
+  render(<WorkOrdersPage />);
+
+  const tasks = await screen.findByRole('list', { name: 'Tasks of work order 5' });
+  expect(tasks).toHaveTextContent('#21 Missing sign');
+  expect(tasks).toHaveTextContent('#22 Fallen tree');
+  expect(tasks).not.toHaveTextContent('#23');
+  expect(screen.getByRole('img', { name: 'Photo of condition 21' })).toHaveAttribute('src', 'https://s/sign.jpg');
+  expect(screen.getByRole('link', { name: 'Pin 53.61050, -113.31950' })).toHaveAttribute(
+    'href',
+    'https://www.openstreetmap.org/?mlat=53.6105&mlon=-113.3195#map=18/53.6105/-113.3195',
+  );
+  expect(api.conditions).toHaveBeenCalledWith({ site: 'Riverlot 56' });
+});
+
+describe('(US 10.0.1) standing inspection orders', () => {
+  it('(US 10.0.1) creates a standing order without target date, asset, hours, skills or conditions (AT1)', async () => {
+    (api.createWorkOrder as jest.Mock).mockResolvedValue(order({ id: 8, kind: 'standing', targetDate: null }));
+    render(<WorkOrdersPage />);
+    await screen.findByRole('option', { name: 'Riverlot 56' });
+    fireEvent.change(screen.getByLabelText('Order type'), { target: { value: 'standing' } });
+    fireEvent.change(screen.getByLabelText(/^Site/), { target: { value: 'Riverlot 56' } });
+    fireEvent.change(screen.getByLabelText(/^What to do/), { target: { value: 'Monthly trail inspection' } });
+
+    expect(screen.queryByLabelText('Asset')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Target date/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Estimated hours')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Skills needed')).not.toBeInTheDocument();
+    expect(screen.queryByText('Conditions to link')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save work order' }));
+
+    await waitFor(() =>
+      expect(api.createWorkOrder).toHaveBeenCalledWith({
+        siteSlug: 'Riverlot 56',
+        title: 'Monthly trail inspection',
+        locationNote: '',
+        kind: 'standing',
+      }),
+    );
+    expect(await screen.findByText('Standing inspection order #8 saved.')).toBeInTheDocument();
+    expect(mockInvalidate).toHaveBeenCalledWith('org-work-orders');
+  });
+
+  it('(US 10.0.1) marks the title field and creates nothing when the title is empty (AT1)', async () => {
+    render(<WorkOrdersPage />);
+    await screen.findByRole('option', { name: 'Riverlot 56' });
+    fireEvent.change(screen.getByLabelText('Order type'), { target: { value: 'standing' } });
+    fireEvent.change(screen.getByLabelText(/^Site/), { target: { value: 'Riverlot 56' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save work order' }));
+
+    expect(screen.getByLabelText(/^What to do/)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Enter what to do.')).toBeInTheDocument();
+    expect(api.createWorkOrder).not.toHaveBeenCalled();
+  });
+
+  it('(US 10.0.1) lists two visits on different days on the open standing order (AT2)', async () => {
+    (api.workOrders as jest.Mock).mockResolvedValue([
+      order({
+        id: 7,
+        kind: 'standing',
+        targetDate: null,
+        status: 'open',
+        inspectionVisits: [
+          { id: 21, observedAt: '2026-11-02T12:00:00Z', category: 'missing_sign' },
+          { id: 20, observedAt: '2026-11-01T12:00:00Z', category: 'fallen_tree' },
+        ],
+      }),
+    ]);
+    render(<WorkOrdersPage />);
+
+    const visits = await screen.findByRole('list', { name: 'Inspection visits of work order 7' });
+    expect(visits).toHaveTextContent('#21 Missing sign');
+    expect(visits).toHaveTextContent('#20 Fallen tree');
+    expect(visits).toHaveTextContent(/Nov 2, 2026/);
+    expect(visits).toHaveTextContent(/Nov 1, 2026/);
+    expect(screen.getByText('#7')).toBeInTheDocument();
+    expect(screen.getByText('Standing inspection', { selector: 'dd' })).toBeInTheDocument();
+    expect(screen.getByText('No end date')).toBeInTheDocument();
+    expect(screen.getByText('open')).toBeInTheDocument();
+  });
+
+  it('(US 10.0.1) says a standing order has no visits yet (AT2)', async () => {
+    (api.workOrders as jest.Mock).mockResolvedValue([order({ kind: 'standing', targetDate: null })]);
+    render(<WorkOrdersPage />);
+
+    expect(await screen.findByText('No visits logged yet.')).toBeInTheDocument();
+  });
+
+  it('(US 10.0.1) marks the site field and creates nothing when no site is chosen (AT3)', async () => {
+    render(<WorkOrdersPage />);
+    await screen.findByRole('option', { name: 'Riverlot 56' });
+    fireEvent.change(screen.getByLabelText('Order type'), { target: { value: 'standing' } });
+    fireEvent.change(screen.getByLabelText(/^What to do/), { target: { value: 'Monthly trail inspection' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save work order' }));
+
+    const site = screen.getByLabelText(/^Site/);
+    expect(site).toHaveAttribute('aria-invalid', 'true');
+    expect(site).toHaveFocus();
+    expect(screen.getByText('Choose a site.')).toBeInTheDocument();
+    expect(api.createWorkOrder).not.toHaveBeenCalled();
+  });
+
+  it('(US 10.0.1) marks the site field when the server cannot find the site (AT3)', async () => {
+    (api.createWorkOrder as jest.Mock).mockRejectedValue(new ApiError(404, 'Site not found.'));
+    render(<WorkOrdersPage />);
+    await screen.findByRole('option', { name: 'Riverlot 56' });
+    fireEvent.change(screen.getByLabelText('Order type'), { target: { value: 'standing' } });
+    fireEvent.change(screen.getByLabelText(/^Site/), { target: { value: 'Riverlot 56' } });
+    fireEvent.change(screen.getByLabelText(/^What to do/), { target: { value: 'Monthly trail inspection' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save work order' }));
+
+    expect(await screen.findByText('Site not found.')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Site/)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText(/^Site/)).toHaveFocus();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('(US 10.0.4) repair form validation', () => {
+  it('(US 10.0.4) marks the target date when it is empty (AT3)', async () => {
+    render(<WorkOrdersPage />);
+    await screen.findByRole('option', { name: 'Riverlot 56' });
+    fireEvent.change(screen.getByLabelText(/^Site/), { target: { value: 'Riverlot 56' } });
+    fireEvent.change(screen.getByLabelText(/^What to do/), { target: { value: 'Replace the gate sign' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save work order' }));
+
+    expect(screen.getByLabelText(/^Target date/)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Choose a target date.')).toBeInTheDocument();
+    expect(api.createWorkOrder).not.toHaveBeenCalled();
+  });
+
+  it('(US 10.0.4) marks the hours field when it is negative (AT1)', async () => {
+    render(<WorkOrdersPage />);
+    await fill();
+    fireEvent.change(screen.getByLabelText('Estimated hours'), { target: { value: '-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save work order' }));
+
+    expect(screen.getByLabelText('Estimated hours')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Enter 0 or more hours.')).toBeInTheDocument();
+    expect(api.createWorkOrder).not.toHaveBeenCalled();
+  });
+});

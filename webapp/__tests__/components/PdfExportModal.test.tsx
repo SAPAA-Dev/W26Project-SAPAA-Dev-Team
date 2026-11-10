@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import PdfExportModal from '@/components/PdfExportModal';
 import { getQuestionsOnline, type FormResponse } from '@/utils/supabase/queries';
+import { fetchFormQuestions } from '@/utils/form-actions';
 
 // Mock lucide-react icons to simple spans
 jest.mock('lucide-react', () => {
@@ -23,6 +24,8 @@ jest.mock('lucide-react', () => {
 jest.mock('@/utils/supabase/queries', () => ({
   getQuestionsOnline: jest.fn(),
 }));
+// Every form question, inactive ones too, as the form editor reads them (F011).
+jest.mock('@/utils/form-actions', () => ({ fetchFormQuestions: jest.fn().mockResolvedValue([]) }));
 
 const mockFormQuestions = [
   {
@@ -240,6 +243,46 @@ describe('PdfExportModal', () => {
 
     await waitFor(() => {
       expect(screen.getByText('1 inspection')).toBeInTheDocument();
+    });
+  });
+
+  it('uses the inspection date, not the created date, for the list and date filter (4.0.4 AT4)', async () => {
+    const editedVisit: FormResponse = {
+      ...mockInspections[0],
+      id: 9,
+      created_at: '2026-10-01T10:00:00Z',
+      inspection_date: '2026-09-12',
+    };
+    const { container } = render(
+      <PdfExportModal
+        open={true}
+        onClose={onClose}
+        mode="site"
+        siteName="Test"
+        inspections={[editedVisit]}
+      />
+    );
+
+    // The list shows the visit date, not the day the row was created.
+    expect(screen.getByText('Sep 12, 2026')).toBeInTheDocument();
+    expect(screen.queryByText('Oct 1, 2026')).not.toBeInTheDocument();
+
+    const [fromInput, toInput] = Array.from(
+      container.querySelectorAll('input[type="date"]')
+    ) as HTMLInputElement[];
+
+    // A range around the visit date keeps the inspection, even though created_at is later.
+    fireEvent.change(fromInput, { target: { value: '2026-09-01' } });
+    fireEvent.change(toInput, { target: { value: '2026-09-30' } });
+    await waitFor(() => {
+      expect(screen.getByText('1 inspection')).toBeInTheDocument();
+    });
+
+    // A range around created_at drops it, because the visit date is the date that counts.
+    fireEvent.change(fromInput, { target: { value: '2026-10-01' } });
+    fireEvent.change(toInput, { target: { value: '2026-10-31' } });
+    await waitFor(() => {
+      expect(screen.getByText('No inspections match this date range.')).toBeInTheDocument();
     });
   });
 
@@ -540,3 +583,107 @@ describe('PdfExportModal', () => {
     });
   });
 });
+
+describe('PdfExportModal date range (F013)', () => {
+  const setRange = (container: HTMLElement, from: string, to: string) => {
+    const [fromInput, toInput] = container.querySelectorAll('input[type="date"]');
+    fireEvent.change(fromInput, { target: { value: from } });
+    fireEvent.change(toInput, { target: { value: to } });
+  };
+
+  it('does not say "No inspections match" for several sites, whose reports it has not loaded', () => {
+    const { container } = render(<PdfExportModal open onClose={jest.fn()} mode="multi-site" siteNames={['A', 'B']} />);
+    setRange(container, '2026-10-01', '2026-10-31');
+    expect(screen.queryByText('No inspections match this date range.')).not.toBeInTheDocument();
+  });
+
+  it('matches a report by its inspection date, not the day it was submitted', () => {
+    const late = [{ ...mockInspections[0], inspection_date: '2026-10-03', created_at: '2026-11-03T18:00:00Z' }];
+    const { container } = render(<PdfExportModal open onClose={jest.fn()} mode="site" siteName="A" inspections={late} />);
+    setRange(container, '2026-10-01', '2026-10-31');
+    expect(screen.queryByText('No inspections match this date range.')).not.toBeInTheDocument();
+  });
+
+  it('lists and labels a report by its inspection date when it was submitted after the range', () => {
+    const late = [{ ...mockInspections[0], id: 7, inspection_date: '2026-10-03', created_at: '2026-11-03T18:00:00Z' }];
+    const { container } = render(<PdfExportModal open onClose={jest.fn()} mode="site" siteName="A" inspections={late} />);
+    setRange(container, '2026-10-01', '2026-10-31');
+    expect(screen.getByText('Oct 3, 2026')).toBeInTheDocument();
+    expect(screen.queryByText('Nov 3, 2026')).not.toBeInTheDocument();
+  });
+
+  it('leaves out a report inspected before the range even when it was submitted inside it', () => {
+    const early = [
+      { ...mockInspections[0], id: 7, inspection_date: '2026-09-20', created_at: '2026-10-05T18:00:00Z' },
+      { ...mockInspections[0], id: 8, inspection_date: '2026-10-10', created_at: '2026-10-10T18:00:00Z' },
+    ];
+    const { container } = render(<PdfExportModal open onClose={jest.fn()} mode="site" siteName="A" inspections={early} />);
+    setRange(container, '2026-10-01', '2026-10-31');
+    expect(screen.queryByText('Sep 20, 2026')).not.toBeInTheDocument();
+    expect(screen.queryByText('Oct 5, 2026')).not.toBeInTheDocument();
+    expect(screen.getByText('Oct 10, 2026')).toBeInTheDocument();
+  });
+
+  it('still says so for one site when none of its reports fall in the range', () => {
+    const { container } = render(<PdfExportModal open onClose={jest.fn()} mode="site" siteName="A" inspections={mockInspections} />);
+    setRange(container, '2026-10-01', '2026-10-31');
+    expect(screen.getByText('No inspections match this date range.')).toBeInTheDocument();
+  });
+});
+
+describe('PdfExportModal personal details (F011)', () => {
+  const editorQuestion = (id: number, form_question: string, is_active = true) => ({ id, form_question, subtext: null, is_active });
+  // The production wording of the personal questions, one of them disabled in the form editor.
+  const allQuestions = [
+    editorQuestion(1, 'Vegetation'),
+    editorQuestion(30, 'Emergency Details'),
+    editorQuestion(32, 'Email (Q11)'),
+    editorQuestion(33, 'Steward’s Name (Individual or Group) (Q12)'),
+    editorQuestion(34, 'First and Last Name for Guests (Q13)'),
+    editorQuestion(35, 'Phone (how can we reach you other than email?) (Q14)'),
+    editorQuestion(29, 'Non Public Details (Q83)'),
+    editorQuestion(101, 'Old contact email', false),
+    editorQuestion(36, 'Are you a SAPAA Member? (Q16)'),
+  ];
+
+  const exportBody = async () => {
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/pdf', expect.any(Object)));
+    const call = (global.fetch as jest.Mock).mock.calls.find((c) => c[0] === '/api/pdf');
+    return JSON.parse(call[1].body);
+  };
+
+  it('leaves out every personal question in one click, a disabled one too, and sends them as hidden', async () => {
+    const user = userEvent.setup();
+    (getQuestionsOnline as jest.Mock).mockResolvedValue(mockFormQuestions);
+    (fetchFormQuestions as jest.Mock).mockResolvedValue(allQuestions);
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ jobId: 'job-1' }) });
+    render(<PdfExportModal open onClose={jest.fn()} mode="multi-site" siteNames={['A']} />);
+
+    await user.click(screen.getByText('Advanced Options'));
+    await user.click(await screen.findByText('Leave out personal details'));
+    await user.click(screen.getByText('Export PDF'));
+
+    expect((await exportBody()).options.hiddenQuestionIds.sort((a: number, b: number) => a - b)).toEqual([29, 30, 32, 33, 34, 35, 101]);
+  });
+
+  it('does not offer the button when the form has no personal questions', async () => {
+    const user = userEvent.setup();
+    (getQuestionsOnline as jest.Mock).mockResolvedValue(mockFormQuestions);
+    (fetchFormQuestions as jest.Mock).mockResolvedValue([editorQuestion(1, 'Vegetation'), editorQuestion(36, 'Are you a SAPAA Member? (Q16)')]);
+    render(<PdfExportModal open onClose={jest.fn()} mode="multi-site" siteNames={['A']} />);
+    await user.click(screen.getByText('Advanced Options'));
+    await screen.findByText('Flowers');
+    expect(screen.queryByText('Leave out personal details')).not.toBeInTheDocument();
+  });
+
+  it('says so when the personal questions cannot be checked', async () => {
+    const user = userEvent.setup();
+    (getQuestionsOnline as jest.Mock).mockResolvedValue(mockFormQuestions);
+    (fetchFormQuestions as jest.Mock).mockRejectedValue(new Error('down'));
+    render(<PdfExportModal open onClose={jest.fn()} mode="multi-site" siteNames={['A']} />);
+    await user.click(screen.getByText('Advanced Options'));
+    expect(await screen.findByText('Personal details could not be checked. Close the export and try again.')).toBeInTheDocument();
+    expect(screen.queryByText('Leave out personal details')).not.toBeInTheDocument();
+  });
+});
+

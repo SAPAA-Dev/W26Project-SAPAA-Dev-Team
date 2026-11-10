@@ -7,8 +7,6 @@
 
 export {};
 
-// Relative: Cypress adds baseUrl, which CI sets to the port its server got (CYPRESS_BASE_URL).
-const APP = '';
 const FREE_AREA = 'E2E Unlinked Fen';
 const EXISTING_SITE = 'Riverlot 56 (NA)';
 
@@ -28,7 +26,7 @@ after(() => cy.task('deleteAddedSites'));
 
 function login(user: 'ADMIN' | 'STEWARD') {
   cy.clearCookies();
-  cy.visit(`${APP}/`);
+  cy.visit('/');
   cy.get('#email').type(Cypress.env(`${user}_EMAIL`));
   cy.get('#password').type(Cypress.env(`${user}_PASSWORD`), { log: false });
   cy.get('button.font-bold').click();
@@ -37,7 +35,7 @@ function login(user: 'ADMIN' | 'STEWARD') {
 
 function openAddSite() {
   login('ADMIN');
-  cy.visit(`${APP}/admin/sites`);
+  cy.visit('/admin/sites');
   cy.get('[data-testid="add-site-button"]').click();
   cy.get('[data-testid="add-site-modal"]').should('be.visible');
 }
@@ -116,7 +114,7 @@ describe('Add a site (US 2.0.2)', () => {
     cy.then(() =>
       cy.request({
         method: 'POST',
-        url: `${APP}/admin/sites`,
+        url: '/admin/sites',
         headers: { 'Next-Action': actionId, 'Content-Type': 'text/plain;charset=UTF-8', Accept: 'text/x-component' },
         body: JSON.stringify([stewardName, null, null]),
         failOnStatusCode: false,

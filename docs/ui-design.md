@@ -8,8 +8,11 @@ The target audience is adults, including seniors, who enjoy the outdoors, would 
 
 Section 2 explains the considerations for the design principles: proximity, alignment, repetition, and contrast and additionally, accessibility. Section 3 covers the application of Neilsen's ten usability heuristics: Visibility of System Status, Match Between the System and the Real World, User Control and Freedom, Consistency and Standards, Error Prevention, Recognition Rather than Recall, Flexibility and Efficiency of Use, Aesthetic and Minimalist Design, Help Users Recognize, Diagnose, and Recover from Errors, Help and Documentation.
 
+Section 4 covers the Sprint 3 additions. Section 5 lists the screens that exist now (the v2 interface under `/v2`), the Sprint 4 proof of concept screens, and the classic screens that v2 replaced.
 
 ## 2. Design principles
+
+Sections 2 and 3 describe the Sprint 2 pages, for example `/profile` and the classic `/sites` list. The v2 interface replaced these pages in the navigation on October 31, 2026. Section 5.1 shows the replacement for each page.
 
 ### 2.1 Proximity
 
@@ -81,6 +84,10 @@ The profile edit form displays current values beside visible labels. The site li
 
 The site list supports search and county filtering in cards and map views. Users can choose how to find a site. Bulk PDF export (US 7.0.6) removes the need to export each selected report separately and 'Advanced' settings for PDF exports give more experienced admins the flexibility to configure what questions to include in their export.
 
+The PDF export list, date filter, and PDF use the saved visit date (US 4.0.4 AT4). This makes the
+date in the export match the date the steward selected. The date uses dark green text on a light
+row background. Tab reaches the date fields and report buttons. Enter or Space selects a report.
+
 ### 3.8 Aesthetic and Minimalist Design
 
 New profile sections use the retained white cards and green headings. Editing appears when the owner selects Edit profile. Separate archive pages keep archived records out of the normal lists. The layout gives priority to the current task.
@@ -106,7 +113,7 @@ Sprint 3 added the map page with GPX tracks and boundary colors, GPX upload, the
 | Visibility of system status | The GPX upload dialog shows a status for each file (saved or refused, with the reason). The offline map panel reports problems with an alert role. The year-old flag on the priority score uses colour, an icon and text. |
 | Match with the real world | Skills and focus areas are dropdowns of existing values, with “Other…” for a new one (US 1.0.6). The map popup shows the county and the last inspection date. |
 | User control and freedom | The GPX dialog and the offline panel have close buttons. “Other…” lets a user type a value that is not on the list. |
-| Consistency and standards | The map and priority pages reuse the green tokens, cards and Lucide icons. Exceptions: the priority form is a plain box with small text buttons, and the map popup is built from raw HTML strings. The map has no legend for the site-type colours that an Admin chooses. |
+| Consistency and standards | The map and priority pages reuse the green tokens, cards and Lucide icons. The Map key lists each visible site type with the boundary colours in use. Exceptions: the priority form is a plain box with small text buttons, and the map popup is built from raw HTML strings. |
 | Error prevention | GPX upload accepts `.gpx` files up to 50 MiB and refuses the rest with a reason. Priority scores are checked on the server. Editing a report blocks Save and lists the missing required answers. Password reset needs a code sent by email. |
 | Recognition rather than recall | The map filter has labelled controls. “View on map” on the site page opens the map with that site highlighted. |
 | Flexibility and efficiency | The sites page switches between cards and the map. GPX upload takes several files at once. |
@@ -137,6 +144,218 @@ Ratios use the WCAG 2.x relative-luminance formula, computed on October 27, 2026
 The items in [#326](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/326) are fixed: the focus outline is restored, the GPX dialog has a dialog role, an Escape handler and a visible file button, the small buttons meet 44 px, the offline badge and priority save are announced, and the caption colour passes.
 
 The input borders (`#E4EBE4` on white, 1.21:1) are still below the 3:1 non-text limit. This gap is not part of #326.
+
+## 5. Current screens (v2) and Sprint 4 additions
+
+The v2 interface is the main UI since October 31, 2026 (PR #344). Its pages are in `webapp/app/v2/**`. Its colour tokens are in `webapp/app/v2/forest.css` (the "Boreal" brand system from the client deck). When an approved user opens `/sites`, `webapp/middleware.ts` sends the user to `/v2/sites`. Sprint 4 added the proof of concept (POC) screens for organization sites, site assets, site conditions, work orders and boundary upload (PR #356).
+
+This section comes from a code review on November 3, 2026. No screen reader test and no test on a physical phone was done for it.
+
+Screenshots of these screens are in the [User Guide](user-guide/index.md).
+
+### 5.1 Screen list
+
+The main navigation is a tab bar with four tabs: Sites, Reports, Photos and You. On a phone it is a full-width bar at the bottom. On a wider screen it is a floating pill. The inspection form hides the tab bar.
+
+"Classic" is the pre-v2 page. A classic page that is "replaced" still exists at its old route, but no v2 screen links to it.
+
+| Screen | Route | Who | Status |
+|---|---|---|---|
+| Sites list | `/v2/sites` | Approved users | Current. The classic `/sites` entry shows the approval or rejection status to unapproved users, with **Check status**. |
+| Map | `/v2/sites?mode=map` | Approved users | Current. Replaces the Map View of the classic `/sites` page and the Sprint 3 map (section 4). It shows the site boundaries, the GPX tracks, a Map key with status and site-type colours, and the offline-area control. |
+| Site page | `/v2/sites/[slug]` | Approved users. Admins also get Manage site. | Current. Replaces the classic `/detail/[namesite]` page and, for admins, `/admin/sites/[id]`. It has the steward, links, priority score, GPX tracks, Site conditions, Assets, Site boundary (admins only) and the Reports, By question and Photos tabs. The Map action opens the map with only this site selected. |
+| Inspect (new report) | `/v2/sites/[slug]/inspect` | Approved users | Redirect. It opens the classic form `/detail/[namesite]/new-report`. |
+| Edit answers | From the report page or the Manage menu | The report owner or an admin | Redirect. It opens the classic form `/detail/[namesite]/edit-report/[id]`. |
+| Reports | `/v2/reports` | Approved users. Admins also get Archived reports. | Current. "Whose reports" (Mine or All), search and unfinished drafts. Replaces the classic `/reports` and `/admin/reports/archived` pages. |
+| Report page | `/v2/reports/[id]` | Approved users | Current. Answers by section, with a Hidden tag on hidden answers and a link to the site. The owner and admins also get PDF export and Edit answers. |
+| Photos | `/v2/photos` | Approved users | Current. Search, a Site filter, a full-screen photo viewer and Add photos. Replaces the classic `/gallery` and `/admin/gallery` pages. Add photos uses the shared `UploadImages` component (Winter section 19.1). |
+| You (profile) | `/v2/me`, `/v2/me?person=[id]`, `/v2/me?edit=1` | Approved users | Current. Replaces the Sprint 2 `/profile` and `/people/[personId]` pages (section 2). Edit profile opens a sheet. The owner sees their activity point total and up to five recent contributions. |
+| Settings | `/v2/me/settings` | Approved users | Current. Account (email, role, Edit profile), Help (Contact us, Terms and conditions), Admin tools (admins only) and Sign out. |
+| Admin tools in Settings | `/v2/me/settings` | Admins | Current. Links to Accounts and approvals, API tokens, Organization tools, Inspection form editor and Dashboard. The last two open the classic `/admin/form-editor` and `/admin/dashboard` pages and say "Opens classic view". |
+| Accounts and approvals | `/v2/admin/accounts` | Admins | Current. Replaces the classic `/admin/account-management` page. |
+| API tokens | `/v2/admin/api-tokens` | Admins | Sprint 4 (US 6.0.2). New token form (name and expiry date), the token shown once, and the list of tokens with name, expiry, last used, status and Revoke. A Steward sees "Only admins manage API tokens". |
+| Admin bar on the sites list | `/v2/sites` | Admins | Current. Inactive sites, Archived sites and More admin tools (Upload site data, Recent exports). Replaces the classic `/admin/sites` and `/admin/sites/archived` pages. |
+| Organization tools | `/v2/org` | Admins | Sprint 4 POC. Links to Sites, Conditions, Work orders and Volunteer hours. |
+| Organization sites | `/v2/org/sites` | Admins | Sprint 4 POC (US 8.0.2). Choose an organization, add a site that is not in the provincial data, and see the organization's sites with "Boundary saved" or "No boundary yet". |
+| Site conditions (review) | `/v2/org/conditions` | Admins | Sprint 4 POC (US 10.0.3, US 10.0.5). Filter by site, severity and status. Set the severity, mark a condition reviewed, and select conditions of one site for a work order. |
+| Work orders | `/v2/org/work-orders` | Admins | Sprint 4 POC (US 10.0.1, US 10.0.4, US 10.0.5). New work order form with an order type. A repair order has site, asset, what to do, where, target date, estimated hours, skills and conditions to link. A standing inspection order has site, what to do and where, and no end date. The list shows each order with its number, tasks, photos and pins; a standing order lists its inspection visits with their date and category. |
+| Volunteer work orders | `/v2/work-orders` | Approved users | Sprint 4 POC (US 11.0.3). Lists the open work orders. Each card has **Clock in**, or "Clocked in since 10:15" and **Clock out** with the time so far. A clock-out failure shows "The time was not saved." A link is in Settings and on the site page. |
+| Volunteer hours | `/v2/org/volunteer-hours` | Admins | Sprint 4 POC (US 13.0.1). Choose the dates, then select **Run report**. The report shows completed time by person and work order, with the site name. **Still clocked in** shows elapsed time separately. |
+| Site conditions (report) | Site page section | Approved users | Sprint 4 POC (US 10.0.2). "Report a condition" opens a sheet with a pin and a photo. A small map shows one pin for each condition. |
+| Assets | Site page section | Everyone reads. Admins add. | Sprint 4 POC (US 8.0.6). Add asset form: type, name, belongs to, ownership, lock (gates only), latitude, longitude and notes. |
+| Site boundary | Site page section | Admins | Sprint 4 POC (US 8.0.3). Choose a `.geojson`, `.json` or `.kml` file, see a preview of the polygon, then Save boundary or Cancel. The main Sites map draws the saved outline with the same selection and contrast as other site boundaries. |
+| Login, sign up, password reset, terms | `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/terms` | Everyone | Classic. No v2 version. |
+| Access request and status | `/access-request` | Signed-in, unapproved users | Classic. US 5.0.6 supplies the OAuth form. The shared status card also appears here for existing requests and rejected accounts. Approved accounts go to `/sites`. |
+
+PR #355 (in review) adds a Users tab for admins and the steward and report owner controls. See its section at the end of this document.
+
+### 5.2 Heuristics in the v2 and Sprint 4 screens
+
+Web detail views use full dates such as "October 30, 2026". Compact lists use short dates such as "Oct 30, 2026". Timestamps use Edmonton time. A stored calendar date shows the same day in all time zones. Form inputs, filenames, and exports can use ISO dates.
+
+| Heuristic | Where it shows |
+|---|---|
+| Visibility of system status | The active tab has `aria-current="page"`, a honey colour and a bar under the label. Loading lists show skeleton rows with a hidden "Loading" status. Saves show "Saving", a spinner, or a toast in a polite live region. The POC forms show "was added", "was saved", "Work order #N saved." or "Standing inspection order #N saved." with a status role. The boundary upload shows the polygon before it saves. The volunteer work orders page shows "Clocked in since 10:15" and the time so far while the clock runs, then "Your time was saved: 90 minutes." after a clock-out. The volunteer-hours report shows a loading message, completed total and separate running-clock list. Fresh data replaces the cached clock state and saved total. Gap: no tab is marked current on `/v2/org/**` and `/v2/admin/accounts`. |
+| Match with the real world | Labels use the volunteer's words: "Report a condition", "What is the problem", "Belongs to", "On loan", "Lock missing", "Target date", "Skills needed". The steward and links appear on the site page, not in a separate admin record. |
+| User control and freedom | Every sheet has a Close button, and Escape closes it. The boundary upload has Cancel, and a refused file keeps the saved boundary. The Add asset form has Cancel. Filters, search and the list or map mode are in the URL, so Back restores them. |
+| Consistency and standards | All v2 screens use the same page header, card, button, field and sheet components (`webapp/app/v2/_components/flows/ui.tsx`). The POC screens reuse them. Exceptions: the inspection form, the report editor, the form editor and the dashboard still open classic pages with the classic style. Cancel on the classic report form goes to the classic `/detail` page, not to the v2 site page. The back link of Organization sites goes to Settings, but Conditions and Work orders go back to Organization tools. The count cards use “Total Reports” and show the scope beside the number. |
+| Error prevention | Required fields say "(required)". The POC forms check the fields before they send. A work order with no site is not sent, the site field is marked and the message "Choose a site." shows. Only an unresolved condition that is not in a work order can be selected. A condition from a second site is refused with a message, because one work order covers one site. The boundary file is checked in the browser and again on the server. Delete for good shows the counts of the connected records first. A second clock-in on the same open work order returns the running entry and starts no second clock. The volunteer-hours page blocks an end date before its start, and the server also refuses an invalid or reversed range. |
+| Recognition rather than recall | Pickers list the existing sites, assets and organizations. "Create work order" carries the selected conditions to the work order form. Each condition card shows its photo, severity, status and pin. A standing order shows its number and lists the inspection visits that volunteers logged on it, with the date and the category. The admin gives that number to a volunteer, who types it into "Inspection order number". |
+| Flexibility and efficiency | The Sites tab switches between the list and the map. Admin tools appear on the screen of the record, so an admin does not go to a separate admin area. "Use my location" fills the latitude and longitude. |
+| Aesthetic and minimalist design | Admin tools load only for admins. Each POC page has one task. The site page puts the POC sections below the steward and links. |
+| Recover from errors | Load errors show the problem and "Try again". Field errors appear under the field, and the field gets `aria-invalid`. The work order form marks the site, what-to-do, target-date and hours fields this way, and moves focus to the first field with an error. Several other forms do the same (accounts, profile). A failed save keeps the values the user entered. A failed clock-out shows "The time was not saved." in a `role="alert"` and keeps the running clock on the card. |
+| Help and documentation | Field hints explain the input, for example "For land that is not in the provincial data." and "Separate skills with commas". Settings has Contact us and Terms and conditions. There is no in-app help for the POC screens. The user guide is in the [User Guide](user-guide/index.md). |
+
+The two classic site lists count all non-archived reports. This includes inactive reports and reports without a site. The admin dashboard counts active, unarchived SIRs. Site details count active, non-archived reports for that site. The classic Reports page lists active, non-archived reports across all sites. The v2 Reports page also requires each report to have a visible site. The scope text uses the same colours as other secondary text and is visible without a mouse.
+
+#### Activity points (US 1.0.5)
+
+- **Visibility of system status.** The total has a visible points label. A profile with no points
+  shows zero and explains how to earn points. A failed profile read shows the retry message.
+- **Recognition rather than recall.** Each recent entry shows what earned the points, the site,
+  the date when available and the amount. The section explains the point rules.
+- **Keyboard and screen readers.** The section has a heading, a labelled list and no focus stops.
+  The Tab order stays the same. Screen readers can read the list in order.
+- **Contrast.** On the light card (`#FBFAF5`), point values (`#122A1C`) have a contrast of
+  14.63:1 and secondary text (`#5B6B61`) has 5.40:1. On the night card (`#1B3A2A`), these
+  ratios are 11.03:1 (`#F4F1E8`) and 6.33:1 (`#A9BFA3`). The amounts use text and a plus sign.
+
+#### 5.2.1 Access-request form and status (US 5.0.6, US 5.0.9)
+
+| Heuristic | Where it shows |
+|---|---|
+| Visibility of system status | The submit button says "Sending your request..." while it waits. The status card names the state and shows the request date. **Check status** shows **Checking status…** while it waits. The status text uses a polite live region. |
+| Match with the real world | The form says "Signed in with Google" or "Signed in with Microsoft" and uses the label "Reason for access". |
+| Error prevention | The browser and the API both require the full name, the reason and both terms. The phone and other details say "(optional)". The email is read-only and comes from the account. |
+| Recognition rather than recall | The full name and email come from the provider. Both terms show in full, with a link to the Terms and Conditions. |
+| Recover from errors | A `role="alert"` summary and a message under each field. Focus moves to the first invalid field. A server error keeps the entered values. A saved draft returns after a reload. A failed status read shows an error and a retry action. |
+
+Use Tab to reach **Check status** and **Sign out** in that order. Use Enter or Space to select
+either button. Both have a visible green focus outline. White text on the dark green button
+(`#254431`) and dark green text on white have a contrast of 10.77:1. Status headings name the
+state in text so the color and icon are supplemental.
+
+In **Edit account**, **Rejected** uses the same switch as **Approved** and follows it in the
+Tab order. Turn on either switch with Enter or Space. The other switch turns off. **Save account**
+applies the decision. The switch uses the existing account form contrast and focus styles.
+
+#### US 7.0.3 Admin dashboard summary
+
+The existing overview stays above the new date-filtered summary. It keeps Total Reports,
+Image Gallery, Last Record, Naturalness Distribution and Top 5 Sites. The Total Reports card
+says "Active, unarchived SIRs" below its count. Overview report statistics cover all dates.
+Last Record uses the creation timestamp of the latest active SIR;
+Last Active SIR in the summary uses the inspection date. A date range with no reports does not
+hide or clear the overview. Each overview chart has a table with the same counts. The Image
+Gallery link uses a solid green focus ring and stays in the keyboard reading order.
+
+* **Heuristics:** The date filter and all four distributions stay in one dashboard section. Report
+  labels or their descriptions say "Active SIR" so an Admin does not confuse the figures with archived or inactive
+  records. Invalid date order gives an alert and keeps the current figures. Empty results give an
+  explicit message instead of an empty chart.
+* **Contrast:** Headings use `#254431` on white (10.77:1), secondary labels use `#5B655D` on white
+  (6.06:1), and primary controls use white on `#356B43` (6.30:1). Date-field borders use `#356B43`
+  on white (6.30:1). The tables give every chart value as text, so colour is not the only source of
+  information.
+* **Keyboard:** From date, To date, Apply date range and Clear dates are native controls in reading
+  order. The date controls use a solid `#356B43` focus ring with an offset. The four distributions
+  are semantic tables. Buttons use the existing visible focus ring, and the error has `role="alert"`.
+
+#### 5.2.2 API tokens (US 6.0.2)
+
+| Heuristic | Where it shows |
+|---|---|
+| Visibility of system status | The new token appears at once in a polite live region. Its Copy button changes to "Copied". The list shows Active, Expired or Revoked as text, the expiry date and the last-used time. A token that no one used says "Never used". Loading shows skeleton rows. |
+| Match with the real world | "Name" is the group that gets the token. "Expires on" is a calendar date. The sub-line says "Read-only data access for outside groups". |
+| User control and freedom | Revoke asks first in a dialog that starts on Cancel. Escape and Close also cancel it. |
+| Error prevention | The date field has a minimum of tomorrow and a maximum of one year, and starts at 90 days. The name field stops at 100 characters and shows a counter. Only an active token has a Revoke button. A Steward does not see the form or the list, and the server refuses the request as well. |
+| Recognition rather than recall | A note beside the token says that it is shown once and that SAPAA does not keep a copy. The name of the token is in the Revoke button label and in the dialog title. |
+| Recover from errors | A missing name or a date outside the range shows a message under the field and moves focus to it. A server refusal shows in a `role="alert"` line and keeps what was typed. A failed revoke shows in the dialog and the row stays Active. If the browser blocks Copy, a message says to select the token by hand. |
+| Minimalist design | One form and one list. There is no edit of a token: a user revokes it and creates another. |
+
+#### 5.2.3 PDF export and data quality fixes (Frank's F006a, F011, F013)
+
+| Heuristic | Where it shows |
+|---|---|
+| Visibility of system status | "Select Inspections" labels each report with its inspection date, the same date the export filters on, so the list and the count agree. "No inspections match this date range." shows only for a one-site export, where the dialog has the reports. |
+| Match with the real world | The button says "Leave out personal details". It clears the questions that ask for a name, email, phone, emergency details or non-public details, inactive questions too. |
+| User control and freedom | The button only clears check boxes. The admin sees which questions it cleared and can tick any of them again before the export. |
+| Error prevention | If the question list cannot be read, the button does not appear and the dialog says "Personal details could not be checked. Close the export and try again.", so no PDF goes out with personal details by mistake. |
+| Recognition rather than recall | Each row in Manage → Data quality is a link to that report. A disabled report, or a report of an inactive site, opens with the admin-only `includeInactive` read. |
+| Keyboard | The new button and the report links are a `button` and a `Link`, reached with Tab and used with Enter or Space, with the existing focus ring. They use the existing link and button colours, so the contrast in 5.3 applies. |
+
+### 5.3 Contrast
+
+Ratios use the WCAG 2.x relative-luminance formula. They were computed on November 3, 2026 from the tokens in `webapp/app/v2/forest.css`. Text needs 4.5:1 and non-text parts need 3:1. The forest.css comment gives 5.5:1 for shale on birch; the formula gives 5.00:1. The five access-request rows were computed on November 6, 2026 from the classic palette in `webapp/app/access-request/AccessRequestClient.tsx`.
+
+| Pair | Where | Ratio | Result |
+|---|---|---|---|
+| canopy `#122A1C` on surface `#FBFAF5` | Body text on cards | 14.63 | Pass |
+| canopy `#122A1C` on birch `#F4F1E8` | Body text on the page | 13.54 | Pass |
+| canopy `#122A1C` on birch-2 `#EBE7DA` | No boundary yet heading | 12.36 | Pass |
+| shale `#5B6B61` on surface `#FBFAF5` | Secondary text, hints | 5.40 | Pass |
+| shale `#5B6B61` on birch `#F4F1E8` | Secondary text on the page | 5.00 | Pass |
+| shale `#5B6B61` on birch-2 `#EBE7DA` | Text on chips and sunken areas | 4.56 | Pass |
+| birch `#F4F1E8` on forest `#1B3A2A` | Primary buttons | 11.03 | Pass |
+| honey `#E9B44C` on forest `#1B3A2A` | Active tab | 6.59 | Pass |
+| sage `#A9BFA3` on forest `#1B3A2A` | Inactive tabs | 6.33 | Pass |
+| canopy `#122A1C` on honey `#E9B44C` | Start inspection button | 8.08 | Pass |
+| clay-ink `#9A5A2B` on surface `#FBFAF5` | Error text, Sign out | 5.19 | Pass |
+| st-recent-ink `#2F6B43`, st-due-ink `#8A6210`, st-never-ink `#4F6155` on surface | Visit-status text | 5.24 to 6.33 | Pass |
+| lichen `#7F9A86` on surface `#FBFAF5` | Placeholders | 2.93 | **Fail** (4.5:1 for text) |
+| honey `#E9B44C` focus ring on surface or birch | Focus outline on light screens | 1.81 and 1.68 | **Fail** (3:1 for non-text) |
+| bark `#D9D5C7` on surface `#FBFAF5` | Input and card borders | 1.41 | **Fail** (3:1 for non-text) |
+| canopy `#254431` on white `#FFFFFF` | Access-request headings and labels | 10.77 | Pass |
+| shale `#5B655D` on white `#FFFFFF` | Access-request hints and secondary text | 6.06 | Pass |
+| clay `#B91C1C` on blush `#FEE2E2` | Access-request error box and field errors | 5.30 | Pass |
+| forest `#356B43` on white `#FFFFFF` | Access-request focus ring and links | 6.30 | Pass |
+| linen `#E4EBE4` on white `#FFFFFF` | Access-request input border | 1.21 | **Fail** (3:1 for non-text); the border changes to forest `#356B43` on focus. |
+
+Visit status and naturalness are not shown by colour alone: each has a text label or an icon. The condition cards give the severity as text. The condition map pin is an exception (section 5.5).
+
+US 10.0.1 adds no colour pair. The order type select, the visit dates and the inline site error reuse the existing pairs: canopy on surface for text, shale on surface for secondary text, and clay-ink on surface for the error text.
+
+US 6.0.2 adds no colour pair. The status words use st-recent-ink (Active), st-due-ink (Expired and the one-time note) and clay-ink (Revoked and errors) on the sunken or surface background, as in the pairs above. The status is also a word, so colour is not the only sign. The token text uses canopy on birch-2.
+
+US 11.0.3 adds no colour pair. The running state uses canopy on surface for its text and the existing forest for the clock icon. The words "Clocked in since" and the time carry the state, so colour is not the only sign. The failure alert uses clay-ink on surface, like the other error text. A data refresh changes the text and button label in place and uses the same colour pairs.
+
+US 13.0.1 adds no colour pair. Its cards, headings and error alert use the existing surface, canopy,
+forest and clay-ink pairs in this section. The completed and running states have headings and text,
+so a user does not need colour to tell them apart.
+
+The Map key names each visible site type in text. It shows all fills in use for that type,
+including the status fill when a site has no saved colour. The text labels meet the legend
+requirement even when an administrator selects a low-contrast colour.
+
+The map's site list and site search group sites without a boundary under **No boundary yet**.
+The heading states why these sites have no pin. Each row opens the same site card as a site
+with a boundary. The **Add boundary** button for admins uses the same KML import as the map tools.
+
+### 5.4 Use with a keyboard
+
+* **Focus ring.** v2 controls show a 2px honey outline with a 2px offset (`:focus-visible` in forest.css). Classic pages show a 2px `#356B43` outline (`webapp/app/globals.css`).
+* **Tab bar.** It is a `nav` with the label "Main". Each tab is a link.
+* **Sheets and dialogs.** They use the native `<dialog>` element with `showModal()`. Focus stays in the dialog, the page behind is inert, and Escape closes it. The Close button has the label "Close". The accounts sheet and the GPX dialog return focus to the control that opened them. The shared sheet body uses the available height up to 92% of the mobile viewport or 86% of the desktop viewport, then scrolls inside the dialog. Its header stays visible while a keyboard, wheel or touch user moves through a long Site list.
+* **Site page tabs.** Reports, By question and Photos use `role="tablist"`. Only the selected tab is in the Tab order. The Left and Right arrow keys move between tabs.
+* **Map.** The map region has the label "Map of SAPAA sites". Zoom in, Zoom out, Show my location and Map key are buttons. The site-type legend is a labelled list, not a group of controls. Escape closes the Map key and the selected-site card. Left and Right step to the previous or next site. Up and Down on the list handle change its height.
+* **Sites without boundaries.** Tab to a site row under **No boundary yet** and press Enter or Space to open its card. The card moves focus to the selected site. For an admin, **Add boundary** is a button with an ink-coloured focus outline. It opens the KML import dialog.
+* **Photo viewer.** Left and Right show the previous or next photo. The buttons have the labels "Previous photo", "Next photo" and "Close photo".
+* **POC forms.** All controls are native: select, text, number, date, checkbox and file inputs. Each has a visible label. The conditions list has one checkbox and one severity select for each condition, with labels that name the condition number. The work order form has an "Order type" select. A standing order hides the repair fields and lists its visits as plain text, so the list adds no focus stops. When the form refuses a field, focus moves to that field: site, what to do, target date, then hours.
+* **Volunteer work orders.** **Clock in** and **Clock out** are native buttons with visible labels. A card has one button, so the Tab order is one stop per open order. The running entry is plain text, not a control. When fresh data changes the button label, the button keeps keyboard focus. The clock-out failure uses `role="alert"`, and the focus stays on the button.
+* **Volunteer hours.** Tab through **Start date**, **End date** and **Run report**. Use Enter or Space to run the report. Missing or reversed dates disable the button and show a text alert. Loading has a status role. Completed and running time are plain lists.
+* **API tokens.** Native text and date inputs with visible labels. The Tab order is name, expiry date, Create token, Copy (when a token shows), then one Revoke button for each active token. The new token is plain selectable text. A failed check moves focus to the first invalid field. Revoke opens a dialog with the focus on Cancel; Escape cancels it and focus returns to the page.
+* **Access-request form.** Native text, email, tel, textarea and checkbox inputs. Each has a visible label. The read-only email stays in the Tab order. After a failed submit, focus moves to the first invalid field. The sign-out button is reachable from the form and from the status card.
+* **Inspection submission.** After a successful save, the Sites tab announces **Report submitted.** in a polite live region and refreshes the site data. The message uses birch text on canopy. If the save fails, the form keeps the answers and announces the error in an alert with white text on dark red. The alerts require no keyboard action.
+
+### 5.5 Known gaps in the v2 and Sprint 4 screens
+
+* The honey focus ring is 1.68:1 to 1.81:1 on light screens. It is below the 3:1 non-text limit.
+* Placeholders (2.93:1) and input borders (1.41:1) are below the limits. The input border changes to forest when it has focus.
+* Site boundary: the file input is visually hidden behind a styled label. A keyboard user can reach it, but the visible label shows no focus ring.
+* Report a condition: the pin error message has no alert role, and the latitude and longitude fields do not refer to it with `aria-describedby`.
+* The condition map shows a high-severity pin in clay and other pins in forest. The pin label gives the category and the date, but not the severity.
+* The condition map pins are buttons that do nothing when the user selects them.
+* The inspection form and the report editor use the classic style. The form opens the Sites tab after a successful submission.
 
 ---
 
@@ -202,7 +421,8 @@ Consistency is critical. Every page must follow the patterns described here so t
 | `/error` | ErrorPage | Error page after a failed server sign-in |
 | `/auth/auth-code-error` | AuthCodeErrorPage | Error page after a failed OAuth or email confirmation |
 
-Every route except `/login`, `/signup`, `/auth/*` and `/error` needs a session (`webapp/middleware.ts`). A user that an admin has not approved can open only `/sites`, which shows the "Awaiting Admin Approval" screen of `ProtectedRoute`. Other pages redirect to `/sites`.
+Protected routes require a session. An unapproved user can open `/sites` to check their status
+and `/access-request` for the OAuth request flow. Other protected pages redirect to `/sites`.
 
 The interactive wireframe does not draw these screens of the code: the KML import modal on Admin: Sites (US 6.0.1), the archived sites and archived reports lists, the "Assign steward" control on the Site page (US 3.0.2), and the "Awaiting Admin Approval" screen. The [wireframe page](interactive-wireframe/index.md#screens-in-the-code-that-the-wireframe-does-not-draw) describes them in text.
 
@@ -611,6 +831,11 @@ Back navigation exists on detail/report pages but currently has two variants:
 | Text | Site Detail uses `"Back to Sites"`; New/Edit Report currently use icon-only back buttons |
 | Icon | `ArrowLeft` used in all back-navigation variants |
 | Spacing/Placement | Page-specific (either above header row as text link, or inline in title row as icon button) |
+
+The classic gallery and admin pages use a shared helper for **Back**. It returns to the previous
+page from this tab. After a fresh load with no previous page, the admin site detail returns to
+**Manage Sites** and the other pages return to **Sites**. Select **Back** with Enter or Space
+when the button has focus. `webapp/__tests__/lib/navigationStack.test.ts` checks these paths.
 
 ---
 
@@ -1869,6 +2094,31 @@ See the V3 feedback section in [Traceability](traceability-matrix.md) for intera
 Cypress is excluded because repository rules prohibit production-writing tests. Browser phone
 emulation is a release check; it does not replace testing on a physical phone.
 
+## Recent export recovery — issue #358, November 8, 2026
+
+Recent exports reads the server list, which checks for abandoned jobs before returning status.
+An expired job changes from Making to Failed and shows an instruction to start a new export.
+A list read failure shows an error, rather than an empty list. A completed job keeps its Download
+button. The list polls while a returned job is pending or processing and stops at a terminal
+status. The separate page watcher checks every 3 seconds during its first minute and while
+any returned job is pending or processing. With no active job after that minute, it checks
+every 30 seconds. A 401 stops the loop. Sign-in starts it again; sign-out stops it and prevents
+an old response from causing an automatic download in the next session.
+
+This supports visible system status and recovery from errors. The v2 list uses `aria-live="polite"`
+for status changes. Failure text uses the existing clay text token, with the word Failed as well
+as colour. Calculated contrast is 4.80:1 for `#9A5A2B` on `#F4F1E8`, 5.19:1 on `#FBFAF5`, and
+5.75:1 for night text `#E3A274` on `#1B3A2A`. Classic error text `#B91C1C` on white is 6.47:1.
+These solid-colour checks meet 4.5:1 for normal text; they do not verify the full screen.
+
+Download and Close remain buttons that work with a keyboard. The classic Close button now has
+the name Close recent exports. The existing v2 sheet keeps its focus and Escape behaviour.
+Component tests cover status changes, download controls, no network, timer cleanup, idle
+request counts, the 401 stop, and restart after sign-in.
+`cypress/e2e/pdf_job_status.cy.ts` covers the v2 failure and download flow with mocked PDF routes.
+Its anchor click is stubbed before the page loads, so the global watcher cannot navigate to
+the fixture URL during the Download-button check.
+It is not run by the agent. A human must check keyboard focus and the narrow-screen layout.
 
 ## Go-live email controls — November 1, 2026
 

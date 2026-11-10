@@ -25,7 +25,7 @@ const STEWARD = { id: 'steward-1', app_metadata: { role: 'steward', authenticate
 // Every method returns the builder; awaiting it gives `result`.
 function builder(result: unknown) {
   const b: Record<string, jest.Mock> & { then?: unknown } = {};
-  for (const m of ['select', 'eq', 'in', 'gte', 'limit', 'insert', 'single', 'maybeSingle']) b[m] = jest.fn(() => b);
+  for (const m of ['select', 'update', 'eq', 'in', 'lt', 'gte', 'limit', 'order', 'insert', 'single', 'maybeSingle']) b[m] = jest.fn(() => b);
   b.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve);
   return b;
 }
@@ -42,10 +42,54 @@ describe('POST /api/export (3.0.3)', () => {
     (processExportJob as jest.Mock).mockResolvedValue(undefined);
   });
 
+  it.each(['complete', 'fail'])('(3.0.3 AT1, AT2; #358) after tracks the job until it can %s', async (outcome) => {
+    signIn(ADMIN);
+    const from = jest.fn()
+      .mockReturnValueOnce(builder({ data: [], error: null }))
+      .mockReturnValueOnce(builder({ data: { id: 'job-1' }, error: null }));
+    (createServerSupabase as jest.Mock).mockReturnValue({ from });
+    let callback!: () => Promise<void>;
+    mockAfter.mockImplementationOnce((work) => { callback = work as () => Promise<void>; });
+    let finish!: () => void;
+    let fail!: (error: Error) => void;
+    (processExportJob as jest.Mock).mockReturnValueOnce(new Promise<void>((resolve, reject) => { finish = resolve; fail = reject; }));
+    const logging = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect((await POST()).status).toBe(202);
+      expect(processExportJob).not.toHaveBeenCalled();
+      const work = callback();
+      expect(work).toBeInstanceOf(Promise);
+      const settled = jest.fn();
+      void work.then(settled);
+      await Promise.resolve();
+      expect(settled).not.toHaveBeenCalled();
+      if (outcome === 'complete') finish();
+      else fail(new Error('Upload failed'));
+      await work;
+      expect(settled).toHaveBeenCalledTimes(1);
+    } finally {
+      logging.mockRestore();
+    }
+  });
+
   it('answers 401 when nobody is signed in', async () => {
     signIn(null);
     expect((await POST()).status).toBe(401);
     expect(createServerSupabase).not.toHaveBeenCalled();
+  });
+
+  it('(3.0.3 AT1, AT2; #358) expires an abandoned job before allowing a new export', async () => {
+    signIn(ADMIN);
+    const old = { id: 'old', created_by: ADMIN.id, status: 'processing', created_at: '2026-01-01' };
+    const expired = builder({ data: { ...old, status: 'failed' }, error: null });
+    const insert = builder({ data: { id: 'new' }, error: null });
+    const from = jest.fn().mockReturnValueOnce(builder({ data: [old], error: null }))
+      .mockReturnValueOnce(expired).mockReturnValueOnce(insert);
+    (createServerSupabase as jest.Mock).mockReturnValue({ from });
+    expect((await POST()).status).toBe(202);
+    expect(expired.update).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed', finished_at: expect.any(String) }));
+    expect(expired.eq).toHaveBeenCalledWith('created_by', ADMIN.id);
+    expect(processExportJob).toHaveBeenCalledWith('new');
   });
 
   it.each([
@@ -75,7 +119,7 @@ describe('POST /api/export (3.0.3)', () => {
 
   it('answers 409 and starts nothing while an export of this admin is running', async () => {
     signIn(ADMIN);
-    const from = jest.fn().mockReturnValueOnce(builder({ data: [{ id: 'job-0' }], error: null }));
+    const from = jest.fn().mockReturnValueOnce(builder({ data: [{ id: 'job-0', status: 'processing', created_at: new Date().toISOString() }], error: null }));
     (createServerSupabase as jest.Mock).mockReturnValue({ from });
 
     const response = await POST();

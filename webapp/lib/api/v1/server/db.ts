@@ -21,9 +21,12 @@ export async function fetchAll<T>(page: (from: number, to: number) => Page): Pro
 
 const SCORES: Record<string, number> = { excellent: 4, good: 3, fair: 2, poor: 1 };
 
-/** Maps a naturalness answer ("Excellent", "Good", ...) to its 1-4 score. */
+const LABELS = ['', 'Poor', 'Fair', 'Good', 'Excellent'];
+
+/** Maps a naturalness answer ("Excellent", "Good", ..., or a bare 1-4 from older reports) to its 1-4 score. */
 export function naturalnessOf(value: string | null | undefined): { score: number; label: string } | null {
   const label = value?.trim();
+  if (label && /^[1-4]$/.test(label)) return { score: Number(label), label: LABELS[Number(label)] }; // F012
   const match = label?.toLowerCase().match(/excellent|good|fair|poor/);
   return label && match ? { score: SCORES[match[0]], label } : null;
 }
@@ -35,7 +38,7 @@ const QUESTION_TTL = 60_000;
 const questionMemo = new Map<string, { at: number; ids: Promise<number[]> }>();
 
 /** Ids of the questions whose key starts with `prefix` (Q31 naturalness, Q13 steward name). */
-export function questionIds(prefix: 'Q31' | 'Q13'): Promise<number[]> {
+export function questionIds(prefix: string): Promise<number[]> {
   const hit = questionMemo.get(prefix);
   if (hit && Date.now() - hit.at < QUESTION_TTL) return hit.ids;
   const ids = Promise.resolve(db().from('questions').select('id').like('"question key"', `${prefix}%`)).then(
@@ -50,6 +53,13 @@ export function questionIds(prefix: 'Q31' | 'Q13'): Promise<number[]> {
 }
 
 export const naturalnessQuestionIds = () => questionIds('Q31');
+
+/**
+ * Questions whose answers identify a person: emergency details (Q02), email (Q11), steward name (Q12),
+ * guest names (Q13), phone (Q14) and non-public details (Q83). A token (US 6.0.2) never reads them.
+ */
+export const PERSONAL_QUESTIONS = ['Q02', 'Q11', 'Q12', 'Q13', 'Q14', 'Q83'];
+export const personalQuestionIds = () => Promise.all(PERSONAL_QUESTIONS.map(questionIds)).then((all) => all.flat());
 
 /** A report's date: inspection_date, else the day it was created. */
 export function reportDate(row: { inspection_date: string | null; created_at: string | null }): string | null {

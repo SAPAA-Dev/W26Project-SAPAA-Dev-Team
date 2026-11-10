@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect} from 'react';
+import { edmontonToday } from '@/lib/dates';
 import {
   X,
   Download,
@@ -20,6 +21,12 @@ import {
   Search,
 } from 'lucide-react';
 import { FormResponse, getQuestionsOnline, question } from '@/utils/supabase/queries';
+import { formatPdfInspectionDate } from '@/lib/pdf/reportDates';
+import { inDateRange } from '@/lib/pdf/dateRange';
+import { fetchFormQuestions } from '@/utils/form-actions';
+
+/** Questions that identify a person (F011): Q02 emergency details, Q11 email, Q12 steward's name, Q13 guest names, Q14 phone, Q83 non-public details. */
+const PERSONAL = /e-?mail|phone|first and last name|steward[’']?s? name|emergency|non[- ]?public/i;
 
 interface PdfExportModalProps {
   open: boolean;
@@ -107,7 +114,7 @@ export default function PdfExportModal({
       });
   };
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = edmontonToday();
 
   const filteredSiteList = useMemo(() => {
     if (!siteNames) return [];
@@ -115,6 +122,26 @@ export default function PdfExportModal({
     const lower = siteSearch.toLowerCase();
     return siteNames.filter((name) => name.toLowerCase().includes(lower));
   }, [siteNames, siteSearch]);
+
+  // F011: one click leaves out the questions that hold a person's details. The admin sees them deselected below and can adjust.
+  // Read from every question, inactive ones too: a disabled question's old answers still reach the PDF.
+  const [personalQuestionIds, setPersonalQuestionIds] = useState<number[]>([]);
+  useEffect(() => {
+    if (!open || !showAdvanced) return;
+    let current = true;
+    fetchFormQuestions()
+      .then((questions) => {
+        if (current) setPersonalQuestionIds(questions.filter((q) => PERSONAL.test(`${q.form_question ?? ''} ${q.subtext ?? ''}`)).map((q) => q.id));
+      })
+      .catch(() => {
+        if (!current) return;
+        setPersonalQuestionIds([]);
+        setQuestionsError('Personal details could not be checked. Close the export and try again.');
+      });
+    return () => {
+      current = false;
+    };
+  }, [open, showAdvanced]);
 
   const toggleSiteName = (name: string) => {
     setSelectedSiteNames((prev) =>
@@ -143,38 +170,14 @@ export default function PdfExportModal({
     return Array.from(grouped.values());
   }, [formQuestions]);
 
-  const previewCount = useMemo(() => {
-    let filtered = [...inspections];
-    if (options.selectedResponseIds.length > 0) {
-      filtered = filtered.filter((r) => options.selectedResponseIds.includes(r.id));
-    }
-    if (options.dateFrom) {
-      const from = new Date(options.dateFrom);
-      filtered = filtered.filter((r) => r.created_at && new Date(r.created_at) >= from);
-    }
-    if (options.dateTo) {
-      const to = new Date(options.dateTo);
-      to.setUTCHours(23, 59, 59, 999);
-      filtered = filtered.filter((r) => r.created_at && new Date(r.created_at) <= to);
-    }
-    return filtered.length;
-  }, [inspections, options.selectedResponseIds, options.dateFrom, options.dateTo]);
-
-  // Count matching inspections ignoring manual selection 
-  // used to distinguish "no results from date filter" vs "user deselected everything"
-  const dateFilteredCount = useMemo(() => {
-    let filtered = [...inspections];
-    if (options.dateFrom) {
-      const from = new Date(options.dateFrom);
-      filtered = filtered.filter((r) => r.created_at && new Date(r.created_at) >= from);
-    }
-    if (options.dateTo) {
-      const to = new Date(options.dateTo);
-      to.setUTCHours(23, 59, 59, 999);
-      filtered = filtered.filter((r) => r.created_at && new Date(r.created_at) <= to);
-    }
-    return filtered.length;
-  }, [inspections, options.dateFrom, options.dateTo]);
+  const dateFilteredInspections = useMemo(
+    () => inspections.filter((response) => inDateRange(response, options.dateFrom, options.dateTo)),
+    [inspections, options.dateFrom, options.dateTo],
+  );
+  const dateFilteredCount = dateFilteredInspections.length;
+  const previewCount = options.selectedResponseIds.length
+    ? dateFilteredInspections.filter((response) => options.selectedResponseIds.includes(response.id)).length
+    : dateFilteredCount;
 
   const toggleResponseId = (id: number) => {
     setOptions((prev) => {
@@ -245,7 +248,9 @@ export default function PdfExportModal({
     new Date(options.dateFrom) > new Date(options.dateTo)
   );
 
+  // Only a single-site export has its reports here; for several sites the count is unknown, not zero (F013).
   const dateRangeNoResults =
+    mode === 'site' &&
     !dateRangeInvalid &&
     (options.dateFrom || options.dateTo) &&
     dateFilteredCount === 0;
@@ -625,53 +630,38 @@ export default function PdfExportModal({
               )}
 
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                {inspections
-                  .filter((r) => {
-                    if (!options.dateFrom && !options.dateTo) return true;
-                    const date = r.created_at ? new Date(r.created_at) : null;
-                    if (!date) return false;
-                    if (options.dateFrom && date < new Date(options.dateFrom)) return false;
-                    if (options.dateTo) {
-                      const to = new Date(options.dateTo);
-                      to.setUTCHours(23, 59, 59, 999);
-                      if (date > to) return false;
-                    }
-                    return true;
-                  })
-                  .map((r) => {
-                    const isSelected =
-                      options.selectedResponseIds.length === 0 || options.selectedResponseIds.includes(r.id);
+                {dateFilteredInspections.map((r) => {
+                  const isSelected =
+                    options.selectedResponseIds.length === 0 || options.selectedResponseIds.includes(r.id);
 
-                    const dateStr = r.created_at
-                      ? new Date(r.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
-                      : 'No date';
+                  const dateStr = formatPdfInspectionDate(r, 'short') ?? 'No date';
 
-                    return (
-                      <button
-                        key={r.id}
-                        onClick={() => toggleResponseId(r.id)}
-                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all ${
-                          isSelected
-                            ? 'bg-white border-2 border-[#356B43] shadow-sm'
-                            : 'bg-white/50 border-2 border-transparent hover:border-[#E4EBE4]'
-                        }`}
-                      >
-                        {isSelected ? (
-                          <CheckSquare className="w-4 h-4 text-[#356B43] flex-shrink-0" />
-                        ) : (
-                          <Square className="w-4 h-4 text-[#5B655D] flex-shrink-0" />
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-[#254431]">{dateStr}</p>
-                          <p className="text-xs text-[#5B655D] truncate">
-                            {r.steward && `Steward: ${r.steward}`}
-                            {r.steward && r.naturalness_score && ' · '}
-                            {r.naturalness_score && `Score: ${r.naturalness_score}`}
-                          </p>
-                        </div>
-                      </button>
-                    );
-                  })}
+                  return (
+                    <button
+                      key={r.id}
+                      onClick={() => toggleResponseId(r.id)}
+                      className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all ${
+                        isSelected
+                          ? 'bg-white border-2 border-[#356B43] shadow-sm'
+                          : 'bg-white/50 border-2 border-transparent hover:border-[#E4EBE4]'
+                      }`}
+                    >
+                      {isSelected ? (
+                        <CheckSquare className="w-4 h-4 text-[#356B43] flex-shrink-0" />
+                      ) : (
+                        <Square className="w-4 h-4 text-[#5B655D] flex-shrink-0" />
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-[#254431]">{dateStr}</p>
+                        <p className="text-xs text-[#5B655D] truncate">
+                          {r.steward && `Steward: ${r.steward}`}
+                          {r.steward && r.naturalness_score && ' · '}
+                          {r.naturalness_score && `Score: ${r.naturalness_score}`}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -744,6 +734,15 @@ export default function PdfExportModal({
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <label className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide">Sections</label>
+                    {personalQuestionIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setOptions((p) => ({ ...p, hiddenQuestionIds: Array.from(new Set([...p.hiddenQuestionIds, ...personalQuestionIds])) }))}
+                        className="text-xs font-semibold text-[#356B43] hover:text-[#254431] transition-colors"
+                      >
+                        Leave out personal details
+                      </button>
+                    )}
                     {exportSections.length > 0 && (
                       <button
                         onClick={() => setOptions((p) => ({ ...p, hiddenQuestionIds: [] }))}

@@ -1,4 +1,9 @@
-import { getAllSiteReports } from '../../utils/supabase/queries';
+import {
+  getAllSiteReports,
+  getFormResponsesBySite,
+  getFormResponsesBySiteAdmin,
+  getTotalInspectionCount,
+} from '../../utils/supabase/queries';
 import {
   createClient,
   createServerSupabase,
@@ -18,10 +23,11 @@ type ChainableQuery = {
   order: jest.Mock;
   in: jest.Mock;
   range: jest.Mock;
+  single: jest.Mock;
 };
 
 // A chainable query whose awaited value is the result itself, like the supabase client.
-function chainableQuery(result: { data: unknown; error: unknown }): ChainableQuery {
+function chainableQuery(result: { data: unknown; error: unknown; count?: number }): ChainableQuery {
   const query = { ...result } as ChainableQuery;
   query.select = jest.fn(() => query);
   query.eq = jest.fn(() => query);
@@ -29,14 +35,15 @@ function chainableQuery(result: { data: unknown; error: unknown }): ChainableQue
   query.order = jest.fn(() => query);
   query.in = jest.fn(() => query);
   query.range = jest.fn(() => query);
+  query.single = jest.fn(() => query);
   return query;
 }
 
-function mockSignedIn(signedIn: boolean) {
+function mockSignedIn(signedIn: boolean, role = 'steward') {
   (createClient as jest.Mock).mockResolvedValue({
     auth: {
       getUser: jest.fn().mockResolvedValue({
-        data: { user: signedIn ? { id: 'caller-uuid', app_metadata: { role: 'steward', authenticated: true } } : null },
+        data: { user: signedIn ? { id: 'caller-uuid', app_metadata: { role, authenticated: true } } : null },
         error: null,
       }),
     },
@@ -239,5 +246,60 @@ describe('getAllSiteReports', () => {
     );
 
     await expect(getAllSiteReports()).rejects.toThrow('People query failed');
+  });
+});
+
+describe('report count scopes (#370)', () => {
+  it('counts all non-archived reports for both site lists and the dashboard', async () => {
+    mockSignedIn(true);
+    const query = chainableQuery({ data: null, error: null, count: 52 });
+    (createServerSupabase as jest.Mock).mockReturnValue({ from: jest.fn(() => query) });
+
+    await expect(getTotalInspectionCount()).resolves.toBe(52);
+    expect(query.select).toHaveBeenCalledWith('*', { count: 'exact', head: true });
+    expect(query.is).toHaveBeenCalledTimes(1);
+    expect(query.is).toHaveBeenCalledWith('archived_at', null);
+    expect(query.eq).not.toHaveBeenCalled();
+  });
+
+  it('matches the active reports on both site detail pages past the row limit', async () => {
+    const active = Array.from({ length: 1001 }, (_, index) => ({
+      ...reportRows[0], id: 1001 - index, is_active: true, answers: [],
+    }));
+    const disabled = { ...active[0], id: 1002, is_active: false };
+    const site = chainableQuery({ data: { id: 5 }, error: null });
+    const questions = chainableQuery({ data: [], error: null });
+    const adminReports = chainableQuery({ data: null, error: null });
+    adminReports.range
+      .mockResolvedValueOnce({ data: [disabled, ...active.slice(0, 999)], error: null })
+      .mockResolvedValueOnce({ data: active.slice(999), error: null });
+    const stewardReports = chainableQuery({ data: null, error: null });
+    stewardReports.range
+      .mockResolvedValueOnce({ data: active.slice(0, 1000), error: null })
+      .mockResolvedValueOnce({ data: active.slice(1000), error: null });
+    let responses = adminReports;
+    const from = jest.fn((table: string) => {
+      if (table === 'sites_pa') return site;
+      if (table === 'questions') return questions;
+      return responses;
+    });
+    (createServerSupabase as jest.Mock).mockReturnValue({ from });
+
+    mockSignedIn(true, 'admin');
+    const admin = await getFormResponsesBySiteAdmin('Beaver Hills');
+    mockSignedIn(true);
+    responses = stewardReports;
+    const steward = await getFormResponsesBySite('Beaver Hills');
+
+    expect(admin.filter((report) => report.is_active).map((report) => report.id))
+      .toEqual(steward.map((report) => report.id));
+    expect(steward).toHaveLength(1001);
+    expect(admin.filter((report) => !report.is_active).map((report) => report.id)).toEqual([1002]);
+    expect(adminReports.range).toHaveBeenNthCalledWith(2, 1000, 1999);
+    expect(adminReports.order).toHaveBeenCalledWith('id', { ascending: false });
+    expect(adminReports.eq).toHaveBeenCalledWith('site_id', 5);
+    expect(adminReports.is).toHaveBeenCalledWith('archived_at', null);
+    expect(stewardReports.eq).toHaveBeenCalledWith('is_active', true);
+    expect(stewardReports.is).toHaveBeenCalledWith('archived_at', null);
   });
 });

@@ -56,10 +56,13 @@ export default function ReportsPage() {
   }, [list]);
 
   const mineCount = all?.filter((r) => r.isOwn).length ?? 0;
+  const totalLabel = all
+    ? `${all.length.toLocaleString('en-CA')} active ${all.length === 1 ? 'report' : 'reports'} on visible sites`
+    : reports.error ? null : undefined;
 
   return (
     <>
-      <PageHeader eyebrow={all ? `${all.length.toLocaleString('en-CA')} inspections on file` : reports.error ? null : undefined} title="Reports" action={<AdminArchivedReports />}>
+      <PageHeader eyebrow={totalLabel} title="Reports" action={<AdminArchivedReports />}>
         <div className="flex gap-2">
           <Segmented<Who>
             label="Whose reports"

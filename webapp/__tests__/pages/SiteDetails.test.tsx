@@ -421,21 +421,23 @@ describe('SiteDetailScreen', () => {
   });
 
   describe('Inspection Reports View', () => {
-    it('should display inspection reports section', async () => {
+    it('(2.0.8 AT3) shows the site’s past SIRs by inspection date', async () => {
       render(<SiteDetailScreen />);
       await waitFor(() => {
-        expect(screen.getByText(/Inspection Reports \(3\)/i)).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Inspection Reports (3)' })).toBeInTheDocument();
+        const reports = screen.getAllByTestId('expand-inspection-button');
+        expect(reports).toHaveLength(3);
+        expect(reports[0]).toHaveTextContent('June 15, 2024');
+        expect(reports[1]).toHaveTextContent('March 10, 2024');
+        expect(reports[2]).toHaveTextContent('December 1, 2023');
       });
     });
 
-    it('should display inspection dates', async () => {
+    it('(2.0.8 AT3) shows zero reports when the site has no past SIRs', async () => {
+      (supabaseQueries.getFormResponsesBySite as jest.Mock).mockResolvedValue([]);
       render(<SiteDetailScreen />);
-      await waitFor(() => {
-        const juneElements = screen.queryAllByText(/June/);
-        const marchElements = screen.queryAllByText(/March/);
-        expect(juneElements.length).toBeGreaterThan(0);
-        expect(marchElements.length).toBeGreaterThan(0);
-      });
+      expect(await screen.findByRole('heading', { name: 'Inspection Reports (0)' })).toBeInTheDocument();
+      expect(screen.queryByTestId('expand-inspection-button')).not.toBeInTheDocument();
     });
 
     it('should display inspection scores', async () => {
@@ -621,7 +623,7 @@ describe('SiteDetailScreen', () => {
       expect(screen.getByText('Vegetation sparse')).toBeInTheDocument();
     });
 
-    it('should display answers with dates when question expanded', async () => {
+    it('shows compact inspection dates when a question expands (#372)', async () => {
       render(<SiteDetailScreen />);
       await waitFor(() => {
         const compareButton = screen.getByRole('button', { name: /Compare by Question/i });
@@ -630,8 +632,7 @@ describe('SiteDetailScreen', () => {
       const [questionCount] = await screen.findAllByText(/responses? across inspections/i);
       const questionButton = questionCount.closest('button');
       expect(questionButton).not.toBeNull();
-      // The compare view shows each answer with the inspection date in numeric US format.
-      const inspectionDates = /^(6\/15\/2024|3\/10\/2024|12\/1\/2023)$/;
+      const inspectionDates = /^(Jun 15, 2024|Mar 10, 2024|Dec 1, 2023)$/;
       expect(screen.queryAllByText(inspectionDates)).toHaveLength(0);
 
       fireEvent.click(questionButton!);

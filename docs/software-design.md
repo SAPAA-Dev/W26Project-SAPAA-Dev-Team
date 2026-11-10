@@ -2,6 +2,12 @@
 
 This page shows the high-level design of the SAPAA system: the architecture, the data, the key interactions, the user interface, and the technologies. The diagrams mark the parts that are proposed. The other parts show the code on `main` as of October 13, 2026 (ceb5188), the Sprint 2 release, merged in [#284](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/284). A proposed part does not exist in the code. It is a design proposal for a user story, not a decision.
 
+Sprint 4 update (November 3, 2026). The architecture text, [Interfaces](#interfaces),
+[Web app structure](#web-app-structure-sprint-4) and the [technologies](#list-of-technologies-used)
+were checked against `sprint-4` at `7225deef`. That branch has the Sprint 3 release, the V3
+production updates (#344) and the proof of concept (#356). The architecture diagram was
+regenerated on the same date and shows the same parts as the text.
+
 ### How the diagrams are generated
 
 Each diagram has a Mermaid source in `docs/assets/` and a rendered SVG in `docs/images/`. Run `npm run diagrams` from the repository root to update them. The tool in `tools/diagrams/` does these steps:
@@ -30,10 +36,10 @@ The legend in the diagram explains the shapes. A rectangle is a component in thi
 The system has five layers:
 
 1. **Client layer.** Admins and stewards use the web app in a browser. Stewards use the StewardLog mobile app (`FNR/`). The mobile app keeps an offline copy of site data in expo-sqlite (`FNR/src/services/database.ts`). The Google Sheets script (`googleSheets/code.gs`) was removed from the repository in c7f7cb4 (#118).
-2. **Application layer.** The Next.js web app (`webapp/`) runs on Vercel. `webapp/middleware.ts` refreshes the session and sends a signed-out user to `/login`. It also blocks a user that an admin has not approved: that user can load only `/sites`, which shows the "Awaiting Admin Approval" screen. Other pages redirect to `/sites`, and an API call or a server action gets 403 (#238, #240). See [API Documentation: Middleware](api-documentation.md#middleware). Pages and server actions call Supabase with supabase-js (`webapp/utils/supabase/`). The server actions include the steward assignment (`webapp/utils/steward-actions.ts`) and the KML import (`webapp/utils/kml-import-actions.ts`). API route handlers (`webapp/app/api/`) make presigned S3 URLs, delete images, return the profile data, call the OpenCage API, and start the PDF job (`webapp/lib/pdf/processPdfJob.ts`). The mobile app has no server of its own. It calls Supabase directly.
-3. **Data and storage layer.** One Supabase project holds the PostgreSQL database, Supabase Auth, the private Storage bucket `kml-imports` for KML uploads, and three Edge Functions (`get-users`, `add-user`, `delete-user`) that the mobile admin screens call (`FNR/src/services/adminAuth.ts`). The source of the Edge Functions is not in this repository. An AWS S3 bucket holds inspection photos and PDF files. The browser uploads a photo directly to S3 with a presigned URL. See [Media Storage Architecture](aws-architecture.md).
-4. **External services.** Supabase Auth signs users in with Google, Microsoft Azure, and GitHub OAuth (`webapp/services/auth.ts`, `webapp/app/login/actions.ts`, `FNR/src/services/auth.ts`). The mobile app gets coordinates from the OpenCage Geocoding API. The site map (`webapp/components/map/SiteMap.tsx`) uses MapLibre GL with a Protomaps basemap style from `api.protomaps.com`. The Protomaps key is in `NEXT_PUBLIC_PROTOMAPS_API_KEY`. The heat map on the admin dashboard still uses Leaflet with OpenStreetMap tiles. The mobile map shows a Google My Maps embed. The iNaturalist API is proposed for US 4.0.5 and US 4.0.7.
-5. **Build and documentation tooling.** GitHub Actions runs the Jest tests, the hook tests, and the MkDocs build on each push (`.github/workflows/ci.yaml`). On each pull request, it runs the PR checks, the labeler, the reviewer gate, and the diagram update (`.github/workflows/diagrams.yaml`). On a push to `main`, it publishes this site to GitHub Pages (`.github/workflows/gh-pages.yaml`).
+2. **Application layer.** The Next.js web app (`webapp/`) runs on Vercel. `webapp/middleware.ts` refreshes the session and sends a signed-out user to `/login`. It also blocks a user that an admin has not approved: that user can load only `/sites`, which shows the "Awaiting Admin Approval" screen. Other pages redirect to `/sites`, and an API call or a server action gets 403 (#238, #240). An approved user who opens `/sites` goes to `/v2/sites`, the current user interface. See [API Documentation: Middleware](api-documentation.md#middleware). The v2 pages (`webapp/app/v2/`) read and write through the REST API in `webapp/app/api/v1/` (see [Web app structure](#web-app-structure-sprint-4)). The older pages and the admin tools call server actions in `webapp/utils/`, which call Supabase with supabase-js (`webapp/utils/supabase/`). The server actions include the steward assignment (`webapp/utils/steward-actions.ts`) and the KML import (`webapp/utils/kml-import-actions.ts`). The other API route handlers (`webapp/app/api/`) make presigned S3 URLs, list, edit and delete images, return the profile data, start the PDF job (`webapp/lib/pdf/processPdfJob.ts`) and the export of all files (`webapp/lib/export/processExportJob.ts`). The web app does not call the OpenCage API. The mobile app has no server of its own. It calls Supabase directly.
+3. **Data and storage layer.** One Supabase project holds the PostgreSQL database, Supabase Auth, three private Storage buckets, and three Edge Functions (`get-users`, `add-user`, `delete-user`) that the mobile admin screens call (`FNR/src/services/adminAuth.ts`). The buckets are `kml-imports` (KML uploads), `gpx-tracks` (GPX files, US 2.0.9) and `site-condition-photos` (proof of concept condition photos). The source of the Edge Functions is not in this repository. An AWS S3 bucket holds inspection photos, homepage photos, PDF files and the ZIP files of the export of all files. The browser uploads a photo directly to S3 with a presigned URL. See [Media Storage Architecture](aws-architecture.md).
+4. **External services.** Supabase Auth signs users in with Google, Microsoft Azure, and GitHub OAuth (`webapp/services/auth.ts`, `webapp/app/login/actions.ts`, `FNR/src/services/auth.ts`). It also sends the six-digit code for a password reset (US 5.0.2). The mobile app gets coordinates from the OpenCage Geocoding API. The web maps (`webapp/components/map/SiteMap.tsx` and `webapp/app/v2/_components/map/`) use MapLibre GL with a Protomaps basemap style from `api.protomaps.com`. The Protomaps key is in `NEXT_PUBLIC_PROTOMAPS_API_KEY`. The admin dashboard has no heat map on `sprint-4`, and no web app file imports Leaflet. The mobile map shows a Google My Maps embed. The iNaturalist API is proposed for US 4.0.5 and US 4.0.7.
+5. **Build and documentation tooling.** GitHub Actions runs the Jest tests, the hook tests, and the MkDocs build on each push (`.github/workflows/ci.yaml`). On each pull request, it runs the PR checks, the labeler, the reviewer gate, the diagram update (`.github/workflows/diagrams.yaml`) and the diagram SVG check (`diagram-svg-check.yaml`). On a pull request to `main` or `release`, and by hand, it runs the Cypress tests against a local Supabase (`e2e.yaml`). On a push to `main`, it publishes this site to GitHub Pages (`.github/workflows/gh-pages.yaml`). After CI passes on course `prod`, `sapaa-dev-release.yaml` copies the release to the SAPAA-Dev repository, which Vercel builds. Every job runs on the self-hosted runner named **CI** on the team's Cybera instance (`runs-on: self-hosted`). See [SAPAA Dev production deployment](sapaa-dev-production-deployment.md).
 
 ---
 
@@ -44,17 +50,166 @@ For details about how images are stored and retrieved, see the
 
 ---
 
+## Web app structure (Sprint 4)
+
+This section describes `webapp/` on `sprint-4` at `7225deef`.
+
+### Folders
+
+| Folder | What it holds |
+| --- | --- |
+| `app/v2/` | The current user interface ("v2"). Pages: `sites`, `sites/[slug]`, `sites/[slug]/inspect`, `reports`, `reports/[id]`, `photos`, `me`, `me/settings`, `admin/accounts`, and the proof of concept pages `org`, `org/sites`, `org/conditions`, `org/work-orders`. Shared parts are in `app/v2/_components/` and `app/v2/_lib/`. |
+| `app/admin/`, `app/detail/`, `app/sites/`, `app/profile/`, `app/gallery/`, `app/reports/`, `app/people/` | The older pages. The admin dashboard, the form editor and the older site and report pages are still here. |
+| `app/login/`, `app/signup/`, `app/forgot-password/`, `app/reset-password/`, `app/auth/` | Sign-in, sign-up, password reset and the auth route handlers. |
+| `app/api/v1/` | The REST API that the v2 pages use. Each `route.ts` only calls a function in `lib/api/v1/server/`. |
+| `app/api/` (other folders) | The older route handlers: profile, image lists and edits, S3 presign, PDF export, export of all files, OpenAPI. |
+| `lib/api/v1/` | `server/` (the handlers, the caller check in `auth.ts`, the service-role client in `db.ts`), `client.ts` (the typed browser client) and `types.ts` (the request and response types). |
+| `lib/map/` | Boundary, GPX and KML parsing, the Protomaps style (`basemap.ts`) and the offline tile cache (`offline/`). |
+| `lib/pdf/`, `lib/export/`, `lib/s3/` | The PDF job, the export of all files and the shared S3 client. |
+| `lib/poc/` | Proof of concept helpers: boundary file parsing and the condition status order. |
+| `utils/` | Server actions (`admin-actions.ts`, `steward-actions.ts`, `form-actions.ts`, `kml-import-actions.ts`, `gpx-track-actions.ts`, `site-priority-actions.ts`, `supabase/queries.ts`) and the shared caller checks (`auth-checks.ts`). |
+| `components/` | Components that the older pages use, and the shared map parts (`components/map/`), for example the offline tile protocol. |
+| `supabase/migrations/` | The schema. A person runs each new file in the Supabase dashboard for production. |
+
+### v2 user interface
+
+The v2 pages are a mobile-first interface with a bottom tab bar: Sites, Reports, Photos and You
+(`app/v2/_components/BottomNav.tsx`). The layout (`app/v2/layout.tsx`) starts the reads of
+`/api/v1/me` and `/api/v1/sites` while the page scripts load. The middleware sends an approved
+user from `/sites` to `/v2/sites`. The v2 pages use the REST API v1 for their data. The admin parts
+of v2 still call some server actions, for example `updateUser`, `assignSiteSteward` and the KML
+import, and some older routes, for example `PATCH /api/site-images` and `/api/pdf`.
+
+### REST API v1 layer
+
+Each `/api/v1` handler is wrapped by `route()` in `lib/api/v1/server/auth.ts`. `route()` checks that
+the caller is signed in and approved, runs the handler, returns JSON, and maps an `HttpError` to its
+status. The handler then makes the admin or owner check of that route, and reads with the
+service-role client. The GPX track list and delete use the signed-in client, so RLS decides. The
+report writes reuse the server actions of the older pages (`addSiteInspectionReport`,
+`uploadSiteInspectionAnswers`, `updateSiteInspectionAnswers`, `requireReportWriter`), so both
+interfaces have the same rules. A report edit calls `replace_report_answers` once, so the date
+update, the delete of the old answers and the insert of the new answers commit together (#411).
+Safe reads can stay in the browser cache for 30 seconds for a
+caller who is not an admin. The full list of routes is in
+[REST API v1](api-documentation.md#1a-rest-api-v1-apiv1).
+
+### Supabase schema split
+
+One Supabase database holds three groups of tables:
+
+- **Web app tables.** `form_responses`, `answers`, `questions`, `question_options`, `form_sections`,
+  `attachments`, `homepage_image_uploads`, `sites_pa`, `site_page_fields`, `protected_areas`,
+  `people`, `site_stewards`, `socials`, `gpx_tracks`, `export_jobs`, `S26_pdf_jobs`. Sprint 3 added
+  `gpx_tracks`, `export_jobs`, `protected_areas.boundary_color` and the priority score columns on
+  `sites_pa`.
+- **Proof of concept tables (Sprint 4).** `organizations`, `site_assets`, `work_orders`,
+  `site_conditions` and `work_order_time_entries`, and the column `sites_pa.organization_id`
+  (`20261102000000_create_poc_sites_assets_conditions.sql`, and
+  `20261106010000_create_work_order_time_entries.sql` for the time entries). RLS is on with no
+  policies, so only the server reads and writes them, after the caller check.
+- **Access-request tables (US 5.0.6).** `access_terms` holds one row for each version of the two
+  terms. `access_requests` holds one row for each applicant, with the accepted terms version and
+  the pending, approved or rejected status
+  (`20261106000000_create_access_requests.sql`). RLS limits an applicant to their own request, and
+  an insert must be pending, undecided, on the active terms version and with the caller's own
+  email (`20261106030000_bind_access_request_email.sql`, #427). US 5.0.5, 5.0.7, 5.0.8
+  and 5.0.9 add their code to the same tables.
+- **Legacy tables.** The StewardLog mobile app uses its own tables. The web app reads only
+  `luperson`. See [Database schema](#database-schema-er-diagrams).
+
+### File storage
+
+| Store | Bucket or prefix | Files | How a file gets there |
+| --- | --- | --- | --- |
+| AWS S3 | `inspections/<siteId>/<responseId>/<questionId>/` | Report photos | Presigned `PUT` URL from `POST /api/s3/presign`. |
+| AWS S3 | `homepage-image-uploads/<siteId>/<userId>/` | Homepage photos | Presigned `PUT` URL from `POST /api/s3/presign-homepage-images`. |
+| AWS S3 | PDF job keys | PDF exports | The PDF job writes them. |
+| AWS S3 | `exports/<userId>/<jobId>/` | ZIP files of the export of all files (US 3.0.3) | `processExportJob` writes them. |
+| Supabase Storage | `kml-imports` (private, 50 MiB) | Staged KML and KMZ files | The admin uploads, then the import removes the file. |
+| Supabase Storage | `gpx-tracks` (private, 50 MiB) | GPX tracks (US 2.0.9) | One-use signed upload URL from `POST /api/v1/sites/{slug}/tracks/upload-url`. |
+| Supabase Storage | `site-condition-photos` (private, 15 MiB) | Proof of concept condition photos | One-use signed upload URL from `POST /api/v1/sites/{slug}/conditions/photo-url`. |
+
+### GPX tracks (US 2.0.9, US 2.0.1)
+
+A steward or an admin uploads a `.gpx` file in two steps. Step 1 gets a one-use signed upload URL in
+the caller's own folder of `gpx-tracks`, and the browser sends the file straight to the bucket.
+Step 2 sends the key and the file name. `saveGpxTrack` (`utils/gpx-track-actions.ts`) reads the file,
+checks the name, the size and the content, and saves a `gpx_tracks` row. It removes a file that it
+refuses. The site page lists the tracks of the site. The map draws all tracks as lines
+(`GET /api/v1/map/tracks`, `lib/map/gpxTrack.ts`). The uploader or an admin can delete a track.
+The `gpx_tracks` policies and the bucket policies need `role` to be `steward` or `admin`.
+
+### Offline map tiles (US 4.0.2)
+
+A user can save the map of an area for use with no network (`components/map/OfflineSavePanel.tsx`).
+`lib/map/offline/tileCache.ts` downloads the Protomaps style, fonts, sprites and tiles for the area
+(zoom 5 to 14, at most 4000 tiles) into the browser Cache Storage `protomaps-tiles-v1`. It keeps the
+list of saved areas in `localStorage` (`sapaa-offline-regions-v1`). When the browser is offline,
+`components/map/offlineProtocol.ts` sends each Protomaps request through the `sapaa-offline://`
+MapLibre protocol, which reads the cache. A tile that is not in the cache shows a "Not in offline
+cache" mark. The older site map and the v2 map (`app/v2/_components/map/`) both use it.
+
+### Proof of concept (Sprint 4)
+
+The proof of concept follows the client's v4.0 document (`docs/poc-backlog-polished.md`,
+`docs/poc-backlog-review.md`). It adds these parts, merged into `sprint-4` by #356:
+
+- An organization admin adds a site that is not in the government data, and uploads its boundary as
+  GeoJSON or KML (US 8.0.2, 8.0.3). The boundary is saved as a `protected_areas` row in the folder
+  `Organization uploads`.
+- An admin records the fixed assets of a site, for example a gate and its signs (US 8.0.6).
+- A volunteer reports a site condition with a map pin and an optional photo (US 10.0.2).
+- An organization admin filters and reviews the conditions (US 10.0.3). A status moves forward only:
+  `reported`, `reviewed`, `in_work_order`, `resolved`.
+- An organization admin makes a work order and links open conditions of the same site to it
+  (US 10.0.4, 10.0.5).
+- An organization admin makes a standing trail-inspection order with no target date (US 10.0.1).
+  A volunteer logs a condition under it through the inspection order number. The order lists
+  those visits through `site_conditions.inspection_order_id`.
+- A volunteer clocks in and out of an open work order and sees the running clock (US 11.0.3). The
+  API records the server time in `work_order_time_entries` once for the caller, whatever roles the
+  caller holds. A partial unique index on `(work_order_id, user_id) where clocked_out_at is null`
+  stops a second running clock for the same user on the same order. The API reads all pages of
+  time entries, ordered by start time and entry id, so a total or a running clock is not limited
+  to the first 1000 entries. A failed page read returns an error instead of a partial total.
+  The order list and clock-in query use an inner join to exclude archived and inactive sites.
+  Clock-out still checks the caller's own entry, so hiding a site does not block that API call.
+- An organization admin runs the volunteer-hours report for a date range (US 13.0.1). The server
+  reads every page of `work_order_time_entries` with a clock-in date in the range in Edmonton.
+  It groups completed entries by volunteer and work order, with the site name. It counts the full
+  shift if it starts in range, including a shift that ends after the last report day. It excludes
+  shifts that start before the range. It returns elapsed time on open clocks in a separate list.
+  The PoC report has no maximum range or index on `clocked_in_at`. Wide ranges can require a scan
+  of the time entries and more pages.
+
+The code has no organization role. An "organization admin" is an approved admin of the app. See
+[User Model: Roles and permissions as implemented](user-model.md#roles-and-permissions-as-implemented).
+
+### Deployment
+
+The production web app is the SAPAA Dev project on Vercel. Course `main` goes to course `prod`.
+When CI passes on `prod`, `sapaa-dev-release.yaml` copies the commit to the `main` branch of the
+SAPAA-Dev repository. Vercel builds it as a staged production deployment, and the client promotes
+it. All GitHub Actions jobs run on the self-hosted runner on the team's Cybera instance. Production
+has one Supabase project and no staging database. The steps and the release record are in
+[SAPAA Dev production deployment](sapaa-dev-production-deployment.md).
+
+---
+
 ## Interfaces
 
-The system has four kinds of interface. Each page of the web app calls a server action in `webapp/utils/` for most reads and writes. An admin server action checks the caller on the server before it creates the service-role client. The report write actions check that the caller owns the report or is an admin. The read actions in `queries.ts` check for an approved caller (GitHub #251), so no exported read in `queries.ts` is left without a caller check. The service-role reads that only the PDF job needs live in `webapp/lib/pdf/reportQueries.ts`, a server-only module that is not a server action, so the browser cannot call them (GitHub #268, see [API Documentation](api-documentation.md#2-server-actions)). An action calls Supabase with supabase-js. Some actions call a SQL function with `supabase.rpc`, so that a count or a change runs in one transaction. An API route handler in `webapp/app/api/` serves the calls that a server action does not fit: the profile, the image lists and the image delete, the PDF job and the presigned S3 URLs. The browser then sends a photo straight to S3 with the presigned URL. The mobile app skips this layer and calls Supabase directly.
+The system has four kinds of interface. The v2 pages (`webapp/app/v2/`) call the REST API in `webapp/app/api/v1/` through the typed client `webapp/lib/api/v1/client.ts`. Each route checks that the caller is approved, then makes the admin or owner check of that route, then uses the service-role client (see [REST API v1](api-documentation.md#1a-rest-api-v1-apiv1)). The text below describes the older pages and the admin tools. Each older page of the web app calls a server action in `webapp/utils/` for most reads and writes. An admin server action checks the caller on the server before it creates the service-role client. The report write actions check that the caller owns the report or is an admin. The read actions in `queries.ts` check for an approved caller (GitHub #251), so no exported read in `queries.ts` is left without a caller check. The service-role reads that only the PDF job needs live in `webapp/lib/pdf/reportQueries.ts`, a server-only module that is not a server action, so the browser cannot call them (GitHub #268, see [API Documentation](api-documentation.md#2-server-actions)). An action calls Supabase with supabase-js. Some actions call a SQL function with `supabase.rpc`, so that a count or a change runs in one transaction. An API route handler in `webapp/app/api/` serves the calls that a server action does not fit: the profile, the image lists and the image delete, the PDF job and the presigned S3 URLs. The browser then sends a photo straight to S3 with the presigned URL. The mobile app skips this layer and calls Supabase directly.
 
 | Interface | Where it is documented |
 | --- | --- |
 | API routes and server actions, with inputs, outputs, errors and the caller check of each | [API Documentation](api-documentation.md) |
+| REST API v1 for the v2 pages and the proof of concept | [REST API v1](api-documentation.md#1a-rest-api-v1-apiv1) |
+| Roles and permissions, by role | [User Model: Roles and permissions as implemented](user-model.md#roles-and-permissions-as-implemented) |
 | Who can read and write each table and bucket (row level security, by role) | [Access matrix](api-documentation.md#4-access-matrix) |
 | SQL functions (RPC), with parameters, return value, security and grants | [Database RPC functions](api-documentation.md#3-database-rpc-functions) |
 | Tables, columns and row level security of profiles, stewards and contact details | [User Model](user-model.md) |
-| Route handlers with an OpenAPI description, tried out in the browser | `/api-docs` (Swagger), from `webapp/lib/swagger.ts`. It lists every route under `/api`. |
+| Route handlers with an OpenAPI description, tried out in the browser | `/api-docs` (Swagger), from `webapp/lib/swagger.ts`. It lists the 13 older route paths. It does not list `/api/export`, `PATCH /api/site-images` or any `/api/v1` route. |
 | Images and PDF files in S3 | [Media Storage Architecture](aws-architecture.md) |
 
 The [UML class diagram](#uml-class-diagram) lists the exported server actions that the generator finds in the code.
@@ -154,6 +309,8 @@ The sequence diagrams show the key interaction scenarios: the order of the calls
 
 Purpose: This diagram shows how a user signs up or signs in with a password or OAuth, how the middleware holds an unapproved user, and how an admin approves the account. Stories: the inherited sign-in flow, with the approval gate of #238 and #240.
 
+Since US 5.0.6, an unapproved OAuth user does not stop at `/sites`. `GET /auth/callback` sends the user to `/access-request`. That page shows the form, or the status of the existing request. `POST /api/access-request` writes one pending row in `access_requests`, with the active version from `access_terms`. The approval flag stays `false` until an admin approves the account (US 5.0.7). The generated ER and sequence SVG updates arrive from the diagram workflow on the pull request.
+
 [Mermaid source](assets/Sequence_Auth_Sign_In_Sign_Up_and_Admin_Approval.mmd)
 
 ![Sign-in, sign-up and admin approval sequence diagram](images/Sequence_Auth_Sign_In_Sign_Up_and_Admin_Approval.svg)
@@ -192,7 +349,8 @@ Purpose: This diagram shows how a Steward saves profile changes, and how the ser
 
 ### US 1.0.5: Earn Points for Inspection Activity
 
-Purpose: This diagram shows the proposed design for Sprint 4: the profile and a scoreboard show contribution metrics that the server calculates from the reports, with no points table. It follows the [Gamification proposal](user-model.md#gamification-proposal). Stories: US 1.0.5 – Earn Points for Inspection Activity.
+The profile route calculates the owner's total and recent points from active inspection reports
+and direct photo uploads. It reads the report point value from the site. See the [point rules](user-model.md#point-rules).
 
 [Mermaid source](assets/Sequence_US_1_0_5_Activity_Points.mmd)
 
@@ -455,9 +613,14 @@ The versions are the major versions in `webapp/package.json` and `FNR/package.js
 | Next.js 16 (App Router) | Web app framework: pages, server actions, API route handlers, middleware | [nextjs.org](https://nextjs.org/docs) |
 | React 19 | User interface components | [react.dev](https://react.dev/) |
 | TypeScript 5 | Typed JavaScript for the web app and the mobile app | [typescriptlang.org](https://www.typescriptlang.org/docs/) |
-| MUI 7 and Emotion | User interface components and styles | [mui.com](https://mui.com/material-ui/) |
+| MUI 7 and Emotion | In `webapp/package.json`, but no file in `app/`, `components/`, `lib/`, `utils/` or `hooks/` imports them on `sprint-4` | [mui.com](https://mui.com/material-ui/) |
 | Tailwind CSS 4 | Utility CSS classes | [tailwindcss.com](https://tailwindcss.com/docs) |
-| MapLibre GL 6 | Site map with the protected area boundaries (`webapp/components/map/SiteMap.tsx`, #159) | [maplibre.org](https://maplibre.org/maplibre-gl-js/docs/) |
+| Motion 14 | Animations of the v2 pages (`app/v2/_lib/MotionProvider.tsx`) | [motion.dev](https://motion.dev/) |
+| MapLibre GL 6 | Site maps with the protected area boundaries, the GPX tracks and the offline tile protocol (`webapp/components/map/`, `webapp/app/v2/_components/map/`, #159) | [maplibre.org](https://maplibre.org/maplibre-gl-js/docs/) |
+| Browser Cache Storage | Offline copy of the Protomaps style and tiles (`lib/map/offline/tileCache.ts`, US 4.0.2) | [MDN Cache](https://developer.mozilla.org/en-US/docs/Web/API/Cache) |
+| @xmldom/xmldom, @mapbox/togeojson, fflate | Read GPX, KML and KMZ files on the server and in the browser; make the ZIP of the export of all files | [xmldom](https://github.com/xmldom/xmldom), [togeojson](https://github.com/mapbox/togeojson), [fflate](https://github.com/101arrowz/fflate) |
+| validator | Check email addresses in the password reset routes | [validator.js](https://github.com/validatorjs/validator.js) |
+| Leaflet, react-leaflet, leaflet.heat, axios | In `webapp/package.json`, but no web app file imports them on `sprint-4` | [leafletjs.com](https://leafletjs.com/) |
 | Chart.js 4 and react-chartjs-2 | Charts on the admin dashboard | [chartjs.org](https://www.chartjs.org/docs/) |
 | @react-pdf/renderer 4 | PDF export of site inspection reports | [react-pdf.org](https://react-pdf.org/) |
 | supabase-js 2 and @supabase/ssr | Database queries and sign-in with session cookies | [supabase.com/docs/reference/javascript](https://supabase.com/docs/reference/javascript/introduction) |
@@ -493,12 +656,13 @@ The Fall 2025 team built the mobile app. The Winter 2026 team made small changes
 
 | Technology | What we use it for | Link |
 | --- | --- | --- |
-| Supabase | Hosted PostgreSQL, Auth, Storage, REST API, and Edge Functions | [supabase.com/docs](https://supabase.com/docs) |
+| Supabase | Hosted PostgreSQL, Auth, Storage (`kml-imports`, `gpx-tracks`, `site-condition-photos`), REST API, and Edge Functions | [supabase.com/docs](https://supabase.com/docs) |
 | PostgreSQL | Relational database for all app data | [postgresql.org/docs](https://www.postgresql.org/docs/) |
-| Amazon S3 | Storage for inspection photos and PDF files | [Amazon S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html) |
+| Amazon S3 | Storage for inspection photos, homepage photos, PDF files and export ZIP files | [Amazon S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html) |
 | AWS IAM | Access keys and policies for the S3 bucket | [AWS IAM](https://docs.aws.amazon.com/iam/) |
 | AWS Budgets | Cost alerts for the AWS account | [AWS Budgets](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html) |
-| Vercel | Hosts the web app. See the [Deployment Manual](Deployment-manual.md). | [vercel.com/docs](https://vercel.com/docs) |
+| Vercel | Hosts the web app. Production is the SAPAA Dev project. See [SAPAA Dev production deployment](sapaa-dev-production-deployment.md) and the [Deployment Manual](Deployment-manual.md). | [vercel.com/docs](https://vercel.com/docs) |
+| Cybera | Hosts the self-hosted GitHub Actions runner named **CI**. It does not host the web app. | [cybera.ca](https://www.cybera.ca/) |
 
 ### External APIs
 
@@ -516,10 +680,10 @@ The Fall 2025 team built the mobile app. The Winter 2026 team made small changes
 | --- | --- | --- |
 | Git and GitHub | Source control, pull requests, and issues | [docs.github.com](https://docs.github.com/) |
 | Git hooks (`.githooks/`) | Check commit messages and branch names | [Contributing](contributing.md) |
-| GitHub Actions | Run the Jest tests, the hook tests, and the MkDocs build on each push. Run the PR checks and the diagram update on each pull request. Publish the docs from `main`. | [GitHub Actions](https://docs.github.com/en/actions) |
+| GitHub Actions | Run the Jest tests, the hook tests, and the MkDocs build on each push. Run the PR checks and the diagram update on each pull request. Publish the docs from `main`. Copy a checked `prod` release to SAPAA-Dev. All jobs run on the self-hosted runner on Cybera. | [GitHub Actions](https://docs.github.com/en/actions) |
 | GitHub Pages | Hosts this documentation site | [GitHub Pages](https://docs.github.com/en/pages) |
 | Jest 30, Testing Library, jest-expo | Unit and component tests in the web app and the mobile app | [jestjs.io](https://jestjs.io/) |
-| Cypress 15 | End-to-end tests of the web app. CI does not run them, because they use live data. | [docs.cypress.io](https://docs.cypress.io/) |
+| Cypress 15 | End-to-end tests of the web app. `e2e.yaml` runs them against a local Supabase on a pull request to `main` or `release`, and by hand. | [docs.cypress.io](https://docs.cypress.io/) |
 | ESLint 9 (eslint-config-next) | Lint the web app | [eslint.org](https://eslint.org/docs/latest/) |
 | Supabase CLI 2 | Run a local Supabase for development (`npm run dev` in `webapp/`) and hold migrations (`webapp/supabase/`) | [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) |
 | MkDocs with Material for MkDocs | Build this documentation site | [squidfunk.github.io/mkdocs-material](https://squidfunk.github.io/mkdocs-material/) |
@@ -528,4 +692,4 @@ The Fall 2025 team built the mobile app. The Winter 2026 team made small changes
 
 ### Not used
 
-The Winter 2026 architecture diagram shows Prisma and Cybera RAC. The code does not use Prisma. The team discussed Cybera as a host, but it is not in use.
+The Winter 2026 architecture diagram shows Prisma and Cybera RAC. The code does not use Prisma. Cybera does not host the web app. Since PR #347 (October 31, 2026), a Cybera instance runs the self-hosted GitHub Actions runner only.

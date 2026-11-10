@@ -27,7 +27,9 @@ classDiagram
     %%   docs/user-model.md, "Gamification proposal".
     %% - INatObservation has no table. It comes from the iNaturalist API.
     %% - PdfOptions has no table. It is kept in S26_pdf_jobs.request_payload.
-    %% - OfflineMapArea has no table. It is in the web app, in browser storage.
+    %% - SavedRegion (US 4.0.2, built) has no table. It is the SavedRegion type in
+    %%   webapp/lib/map/offline/tileCache.ts. The list is in localStorage
+    %%   (sapaa-offline-regions-v1). The tiles are in Cache Storage (protomaps-tiles-v1).
     %% - The FormResponse type in queries.ts also has naturalness_score,
     %%   naturalness_details and steward. They are not columns of
     %%   form_responses. getFormResponsesBySite reads them from the
@@ -50,6 +52,8 @@ classDiagram
         +priority_time: number?
         +priority_saved_at: timestamp?
         +priority_saved_by: string?
+        +organization_id: number?
+        +sir_points: number
     }
 
     class County {
@@ -238,6 +242,93 @@ classDiagram
         +updated_at: timestamp
     }
 
+    class GpxTrack {
+        <<table gpx_tracks>>
+        +id: number
+        +site_id: number
+        +user_id: string
+        +storage_path: string
+        +original_file_name: string
+        +track_point_count: number
+        +created_at: timestamp
+    }
+
+    class ExportJob {
+        <<table export_jobs>>
+        +id: string
+        +created_by: string
+        +status: string
+        +storage_path: string?
+        +error: string?
+        +file_count: number?
+        +created_at: timestamp
+        +finished_at: timestamp?
+        +missing_count: number?
+    }
+
+    class Organization {
+        <<table organizations>>
+        +id: number
+        +name: string
+        +created_at: timestamp
+    }
+
+    class SiteAsset {
+        <<table site_assets>>
+        +id: number
+        +site_id: number
+        +parent_asset_id: number?
+        +kind: string
+        +name: string
+        +ownership: string
+        +lock_status: string?
+        +latitude: number?
+        +longitude: number?
+        +notes: string
+        +created_by: string?
+        +created_at: timestamp
+    }
+
+    class SiteCondition {
+        <<table site_conditions>>
+        +id: number
+        +site_id: number
+        +asset_id: number?
+        +category: string
+        +description: string
+        +severity: string?
+        +status: string
+        +latitude: number
+        +longitude: number
+        +photo_path: string?
+        +reporter_user_id: string?
+        +reporter_name: string
+        +reporter_phone: string
+        +observed_at: timestamp
+        +inspection_order_id: number?
+        +work_order_id: number?
+        +reviewed_by: string?
+        +reviewed_at: timestamp?
+        +created_at: timestamp
+    }
+
+    class WorkOrder {
+        <<table work_orders>>
+        +id: number
+        +site_id: number
+        +asset_id: number?
+        +kind: string
+        +title: string
+        +location_note: string
+        +target_date: date?
+        +estimated_hours: number?
+        +skills_needed: string[]
+        +status: string
+        +created_by: string?
+        +created_at: timestamp
+        +closed_at: timestamp?
+    }
+
     class LegacyPerson {
         <<table luperson>>
         +id: number
@@ -262,6 +353,7 @@ classDiagram
 
     County "0..1" <-- "0..*" Site : ab_county
     ProtectedArea "0..1" <-- "0..1" Site : protected_area_id
+    Organization "0..1" <-- "0..*" Site : organization_id
     Site "1" *-- "0..1" SiteSteward : site_id
     Person "1" *-- "0..*" SiteSteward : steward_id
     Person "1" *-- "0..1" Socials : person_id
@@ -276,6 +368,15 @@ classDiagram
     Site "0..1" <-- "0..*" Attachment : site_id
     Site "0..1" *-- "0..*" HomepageImageUpload : site_id
     Site "1" *-- "0..*" SitePageField : site_id
+    Site "1" *-- "0..*" GpxTrack : site_id
+    Site "1" *-- "0..*" SiteAsset : site_id
+    SiteAsset "0..1" *-- "0..*" SiteAsset : parent_asset_id
+    Site "1" *-- "0..*" SiteCondition : site_id
+    SiteAsset "0..1" <-- "0..*" SiteCondition : asset_id
+    WorkOrder "0..1" <-- "0..*" SiteCondition : inspection_order_id
+    WorkOrder "0..1" <-- "0..*" SiteCondition : work_order_id
+    Site "1" *-- "0..*" WorkOrder : site_id
+    SiteAsset "0..1" <-- "0..*" WorkOrder : asset_id
     %% END GENERATED: models
 
     class Site {
@@ -334,16 +435,16 @@ classDiagram
         +url: string
     }
 
-    class OfflineMapArea {
-        <<new 4.0.2, web app browser storage>>
+    class SavedRegion {
+        <<4.0.2, browser localStorage, no table>>
         +id: string
-        +bounds: string
-        +min_zoom: number
-        +max_zoom: number
-        +status: string
+        +bounds: west, south, east, north
+        +zoomMin: number
+        +zoomMax: number
+        +tileCount: number
+        +savedAt: string
     }
 
-    Site "1" *-- "0..*" GpxTrack : site_id
     Person "1" .. "0..*" ProfileHiddenQuestion : user_id = auth_user_id
     ProfileHiddenQuestion "0..*" --> "1" Question : question_id
     Person "1" .. "0..*" GpxTrack : user_id = auth_user_id

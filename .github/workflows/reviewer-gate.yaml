@@ -35,15 +35,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
+          MIN_REVIEW_WORDS: 40
         run: |
           pr=$(gh api "repos/$REPO/pulls/$PR")
           export AUTHOR=$(echo "$pr" | jq -r .user.login)
           export ASSIGNEES=$(echo "$pr" | jq -r '.assignees[].login')
           head=$(echo "$pr" | jq -r .head.sha)
-          export APPROVED=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews" | jq -s -r --arg head "$head" '
+          gh api --paginate "repos/$REPO/pulls/$PR/reviews" > reviews.json
+          gh api --paginate "repos/$REPO/pulls/$PR/comments" > line-comments.json
+          export APPROVED=$(jq -s -r --arg head "$head" '
             add | map(select(.state | IN("APPROVED", "CHANGES_REQUESTED", "DISMISSED")))
             | group_by(.user.login) | map(sort_by(.submitted_at) | last)
-            | map(select(.state == "APPROVED" and .commit_id == $head)) | .[].user.login')
+            | map(select(.state == "APPROVED" and .commit_id == $head)) | .[].user.login' reviews.json)
+          # An empty or one-line approval does not count (TA feedback, Sprint 3): each reviewer's
+          # review bodies and line comments on the PR must reach MIN_REVIEW_WORDS words in total.
+          export SHALLOW=$(cat reviews.json line-comments.json | jq -s -r --argjson min "$MIN_REVIEW_WORDS" '
+            add | group_by(.user.login)
+            | map({login: .[0].user.login, words: (map(.body // "" | [scan("\\S+")] | length) | add)})
+            | map(select(.words < $min)) | .[].login')
           rc=0
           msg=$(sh .github/scripts/reviewer-gate.sh) || rc=$?
           echo "$msg"
@@ -65,7 +74,7 @@ jobs:
           marks=""
           for u in $new; do marks="$marks<!-- reviewer-notice:${u#@} -->"; done
           gh pr comment "$PR" --body "$marks
-          Assigned reviewer(s):$new. Your approval is **required** to merge. Read every changed file from top to bottom before approving. Do not skim the diff or approve on trust. Check the logic, the edge cases, the tests and the security of anything touching auth or user input, and leave comments where something is unclear."
+          Assigned reviewer(s):$new. Your approval is **required** to merge. Read every changed file from top to bottom before approving. Do not skim the diff or approve on trust. Check the logic, the edge cases, the tests and the security of anything touching auth or user input, and leave comments where something is unclear. An approval counts only when your review text and line comments on this PR reach 40 words, so an empty or one-line approval (\"lgtm\") does not count. See \"PR reviews\" in AGENTS.md."
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

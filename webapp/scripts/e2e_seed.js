@@ -13,6 +13,7 @@ const USERS = {
   ADMIN: { email: 'e2e-admin@example.com', role: 'admin', authenticated: true },
   STEWARD: { email: 'e2e-steward@example.com', role: 'steward', authenticated: true },
   UNAPPROVED: { email: 'e2e-unapproved@example.com', role: 'steward', authenticated: false },
+  REJECTED: { email: 'e2e-rejected@example.com', role: 'steward', authenticated: false, accessRejected: true },
   PROFILE_USER_A: { email: 'e2e-profile-a@example.com', role: 'steward', authenticated: true },
   PROFILE_USER_B: { email: 'e2e-profile-b@example.com', role: 'steward', authenticated: true },
 };
@@ -42,7 +43,7 @@ async function main() {
       password: PASSWORD,
       email_confirm: true,
       user_metadata: { username: key.toLowerCase() },
-      app_metadata: { role: user.role, authenticated: user.authenticated },
+      app_metadata: { role: user.role, authenticated: user.authenticated, access_rejected: user.accessRejected ?? false },
     };
     const existing = list.users.find((u) => u.email === user.email);
     const { data, error } = existing
@@ -126,13 +127,19 @@ async function main() {
   const { data: question, error: questionError } = await admin
     .from('questions').select('id').eq('question key', 'Q32_Natural_Comm').single();
   if (questionError) throw questionError;
+  const { data: visitReasonQuestion, error: visitReasonQuestionError } = await admin
+    .from('questions').select('id').eq('question key', 'Q42_ReasonForVisit').single();
+  if (visitReasonQuestionError) throw visitReasonQuestionError;
   for (const table of ['answers', 'attachments']) {
     const { error } = await admin.from(table).delete().eq('response_id', report.id);
     if (error) throw error;
   }
   const { error: answerError } = await admin
     .from('answers')
-    .insert({ response_id: report.id, question_id: question.id, obs_comm: 'E2E archive report answer' });
+    .insert([
+      { response_id: report.id, question_id: question.id, obs_comm: 'E2E archive report answer' },
+      { response_id: report.id, question_id: visitReasonQuestion.id, obs_comm: 'Routine monitoring' },
+    ]);
   if (answerError) throw answerError;
   const { error: attachmentError } = await admin.from('attachments').insert({
     response_id: report.id,

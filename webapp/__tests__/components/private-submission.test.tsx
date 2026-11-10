@@ -55,6 +55,7 @@ jest.mock("@/utils/supabase/queries", () => ({
   getQuestionsOnline:          jest.fn().mockResolvedValue([]),
   isSteward:                   jest.fn().mockResolvedValue(true), // skip popup by default
   addSiteInspectionReport:     jest.fn().mockResolvedValue({ id: 99 }),
+  completeSiteInspectionSubmission: jest.fn(),
   getSitesOnline:              jest.fn().mockResolvedValue([]),
   getCurrentUserUid:           jest.fn().mockResolvedValue("uid-123"),
   getCurrentSiteId:            jest.fn().mockResolvedValue("site-456"),

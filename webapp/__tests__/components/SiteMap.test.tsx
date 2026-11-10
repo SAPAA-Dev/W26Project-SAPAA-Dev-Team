@@ -582,7 +582,7 @@ describe('SiteMap (US 2.0.6)', () => {
         'IUCN: II',
         'Order in Council: OC 454/71-42',
         'Area: 75.2 ha',
-        'Established: 1971-03-15',
+        'Established: Mar 15, 1971',
       ]);
       expect(extra?.classList.contains('hidden')).toBe(true);
       expect(expand.getAttribute('aria-expanded')).toBe('false');
@@ -625,7 +625,7 @@ describe('SiteMap (US 2.0.6)', () => {
       expect(detailRowTexts(extra)).toEqual([
         'Name: Pembina River',
         'Acres: 185.84',
-        'Order date: 1971-03-15',
+        'Order date: Mar 15, 1971',
       ]);
       expect(extra?.querySelector('[data-notes-heading]')?.textContent).toBe('NOTES');
       expect(extra?.querySelector('[data-notes-body]')?.textContent).toBe('Watch the riverbank.');
@@ -725,11 +725,6 @@ describe('SiteMap (US 2.0.6)', () => {
       );
 
       const content = popupContent();
-      const expectedDate = new Date('2024-03-15').toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-      });
       const siteSection = content.children[0];
       const boundarySection = content.children[1];
 
@@ -742,7 +737,7 @@ describe('SiteMap (US 2.0.6)', () => {
       ).toBe('Parkland County');
       expect(
         siteSection.querySelector('[data-last-inspection] [data-field-value]')?.textContent
-      ).toBe(expectedDate);
+      ).toBe('Mar 15, 2024');
       expect(boundarySection.querySelector('[data-boundary-name]')?.textContent).toBe(
         'Wainwright Dunes'
       );

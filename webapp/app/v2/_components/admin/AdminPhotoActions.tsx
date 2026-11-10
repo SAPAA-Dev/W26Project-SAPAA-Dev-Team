@@ -35,6 +35,7 @@ export default function AdminPhotoActions({ photo, onDeleted }: { photo: Photo; 
       toast('Photo deleted.');
       invalidate('photos');
       invalidate('site-photos');
+      if (photo.kind === 'homepage_image_uploads') invalidate('profile:me');
       onDeleted();
     } catch (e) {
       setError(errMsg(e, 'The photo was not deleted. Try again.'));

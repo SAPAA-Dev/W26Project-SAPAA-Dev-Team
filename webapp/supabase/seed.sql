@@ -10,6 +10,12 @@ do $seed$
 declare
   report_index integer;
   demo_site_id bigint;
+  seed_site_names text[] := array[
+    'Quackberry Duck Park',
+    'Beaver Hills Sample',
+    'Elk Island Sample',
+    'Bison Ridge Sample'
+  ];
   foreign_data text;
 begin
   -- A database that holds any data this file did not write is not a local seed database.
@@ -19,7 +25,7 @@ begin
 
   select concat_ws(', ',
     case when exists (
-      select 1 from public."sites_pa" where namesite is distinct from 'Quackberry Duck Park'
+      select 1 from public."sites_pa" where namesite is null or namesite <> all (seed_site_names)
     ) then 'sites_pa' end,
     case when exists (
       select 1 from public."form_responses" where site_id is distinct from demo_site_id
@@ -27,13 +33,15 @@ begin
     case when exists (
       select 1 from public."questions"
       where not coalesce("question key" = any (array[
-        'Q21_Date_Of_Visit', 'Q31_Naturalness', 'Q32_Natural_Comm', 'Q13_FirstandLastNameForGuests'
+        'Q21_Date_Of_Visit', 'Q31_Naturalness', 'Q32_Natural_Comm',
+        'Q13_FirstandLastNameForGuests', 'Q42_ReasonForVisit'
       ]), false)
     ) then 'questions' end,
     case when exists (
       select 1 from public."question_keys"
       where not coalesce("question key" = any (array[
-        'Q21_Date_Of_Visit', 'Q31_Naturalness', 'Q32_Natural_Comm', 'Q13_FirstandLastNameForGuests'
+        'Q21_Date_Of_Visit', 'Q31_Naturalness', 'Q32_Natural_Comm',
+        'Q13_FirstandLastNameForGuests', 'Q42_ReasonForVisit'
       ]), false)
     ) then 'question_keys' end,
     case when exists (
@@ -50,18 +58,37 @@ begin
   end if;
 
 insert into public."ab_counties" (county)
-values ('Quackatchewan')
+values ('Quackatchewan'), ('Beaver County'), ('Elk County'), ('Bison County')
 on conflict (county) do nothing;
 
-insert into public."sites_pa" (namesite, ab_county, is_active)
-values (
-  'Quackberry Duck Park',
-  (select id from public."ab_counties" where county = 'Quackatchewan'),
-  true
-)
+-- The four sites use different point values, so one login can test a change in the total.
+-- Bison Ridge gives zero points, to test that a contribution can earn nothing.
+insert into public."sites_pa" (namesite, ab_county, is_active, sir_points)
+values
+  (
+    'Quackberry Duck Park',
+    (select id from public."ab_counties" where county = 'Quackatchewan'),
+    true, 5
+  ),
+  (
+    'Beaver Hills Sample',
+    (select id from public."ab_counties" where county = 'Beaver County'),
+    true, 3
+  ),
+  (
+    'Elk Island Sample',
+    (select id from public."ab_counties" where county = 'Elk County'),
+    true, 8
+  ),
+  (
+    'Bison Ridge Sample',
+    (select id from public."ab_counties" where county = 'Bison County'),
+    true, 0
+  )
 on conflict (namesite) do update
 set ab_county = excluded.ab_county,
-    is_active = excluded.is_active;
+    is_active = excluded.is_active,
+    sir_points = excluded.sir_points;
 
 insert into public."form_sections" (title, description, header)
 values
@@ -76,7 +103,8 @@ values
   ('2', 'Q21_Date_Of_Visit', true, 'Date of visit'),
   ('3', 'Q31_Naturalness', true, 'Naturalness score'),
   ('3', 'Q32_Natural_Comm', true, 'Naturalness details'),
-  ('1', 'Q13_FirstandLastNameForGuests', true, 'Steward name')
+  ('1', 'Q13_FirstandLastNameForGuests', true, 'Steward name'),
+  ('4', 'Q42_ReasonForVisit', true, 'Reason for visit')
 on conflict ("question key") do update
 set category = excluded.category,
     comment = excluded.comment,
@@ -110,6 +138,12 @@ values
     (select id from public."question_keys" where "question key" = 'Q13_FirstandLastNameForGuests'),
     (select id from public."form_sections" where title = 'Visit details'),
     'Steward name (Q13)', 'Enter the name of the person completing the inspection.', 'text', true, true, 4, false, true
+  ),
+  (
+    'Q42_ReasonForVisit',
+    (select id from public."question_keys" where "question key" = 'Q42_ReasonForVisit'),
+    (select id from public."form_sections" where title = 'Visit details'),
+    'Reason for visit (Q42)', 'Enter the reason for this visit.', 'text', true, true, 5, false, true
   )
 on conflict ("question key") do update
 set question_key_id = excluded.question_key_id,
@@ -170,6 +204,25 @@ select
 from public."form_responses" as responses
 join public."sites_pa" as sites on sites.id = responses.site_id
 join public."questions" as questions on questions."question key" = 'Q31_Naturalness'
+where sites.namesite = 'Quackberry Duck Park'
+  and responses.inspection_no between extract(year from current_date)::text || '-000'
+                                   and extract(year from current_date)::text || '-050'
+  and not exists (
+    select 1 from public."answers" as answers
+    where answers.response_id = responses.id and answers.question_id = questions.id
+  );
+
+insert into public."answers" (response_id, question_id, obs_value, obs_comm)
+select
+  responses.id,
+  questions.id,
+  null,
+  (array['Routine monitoring', 'Follow-up visit', 'Wildlife survey', 'Steward visit'])[
+    1 + right(responses.inspection_no, 3)::integer % 4
+  ]
+from public."form_responses" as responses
+join public."sites_pa" as sites on sites.id = responses.site_id
+join public."questions" as questions on questions."question key" = 'Q42_ReasonForVisit'
 where sites.namesite = 'Quackberry Duck Park'
   and responses.inspection_no between extract(year from current_date)::text || '-000'
                                    and extract(year from current_date)::text || '-050'

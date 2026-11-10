@@ -52,9 +52,9 @@ export default function TermsContent() {
                 1. Accuracy of Information
                 </h3>
                 <p>
-                By submitting a Site Inspection Report, you confirm thatBy submitting a Site Inspection Report, 
-                you confirm that you have read through the terms and conditions, and understand SAPAA is not liable for the safety
-                of non-SAPAA members. Please do consider joining SAPAA if you passionate about Alberta’s Protected/Natural Areas.
+                By submitting a Site Inspection Report, you confirm that you have read through the terms and conditions,
+                and understand SAPAA is not liable for the safety
+                of non-SAPAA members. Please do consider joining SAPAA if you are passionate about Alberta’s Protected/Natural Areas.
 
                 </p>
             </section>
@@ -245,7 +245,7 @@ export default function TermsContent() {
                 </h3>
                 <p>
                 To better understand how Alberta’s Occupational Health and Safety
-                legislation may apply, vist: <a
+                legislation may apply, visit: <a
                         href="https://myorgbio.org/2023/11/22/notes-about-a-safe-space-ohs-and-the-non-profit/"
                         className="underline text-[#356B43]"
                     >Notes About a Safe Space 

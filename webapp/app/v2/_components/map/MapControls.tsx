@@ -154,11 +154,13 @@ export function MapKey({
   compact = false,
   align = 'left',
   className = '',
+  siteTypes = [],
 }: {
   placement?: 'below' | 'above';
   compact?: boolean;
   align?: 'left' | 'right';
   className?: string;
+  siteTypes?: { label: string; colors: string[] }[];
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -196,7 +198,7 @@ export function MapKey({
           id="map-key"
           role="group"
           aria-label="Map key"
-          className={`absolute z-10 w-72 ${align === 'right' ? 'right-0' : 'left-0'} rounded-[var(--radius-m)] bg-[var(--surface)] p-4 text-[var(--ink)] shadow-[0_10px_30px_rgba(18,42,28,0.22)] ring-1 ring-[var(--line)] ${
+          className={`absolute z-10 max-h-[min(65dvh,36rem)] w-72 overflow-y-auto ${align === 'right' ? 'right-0' : 'left-0'} rounded-[var(--radius-m)] bg-[var(--surface)] p-4 text-[var(--ink)] shadow-[0_10px_30px_rgba(18,42,28,0.22)] ring-1 ring-[var(--line)] ${
             placement === 'below' ? 'top-full mt-2' : 'bottom-full mb-2'
           }`}
         >
@@ -226,6 +228,23 @@ export function MapKey({
               </span>
               <span className="text-[13px] leading-tight text-[var(--ink-2)]">GPX track from a site visit</span>
             </li>
+            {siteTypes.length > 0 && (
+              <li className="border-t border-[var(--line)] pt-3">
+                <p className="text-[13px] font-bold">Site types</p>
+                <ul className="mt-2 space-y-2" aria-label="Site type colors">
+                  {siteTypes.map((siteType) => (
+                    <li key={siteType.label} className="text-[13px] leading-tight text-[var(--ink-2)]">
+                      <span>{siteType.label}</span>
+                      <span aria-hidden className="mt-1 flex flex-wrap gap-1">
+                        {siteType.colors.map((color) => (
+                          <span key={color} className="size-4 rounded-[3px] border border-[var(--line)]" style={{ backgroundColor: color }} />
+                        ))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            )}
           </ul>
           <p className="mt-3 text-[11px] text-[var(--ink-2)]">
             Basemap ©{' '}

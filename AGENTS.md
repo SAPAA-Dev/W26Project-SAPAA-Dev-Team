@@ -56,6 +56,21 @@ A story is done only when all of these are true. They are part of the story, not
 * You ran the test, type check and lint commands for the changed directory.
 If one item is not done, say which item and why in the PR. Do not call the work done.
 
+# PR reviews
+A review checks the whole story against its acceptance tests. The TA marks the team down for empty approvals and one-line reviews ("lgtm", "looks good").
+* The `reviewer-gate` check does not count an approval when the reviewer's review text and line comments on the PR are fewer than 40 words in total.
+* Read every changed file from top to bottom. Do not approve from the diff summary or on trust.
+* Each review has these parts:
+  * **Scope:** what you checked, for example "I ran the ATs of US 2.0.9 on the preview" or "I read the migration and the RLS policies".
+  * **Acceptance tests:** for each AT, say if a test covers it and if it passes. Name a missing success case or failure case.
+  * **Specific comment:** at least one line comment on a named part of the change. Say what is good and why, or what is wrong and how to fix it.
+  * **Edge cases:** empty input, a wrong role, an unapproved user, a large file, a deleted or inactive site, no network.
+  * **Security:** for auth, server actions, API routes, uploads and SQL, check the caller check and the input validation (see `.agents/rules/security.md`).
+  * **Ideas:** a follow-up that is not for this PR, written as "Not for this PR: ...". Make an issue for it if it is real work.
+* Use "Request changes" for a defect. Use "Comment" for a question. Approve only when your questions have answers.
+* After a new push, read the new commits again before you approve again.
+* An agent can draft a review checklist, but the human reviewer writes and owns the review. An AI-written review does not count.
+
 # Sprint rhythm
 Work is spread over the whole sprint. It is not saved for the last day.
 * One person owns a story from start to end. Another person reviews it against the ATs.

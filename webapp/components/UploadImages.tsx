@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useRouter } from 'next/navigation';
+import { edmontonToday } from '@/lib/dates';
 import { getSitesOnline, getCurrentUserUid, insertHomepageImageUpload } from "@/utils/supabase/queries";
 import { Upload, X, Search, Trash2, Image as ImageIcon, ChevronLeft, ChevronRight, AlertCircle } from "lucide-react";
 
@@ -46,7 +47,7 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = edmontonToday();
   const router = useRouter();
 
   useEffect(() => {

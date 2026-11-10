@@ -30,6 +30,87 @@ function runSql(script: string) {
 const probeSite = "insert into public.sites_pa (namesite) values ('Migration safety probe');";
 const probeSiteId = "(select id from public.sites_pa where namesite = 'Migration safety probe')";
 
+describeDb('access-request status privacy (US 5.0.9)', () => {
+  const applicantId = '10101010-1010-4010-8010-101010101010';
+  const otherId = '20202020-2020-4020-8020-202020202020';
+  const newApplicantId = '30303030-3030-4030-8030-303030303030';
+  const privacyMigration = migration('20261107010000_limit_access_request_reads.sql');
+  const setup = `
+    ${migration('20261106000000_create_access_requests.sql')}
+    ${migration('20261106030000_bind_access_request_email.sql')}
+    ${privacyMigration}
+    insert into auth.users (id, email) values
+      ('${applicantId}', 'status-privacy-one@example.test'),
+      ('${otherId}', 'status-privacy-two@example.test'),
+      ('${newApplicantId}', 'status-privacy-new@example.test');
+    insert into public.access_requests (user_id, full_name, email, reason, terms_version, status, decided_by, decided_at)
+    select users.id, 'Status privacy probe', users.email, 'Status privacy probe', terms.version,
+      case when users.id = '${applicantId}' then 'rejected' else 'pending' end,
+      '${otherId}', now()
+    from auth.users users cross join (select version from public.access_terms order by version limit 1) terms
+    where users.id in ('${applicantId}', '${otherId}');`;
+  const asApplicant = `
+    ${setup}
+    set local role authenticated;
+    set local request.jwt.claims = '{"sub":"${applicantId}","role":"authenticated"}';`;
+
+  it('returns only the caller’s status, including for an unfiltered read (5.0.9 AT4)', () => {
+    const { ok, out, err } = runSql(`${asApplicant}
+      select status from public.access_requests order by user_id;`);
+    expect(err).not.toContain('ERROR');
+    expect(ok).toBe(true);
+    expect(out.trim()).toBe('rejected');
+  });
+
+  it('returns no rows when the caller asks for another applicant (5.0.9 AT4 failure)', () => {
+    const { ok, out, err } = runSql(`${asApplicant}
+      select status from public.access_requests where user_id = '${otherId}';`);
+    expect(err).not.toContain('ERROR');
+    expect(ok).toBe(true);
+    expect(out.trim()).toBe('');
+  });
+
+  it.each(['decided_by', 'decided_at', '*'])(
+    'refuses to expose %s to the applicant (5.0.9 AT5 failure)',
+    (column) => {
+      const { ok, err } = runSql(`${asApplicant}
+        select ${column} from public.access_requests where user_id = '${applicantId}';`);
+      expect(ok).toBe(false);
+      expect(err).toContain('permission denied for table access_requests');
+    },
+  );
+
+  it('keeps the review fields available to the service role (5.0.9 AT5)', () => {
+    const { ok, out, err } = runSql(`${setup}
+      set local role service_role;
+      select decided_by from public.access_requests where user_id = '${applicantId}';`);
+    expect(err).not.toContain('ERROR');
+    expect(ok).toBe(true);
+    expect(out.trim()).toBe(otherId);
+  });
+
+  it('lets a new applicant submit and read the pending response (5.0.9 AT1)', () => {
+    const { ok, out, err } = runSql(`${setup}
+      set local role authenticated;
+      set local request.jwt.claims = '{"sub":"${newApplicantId}","role":"authenticated","email":"status-privacy-new@example.test"}';
+      insert into public.access_requests (user_id, full_name, email, reason, terms_version)
+      select '${newApplicantId}', 'New applicant', 'status-privacy-new@example.test', 'Status privacy probe', version
+      from public.access_terms where is_active
+      returning status, id is not null, created_at is not null;`);
+    expect(err).not.toContain('ERROR');
+    expect(ok).toBe(true);
+    expect(out.trim()).toBe('pending|t|t');
+  });
+
+  it('refuses status reads without a signed-in role (5.0.9 AT6 failure)', () => {
+    const { ok, err } = runSql(`${setup}
+      set local role anon;
+      select status from public.access_requests;`);
+    expect(ok).toBe(false);
+    expect(err).toContain('permission denied for table access_requests');
+  });
+});
+
 describeDb('seed.sql guard', () => {
   const foreignRows: Array<[string, string]> = [
     ['sites_pa', probeSite],
@@ -106,6 +187,39 @@ describeDb('site priority scores constraint', () => {
 
   it('can run twice', () => {
     const { ok, err } = runSql(`${apply}\n${migration('20261024000000_add_site_priority_scores.sql')}`);
+    expect(err).not.toContain('ERROR');
+    expect(ok).toBe(true);
+  });
+});
+
+describeDb('site activity points', () => {
+  const activityPointsMigration = '20261107000000_add_site_activity_points.sql';
+  const apply = `${probeSite}\n${migration(activityPointsMigration)}`;
+
+  it('defaults a site to 5 SIR points (1.0.5 AT1)', () => {
+    const { ok, out, err } = runSql(`${apply}
+      select sir_points from public.sites_pa where id = ${probeSiteId};`);
+    expect(err).not.toContain('ERROR');
+    expect(ok).toBe(true);
+    expect(out.trim()).toBe('5');
+  });
+
+  it('rejects a negative SIR value (1.0.5 AT1 failure)', () => {
+    const { ok, err } = runSql(`${apply}
+      update public.sites_pa set sir_points = -1 where id = ${probeSiteId};`);
+    expect(ok).toBe(false);
+    expect(err).toContain('sites_pa_activity_points_valid');
+  });
+
+  it('accepts a zero SIR point value (1.0.5 AT1)', () => {
+    const { ok, err } = runSql(`${apply}
+      update public.sites_pa set sir_points = 0 where id = ${probeSiteId};`);
+    expect(err).not.toContain('ERROR');
+    expect(ok).toBe(true);
+  });
+
+  it('can run twice', () => {
+    const { ok, err } = runSql(`${apply}\n${migration(activityPointsMigration)}`);
     expect(err).not.toContain('ERROR');
     expect(ok).toBe(true);
   });

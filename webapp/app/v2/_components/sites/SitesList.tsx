@@ -409,7 +409,7 @@ function DraftBanner({ draft }: { draft: DraftEntry }) {
           <p className="mt-0.5 text-base leading-snug font-bold">{draft.siteName}</p>
           <p className={`text-sm text-[var(--ink-2)] ${TNUM}`}>
             Section {done + 1} of {count}
-            {draft.updatedAt && `, saved ${fmtDate(new Date(draft.updatedAt).toISOString(), { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`}
+            {draft.updatedAt && `, saved ${fmtDate(new Date(draft.updatedAt).toISOString(), 'medium', { includeTime: true })}`}
           </p>
         </div>
         <Link

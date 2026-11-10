@@ -1,6 +1,7 @@
 // __tests__/edit-report.test.tsx
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, renderHook, screen, waitFor, fireEvent } from '@testing-library/react';
 import EditReportPage from '@/app/detail/[namesite]/edit-report/[responseId]/page';
+import { invalidate, useApi } from '@/app/v2/_lib/useApi';
 import * as queries from '@/utils/supabase/queries';
 
 const mockPush = jest.fn();
@@ -824,9 +825,29 @@ describe('W26 US 1.0.22 – (User) Edit My Site Inspections Form', () => {
         expect(emailAnswer.obs_comm).toBe('newemail@gmail.com');
     });
 
-    it('shows the saved report on its site page (4.0.4 AT4)', async () => {
+    it('opens the saved report and refreshes cached report, site and profile history views (4.0.4 AT4, #332)', async () => {
+        invalidate('');
+        let savedDate = '2026-09-12';
+        const readVisitDate = jest.fn(async () => savedDate);
+        function useVisitDates() {
+          const report = useApi('report:42', readVisitDate);
+          const reports = useApi('reports', readVisitDate);
+          const site = useApi('site:Test Site', readVisitDate);
+          const siteReports = useApi('site-reports:Test Site', readVisitDate);
+          const history = useApi('profile:me', readVisitDate);
+          const laterPage = useApi('profile:history:me:2', readVisitDate);
+          const pdfReports = useApi('admin:pdf-reports:Test Site', readVisitDate);
+          return [report.data, reports.data, site.data, siteReports.data, history.data, laterPage.data, pdfReports.data];
+        }
+        const before = renderHook(useVisitDates);
+        await waitFor(() => expect(before.result.current).toEqual(Array(7).fill('2026-09-12')));
+        before.unmount();
+
         (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
         (queries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
+        jest.mocked(queries.updateSiteInspectionAnswers).mockImplementationOnce(async () => {
+          savedDate = '2026-09-15';
+        });
 
         render(<EditReportPage />);
         await waitFor(() => expect(screen.getByText('Edit Inspection Report')).toBeInTheDocument());
@@ -839,6 +860,9 @@ describe('W26 US 1.0.22 – (User) Edit My Site Inspections Form', () => {
         await waitFor(() =>
           expect(mockPush).toHaveBeenCalledWith('/detail/Test%20Site?report=42')
         );
+        const after = renderHook(useVisitDates);
+        await waitFor(() => expect(after.result.current).toEqual(Array(7).fill('2026-09-15')));
+        expect(readVisitDate).toHaveBeenCalledTimes(14);
     });
 
     it("keeps an answer hidden when its owner edits the report (4.0.4 AT4)", async () => {

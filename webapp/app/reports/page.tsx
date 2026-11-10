@@ -1,20 +1,13 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { formatDate } from '@/lib/dates';
 import Link from 'next/link';
 import Image from 'next/image';
 import { AlertCircle, Archive, ClipboardList, Search } from 'lucide-react';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import UserNavBar from '@/components/HeaderDropdown';
 import { getAllSiteReports, SiteReportSummary } from '@/utils/supabase/queries';
-
-function formatReportDate(report: SiteReportSummary): string {
-  const value = report.inspectionDate ?? report.createdAt;
-  if (!value) return 'Date not recorded';
-  // inspection_date is a date column, so PostgREST sends "2026-09-12". Without timeZone: 'UTC'
-  // the browser reads that as midnight UTC and prints the day before in Alberta.
-  return new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value));
-}
 
 function SiteName({ report }: { report: SiteReportSummary }) {
   // Archived sites are hidden from the app and a deactivated site's page shows an error,
@@ -133,7 +126,7 @@ export default function ReportsPage() {
               <div>
                 <h1 className="text-3xl font-bold mt-3">Inspection Reports</h1>
                 <p className="text-[#E4EBE4] text-base mt-0.5">
-                  Every site inspection report, newest first
+                  All active reports, newest first
                 </p>
               </div>
             </div>
@@ -176,7 +169,7 @@ export default function ReportsPage() {
                       <SiteName report={report} />
                     </p>
                     <p className="mt-1 text-sm text-[#5B655D]">
-                      {report.inspectionNo ?? `Report #${report.id}`} · {formatReportDate(report)}
+                      {report.inspectionNo ?? `Report #${report.id}`} · {formatDate(report.inspectionDate ?? report.createdAt, 'medium', { missingLabel: 'Date not recorded' })}
                     </p>
                   </div>
                   <p className="text-sm text-[#5B655D]" data-testid={`report-submitter-${report.id}`}>

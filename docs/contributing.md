@@ -77,6 +77,23 @@ release built from `main` (step 7 below). `sprint-2` was the first sprint branch
 `main` in [#284](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/284) on October 13 and
 then deleted. The Sprint 2 work before it merged straight into `main`.
 
+**One branch and one PR for each user story.** From Sprint 3, make one feature branch for each user
+story, from `sprint-N`, for example `feat/gpx-track-upload` for US 2.0.9. Put every task of the story
+(migration, server code, UI, tests and docs) on that branch as commits. Review fixes are also commits
+on that branch. Put a small docs change on the story branch that it belongs to, or commit it directly
+to `sprint-N`. Do not open a branch only for a small docs change. Do not put a team name in a branch
+name.
+
+**State on November 3, 2026.** `sprint-3` was merged into `main` in
+[#319](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/319) and
+[#336](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/336), and released in
+[#337](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/337) (tag `sprint-3`, see
+[Sprint 3 release checks](sprint-3-release.md)). `sprint-4` is the current sprint branch. Its first
+story PR is [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356)
+(`feat/poc-sites-and-conditions`, the proof of concept). The V3 integration
+([#344](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/344)) and the release pipeline PRs
+(#345 to #348) went directly into `main` on October 31, at the request of the owner.
+
 ### SAPAA Dev release flow
 
 For the new SAPAA Dev app, the owner approved **course `prod` → successful CI → SAPAA-Dev `main` → staged Vercel build → manual promotion** on October 31, 2026. This replaces the older `release` hosting route for that app. The course sprint review and `main` rules still apply. Keep all branches. See [SAPAA Dev production deployment](sapaa-dev-production-deployment.md#6-set-up-and-use-the-release-pipeline) for setup, the release command, the manual button, and failure handling.
@@ -206,6 +223,13 @@ Run the files in this order.
 | 30 | `20261025000010_add_missing_fk_indexes.sql` | Adds eleven foreign key and filter indexes. Each build locks its table while it runs, so apply outside peak use. |
 | 31 | `20261025000020_count_one_naturalness_answer_per_report.sql` | Redefines `get_naturalness_distribution` to count each report once per score. Keeps the existing grants. Apply after step 12. |
 | 32 | `20261027000000_add_missing_count_to_export_jobs.sql` | Adds `export_jobs.missing_count`, the count of files that an export skipped because the object was missing from storage. Apply after step 27, before the export change is deployed. |
+| 33 | `20261106000000_create_access_requests.sql` | Creates `access_terms` and `access_requests` for US 5.0.6, with the active version 1 of the two terms. Apply before the access-request code is deployed. US 5.0.5 and 5.0.7 to 5.0.9 extend the same tables. |
+| 34 | `20261106020000_replace_report_answers_atomically.sql` | Adds the service-role-only `replace_report_answers` function for #411. It sets the report date, deletes the old answers and inserts the new ones in one transaction. Apply before the report edit fix is deployed. |
+| 35 | `20261106030000_bind_access_request_email.sql` | Replaces the `access_requests` insert policy so the row email must match the caller's session email (#427). Apply before the access-request code is deployed. |
+| 36 | `20261107000000_add_site_activity_points.sql` | Adds the non-negative `sites_pa.sir_points` column with a default of 5. Apply before deploying the US 1.0.5 profile changes. |
+| 37 | `20261107010000_limit_access_request_reads.sql` | Limits applicant reads to the request ID, user ID, status and creation date. Apply before deploying US 5.0.9. |
+| - | `20261102000000_create_poc_sites_assets_conditions.sql` | **Never run this on production.** From [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) on `sprint-4`. It creates the proof of concept tables (`organizations`, `site_assets`, `site_conditions`, `work_orders`), the column `sites_pa.organization_id` and the private bucket `site-condition-photos`. Run it only in the proof of concept Supabase project (see [PoC backlog review](poc-backlog-review.md)). |
+| - | `20261106010000_create_work_order_time_entries.sql` | **Never run this on production.** US 11.0.3. It creates `work_order_time_entries` and the unique partial index for one open entry per user and work order. Run it only in the proof of concept Supabase project, after `20261102000000_create_poc_sites_assets_conditions.sql`. |
 
 PRs #234, #238 and #242 are merged on `main`. Steps 18 to 20 came with the Sprint 2 fixes, which
 are on `main` since [#284](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/284)
@@ -286,7 +310,7 @@ If you cloned before the hook existed, or you skipped `npm install`, wire it up 
 git config core.hooksPath .githooks
 ```
 
-`main`, `master`, `release` and the sprint branches (`sprint-3`, `sprint-4`) are exempt from the branch check, and git's own merge, revert, and
+`main`, `master`, `release` and the sprint branches (any name that starts with `sprint-` and a digit) are exempt from the branch check, and git's own merge, revert, and
 autosquash messages are left alone.
 
 After editing the hook, check it still behaves:
@@ -302,16 +326,46 @@ gets you past your own machine: CI runs the same script on every commit in a PR,
 badly named commit will still fail the PR. Fix it with `git commit --amend` or an interactive
 rebase, then force-push your branch.
 
+## Local development and tests
+
+[webapp/README.md](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/main/webapp/README.md)
+gives the full steps. These are the commands, run in `webapp/`:
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Runs `scripts/local_dev.js`. It installs the missing tools into `scripts/.deps`, starts a local Supabase and LocalStack (S3), applies the migrations, loads `supabase/seed.sql`, creates the seed admin and steward, and starts `next dev` on port 3000. Docker is the only tool you install yourself. |
+| `node scripts/seed_prototype_demo.js` | Adds demo protected areas, sites, reports and stewards to the local Supabase. It refuses a database that is not local. |
+| `bash scripts/dev_prototype.sh` | Starts `next dev` against the local Supabase as it is now, without new migrations. Supabase and LocalStack must already run. |
+| `npm test` | Jest unit tests. Supabase and S3 are mocked. |
+| `npm run test:ci` | Jest with coverage, as CI runs it. It fails below the coverage threshold. |
+| `npm run test:db` | Database rule tests against the local Supabase (`__tests__/db`). |
+| `npx tsc --noEmit` | Type check. |
+| `npm run lint -- --max-warnings 0 --ignore-pattern 'coverage/**'` | ESLint, as CI runs it. |
+| `npx cypress run --spec <spec>` | One Cypress spec. Use only a local Supabase and the local seed. Never run Cypress against production. |
+
+From the repository root: `sh .githooks/test-hooks.sh` (hook tests), `npm run diagrams:check`
+(diagrams) and `mkdocs build --clean` (documentation site).
+
+Run the tests, the type check and lint for the directory that you changed before each commit. CI is
+the integration check when a branch merges. It is not a substitute for local runs.
+
 ## CI
 
 | Workflow | Runs on | Jobs and checks |
 | --- | --- | --- |
-| `ci.yaml` | Every push to any branch, and by hand | `webapp-tests`: `npm ci`, `npx tsc --noEmit`, `npm run test:ci`, `npm run build`, then `npm run lint -- --max-warnings 0`. `docs-build`: `mkdocs build --clean`. `hook-tests`: `sh .githooks/test-hooks.sh`. |
+| `ci.yaml` | Every push to any branch, and by hand | `webapp-tests`: `npm ci --ignore-scripts`, `npx tsc --noEmit`, `npm run test:ci`, `npm run build`, then `npm run lint -- --max-warnings 0 --ignore-pattern 'coverage/**'`. `docs-build`: `mkdocs build --clean`. `hook-tests`: `sh .githooks/test-hooks.sh` and `bash .github/scripts/test-sync-sapaa-dev.sh`. |
 | `pr-checks.yaml` | PRs into `main`, `release` and `sprint-*` | `conventions` (branch name, PR title, commit messages) and `pr-size`. |
 | `reviewer-gate.yaml` | PRs into `main`, `release` and `sprint-*`, and reviews. Skipped while the PR is a draft; it runs when the PR is marked ready for review. | `reviewers`, which posts the `reviewer-gate` status. |
 | `diagrams.yaml` | PRs into `main`, `release` and `sprint-*` | See [The diagrams workflow](#the-diagrams-workflow). |
 | `diagram-svg-check.yaml` | Every PR into `main`, `release` and `sprint-*`, on the self-hosted runner | `diagram-svg-check`: runs the diagram tests and `check --svg-only`. It fails when the source or SVG differs from the recorded render, the SVG is missing, or the manifest has no SVG hash. It renders and writes nothing. Run `npm run diagrams` and commit the result. |
-| `e2e.yaml` | PRs into `main` and `release`, and by hand | `cypress`: runs `cypress/e2e/logout.cy.ts` and `cypress/e2e/profile.cy.ts` against a local Supabase that it starts in the job (the migrations, `supabase/seed.sql` and `scripts/e2e_seed.js`). |
+| `e2e.yaml` | PRs into `main` and `release`, and by hand | `cypress`: runs the specs in `E2E_SPECS` against a local Supabase that it starts in the job (the migrations, `supabase/seed.sql` and `scripts/e2e_seed.js`). A run by hand can give the `url` input of a deployed site. Then the job skips the local Supabase and the local server. |
+| `gh-pages.yaml` | Every push to `main` | `deploy`: builds the MkDocs site and publishes it to the `gh-pages` branch. |
+| `pr-labels.yaml` | PRs | Adds the folder labels (`webapp`, `mobile`, `docs`, `infra`) from `.github/labeler.yml`. |
+| `sapaa-dev-release.yaml` | A successful `CI` run for a push to `prod` | `sync-main`: copies the checked commit to `SAPAA-Dev/W26Project-SAPAA-Dev-Team` `main`. See [SAPAA Dev production deployment](sapaa-dev-production-deployment.md#6-set-up-and-use-the-release-pipeline). |
+
+**Runner.** Every job uses `runs-on: self-hosted`. The repository has one self-hosted runner, named
+`CI` (Linux, X64). The deployment guide says that it is on the team's Cybera instance. Jobs wait in
+the queue while the runner is busy. GitHub-hosted runners are not used.
 
 Rules of the gates:
 
@@ -320,14 +374,18 @@ Rules of the gates:
 - **Coverage blocks.** `npm run test:ci` is `jest --coverage`. It fails when the global coverage
   falls below `coverageThreshold` in `webapp/jest.config.ts` (statements 83, branches 72,
   functions 77, lines 85 percent). Run `npm run test:ci` in `webapp/` before you push.
-- **Known problem.** `webapp-tests` runs `npm run test:ci` before the lint step, and the test run
-  writes `webapp/coverage/`. `eslint.config.mjs` does not ignore that folder, so ESLint reports an
-  unused `eslint-disable` directive in `coverage/lcov-report/block-navigation.js`, and
-  `--max-warnings 0` fails the job. Until `coverage/**` is added to the ignores, delete
-  `webapp/coverage/` before you run ESLint locally.
+- **Coverage folder and lint.** `webapp-tests` runs `npm run test:ci` before the lint step, and the
+  test run writes `webapp/coverage/`. `eslint.config.mjs` does not ignore that folder. CI passes
+  `--ignore-pattern 'coverage/**'` to ESLint. Use the same option locally, or delete
+  `webapp/coverage/` before you run ESLint.
 - **E2E runs only some specs.** The other Cypress specs need production data, real S3 images or
   an app fix. The comment in `e2e.yaml` names each excluded spec and the reason. `cypress` is not a
-  required check. To save Actions minutes, it does not run on PRs into `sprint-*`.
+  required check. To save Actions minutes, it does not run on PRs into `sprint-*`. The five newest
+  `E2E` runs (October 31 to November 3, 2026) failed or were cancelled.
+- **E2E app URLs.** Use paths that start with `/` for app visits and API requests in CI specs.
+  Cypress uses the base URL from `CYPRESS_BASE_URL`, which the workflow sets from the free local
+  port or the `url` input. The workflow adds `E2E_LOCAL_SPECS` only when it starts local Supabase.
+  `webapp/__tests__/cypress/ciSpecUrls.test.ts` checks both CI spec lists for hardcoded local origins.
 
 As of October 13, 2026, GitHub Actions has not run since October 10, because the account's Actions
 payments failed. Until it runs again, the results of these gates come from local runs only.
@@ -335,12 +393,17 @@ payments failed. Until it runs again, the results of these gates come from local
 [#285](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/285) were merged with an admin
 bypass, after the gates ran locally on `main` at `ceb5188`.
 
+On November 3, 2026, every workflow runs on the self-hosted runner (see **Runner** above). On October 31,
+2026, a GitHub-hosted run was blocked by the account billing before its tests started, and
+[PR #347](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/347) moved the release sync to
+the self-hosted runner too.
+
 ## GitHub rules
 
 These are enforced on GitHub itself, not just locally.
 
 **Branches.** GitHub rejects any new branch whose name doesn't start with one of the types
-above followed by `/`. `main`, `release`, `gh-pages` and `dependabot/**` are the only exceptions. So
+above followed by `/`. `main`, `release`, `prod`, `sprint-*`, `gh-pages` and `dependabot/**` are the only exceptions. So
 `feat/site-search` works, but `saumya/test` or `username-patch-1` won't push. When you edit a
 file in the GitHub web editor, rename its suggested `patch-1` branch before you commit.
 
@@ -353,6 +416,9 @@ goes through a pull request, and a PR needs all of these before it can merge:
   they can review and **all** of them must approve. With no assignees, any 2 teammates can
   approve. Exactly 1 assignee fails the `reviewer-gate` status. A bot comment reminds assignees to
   read every changed file top to bottom before approving.
+- **Meaningful reviews.** An approval counts for `reviewer-gate` only when the reviewer's review
+  text and line comments on the PR have 40 or more words in total. An empty or one-line approval
+  ("lgtm") does not count. The review rules are in "PR reviews" in `AGENTS.md`.
 - **All review conversations resolved.**
 - **Green checks:** `webapp-tests`, `docs-build`, `hook-tests`, `conventions` (branch name,
   PR title and every commit message) and `reviewers`. The rulesets still name `reviewers`, which

@@ -11,7 +11,26 @@ export const openApiSpec = {
     { url: "https://unbribed-veola-quaky.ngrok-free.dev" },
   ],
   components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: "http",
+        scheme: "bearer",
+        description:
+          "A personal access token (sapaa_pat_...) made by an Admin. It reads data from /api/v1 GET routes only. Any other method returns 403, and a revoked or expired token returns 401.",
+      },
+    },
     schemas: {
+      ApiToken: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 3 },
+          name: { type: "string", example: "Visualization group" },
+          createdAt: { type: "string", format: "date-time" },
+          expiresAt: { type: "string", format: "date-time", description: "The end of the chosen day, Edmonton time" },
+          lastUsedAt: { type: "string", format: "date-time", nullable: true },
+          revokedAt: { type: "string", format: "date-time", nullable: true },
+        },
+      },
       ErrorResponse: {
         type: "object",
         properties: {
@@ -161,6 +180,33 @@ export const openApiSpec = {
             properties: {
               inspectionCount: { type: "integer", example: 14 },
               distinctSiteCount: { type: "integer", example: 5 },
+              countyCount: { type: "integer", example: 2 },
+            },
+          },
+          activityPoints: {
+            type: "object",
+            description: "Present only for the signed-in owner.",
+            required: ["total", "recent"],
+            properties: {
+              total: { type: "integer", minimum: 0, example: 17 },
+              recent: {
+                type: "array",
+                maxItems: 5,
+                items: {
+                  type: "object",
+                  required: ["key", "action", "siteId", "siteName", "points", "date"],
+                  properties: {
+                    key: { type: "string", example: "sir-301" },
+                    action: { type: "string", enum: ["sir", "photo"] },
+                    siteId: { type: "integer", example: 44 },
+                    siteName: { type: "string", example: "Elk Island Provincial Park" },
+                    points: { type: "integer", example: 5 },
+                    date: { type: "string", format: "date", nullable: true, description: "Calendar date in Alberta." },
+                    inspectionId: { type: "integer", example: 301 },
+                    inspectionNo: { type: "string", nullable: true, example: "2026-301" },
+                  },
+                },
+              },
             },
           },
           history: {
@@ -1125,7 +1171,7 @@ export const openApiSpec = {
           "401": { description: "Sign in to view profiles.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
           "403": { description: "Your account is waiting for admin approval.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
           "404": { description: "Profile not found. personId is not a whole number, is larger than a bigint, or no person has that id.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
-          "500": { description: "Unable to load this profile, or Unable to load inspection history", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          "500": { description: "Unable to load this profile, Unable to load inspection history, or Unable to load profile activity", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
           "503": { description: "The people table does not exist yet", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
         },
       },
@@ -1186,6 +1232,146 @@ export const openApiSpec = {
             content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
           },
           "503": { description: "The people table does not exist yet", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+
+    "/api/v1/admin/tokens": {
+      get: {
+        summary: "List personal access tokens",
+        tags: ["API tokens"],
+        description: "Newest first. Never returns a token, only its name, dates and last use. A signed-in Admin only; a token cannot call this route.",
+        responses: {
+          "200": {
+            description: "The tokens",
+            content: { "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/ApiToken" } } } },
+          },
+          "401": { description: "Sign in required.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          "403": { description: "Not an Admin, or a token on a write method, an account page or a token route.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+      post: {
+        summary: "Create a personal access token",
+        tags: ["API tokens"],
+        description:
+          "The token is in the response once. Only its sha256 hash is stored. A signed-in Admin only; a token cannot call this route.",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["name", "expiresAt"],
+                properties: {
+                  name: { type: "string", minLength: 1, maxLength: 100, example: "Visualization group" },
+                  expiresAt: { type: "string", format: "date", description: "After today and at most 366 days ahead. The token works until the end of that day, Edmonton time.", example: "2027-03-31" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "The new token. Copy it now; it cannot be read again.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    token: { type: "string", example: "sapaa_pat_..." },
+                    apiToken: { $ref: "#/components/schemas/ApiToken" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { description: "Check the after, limit and format values. Or the name or expiry date is not valid.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          "401": { description: "Sign in required.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          "403": { description: "Not an Admin, or a token on a write method, an account page or a token route.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+
+    "/api/v1/admin/tokens/{id}": {
+      delete: {
+        summary: "Revoke a personal access token",
+        tags: ["API tokens"],
+        description: "Sets the revoke time. Revoking a token that is already revoked returns 200 again. A signed-in Admin only.",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          "200": {
+            description: "The token is revoked",
+            content: { "application/json": { schema: { type: "object", properties: { id: { type: "integer" } } } } },
+          },
+          "401": { description: "Sign in required.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          "403": { description: "Not an Admin, or a token on a write method, an account page or a token route.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          "404": { description: "Unknown dataset, or token not found.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+
+    "/api/v1/data": {
+      get: {
+        summary: "List the datasets that can be read",
+        tags: ["Data export"],
+        description: "For an Admin or a personal access token. token is null for a signed-in Admin.",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          "200": {
+            description: "The dataset names",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    token: { type: "object", nullable: true, properties: { name: { type: "string" }, expiresAt: { type: "string", format: "date-time" } } },
+                    datasets: { type: "array", items: { type: "string" }, example: ["sites", "inspections", "answers"] },
+                  },
+                },
+              },
+            },
+          },
+          "401": { description: "Sign in required, or the token is expired or revoked.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          "403": { description: "Not an Admin, or a token on a write method, an account page or a token route.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+        },
+      },
+    },
+
+    "/api/v1/data/{dataset}": {
+      get: {
+        summary: "Read one dataset, page by page",
+        tags: ["Data export"],
+        description:
+          "Rows come in id order. Ask for the next page with after set to nextAfter (JSON) or the X-Next-After header (CSV). When nextAfter is null (no header), the last page is done. Names, phone numbers, emails and user ids are left out of every row.",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "dataset", in: "path", required: true, schema: { type: "string" }, example: "sites" },
+          { name: "after", in: "query", required: false, schema: { type: "integer", minimum: 0, default: 0 }, description: "Return rows with an id larger than this" },
+          { name: "limit", in: "query", required: false, schema: { type: "integer", minimum: 1, maximum: 1000, default: 1000 } },
+          { name: "format", in: "query", required: false, schema: { type: "string", enum: ["json", "csv"], default: "json" } },
+        ],
+        responses: {
+          "200": {
+            description: "One page",
+            headers: { "X-Next-After": { description: "CSV only. The after value of the next page; absent on the last page.", schema: { type: "integer" } } },
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    dataset: { type: "string" },
+                    rows: { type: "array", items: { type: "object", additionalProperties: true } },
+                    nextAfter: { type: "integer", nullable: true },
+                  },
+                },
+              },
+              "text/csv": { schema: { type: "string", description: "RFC 4180. The first line holds the column names. An empty page is an empty body." } },
+            },
+          },
+          "400": { description: "Check the after, limit and format values. Or the name or expiry date is not valid.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          "401": { description: "Sign in required, or the token is expired or revoked.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          "403": { description: "Not an Admin, or a token on a write method, an account page or a token route.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          "404": { description: "Unknown dataset, or token not found.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
         },
       },
     },

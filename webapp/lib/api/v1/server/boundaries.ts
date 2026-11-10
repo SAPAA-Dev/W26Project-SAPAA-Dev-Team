@@ -11,7 +11,7 @@ export async function getBoundaries(caller: Caller): Promise<BoundaryCollection>
     fetchAll<ProtectedAreaBoundaryRow>((from, to) =>
       db()
         .from('protected_areas')
-        .select('id, name, fid, area_type, subtype, iucn, oc_no, acres, hectares, oc_date, date_est, oc_name, notes, geometry, boundary_color')
+        .select('id, name, fid, folder, area_type, subtype, iucn, oc_no, acres, hectares, oc_date, date_est, oc_name, notes, geometry, boundary_color')
         .order('id')
         .range(from, to)
     ),

@@ -3,9 +3,11 @@
 Status: **applied**. Approved in PR #116 (Aaron and lamersc, 2026-09-30). Migrated by PR #131
 (closes #75) in `webapp/supabase/migrations/20261004000000_create_user_model.sql`. Contact details
 added by PR #142. Reads limited to approved users by PR #238. Status as of October 11, 2026.
+The section [Roles and permissions as implemented](#roles-and-permissions-as-implemented) was
+checked against `sprint-4` at `7225deef` on November 3, 2026.
 
 This model is used by US 1.0.1 (profiles), US 1.0.2 (edit own profile) and US 3.0.2 (steward
-designation). It also keeps a field for US 1.0.5 (activity points, Sprint 4).
+designation). US 1.0.5 calculates activity points from reports and direct photo uploads.
 
 ## State before Sprint 2
 
@@ -67,6 +69,7 @@ The source of truth is the migration files. This page does not copy the SQL.
 | `webapp/supabase/migrations/20261009000000_archive_site_inspection_reports.sql` | Redefines `get_distinct_inspected_site_count` so that archived reports are not counted (#165). |
 | `webapp/supabase/migrations/20261010000100_require_approval_for_people_reads.sql` | Replaces the read policies of `people`, `socials` and `site_stewards`. Approved users read all rows. A user who is not approved reads only their own `people` and `socials` rows, so that `PATCH /api/profile` can read the row back (#238). |
 | `webapp/supabase/migrations/20261011000000_revoke_public_execute_on_report_functions.sql` | Revokes execute on `get_distinct_inspected_site_count` and `get_max_inspection_number` from `public`, `anon` and `authenticated`, so that only the service role can call them. Before it, Postgres and Supabase gave execute to every role by default, so a request with the anon key could call them. Safe to run twice. |
+| `webapp/supabase/migrations/20261107000000_add_site_activity_points.sql` | Adds `sites_pa.sir_points` for US 1.0.5. Its default is 5. The database refuses negative values. |
 
 The other tables are not part of this model. Their rules, for example `protected_areas`
 (`20261004010000`, `20261006010000`) and the read policies of the gallery tables
@@ -133,12 +136,65 @@ No existing table is changed, so no data can be lost.
 | 6 | Table names? | No `W26_` prefix. | #73, done by #129. |
 | 7 | Can a profile use the current role? | It may display the role from `app_metadata`, but only as information; it must never authorize any action. `GET /api/profile` follows this rule. | Fixed by the move to `app_metadata` (GitHub #71, PR #144). |
 
-## Gamification proposal
+## Roles and permissions as implemented
 
-Status: **proposed for Sprint 4**. Nothing in this section is built. This is the current design of US
-1.0.5. The [proposed ER diagram](software-design.md#proposed-schema-for-the-user-stories), the
-[US 1.0.5 sequence diagram](software-design.md#us-105-earn-points-for-inspection-activity) and the
-services class diagram show it: calculated metrics and a scoreboard, with no points table. The client asked for a simple gamification
+This section describes the code on `sprint-4`. It covers the web app only. The mobile app
+(StewardLog) uses its own keys and the legacy tables.
+
+### Role and approval values
+
+Two keys in `auth.users.app_metadata` decide what a user can do. Only the server can write
+`app_metadata`.
+
+| Key | Values | Who sets it |
+|---|---|---|
+| `authenticated` | `true` means approved. Any other value means not approved. | `GET /auth/callback` sets `false` for a new OAuth user and sends an unapproved OAuth user to `/access-request` (US 5.0.6). `addUser` sets it (default `false`). An admin sets it with `updateUser` on the accounts page. A password sign-up (`signup` in `webapp/services/auth.ts`) sets no value, so the user is not approved. |
+| `role` | `admin` or `steward` | `GET /auth/callback` keeps the existing role or sets `steward`. `addUser` sets it (default `steward`). An admin changes it with `updateUser`. A password sign-up sets no role until an admin approves the account. |
+| `access_rejected` | `true` means an admin rejected the account. | An approved admin sets it in **Edit account**. Approval clears it. The applicant can still sign in to see the decision. |
+
+Every check treats a user as an admin only when `role` is `admin` and `authenticated` is `true`.
+Any other approved user gets the steward rules, with one exception: the GPX track checks and
+policies need `role` to be `steward` or `admin`. `GET /api/v1/me` shows `role: "steward"` for every
+approved user who is not an admin. The code has no organization role. The proof of concept pages
+in `webapp/app/v2/org/**` use the app admin role as the "organization admin".
+
+### Where the checks run
+
+| Layer | File | Rule |
+|---|---|---|
+| Middleware and Sites layout | `webapp/middleware.ts`, `webapp/app/sites/layout.tsx` | A signed-out user goes to `/login`. The Sites layout shows the caller's account or request status for unapproved users. Other protected API calls and server actions get 403. See [API Documentation: Middleware](api-documentation.md#middleware). |
+| Server actions | `webapp/utils/auth-checks.ts` (`requireApprovedAdmin`, `requireApprovedCaller`), `requireReportWriter` in `webapp/utils/supabase/queries.ts` | Admin only, approved user, or report owner or admin. See [API Documentation: Server actions](api-documentation.md#2-server-actions). |
+| REST API v1 | `requireCaller` in `webapp/lib/api/v1/server/auth.ts`, then a check in each handler | Approved user, then the admin or owner rule of the route. See [REST API v1](api-documentation.md#1a-rest-api-v1-apiv1). |
+| Other API routes | `webapp/app/api/**/route.ts` | Each route reads the session and checks the rule in its row of [API routes](api-documentation.md#1-api-routes). |
+| Database | RLS policies in `webapp/supabase/migrations/` | See the [Access matrix](api-documentation.md#4-access-matrix). The service role bypasses them, so the server checks the caller first. |
+
+### Permissions by role
+
+| Action | Not approved | Approved steward | Approved admin |
+|---|---|---|---|
+| Open the app | Status at `/sites`. The OAuth request form serves new OAuth applicants. | All pages that are not admin tools | All pages |
+| Read sites, reports, photos, profiles and the form | No | Active sites and reports that are not archived | The same, plus deactivated sites and disabled reports when a page asks for them |
+| Read hidden answers and hidden photos (US 1.0.3) | No | Only in their own reports | All |
+| Submit a site inspection report | No | Yes, on an active site | Yes |
+| Edit a report | No | Their own report, not archived | Any report that is not archived (the required-answer rule for admins changes in PR #355, in review) |
+| Export a report as a PDF | No | One report that they submitted, with no hidden fields | All modes and options |
+| Edit photo details (`PATCH /api/site-images`) | No | Photos of their own reports and their own homepage photos | All photos |
+| Delete a photo, archive, restore or delete a report or a site | No | No | Yes |
+| Add or edit sites, site links, the form, protected areas (KML import), boundary colours, priority scores | No | No (they can read the priority) | Yes |
+| Assign a steward, manage user accounts and approvals, read the admin inbox | No | No | Yes |
+| Export all files (US 3.0.3) | No | No | Yes |
+| Edit own profile (`PATCH /api/profile`) | No (the middleware refuses the request) | Own profile only | Own profile only |
+| Read, upload and draw GPX tracks (US 2.0.9) | No | Yes, when `role` is `steward` | Yes |
+| Delete a GPX track | No | Their own tracks | All tracks |
+| POC: read site assets and conditions, report a condition with a photo (US 8.0.6, 10.0.2) | No | Yes | Yes |
+| POC: add organization sites, upload a boundary, add assets, review conditions, make work orders (US 8.0.2, 8.0.3, 8.0.6, 10.0.3, 10.0.4, 10.0.5) | No | No | Yes |
+| Reset a forgotten password (US 5.0.2) | Yes, with no session | Yes | Yes |
+
+## Activity points and contribution metrics
+
+US 1.0.5 uses the contributions that are on file when the profile owner opens the You tab.
+See the [US 1.0.5 sequence diagram](software-design.md#us-105-earn-points-for-inspection-activity).
+The client asked for simple gamification
 that uses the data that already exists, and he asked to see how it flows, what a user sees and which
 stats are shown ([Oct 2 meeting](<meetings/week5/2026_10_02 _meeting_Frank.txt>), lines 891 to 940).
 The TA asked us to start from the behaviours that we want to reward, and suggested a bounty board
@@ -146,7 +202,24 @@ The TA asked us to start from the behaviours that we want to reward, and suggest
 ([Oct 9 meeting](meetings/week6/2026_10_09_meeting_frank.txt), lines 387 to 422), and the client said
 the direction was right.
 
-### Behaviours and metrics
+### Point rules
+
+| Contribution | Points | What counts |
+|---|---|---|
+| Site inspection report | The site's current `sites_pa.sir_points` value. It defaults to 5 and can be 0. | The report is submitted, active and not archived. Its site must also be active and not archived. A submitted report can have no visible answers. |
+| Direct photo upload | 2 per photo at every site. | The owner's upload row still exists in `homepage_image_uploads` and has an active, unarchived site. Photos attached to a report do not count separately. |
+
+The server calculates the total and the latest five contributions from these records. It leaves
+the legacy `people.activity_points` field unused. Existing contributions count if they meet the
+same rules. A report archive, a report deactivation or a contribution delete removes the points
+from the total. A report restore adds them back if the report and its site are eligible.
+Archiving or deactivating a site keeps the linked records and removes their points while the
+site is unavailable. Permanently deleting a site removes those links and points.
+Edits to report answers or photo details keep the point value. A change to the site's report
+point value applies to all its eligible reports. A database maintainer sets that value in SQL.
+This release has no admin screen or API for `sir_points`. Award dates use Alberta local time.
+
+### Contribution metrics
 
 Each metric rewards one behaviour. All of them can be calculated from `form_responses`, `sites_pa`
 and `people`, like the counts in [Inspection counts](#inspection-counts). None of them needs a new
@@ -156,24 +229,7 @@ table.
 |---|---|---|---|
 | Inspections submitted | Keep inspecting. | Count the active, unarchived `form_responses` of the person that still have a site. The profile already shows this as `inspectionCount`. | Client, Oct 2 |
 | Different counties visited | Visit sites in more of Alberta. | Count the distinct `sites_pa.ab_county` of the sites in the reports of the person. | Client, Oct 2 |
-| Site variety | Inspect different kinds of sites. | Count the distinct site types and subtypes in the reports of the person. The client also named the natural region. We still have to confirm which column holds each of them. | Client, Oct 2 and Oct 9 |
 | Site explorer | Be the first to report a site. | The person with the earliest active report of a site. | Oct 9 meeting |
-| Top contributor | Be the person with the most inspections, counties or site variety. | Rank the metrics above. | Client, Oct 2 and Oct 9 |
 
-Each ranking can cover all time or the last year, so that a new contributor can lead the board
-(client, Oct 9). The team also listed scoreboard totals in its Oct 9 plan.
-
-### Considered and not chosen yet
-
-| Idea | Reason |
-|---|---|
-| Bounty board: more points for visiting chosen sites, so that not every site is worth the same. | The TA suggested it. It needs a decision about who picks the sites and how the points change. It also uses `people.activity_points`, which US 1.0.5 owns. Ask the client first. |
-| Points for photos and other activity (US 1.0.5 as written). | The client prefers a simple version that uses existing data over a complete design. `people.activity_points` stays unused until he decides. |
-
-### Plan
-
-1. Show this proposal and the mockup to the client and ask which metrics he wants first.
-2. Rewrite the acceptance tests of US 1.0.5 to match the chosen metrics. The story is about points today.
-3. Build the first version as US 1.0.5 in Sprint 4 (planned, see [Project Management](project-management.md)). The counts are calculated, like the inspection counts, so no stored value can become incorrect.
-
-Open question for the client: what makes two sites "different".
+These metrics describe the client mockup. The activity points section shows points and recent
+awards.

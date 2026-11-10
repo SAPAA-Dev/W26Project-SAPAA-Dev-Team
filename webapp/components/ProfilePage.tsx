@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { formatDate } from '@/lib/dates';
 import { useRouter } from 'next/navigation';
 import { FormEvent, ReactNode, useCallback, useEffect, useState } from 'react';
 import {
@@ -64,17 +65,6 @@ type ProfileData = {
 };
 
 type ProfileForm = { displayName: string; skills: string[]; focusAreas: string[]; socials: Record<SocialKey, string> };
-
-function formatDate(value: string | null) {
-  if (!value) return 'Date not recorded';
-  // inspection_date is a date column, so PostgREST sends "2026-09-12". new Date() reads that as
-  // midnight UTC, so format it in UTC to keep the same day. The created_at fallback is a full
-  // timestamp, so format it in local time: in UTC an evening report in Alberta shows the next day.
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value));
-  }
-  return new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium' }).format(new Date(value));
-}
 
 function formatAccountAge(createdAt: string | null) {
   if (!createdAt) return 'Not available';
@@ -340,7 +330,7 @@ function InspectionHistory({
             const content = (
               <>
                 <p className="font-semibold text-[#254431]"><HistorySiteName inspection={inspection} /></p>
-                <p className="mt-1 text-sm text-[#5B655D]">{formatDate(inspection.inspectionDate)}</p>
+                <p className="mt-1 text-sm text-[#5B655D]">{formatDate(inspection.inspectionDate, 'medium', { missingLabel: 'Date not recorded' })}</p>
               </>
             );
             const canOpenReport = inspection.siteId !== null

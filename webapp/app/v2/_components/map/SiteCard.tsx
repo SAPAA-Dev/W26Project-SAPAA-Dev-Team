@@ -42,9 +42,10 @@ interface Props {
   direction: 1 | -1;
   onStep: (dir: 1 | -1) => void;
   onClose: (viaKeyboard: boolean) => void;
+  onAddBoundary?: () => void;
 }
 
-export default function SiteCard({ site, index, total, direction, onStep, onClose }: Props) {
+export default function SiteCard({ site, index, total, direction, onStep, onClose, onAddBoundary }: Props) {
   const reduce = useReducedMotion();
   const heading = useRef<HTMLHeadingElement>(null);
   const [big, unit] = sinceVisit(site.daysSince);
@@ -54,6 +55,7 @@ export default function SiteCard({ site, index, total, direction, onStep, onClos
   const nat = site.avgNaturalness;
   const slug = encodeURIComponent(site.slug);
   const shift = reduce ? 0 : 28;
+  const actionClass = 'press flex h-12 items-center justify-center gap-1.5 rounded-[var(--radius-m)] border border-[var(--line)] text-[15px] font-bold text-[var(--ink)] hover:bg-[var(--bg-sunken)]';
 
   // Opening the card moves focus to it, so screen readers announce the site.
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
@@ -169,7 +171,7 @@ export default function SiteCard({ site, index, total, direction, onStep, onClos
             </div>
             <div>
               <dt className="text-[12px] font-semibold text-[var(--ink-2)]">Reports</dt>
-              <dd className={`mt-0.5 font-bold ${TNUM}`}>{site.reportCount} filed</dd>
+              <dd className={`mt-0.5 font-bold ${TNUM}`}>{site.reportCount} active</dd>
             </div>
             {site.hectares !== null && (
               <div>
@@ -192,7 +194,7 @@ export default function SiteCard({ site, index, total, direction, onStep, onClos
         <div className="grid grid-cols-2 gap-2">
           <Link
             href={`/v2/sites/${slug}`}
-            className="press flex h-12 items-center justify-center rounded-[var(--radius-m)] border border-[var(--line)] text-[15px] font-bold text-[var(--ink)] hover:bg-[var(--bg-sunken)]"
+            className={actionClass}
           >
             Details
           </Link>
@@ -201,15 +203,19 @@ export default function SiteCard({ site, index, total, direction, onStep, onClos
               href={`https://www.google.com/maps/dir/?api=1&destination=${site.center[1]},${site.center[0]}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="press flex h-12 items-center justify-center gap-1.5 rounded-[var(--radius-m)] border border-[var(--line)] text-[15px] font-bold text-[var(--ink)] hover:bg-[var(--bg-sunken)]"
+              className={actionClass}
             >
               <Navigation size={16} aria-hidden />
               Directions
               <span className="sr-only">(opens Google Maps)</span>
             </a>
+          ) : onAddBoundary ? (
+            <button type="button" onClick={onAddBoundary} className={`${actionClass} focus-visible:outline-[var(--ink)]!`}>
+              Add boundary
+            </button>
           ) : (
             <span className="flex h-12 items-center justify-center rounded-[var(--radius-m)] border border-dashed border-[var(--line)] text-[14px] text-[var(--ink-2)]">
-              No location on file
+              No boundary yet
             </span>
           )}
         </div>

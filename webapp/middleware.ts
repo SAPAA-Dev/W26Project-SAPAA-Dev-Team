@@ -2,6 +2,18 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 export async function middleware(request: NextRequest) {
+  // US 6.0.2: a personal access token has no cookie. The /api/v1 route checks the token itself.
+  // The CLI file is public.
+  const { pathname } = request.nextUrl
+  if (pathname.startsWith('/api/v1/') && /^Bearer +sapaa_pat_/i.test(request.headers.get('authorization') ?? '')) {
+    return request.method === 'GET'
+      ? NextResponse.next()
+      : NextResponse.json({ error: 'A token can only read data.' }, { status: 403 })
+  }
+  if (request.method === 'GET' && pathname === '/cli/sapaa.mjs') {
+    return NextResponse.next()
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   })
@@ -54,10 +66,7 @@ export async function middleware(request: NextRequest) {
     return withAuthCookies(NextResponse.redirect(url))
   }
 
-  // Approval (#5) is checked on the server too, not only in ProtectedRoute. A signed-in
-  // user that an admin has not approved may only load /sites, where ProtectedRoute shows
-  // the "Awaiting Admin Approval" screen. Other pages redirect there; anything else
-  // (API calls, server action POSTs) gets 403.
+  // Keep the access gate in front of protected routes, including server actions.
   const path = request.nextUrl.pathname
   if (
     user &&
@@ -65,6 +74,14 @@ export async function middleware(request: NextRequest) {
     !['/login', '/signup', '/forgot-password', '/reset-password', '/auth', '/error'].some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
   ) {
     if (request.method === 'GET' && path === '/sites') {
+      return supabaseResponse
+    }
+    // US 5.0.6: an unapproved OAuth applicant must reach the request form and its API route.
+    // Every other protected page stays behind the approval gate.
+    if (request.method === 'GET' && path === '/access-request') {
+      return supabaseResponse
+    }
+    if (path === '/api/access-request') {
       return supabaseResponse
     }
     if (request.method === 'GET' && !path.startsWith('/api')) {

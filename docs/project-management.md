@@ -5,7 +5,8 @@
 > Sprint 4 on November 17 (after reading week) and Sprint 5 on December 1, 2026.
 > From Sprint 2, all work of a sprint is merged two days before its deadline (code freeze):
 > October 11, October 25, November 15 and November 29. The release is made after the freeze.
-> The client plans field testing in early December 2026.
+> The client plans field testing in early December 2026. The field test of the v4.0 proof of
+> concept is on November 28, 2026, at Riverlot 56 (see [PoC backlog review](poc-backlog-review.md)).
 
 ## Teamwork model
 
@@ -57,6 +58,23 @@ moved from Sprint 4 to Sprint 3 and went to Red: 1.0.6, 2.0.12, 2.0.13, 3.0.3 an
 | Blue | Aaron, Zanab, Abhinav | Quality / reliability / dev experience | 15 |
 | Green | Alissa, Jayden | Architecture / backend / data | 6 |
 
+### Sprint 4 teams
+
+These teams are final from November 6, 2026. They replace the November 2 draft of the
+[PoC backlog review](poc-backlog-review.md). The points are the story points that are left in
+Sprint 4. Each team also has acceptance-test work for stories that are already merged (see
+[Sprint 4 plan](#sprint-4-plan-november-6-2026)).
+
+| Team | Members | Work area | Points left |
+|---|---|---|---|
+| A | Aaron, Alissa, Chris | Volunteers, certificates, access terms, activity points, Sprint 3 AT gaps | 33 |
+| B | Jayden, Abhinav | Work parties, work orders and time, OAuth access requests, the all-SIR summary, Sprint 4 release | 28 |
+| C | Saumya, Zanab | Access-request sign-up and decisions, Product Owner | 16 |
+
+Saumya finished 17 points in PR #356. On November 7 Saumya took US 6.0.2 and US 6.0.3 (13 points), the data access for the outside visualization group. Chris has only the three
+stories that Chris has already started (5.0.8, 9.0.4 and 11.0.2). The other work goes to Aaron,
+Alissa, Jayden and Zanab.
+
 ## Story map
 
 The full story set is in [User Stories](user-stories.md): 43 user stories in seven feature areas,
@@ -69,7 +87,7 @@ The full story set is in [User Stories](user-stories.md): 43 user stories in sev
 | 1 - People Management | - | 1.0.1 (5, M) ✓, 1.0.2 (3, M) ✓ | 1.0.3 (2, S) ✓, 1.0.4 (2, M) ✓, 1.0.6 (2, S) ✓ | 1.0.5 (5, C) | - | - | - |
 | 2 - Place Management | - | 2.0.2 (3, M) ✓, 2.0.3 (3, S) ✓, 2.0.4 (8, M) ✓, 2.0.5 (5, M) ✓, 2.0.6 (5, S) ✓, 2.0.10 (1, M) ✓ | 2.0.1 (8, S) ~, 2.0.8 (3, M) ✓, 2.0.9 (5, M) ✓, 2.0.12 (8, C) ✓, 2.0.13 (3, C) ✓, 2.0.14 (2, S) ✓ | - | - | - | 2.0.11 (5, W) |
 | 3 - Admin Persona | - | 3.0.2 (5, S) ✓ | 3.0.3 (8, M) ✓ | - | - | - | 3.0.4 (3, W) |
-| 4 - General Features | - | 4.0.6 (1, M) ✓ | 4.0.2 (13, S) ✓, 4.0.4 (5, S) ~ | - | - | - | 4.0.5 (5, W), 4.0.7 (5, W) |
+| 4 - General Features | - | 4.0.6 (1, M) ✓ | 4.0.2 (13, S) ✓, 4.0.4 (5, S) ✓ | - | - | - | 4.0.5 (5, W), 4.0.7 (5, W) |
 | 5 - Access and Accounts | - | 5.0.4 (2, S) ✓ | 5.0.2 (2, M) ✓ | 5.0.5 (8, M), 5.0.6 (5, M), 5.0.7 (8, M), 5.0.8 (5, M), 5.0.9 (3, M) | - | - | - |
 | 6 - Data and Places | - | - | 6.0.1 (5, M) ✓ | - | - | - | - |
 | 7 - Inspections and Media | - | 7.0.1 (2, C) ✓, 7.0.5 (5, S) ✓, 7.0.6 (5, S) ✓, 7.0.7 (5, M) ✓, 7.0.8 (5, S) ✓ | - | 7.0.3 (5, C) | - | - | 7.0.4 (5, W), 7.0.9 (5, W) |
@@ -85,12 +103,26 @@ Sprint 3, as of October 26, 2026 (`sprint-3` merged into `main` in PR #319): ✓
 AT is only partly covered or has no test (2.0.1 AT1 and 4.0.4 AT4). 12 stories
 (55 points) are ✓ and 2 stories (13 points) are ~. Updated October 27: 1.0.3 AT1 and 1.0.4 AT2 have labelled tests, so 1.0.3 and 1.0.4 moved to ✓. The code of 4.0.2 and 5.0.2 is ✓, but their
 production setup is not checked (see [Sprint 3 release checks](sprint-3-release.md)).
+This is the final Sprint 3 result. The `sprint-3` release was published on October 26, 2026, at
+`7e1ce196` on `release`. On November 3, 2026, the two partly covered ATs are still open: 2.0.1 AT1
+([#329](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/329)) and 4.0.4 AT4
+([#332](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/332)).
+
+On November 8, 2026, the #332 follow-up added regression tests for both pages of profile history
+and for report views, site summaries, and exports after a saved edit. Both stories have a ✓ in
+the story map. The Sprint 3 release figures above record the result at release time.
 
 The **Committed points** row gives the story points of the stories placed in each sprint. The
 points that the team expects to finish in each sprint, from the Sprint 1 and Sprint 2 results, are
-in [Velocity re-estimate](#velocity-re-estimate). Sprint 4 has 7 stories (39 points) and one
-GitHub issue so far ([#306](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/306), for 5.0.8). Sprint 4 is open on purpose (see [Sprint 4](#sprint-4)). The client's new access-request stories use the capacity that the plan kept
-open in Sprint 4.
+in [Velocity re-estimate](#velocity-re-estimate). Sprint 4 has 7 stories (39 points)
+(see [Sprint 4 plan](#sprint-4-plan-november-6-2026)). On
+November 4, 2026, each has a story issue (#381 to #387). On November 6, 2026, US 5.0.6 has a
+branch (`feat/access-request`) and is in review; the other six have no branch or PR. The Sprint 4 milestone has
+8 open issues: [#306](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/306) (for
+5.0.8) and #329 to #335 (Sprint 3 gaps and follow-ups). The client's new access-request stories use
+the capacity that the plan kept open in Sprint 4. The proof of concept plan also puts
+17 PoC stories (64 points) in Sprint 4, and 7 of them (26 points) are merged. The PoC stories are not in this story map (see
+[Sprint 4](#sprint-4)).
 
 By MoSCoW:
 
@@ -147,7 +179,8 @@ From Sprint 3, each sprint has its own branch, `sprint-N` (for example `sprint-3
 
 1. Each task is done on a feature branch. Its PR goes into `sprint-N` and needs 2 reviews.
 2. At the end of the sprint, one PR merges `sprint-N` into `main`. The Scrum Master of the sprint
-   reviews it (Sprint 2: Aaron; Sprint 3: Jayden).
+   reviews it (Sprint 2: Aaron; Sprint 3: Jayden, replaced by Abhinav on October 26; Sprint 4:
+   Abhinav).
 3. Every sprint ends with a GitHub release built from `main`.
 
 The steps are in [Contributing](contributing.md#branch-model). In Sprint 2, the PRs before #253
@@ -165,8 +198,16 @@ All releases are GitHub releases at 20:00 on the due date.
 | Sprint 1 | Documentation and discovery: requirements, design, plan and teamwork | - | September 29, 2026 | 0 (documentation and discovery) | 0 |
 | Sprint 2 | Steward profiles, site administration, and SIR export and delete | October 11, 2026 | October 13, 2026 | 16 | 63 |
 | Sprint 3 | Interactive map with site geometry, boundary colors and GPX tracks, inspection history, password reset, to-visit priority, export of all files and skill dropdowns | October 25, 2026 | October 27, 2026 | 14 | 68 |
-| Sprint 4 | Activity points, the all-SIR summary and integrated access requests | November 15, 2026 | November 17, 2026 | 7 | 39 |
+| Sprint 4 | Activity points, the all-SIR summary, integrated access requests and the PoC volunteer, certificate, work party and time stories | November 15, 2026 | November 17, 2026 | 7 (+17 PoC) | 39 (+64 PoC) |
 | Sprint 5 | New client requests, final polish, deployment and field-test fixes | November 29, 2026 | December 1, 2026 | 0 (not planned yet) | 0 |
+
+**Sprint 3 result.** The `sprint-3` release was published on October 26, 2026, one day before the
+deadline. All 14 stories (68 points) are merged. 12 stories (55 points) have every AT covered. See
+[Sprint 3 release](#sprint-3-release-october-26-2026).
+
+**Sprint 4 update (November 3, 2026).** The draft [PoC backlog review](poc-backlog-review.md)
+plans the 17 Must Have stories of the v4.0 proof of concept (64 points) for Sprint 4. On November 6, all 7 Sprint 4 stories (39 points) stayed in
+Sprint 4. See [Sprint 4 plan](#sprint-4-plan-november-6-2026).
 
 ### Velocity re-estimate
 
@@ -245,10 +286,16 @@ The planning rate is a little above the Sprint 2 rate of 4.07. The midpoint is u
 
 | Sprint | Dates | Working weeks | Arithmetic | Re-estimate | Committed | Difference | Plan |
 |---|---|---|---|---|---|---|---|
-| Sprint 4 | Oct 28 to Nov 17 | 2 (3 weeks minus reading week) | 4.39 × 7 × 2 | 61 | 39 | 22 free | Room for the Sprint 3 gaps (13 points of stories with a partly covered AT, mostly tests) and for new access-request work. |
+| Sprint 4 | Oct 28 to Nov 17 | 2 (3 weeks minus reading week) | 4.39 × 7 × 2 | 61 | 39 + 64 PoC | 42 over | Updated November 6. 26 PoC points are merged. 77 points are left for 6 people (Saumya has none), against about 53 (4.39 × 6 × 2). The stretch rule can move 21 points to Sprint 5. |
 | Sprint 5 | Nov 18 to Dec 1 | 2 | 4.39 × 7 × 2 | 61 | 0 | 61 free | 30 points for new client stories. The other 31 are for deployment, final polish and fixes from the December field test. |
 
 Sprint 4 and Sprint 5 are 4 points higher than the October 12 estimate of 57. The Sprint 4 Product Owner (Zanab) should spread the load across the three teams. Sprint 3 gave Red 47 of 68 points.
+
+**Update, November 3, 2026.** The draft PoC plan puts 64 points of PoC stories in Sprint 4. This
+is 3 points over the re-estimate of 61. If the 7 earlier Sprint 4 stories (39 points) also stay in
+Sprint 4, the sprint has 103 points, which is 42 points over the re-estimate. The draft plans
+29 points of PoC stories for Sprint 5. The other 32 points of the Sprint 5 re-estimate are for the
+PoC deployment, the field test and the fixes after it.
 
 **Sprint 3 scope change.** The three removed stories are not carry-over to Sprint 4.
 Their tasks are excluded from the current plan. US 3.0.4 was also removed on October 26; it is not carry-over.
@@ -463,11 +510,11 @@ client emails, so he sees the client's answers directly.
 | The Sprint 1 deadline is Tuesday evening and must be a GitHub release. | Sep 23 | The GitHub release "Sprint 1 Release" (tag `sprint-1`) was published on September 29 at 17:15 MDT. Each later sprint also ends with a GitHub release built from `main`. | [Sprint process](#sprint-process) | Done |
 | Use the GitHub project board for the filtered issues. | Sep 23 | Sprint 2 stories and tasks are issues in the Sprint 2 milestone, on the SAPAA project board (for example [#54](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/54)). The Sprint 3 issues are on the board too (for example [#169](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/169)). | [Sprint 2](#sprint-2) | Done |
 | Prepare a presentation of about 15 minutes with the most interesting stories, and present it to Frank on Friday. | Sep 23 | The team presented its stories and plan to Frank on September 25. (This row merges two rows that both recorded this presentation.) | [Meeting Minutes](meeting-minutes.md) (September 25) | Done |
-| In standups, teammates should know what the others are doing. | Sep 23 | The teamwork model has an offline sync meeting and a rule to keep the team informed. The Sep 23 minutes record that the TA (Alex) will run an exercise where each member describes another member's work. They do not record that it took place. Plan: at the October 14 lab, Aaron (Sprint 2 Scrum Master) asks Alex to run the exercise, and the minute-taker records it in Meeting #10. | [Teamwork model](#teamwork-model); [Meeting Minutes](meeting-minutes.md) (Meeting #10) | Not verifiable: [Meeting Minutes](meeting-minutes.md) has no minutes of the October 14 lab, so no source records whether the exercise took place. Issue [#264](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/264) is closed, but the minutes are not in the file. |
+| In standups, teammates should know what the others are doing. | Sep 23 | The teamwork model has an offline sync meeting and a rule to keep the team informed. The Sep 23 minutes record that the TA (Alex) will run an exercise where each member describes another member's work. They do not record that it took place. Plan: at the October 14 lab, Aaron (Sprint 2 Scrum Master) asks Alex to run the exercise, and the minute-taker records it in the minutes of that lab. | [Teamwork model](#teamwork-model); [Meeting Minutes](meeting-minutes.md) | Not verifiable: [Meeting Minutes](meeting-minutes.md) has no minutes of the October 14 lab, so no source records whether the exercise took place. Issue [#264](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/264) is closed, but the minutes are not in the file. |
 | Ask Frank which behaviours the gamification should reward, and find metrics for them. Pitch a bounty board that gives more points for chosen sites. | Sep 23, Sep 30 | On October 9 the team showed Frank a gamification mock-up: top contributor, counties visited, variety of site types and subtypes, natural regions, a time dimension and the first reporter of a site. Frank said the direction is right. The bounty board is deferred. It was not raised with Frank on October 2 or October 9. On October 2 Frank asked for simple gamification built from data that already exists (Meeting #7). On October 9, about the mock-up metrics, he said: "use the data that you have". A bounty board needs new data, a points value for each chosen site, which is the to-visit priority of 2.0.12 in Sprint 4. Plan: Aaron (Sprint 3 Product Owner) asks Frank at the October 16 client meeting whether the 2.0.12 priority should give more activity points (1.0.5), and records the answer in the minutes. | `docs/meetings/week6/2026_10_09_meeting_frank.txt`; US 1.0.4 (Sprint 3), US 1.0.5 and US 2.0.12 (Sprint 4) | Partial. Bounty board deferred to Sprint 4 (2.0.12, 1.0.5); question to Frank on October 16, owner Aaron |
 | Do not delete site data. Mark the site as deleted and hide it. | Sep 30 | A site can be archived (hidden, and it can be restored). An archived site can also be deleted for good. Frank asked for both levels on October 2 and approved them on October 9. | [PR #160](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/160); `docs/meetings/week5/2026_10_02 _meeting_Frank.txt`; `docs/meetings/week6/2026_10_09_meeting_frank.txt` | Done |
 | Generate the UML from the code base. | Sep 30 | A diagram generator builds the diagrams from the migrations and the TypeScript, and updates them on every PR into `main`, `release` or `sprint-*`. A check that fails when a diagram is out of date exists: `npm run diagrams:check` (`node tools/diagrams/src/cli.mjs check`). The workflow `diagram-svg-check.yaml` runs the diagram tests and `check --svg-only` on every PR into `main`, `release` or `sprint-*`. It checks source and SVG hashes from the last successful render (Sprint 3 task [#196](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/196)). | [PR #157](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/157); [Contributing](contributing.md#diagrams) | Done. Merged in [PR #305](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/305); `diagram-svg-check` passes on PR #319. Task [#196](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/196) is closed. |
-| Build the map in layers: a static layer of polygons from Alberta open data, a dynamic layer of GPX tracks, and a data layer. | Sep 30 | The team chose OpenStreetMap data because Google Maps does not allow caching tiles offline. This reason is the team's own research: the Sep 30 notes record it, but do not say who raised it. The base map uses MapLibre GL with a Protomaps basemap (OpenStreetMap data). The protected area boundaries are imported and drawn. The GPX track layer is planned for Sprint 3 (2.0.9 and 2.0.1). No story covers the data layer yet. It was a Sprint 4 candidate. Sprint 4 now has 39 points and 20 free (see [Re-estimate after Sprint 3](#re-estimate-after-sprint-3)). No source records which data Frank wants this layer to show. Plan: Aaron (Sprint 3 Product Owner) asks Frank which data the layer shows at the October 16 client meeting. Zanab (Sprint 4 Product Owner) brings it to Sprint 4 planning (October 28 lab), where adding it requires other work to move out. | [PR #159](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/159); [PR #137](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/137); [PR #152](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/152); [PR #161](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/161); [PR #167](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/167) | Partial. Data layer: no story yet. The October 16 and October 23 minutes do not record the question to Frank (Aaron). Zanab brings it to Sprint 4 planning (October 28 lab). |
+| Build the map in layers: a static layer of polygons from Alberta open data, a dynamic layer of GPX tracks, and a data layer. | Sep 30 | The team chose OpenStreetMap data because Google Maps does not allow caching tiles offline. This reason is the team's own research: the Sep 30 notes record it, but do not say who raised it. The base map uses MapLibre GL with a Protomaps basemap (OpenStreetMap data). The protected area boundaries are imported and drawn. The GPX track layer is planned for Sprint 3 (2.0.9 and 2.0.1). No story covers the data layer yet. It was a Sprint 4 candidate. Sprint 4 now has 39 points and 22 free (see [Re-estimate after Sprint 3](#re-estimate-after-sprint-3)). No source records which data Frank wants this layer to show. Plan: Aaron (Sprint 3 Product Owner) asks Frank which data the layer shows at the October 16 client meeting. Zanab (Sprint 4 Product Owner) brings it to Sprint 4 planning (October 28 lab), where adding it requires other work to move out. | [PR #159](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/159); [PR #137](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/137); [PR #152](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/152); [PR #161](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/161); [PR #167](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/167) | Partial. Data layer: no story yet. The October 16 and October 23 minutes do not record the question to Frank (Aaron). Zanab brings it to Sprint 4 planning (October 28 lab). |
 | Ambiguity in a story should not change its points. A story is not complete until its details are clear. | Sep 30 | The plan lists unclear stories as open conflicts and marks MoSCoW as provisional (issue [#23](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/23)). No change was made in Sprint 2: the points of the Sprint 2 stories are the same as in the Sprint 1 release (tag `sprint-1`, September 29), which came before this advice. The Sprint 3 plan now has an "open questions before pointing" step, owned by Aaron (Sprint 3 Product Owner) from the October 14 planning. | [Open questions before pointing](#open-questions-before-pointing) | Partial: the Sprint 3 section has the step. No minutes of the October 14 planning record that Aaron ran it. |
 
 #### Sprint 2 TA feedback and revisions
@@ -538,7 +585,7 @@ use the words of the Sprint 1 table above. The counts come from `gh pr list`, `g
 |Open a PR for each task and request 2 reviews|All US|Everyone|Oct 10th|Done ([#95](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/95), closed on September 29, before the work started. Each story and task has a merged PR)|
 |Code freeze: all Sprint 2 PRs reviewed and merged|All US|Everyone|Oct 11th|Done on `main` at `9009d0d`; the issue is closed ([#96](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/96))|
 |Write the release notes and make the Sprint 2 release on GitHub|Release|Gamma (Zanab, Chris, Jayden)|Oct 12th|Done ([#97](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/97) is closed; [#284](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/284), [#285](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/285) and the [`sprint-2` release](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/releases/tag/sprint-2), published on October 13)|
-|Sprint 2 demo, review and retrospective|All US|Everyone|Oct 14th|Not started ([#98](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/98))|
+|Sprint 2 demo, review and retrospective|All US|Everyone|Oct 14th|Closed on October 16 ([#98](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/98))|
 
 #### Other issues in the Sprint 2 milestone
 
@@ -716,19 +763,74 @@ The issues are in the Sprint 3 milestone: the original stories were #169 to #180
 [#181](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/181) to [#218](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/218).
 US 2.0.11 (#174), US 4.0.5 (#177) and US 4.0.7 (#178) are excluded from the current plan. Their task issues are #186, #197, #200, #202, #205, #211 and #212. The lists below show the remaining work. GitHub issue states are not changed by this document update.
 
-The milestone also has four issues that are not story tasks:
+The milestone also has ten issues that are not story tasks:
 
 | Issue | Title | State |
 |---|---|---|
 | [#251](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/251) | Report read actions in queries.ts don't check the caller | Closed. Fixed by [PR #259](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/259), on `main` since #284. See [Issues Backlog](issues.md). |
-| [#264](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/264) | Minute the Oct 14 lab, Sprint 2 retro and Sprint 3 planning | Open |
+| [#264](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/264) | Minute the Oct 14 lab, Sprint 2 retro and Sprint 3 planning | Closed on October 26. The minutes of the October 14 lab are not in [Meeting Minutes](meeting-minutes.md). |
 | [#271](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/271) | Use one shared admin check and one S3 client | Closed by PR #311. The export follow-up PR #318 also reuses the shared S3 client. |
 | [#275](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/275) | Make S3 enforce the photo upload size and type limits | Closed by PR #291. |
+| [#323](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/323) | Run the Cypress acceptance tests against the deployed site and fix the E2E port conflict | Closed on October 27. Work in [PR #336](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/336) and [PR #340](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/340). |
+| [#324](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/324) | Export of all files: skip missing files and check the size before download | Closed on October 27. Work in [PR #340](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/340). |
+| [#325](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/325) | Add the missing Sprint 3 acceptance tests and fix the traceability matrix counts | Closed on October 26. Work in [PR #336](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/336). |
+| [#326](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/326) | Fix the accessibility gaps in the Sprint 3 UI | Closed on October 26. Work in [PR #336](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/336). |
+| [#327](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/327) | Create the Sprint 4 story issues | Closed as not planned on October 26. Sprint 4 stays open until Frank sends his other versions of the requirements. |
+| [#328](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/328) | Harden the password reset and the auth redirect | Closed on October 26. Work in [PR #336](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/336). |
 
 **Teams:** Red (Saumya, Chris), Blue (Aaron, Zanab, Abhinav), Green (Alissa, Jayden). See
 [Sprint 3 teams](#sprint-3-teams).
 
 **Scrum roles:** Scrum Master Jayden, Product Owner Aaron. See [Scrum roles](#scrum-roles).
+
+#### Sprint 3 release (October 26, 2026)
+
+- **Merges.** [PR #319](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/319) merged
+  `sprint-3` into `main` on October 26 (squash commit `0915e6a`).
+  [PR #336](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/336) merged the release
+  fixes from `sprint-3` into `main`.
+  [PR #337](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/337) merged `main` into
+  `release` (merge commit `7e1ce196`).
+  [PR #338](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/338) recorded the release.
+- **Release.** Saumya (Red) published the GitHub release
+  [`sprint-3`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/releases/tag/sprint-3) on
+  October 26 at 19:13 MDT. The tag is on `release` at `7e1ce196`. The code freeze issue
+  ([#216](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/216)) and the release issue
+  ([#217](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/217)) are closed.
+- **Checks.** The checks are in [Sprint 3 release checks](sprint-3-release.md). The full local
+  unit suite passed on `main` at `45f1cf99` on October 27: 1900 tests passed, 36 skipped and
+  0 failed. Two release gates are still open: the required checks on the final sprint commit, and
+  a second human approval of #336.
+- **After the release.** On October 27,
+  [PR #340](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/340) made the export skip
+  missing files and fixed the E2E port conflict (#323, #324), and
+  [PR #341](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/341) recorded the
+  October 27 local test run. The demo, review and retrospective issue
+  ([#218](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/218)) is still open.
+
+#### Sprint 3 status (final)
+
+A story is **Done** when it is merged on `main` and the
+[traceability matrix](traceability-matrix.md) shows every AT covered.
+
+| Status | Stories | Points |
+|---|---|---|
+| Done | 1.0.3, 1.0.4, 1.0.6, 2.0.8, 2.0.9, 2.0.12, 2.0.13, 2.0.14, 3.0.3, 4.0.2, 5.0.2, 6.0.1 | 55 |
+| Merged, one AT partly covered | 2.0.1 (AT1, [#329](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/329)), 4.0.4 (AT4, [#332](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/332)) | 13 |
+| **Total** | **14 stories** | **68** |
+
+US 3.0.4 (3 points) was removed on October 26 and is not counted. All task issues from #181 to
+#217 are closed. #186, #193, #197 and #202 were closed as not planned. The two partly covered ATs
+moved to the Sprint 4 milestone as #329 and #332.
+
+On November 8, 2026, #332 added the tests for 4.0.4 AT4. The table above records the Sprint 3
+result at release time. The open Sprint 3 coverage gap is 2.0.1 AT1 (#329).
+
+**Issue state does not match the scope.** This list is a report only. The iNaturalist stories
+[#177](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/177) (4.0.5) and
+[#178](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/178) (4.0.7), and their tasks
+#200, #205, #211 and #212, are closed as completed. Frank removed both stories from scope, and no
+merged PR implements them. The safety story #174 (2.0.11) is correctly closed as not planned.
 
 #### Open questions before pointing
 
@@ -909,45 +1011,383 @@ The acceptance tests are in [User Stories](user-stories.md).
 
 #### User stories
 
-|User Story|Story points|
-|:---:|:---:|
-|US 1.0.5 - Earn Points for Inspection Activity|5|
-|US 5.0.5 - Request Access During Email Sign-Up|8|
-|US 5.0.6 - Complete an Access Request With Google or Microsoft|5|
-|US 5.0.7 - Review and Decide Access Requests|8|
-|US 5.0.8 - Manage Access Terms|5|
-|US 5.0.9 - View My Access-Request Status|3|
-|US 7.0.3 - See All Inspections in One View|5|
+|User Story|Story points|Owner (November 6)|Status (November 6, 2026)|
+|:---:|:---:|:---:|:---:|
+|[US 1.0.5](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/381) - Earn Points for Inspection Activity|5|Aaron|Implemented on `feat/inspection-activity-points`. Review and deployment pending.|
+|[US 5.0.5](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/382) - Request Access During Email Sign-Up|8|Zanab|Not started|
+|[US 5.0.6](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/383) - Complete an Access Request With Google or Microsoft|5|Abhinav|Implemented, in review (November 6)|
+|[US 5.0.7](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/384) - Review and Decide Access Requests|8|Zanab|Not started|
+|[US 5.0.8](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/385) - Manage Access Terms|5|Chris|In progress, no PR yet ([#306](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/306) open)|
+|[US 5.0.9](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/386) - View My Access-Request Status|3|Aaron|Implemented on `feat/access-request-status`. Review and migration pending.|
+|[US 7.0.3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/387) - See All Inspections in One View|5|Jayden|In review in [PR #445](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/445)|
+|[US 6.0.2](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/434) - Read SAPAA Data Through the API With a Personal Access Token|8|Saumya|Implemented and tested on `feat/api-access-tokens`, not merged (added November 7)|
+|[US 6.0.3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/435) - Read SAPAA Data From a Command-Line Tool|5|Saumya|Implemented and tested on `feat/sapaa-cli`, not merged (added November 7)|
 
-**Committed:** 39 points. **Re-estimate:** 61 points (see [Re-estimate after Sprint 3](#re-estimate-after-sprint-3)).
+**Committed:** 39 points, and 13 points of US 6.0.2 and US 6.0.3 added on November 7 (see [Data access stories](#data-access-stories-november-7-2026)). **Re-estimate:** 61 points (see [Re-estimate after Sprint 3](#re-estimate-after-sprint-3)).
 
-Sprint 4 is left open on purpose. The team waits for Frank's other versions of the requirements and plans the sprint from what he says, so the story issues are not written yet. One Sprint 4 issue exists ([#306](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/306), for 5.0.8). The five access-request stories are Frank's new
-version 3.0 request. They use the capacity that was reserved for new client requests. The sprint
-is 20 points below the capacity estimate of 59, which leaves room for the Sprint 3 gaps.
+| US 1.0.5 task | Status |
+|---|---|
+| Add the report point value to sites and set the fixed photo point value. | Implemented. A database maintainer sets report points in SQL. |
+| Calculate the total and recent contributions for the profile owner. | Implemented. |
+| Show the points and the rules in the You tab. Refresh after contributions change. | Implemented. Both report paths refresh the owner's points after a successful submission. |
+| Add acceptance tests and update the test and design documents. | Implemented. See [Traceability matrix](traceability-matrix.md). |
+| Review the story and apply the migration before deployment. | Pending. |
+
+| US 5.0.9 task | Status |
+|---|---|
+| Show account or request status on the Sites screen after sign-in. | Implemented. |
+| Add an account rejection switch in Edit account. | Implemented in Auth metadata. US 5.0.7 must reconcile account decisions with request rows. See the [status API notes](api-documentation.md#access-request-status-page). |
+| Add status refresh and a retry message. Keep approved accounts on the normal app flow. | Implemented. |
+| Restrict applicant database reads to their own status fields. | Implemented. Migration pending. |
+| Cover AT1 to AT7 and update the user and test documents. | See the [traceability matrix](traceability-matrix.md#sprint-4-course-stories). |
+
+US 7.0.3 tasks: the guarded summary action, inclusive date filter, dashboard tables and Jest tests
+are complete on the story branch. The Cypress tests are written and registered in CI, but they are
+not run locally. PR #445 is in review.
+
+November 8 correction: keep the existing dashboard overview above the new summary. Restore the
+total and latest active record cards, the gallery card, the naturalness chart and the top-five
+Sites chart. The overview covers all dates and stays visible when a filtered summary is empty.
+Add Jest and Cypress regression checks; Cypress needs a human run under the repository rules.
+
+The prototype demo seed now adds a Q42 visit reason to every report. The SQL and E2E seeds already
+include Q42. Validate the script without running it, because it deletes and rebuilds demo records.
+
+**Owners (November 4, 2026), replaced on November 6 by the [Sprint 4 plan](#sprint-4-plan-november-6-2026).** Saumya finished 17 points of PoC stories in PR #356, so the 39 points
+above go to the other six members. US 5.0.5 creates the access request, so Zanab owns the shared
+access-request schema and the owners of 5.0.6 to 5.0.9 build on it. Points for each member, PoC
+stories included: Saumya 17 (merged), Zanab 17, Alissa 17, Jayden 15, Chris 13, Abhinav 13 and
+Aaron 11. Aaron also takes #329 and #330 from Saumya.
+
+Sprint 4 is left open on purpose. The team waits for Frank's other versions of the requirements and plans the sprint from what he says, so the story issues were not written at first ([#327](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/327) was closed as not planned). On November 4, 2026, the story issues #381 to #387 were written with the owners above. "Not started" means that the story has no branch or PR. The five access-request stories are Frank's new
+version 3.0 request. They use the capacity that was reserved for new client requests. On November 6 the sprint is over capacity (see [Velocity re-estimate](#velocity-re-estimate)).
 
 The October 16 requests are US 1.0.6, US 2.0.14 and US 3.0.4. Owner: Team.
 US 2.0.14 is in Sprint 3, assigned to Team Blue (Aaron, Zanab, Abhinav).
 US 1.0.6 and US 3.0.4 moved from Sprint 4 to Sprint 3 on October 24, with 5 points in total. US 3.0.4 was removed on October 26. US 1.0.6 remains assigned to Red.
 All three have Should Have priority.
 
+#### Sprint 3 TA feedback and revisions
+
+The TA marked the GitHub process, the code structure and the comments as Satisfactory, and the
+accessibility as Good. Every other row was Excellent. Each point has an issue in the Sprint 4
+milestone. The owners were set on November 6, 2026.
+
+| TA point | Issue | Owner |
+|---|---|---|
+| H4: the same count has three names (Total Responses, Total Reports, Total Records). | [#370](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/370) | Aaron |
+| H4: primary buttons are green, orange or blue. | [#371](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/371) | Alissa |
+| H4: dates use three formats. | [#372](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/372) | Aaron |
+| H4: "Edit" for stewards and "Edit Answers" for admins. | [#373](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/373) | Jayden |
+| H7: no pagination, filter or sort on the report lists. | [#374](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/374) | Jayden |
+| H7: the account filter and the sort cannot be combined. | [#375](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/375) | Zanab |
+| Some elements are below the WCAG AA contrast of 4.5:1 (list on Discord). | [#368](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/368) | Alissa. Add the TA's Discord list to the issue. |
+| Many empty or one-line PR reviews, also on large PRs (#296, #301, #303, #307, #308, #311, #318). | [#376](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/376) and the review rules in [Sprint 4 plan](#sprint-4-plan-november-6-2026) | Zanab |
+| The steward and admin site detail pages are duplicated. | [#377](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/377) | Abhinav |
+| The `navStack` back-button logic is copied into 8 files. | [#378](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/378) | Aaron |
+| `queries.ts` is one large module. | [#379](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/379) | Alissa |
+| Inline hex colours instead of `globals.css`. | [#380](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/380) | Alissa |
+| The story points are lopsided (Chris 26, Saumya 21, Abhinav 10, Aaron 5, Jayden 4, Alissa 2, Zanab 0). | [Sprint 4 plan](#sprint-4-plan-november-6-2026) | Team. In Sprint 4, the others have 9 to 16 points each. Saumya had 0 on November 6 and took 13 (US 6.0.2 and US 6.0.3) on November 7. |
+
+The refactor issues #377 to #380 change shared files that the story PRs also change. They start
+after the story PRs merge on November 13. If one is not merged by the code freeze, it moves to
+Sprint 5.
+
+#377 is done on `refactor/share-site-detail-components`: the steward and admin site pages now use
+the shared components in `webapp/components/site-detail/`. The pages stay in place, because the
+all-reports page, the profile page, the site map, the site list and the report edit flow still
+link to them. The tests and docs are in the same branch.
+
+#378 uses a shared history helper in the classic gallery and admin pages. The navigation tracker
+also uses it. The unit tests check repeated Back clicks and the page fallbacks.
+
+#### Sprint 4 plan (November 6, 2026)
+
+This plan replaces the owners of November 4. The professor requires an acceptance test for each AT
+of each user story in Sprint 4 and Sprint 5, so the team does fewer stories and tests each one
+fully. The teams are in [Sprint 4 teams](#sprint-4-teams).
+
+**Priority.** The teams work in this order:
+
+1. **P0: finish and test the work that has started or merged.** Chris's stories (5.0.8, 9.0.4,
+   11.0.2). The [browser test tasks](#poc-browser-test-tasks) for the seven PoC stories from PR #356.
+   The Sprint 3 AT gaps are 2.0.1 AT1 (#329) and 2.0.8 AT3 (#331). The 4.0.4 AT4 checks
+   (#332) merged in PR #451.
+2. **P1: Must Have stories that other stories wait for.** 9.0.4 (certification types for 9.0.6 and
+   11.0.1). 5.0.5 with the terms table of 5.0.8 (5.0.5 records the accepted terms version, and
+   5.0.7, 5.0.8 AT4 and 5.0.9 build on the request). 9.0.6 and 9.0.7 (certificates for 11.0.2).
+   11.0.1 (roles for 11.0.2 and 11.0.3). 11.0.3 (time for 11.0.4 and 13.0.1).
+3. **P2: the other Must Have stories.** 5.0.7, 9.0.1, 10.0.1, 11.0.4, then 5.0.6 (it needs 5.0.5
+   and a Google and Microsoft provider setup), 5.0.9 and 13.0.1.
+4. **P3: Could Have stories and polish.** US 1.0.5 and US 7.0.3, then #330 (map legend), #335
+   (clean-up) and the TA feedback tasks #368 and #370 to #380.
+
+**Dependencies to watch.**
+
+- 5.0.5 and 5.0.8 need each other. Zanab writes the schema commit of 5.0.5, and Chris (or Abhinav
+  on #306) agrees the terms table in the same commit.
+- 5.0.8 AT9 needs the OAuth form of 5.0.6. Chris tests that part of AT9 after 5.0.6 merges.
+- 5.0.9 AT2 (rejected status) needs the reject action of 5.0.7. If 5.0.7 is not merged by
+  November 13, the 5.0.9 test uses a seeded rejected request.
+- 11.0.3 AT2 (two roles) needs the sign-up of 11.0.2. `feat/work-clock` has the partial AT2 test:
+  the entry has no role dimension and a race cannot make two open entries. Abhinav writes the full
+  two-role test after 11.0.2 merges.
+
+**Stretch rule.** If 5.0.5 is not merged into `sprint-4` by November 12, US 5.0.6 and US 5.0.9
+move to Sprint 5. If 11.0.3 is not merged by November 12, US 13.0.1 moves to Sprint 5. If the PR
+of US 1.0.5 or US 7.0.3 is not open by November 13, that story moves to Sprint 5.
+
+**Capacity.** 77 story points are left for six people (Saumya had none on November 6, and took the 13 points of US 6.0.2 and US 6.0.3 on November 7). This is about 24 points
+over the re-estimate for six people (about 53). The stretch rule can move 21 of them. Most of the
+new work for Aaron, Alissa, Jayden and Zanab is test work, which has no story points, so the
+table counts it in its own column.
+
+**Owners.** A "test task" is one of: a Sprint 3 AT gap, or the AT work of one merged PoC story (a
+labelled Jest test for each AT, a Cypress test for the main path and a
+[traceability](traceability-matrix.md) row for each AT).
+
+| Team | Member | Stories (points) | Test tasks | Other tasks | Story points |
+|---|---|---|---|---|---|
+| A | Chris | 5.0.8 (5), 9.0.4 (3), 11.0.2 (5), in progress | - | #306 with Abhinav. The PoC environment task moved to Aaron. | 13 |
+| A | Alissa | 9.0.6 (3), 9.0.7 (3), 9.0.1 (3) | - | TA feedback: #368, #371, #379, #380 | 9 |
+| A | Aaron | 5.0.9 (3), 13.0.1 (3), 1.0.5 (5) | 5: #329, #331, #332, 8.0.2, 8.0.3 | PoC environment with demo data (from Chris); #330; TA feedback: #370, #372, #378 | 11 |
+| B | Jayden | 11.0.1 (5), 11.0.4 (5), 7.0.3 (5) | 2: 10.0.4, 10.0.5 | Review of the PoC migration (`20261102000000_create_poc_sites_assets_conditions.sql`); TA feedback: #373, #374 | 15 |
+| B | Abhinav | 10.0.1 (3), 11.0.3 (5), 5.0.6 (5) | 1: 10.0.2 | #306 with Chris; #369 (security); Sprint 4 release notes and release; TA feedback: #377 | 13 |
+| C | Zanab | 5.0.5 (8), 5.0.7 (8) | 2: 8.0.6, 10.0.3 | Product Owner: #333 and #334 with Frank; TA feedback: #375, #376 | 16 |
+| C | Saumya | 6.0.2 (8), 6.0.3 (5), added November 7 | - | - | 13 |
+
+The go-live tasks #357 to #367 and #335 are not user stories. They come after the stories. Owners
+(November 6): Zanab #335, #357 and #367; Jayden #358, #359 and #365; Alissa #360, #361 and #366;
+Aaron #362 and #364; Abhinav #363. The audit issue #427 (access-request email) is Abhinav's. The GitHub assignees and milestones
+were changed to match this table on November 6.
+
+**Issue #358, November 8, 2026: implemented on `fix/pdf-exports-358`; acceptance remains open.**
+Jayden owns the fix for US 7.0.6 and the shared US 3.0.3 job path. Tasks: return both `after()`
+promises; check PDF state writes; recover abandoned jobs through owner-scoped list and status
+reads; show the failure reason; test real PDFs of more than 50 reports; update the acceptance
+records and recovery procedure. The owner confirmed a 300-second job limit and 60 seconds of
+grace. No schema change, job deletion or storage deletion is needed.
+
+| Task | Status | Evidence |
+|---|---|---|
+| Return both job promises to `after()` and check state writes | Implemented; Jest pass | `webapp/__tests__/app/api/pdf.test.ts`, `webapp/__tests__/app/api/export.test.ts`, worker tests |
+| Recover expired jobs and preserve completed downloads and access checks | Implemented; Jest pass | `webapp/__tests__/lib/exportJobStatus.test.ts`, `webapp/__tests__/app/api/pdf-status.test.ts` |
+| Show recovery details and verify exports larger than 50 reports | Implemented; Jest pass | `webapp/__tests__/components/PdfJobStatus.test.tsx`, `webapp/__tests__/lib/pdfRendering.test.ts` |
+| Address #444 polling and list-response comments | Implemented; Jest pass | Idle and 401 request counts, sign-in restart, sign-out cleanup, and fixed response fields |
+| Prevent the Cypress automatic download from leaving the test page | Spec updated; human run open | `webapp/cypress/e2e/pdf_job_status.cy.ts` |
+| Update API, UI, traceability and recovery records | Updated | Same PR as the code |
+| Identify affected production jobs, confirm runtime settings, review cleanup and record the controlled retest | Open; needs owner and deployed evidence | Recovery procedure in `docs/sapaa-dev-production-deployment.md` |
+
+Mocked job, API and UI tests and the real local PDF fixtures pass. The Cypress regression is
+written but not run, as `AGENTS.md` requires. The full Jest run has three failures in unchanged
+sprint code: one access-request test expects a body without `termsVersion`; two report-date
+tests fail at the Edmonton midnight boundary. These failures are outside #358. The affected
+production job IDs, runtime logs, deployment settings, owner-reviewed cleanup and controlled
+production retest remain open. Do not close #358 from the local tests alone.
+
+Local checks on Node 22.23.4: TypeScript, ESLint for changed files and MkDocs pass. The full
+Jest run after the #444 review fixes has 2326 passes, 40 skips and the three failures above. The two unchanged failing test
+files also fail when run alone. No production data was read or changed during these checks.
+
+**Dates.**
+
+| Date | What is done |
+|---|---|
+| November 9 | 9.0.4 is merged into `sprint-4`. 5.0.5 has its schema commit (with the terms table) on its branch. PRs for 9.0.6 and 11.0.1 are open. |
+| November 12 | 5.0.5, 9.0.6, 9.0.7, 11.0.1 and 11.0.3 are merged. Check the stretch rule. |
+| November 13 | 11.0.2 is merged. Every other story PR is open, with all its ATs tested. |
+| November 14 | All reviews are done and the review fixes are pushed. A new push removes earlier approvals, so leave time to approve again. |
+| November 15 | Code freeze. |
+| November 17 | Sprint 4 release on GitHub, 20:00 (Abhinav). |
+
+**Definition of done.** The [Definition of done in `AGENTS.md`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/sprint-4/AGENTS.md)
+applies to every story: a success test and a failure test for each AT, the AT in each test
+name, a Cypress test for a UI story, a traceability row for each AT and the doc updates, in the
+same PR as the code. In addition, the PR body lists each AT with its test file and line, and the AT
+checkboxes in the issue are ticked only when the test exists and passes.
+
+**Pull requests and reviews.** The review rules in `AGENTS.md` ("PR reviews") and
+[Contributing](contributing.md) apply: the six parts of a review, at least one line comment and
+the 40-word `reviewer-gate` minimum. One-line reviews ("LGTM", "looks good", an emoji, an approval
+with no text) are not accepted, and the author asks for a new review. Sprint 4 adds:
+
+- One branch from `sprint-4` and one PR into `sprint-4` for each story. Fixes and review changes
+  are commits on that branch.
+- One of the 2 reviewers is from another team. Team A reviews Team B, Team B reviews Team A, and
+  Zanab's PRs get one reviewer from each of A and B.
+- The reviewer runs the PR's tests and writes the result in the review.
+- Review within 24 hours of the request. The author answers each comment with the commit that
+  fixes it, or the reason why there is no change.
+- Discord review requests have only the reviewer @mentions and the PR link.
+
+#### PoC browser test tasks
+
+The seven closed stories from PR #356 have API and component evidence in the
+[traceability matrix](traceability-matrix.md#proof-of-concept-sprint-4). Issue
+[#416](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/416) tracks the open browser
+checks in Sprint 4. Record the browser results in the matrix before checking off the story ATs.
+The local E2E workflow lists the specs for US 8.0.2 and 8.0.3. The 8.0.3 spec uses the main-map
+fix from [PR #451](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/451) to check the
+saved outline after upload. Browser results and acceptance sign-off are pending for both stories.
+
+| Story | Story issue | Browser test task | Test owner |
+|---|---|---|---|
+| US 8.0.2 | [#388](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/388) | [#452](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/452) | Aaron |
+| US 8.0.3 | [#389](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/389) | [#453](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/453) | Aaron |
+| US 8.0.6 | [#390](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/390) | [#454](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/454) | Zanab |
+| US 10.0.2 | [#396](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/396) | [#455](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/455) | Abhinav |
+| US 10.0.3 | [#397](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/397) | [#456](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/456) | Zanab |
+| US 10.0.4 | [#398](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/398) | [#457](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/457) | Jayden |
+| US 10.0.5 | [#399](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/399) | [#458](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/458) | Jayden |
+
+#### Data access stories (November 7, 2026)
+
+Frank wants two people outside the team to read the SAPAA data for visualizations, with no web app
+account and no access to the codebase (part of his data visualization layer). Saumya owns both
+stories. US 6.0.3 needs the token and the data routes of US 6.0.2.
+
+| Story | Points | Branch | Issue |
+|---|---|---|---|
+| US 6.0.2 - Read SAPAA Data Through the API With a Personal Access Token | 8 | `feat/api-access-tokens` | [#434](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/434) |
+| US 6.0.3 - Read SAPAA Data From a Command-Line Tool | 5 | `feat/sapaa-cli` | [#435](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/435) |
+
+**Tasks.**
+
+| Story | Task |
+|---|---|
+| 6.0.2 | Migration: `api_tokens`, with only the SHA-256 hash of each token. RLS on and no policies, so only the server reads it. Green reviews it. |
+| 6.0.2 | `/api/v1` auth: a bearer token is a read-only Admin caller. A token can only read (`GET`), and cannot read the `/me` routes. |
+| 6.0.2 | `GET /api/v1/data/{dataset}`: an allowlist of datasets, page by page, JSON or CSV. |
+| 6.0.2 | Admin page "API tokens": create (the token is shown once), list, revoke. |
+| 6.0.2 | OpenAPI for the token routes and the data routes; the API guide (`docs/api-access.md`). |
+| 6.0.3 | `webapp/public/cli/sapaa.mjs`: one file with no dependencies, served by the app, because the course repository is private. |
+| Both | A success and a failure test for each AT, traceability rows, `docs/ui-design.md` for the admin page. |
+
+**Status (November 7).** Both stories are built and tested, with a success and a failure test for
+each AT ([traceability](traceability-matrix.md#6-data-and-places)). A security review and a code
+review found a token could read people data through the admin inbox and the report routes. The fix:
+a token reads only an allowlist of routes, the personal fields are `null`, hidden answers are not
+sent, and the CSV export guards against spreadsheet formulas. The migration
+`20261107000000_create_api_tokens.sql` must be run in the Supabase dashboard before the release, and
+Green reviews it ([#436](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/436)). The Cypress spec is written but not run locally.
+
+**Open questions for Frank.** Who the two people are, and if SAPAA needs a data-sharing agreement.
+If steward names, emails and phone numbers may be shared: the data routes leave out `people`,
+`site_stewards` and the reporter of a site condition until Frank says yes. Production data or a
+copy.
+
+#### Proof of concept stories (draft plan)
+
+At the October 30 meeting, Frank described the v4.0 proof of concept (PoC) for organizational
+stewards. His document of November 1 is `docs/assets/SIR-SAPAA V4 PoC.pdf`. The stories are in
+[PoC user stories](poc-backlog-polished.md). The [PoC backlog review](poc-backlog-review.md)
+cuts or merges six stories and plans the 17 Must Have stories (64 points) for Sprint 4. The review
+and its teams are a draft. On November 4, 2026, each PoC story got a GitHub issue (#388 to #404). The seven merged stories are closed.
+
+| Story | Points | Owner (draft) | Status (November 6, 2026) |
+|---|---|---|---|
+| [US 8.0.2](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/388) - Add a site that is not in the government data | 2 | Saumya | Merged into `sprint-4` ([PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356)) |
+| [US 8.0.3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/389) - Upload a site boundary (GeoJSON or KML) | 5 | Saumya | Merged into `sprint-4` (PR #356) |
+| [US 8.0.6](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/390) - Record fixed site assets | 3 | Zanab | Merged into `sprint-4` (PR #356) |
+| [US 9.0.1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/391) - Contact and emergency details | 3 | Alissa | Not started |
+| [US 9.0.4](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/392) - Certification types | 3 | Chris | In progress, no PR yet |
+| [US 9.0.6](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/393) - Upload my certificate | 3 | Alissa | Not started |
+| [US 9.0.7](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/394) - Approve a certificate | 3 | Alissa | Not started |
+| [US 10.0.1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/395) - Standing work order | 3 | Abhinav | In review ([PR #428](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/428)) |
+| [US 10.0.2](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/396) - Report a site condition with a pin and photo | 5 | Saumya | Merged into `sprint-4` (PR #356) |
+| [US 10.0.3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/397) - Review site conditions | 3 | Zanab | Merged into `sprint-4` (PR #356) |
+| [US 10.0.4](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/398) - Create a work order | 3 | Zanab | Merged into `sprint-4` (PR #356) |
+| [US 10.0.5](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/399) - Combine nearby conditions into one work order | 5 | Saumya | Merged into `sprint-4` (PR #356) |
+| [US 11.0.1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/400) - Schedule a work party | 5 | Jayden | Not started |
+| [US 11.0.2](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/401) - Sign up only for roles I am certified for | 5 | Chris | In progress, no PR yet |
+| [US 11.0.3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/402) - Clock in and out on a work order | 5 | Abhinav | In review in PR #429; AT2 partial |
+| [US 11.0.4](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/403) - Close a work order with an after photo | 5 | Jayden | Not started |
+| [US 13.0.1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/404) - Volunteer hours report | 3 | Aaron | In review in [PR #440](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/440). |
+
+| US 13.0.1 task | Status |
+|---|---|
+| Total completed time by person and work order. Show open clocks separately. | Implemented. |
+| Add Run report, validate dates and show site names. | Implemented. |
+| Verify AT1 to AT3 and update the report docs. | See the [traceability matrix](traceability-matrix.md). |
+
+**Merged:** 7 stories, 26 of 64 points. "Not started" means that no branch or PR exists.
+
+[PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) merged into `sprint-4`
+on November 2 (MDT). Its first commit adds the shared PoC schema
+(`webapp/supabase/migrations/20261102000000_create_poc_sites_assets_conditions.sql`) and the
+`/api/v1` contract. Each story is one commit after it. The PR lists a success test and a failure
+test for each AT (2189 Jest tests passed and 36 skipped). Known gaps:
+
+- The PR has no human review on GitHub, only a Copilot comment. Green has not reviewed the schema.
+- The migration is not applied in any database. A person runs it in the PoC Supabase project
+  only, not in production.
+- The PoC stories are not in the [traceability matrix](traceability-matrix.md) yet, and there
+  are no Cypress tests for them.
+- Teams B and C need a PoC environment with demo data. On November 6 this task moved from Chris to
+  Aaron.
+
 #### Tasks
 
 |Issue|Work|Points|Assignee|State|
 |:---:|:---|:---:|:---:|:---:|
+|[#383](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/383)|US 5.0.6: OAuth access-request form, the shared access schema, the callback gate, tests and docs|5|Abhinav|In review|
+|[#395](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/395)|US 10.0.1: the standing inspection order type, the visit list on each standing order, tests and docs|3|Abhinav|In review|
+|[#402](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/402)|US 11.0.3: the work order time entry table, the volunteer clock page, tests and docs|5|Abhinav|In review in PR #429; AT2 partial|
 |[#306](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/306)|US 5.0.8: move the SIR-SAPAA terms and conditions into the access-request page|part of 5|Chris, Abhinav|Open|
-|[#329](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/329)|US 2.0.1 AT1: draw the sites that have no boundary|-|Saumya|Open|
-|[#330](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/330)|US 2.0.14: add a map legend for the site-type colors|-|Saumya|Open|
-|[#331](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/331)|US 2.0.8 AT3: align the popup link with the AT|-|To confirm|Open|
-|[#332](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/332)|US 1.0.3 AT1 and US 4.0.4 AT4: cover the partly tested ATs (1.0.3 AT1 has been covered since October 27, so only 4.0.4 AT4 is left)|-|To confirm|Open|
+|[#329](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/329)|US 2.0.1 AT1: group sites without boundaries in the map list and search, open the site card, and link admins to KML import|-|Aaron|Implemented and tested on `fix/map-site-discovery`. [Frank's confirmation is pending](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/329#issuecomment-6774290176).|
+|[#330](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/330)|US 2.0.14: add a map legend for the site-type colors|-|Aaron|Implemented on `feat/map-site-type-legend`. Review pending.|
+|[#331](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/331)|US 2.0.8 AT3: align the AT with View site & SIRs and test the report list|-|Aaron|Updated and tested on `fix/map-site-discovery`. [Popup link decision](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/331#issuecomment-6774205019).|
+|[#332](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/332)|US 1.0.3 AT1 and US 4.0.4 AT4: verify every profile history row and the saved edit in the report views and PDF exports|-|Aaron|Fixed and tested on `fix/organization-boundary-map`|
+|[#364](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/364)|US 8.0.3 AT2: draw saved organization boundaries on the main Sites map|-|Aaron|Fix and regression tests on `fix/organization-boundary-map`|
 |[#333](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/333)|US 2.0.12: ask Frank to confirm the priority formula|-|Zanab (Product Owner)|Open|
 |[#334](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/334)|New story from Frank (October 23): last 5 GPX files of a site, tied to a visit|-|Zanab (Product Owner)|Open|
-|[#335](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/335)|Remove the leftover `empty.md` and `mock_data.sqlite`|-|To confirm|Open|
+|[#335](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/335)|Remove the leftover `empty.md` and `mock_data.sqlite`|-|Zanab|Open|
+|#368, #370 to #380|Sprint 3 TA feedback (see [Sprint 3 TA feedback and revisions](#sprint-3-ta-feedback-and-revisions))|-|Aaron, Alissa, Jayden, Abhinav, Zanab|Open|
+|#409 to #426|Fixes from the November 6 system audit of `sprint-4` (17 checked findings; #426 lists the unchecked ones). The root cause of #358 is in a comment on #358.|-|Aaron, Alissa, Jayden, Abhinav, Zanab (#415 needs a repository admin)|Open|
+|[#414](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/414)|Use the workflow base URL in CI Cypress specs and check for fixed local origins in Jest|-|Aaron|Implemented. Review pending.|
 
-The seven issues #329 to #335 were written on October 26 from the Sprint 3 review. Assignees marked "To confirm" are set at Sprint 4 planning (October 28).
+**US 11.0.3 review fixes (PR #429).**
 
-**Sprint 3 gaps that carry into Sprint 4.** These are ATs of Sprint 3 stories, not new stories, and they have no new points: 2.0.1 AT1 (sites without a boundary are not drawn) and 4.0.4 AT4 (every view after an edit is not rechecked). **Proposed story, not yet pointed.** On October 23 Frank asked for a new story (action 1 of [Meeting #11](meeting-minutes.md)): show only the last 5 GPX files of a site by default, with older ones on request, and tie each GPX upload to a site visit. It has no number, points or priority yet, and it is not in the totals above. It changes US 2.0.9 and US 2.0.1. Frank and the Sprint 4 Product Owner (Zanab) decide the points and the priority when Sprint 4 is planned.
+| Task | State |
+|---|---|
+| Replace a cached clock and total with fresh data, with tests of the real cache hook | Fixed and tested |
+| Read all pages of time entries, with tests past 1000 rows and a failed page read | Fixed and tested |
+| Exclude archived and inactive sites from the order list and new clock-ins; keep the caller's clock-out API available | Fixed and tested |
 
-The issues for the Sprint 4 stories are written when Frank's other versions are in and the Product Owner has confirmed the scope and the assignees. Each issue then gets the ATs from [User Stories](user-stories.md), labels, the Sprint 4 milestone and an assignee.
+The seven issues #329 to #335 were written on October 26 from the Sprint 3 review. Assignees marked "To confirm" are set at Sprint 4 planning (October 28). On November 3, 2026, all eight issues are open, and #331 to #335 have no assignee on GitHub. No minutes of the October 28 planning are in [Meeting Minutes](meeting-minutes.md).
+
+**Sprint 3 follow-up in Sprint 4.** Issue #329 adds tests for the map with and without site boundaries. Issue #331 checks the popup destination and the site page's report list. Issue #332 adds coverage for US 1.0.3 AT1 across both profile history pages and for US 4.0.4 AT4 across the report views and exports. These follow-ups add no story points.
+
+**Proposed story, not yet pointed.** On October 23 Frank asked for a new story (action 1 of [Meeting #11](meeting-minutes.md)): show only the last 5 GPX files of a site by default, with older ones on request, and tie each GPX upload to a site visit. It has no number, points or priority yet, and it is not in the totals above. It changes US 2.0.9 and US 2.0.1. Frank and the Sprint 4 Product Owner (Zanab) decide the points and the priority when Sprint 4 is planned.
+
+The Sprint 4 story issues (#381 to #404) have the ATs from [User Stories](user-stories.md) or [PoC user stories](poc-backlog-polished.md), labels, the Sprint 4 milestone and an assignee. If Frank's other versions change the scope, the Product Owner updates the issues.
+
+#### Go-live on SAPAA Dev (October 30 to November 3, 2026)
+
+At the October 30 client meeting, Frank decided that the new user interface with the maps goes to
+production (see [Meeting Minutes](meeting-minutes.md), October 30). The production app is SAPAA
+Dev on Vercel (see the [production guide](sapaa-dev-production-deployment.md)). This work merged
+into `main` directly, not through `sprint-4`. `sprint-4` got it by a merge from `main` on
+November 2 (`a7d1fe1b`).
+
+| PR | Work | State |
+|---|---|---|
+| [#344](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/344) | Add the new interface (`/v2`) and its `/api/v1` layer to `main`, with the fixes for Frank's V3 testing notes 01 to 09 | Merged into `main` on October 31 |
+| [#342](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/342) | Week 9 client slides | Merged into `main` on October 31 |
+| [#345](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/345) | After `prod` CI passes, copy the reviewed `main` commit to SAPAA-Dev `main`. Vercel stages the build, and Frank promotes it by hand. | Merged into `main` on October 31 |
+| [#346](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/346) | Read the private course source in the release workflow, and document each release step | Merged into `main` on October 31 |
+| [#347](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/347) | Run the release CI and the sync on the self-hosted runner on the team's Cybera instance | Merged into `main` on October 31 |
+| [#348](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/348) | Record the first verified release at `719470e3` | Merged into `main` on October 31 |
+| [#355](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/355) | Go-live fixes from Frank's email (#349 to #354): admin correction of historic reports, links in report values, saved visit dates, a Users link for admins, the steward selector on the site details and report owner reassignment | Open, in review |
+
+The task records are in
+[V3 production feedback release](#v3-production-feedback-release-october-31-2026) and
+[SAPAA Dev release pipeline](#sapaa-dev-release-pipeline-october-31-2026). Gaps:
+
+- PRs #344 to #348 have a Copilot review only. No human approval is recorded on GitHub. PR #342
+  has one approval (Abhinav).
+- The go-live issues #349 to #354 have no milestone and no assignee.
+- No GitHub release or tag was made for the go-live. The last release is `sprint-3`.
 
 ### Sprint 5
 **Due:** *December 1, 2026, 20:00 (GitHub release). Code freeze November 29.*
@@ -957,12 +1397,18 @@ final polish, deployment and fixes for the client field test in early December.
 
 #### User stories
 
-No stories planned yet. New client requests go here.
+No stories planned yet. New client requests go here. Sprint 4 stories move here only by the
+[stretch rule](#sprint-4-plan-november-6-2026).
 
-**Committed:** 0 points. **Re-estimate:** 57 points (see [Velocity re-estimate](#velocity-re-estimate)).
+**Committed:** 0 points. **Re-estimate:** 61 points (see [Re-estimate after Sprint 3](#re-estimate-after-sprint-3)).
 
 No stories are committed yet. About 30 points are for new client requests and carry-over from
 Sprint 4. The rest is for deployment, final polish and field-test fixes.
+
+The draft [PoC backlog review](poc-backlog-review.md) plans 29 points of PoC Should Have and Could
+Have stories for Sprint 5, and Saumya runs the field test and the PoC release. Frank starts to cut
+the PoC scope at about November 20. The PoC field test is on November 28, 2026, before the Sprint 5
+code freeze.
 
 #### Tasks
 

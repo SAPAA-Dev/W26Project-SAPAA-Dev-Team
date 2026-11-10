@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { ArrowLeft, ChevronRight, MapPin, PencilLine } from 'lucide-react';
 import { api } from '@/lib/api/v1/client';
@@ -46,7 +46,9 @@ export default function ReportDetailPage() {
   const router = useRouter();
   const id = Number(useParams<{ id: string }>().id);
   const valid = Number.isInteger(id) && id > 0;
-  const report = useApi(valid ? `report:${id}` : null, () => api.report(id));
+  // An admin opening a disabled report from data quality (F006a); the server ignores it for anyone else.
+  const includeInactive = useSearchParams().get('includeInactive') === '1';
+  const report = useApi(valid ? `report:${id}${includeInactive ? ':inactive' : ''}` : null, () => api.report(id, includeInactive));
   const r = report.data;
   const isAdmin = useApi('me', api.me).data?.role === 'admin';
   const [editing, setEditing] = useState(false);

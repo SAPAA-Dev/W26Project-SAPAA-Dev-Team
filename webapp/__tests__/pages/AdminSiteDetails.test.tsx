@@ -479,6 +479,58 @@ describe('AdminSiteDetails', () => {
 
       expect(screen.queryByText('Export as JSON')).not.toBeInTheDocument();
     });
+
+    it('uses the saved answer in the CSV and JSON exports (4.0.4 AT4, #332)', async () => {
+      const user = userEvent.setup();
+      const original = mockFormResponses[0];
+      const notes = {
+        ...original.answers[0], question_id: 32, question_text: 'Naturalness details',
+        obs_value: original.naturalness_details,
+      };
+      const responses = [{ ...original, answers: [...original.answers, notes] }];
+      mockGetFormResponsesBySiteAdmin.mockResolvedValue(responses);
+      mockUpdateSiteInspectionAnswers.mockImplementationOnce(async (_id, batch: Array<{ question_id: number; obs_value: string }>) => {
+        const saved = batch.find((answer) => answer.question_id === notes.question_id)?.obs_value;
+        mockGetFormResponsesBySiteAdmin.mockResolvedValue([{
+          ...original, naturalness_details: saved, answers: [...original.answers, { ...notes, obs_value: saved }],
+        }]);
+      });
+
+      const blobs: Blob[] = [];
+      const createObjectURL = URL.createObjectURL;
+      URL.createObjectURL = jest.fn((blob: Blob) => { blobs.push(blob); return 'blob:report'; });
+      const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      const read = (blob: Blob) => new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(blob);
+      });
+
+      try {
+        render(<AdminSiteDetails />);
+        await user.click(await screen.findByTestId('edit-button-101'));
+        const input = screen.getByDisplayValue(notes.obs_value);
+        await user.clear(input);
+        await user.type(input, 'Corrected notes');
+        await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+        await waitFor(() => expect(screen.queryByText(/Edit Report:/)).not.toBeInTheDocument());
+
+        for (const type of ['CSV', 'JSON']) {
+          await user.click(screen.getByRole('button', { name: /^Export$/i }));
+          await user.click(screen.getByText(`Export as ${type}`));
+        }
+
+        expect(blobs).toHaveLength(2);
+        expect(await read(blobs[0])).toContain('"Corrected notes"');
+        expect(JSON.parse(await read(blobs[1])).inspections).toEqual([
+          expect.objectContaining({ naturalness_details: 'Corrected notes' }),
+        ]);
+      } finally {
+        URL.createObjectURL = createObjectURL;
+        click.mockRestore();
+      }
+    });
   });
 
   describe('View Mode Toggle', () => {

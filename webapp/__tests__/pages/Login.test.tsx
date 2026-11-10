@@ -53,6 +53,12 @@ describe('LoginPage', () => {
     expect(screen.getByRole('link', { name: /Forgot password\?/i })).toHaveAttribute('href', '/forgot-password');
   });
 
+  it('(5.0.6 AT1) keeps the Google and Microsoft sign-in buttons available', () => {
+    render(<LoginPage />);
+    expect(screen.getByRole('button', { name: /Continue with Google/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Continue with Microsoft/i })).toBeEnabled();
+  });
+
   it('shows error on failed login', async () => {
     (auth.login as jest.Mock).mockResolvedValue({ success: false, error: 'Invalid credentials' });
 
@@ -75,7 +81,7 @@ describe('LoginPage', () => {
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/sites'));
   });
 
-  it('handles Google sign-in error', async () => {
+  it('(5.0.6 AT1) shows an error when Google sign-in fails', async () => {
     (auth.signInWithGoogle as jest.Mock).mockResolvedValue({ success: false, error: 'Google sign in failed' });
 
     render(<LoginPage />);
@@ -84,7 +90,7 @@ describe('LoginPage', () => {
     expect(await screen.findByText(/Google sign in failed/i)).toBeInTheDocument();
   });
 
-  it('handles Microsoft sign-in error', async () => {
+  it('(5.0.6 AT1) shows an error when Microsoft sign-in fails', async () => {
     (auth.signInWithMicrosoft as jest.Mock).mockResolvedValue({ success: false, error: 'Microsoft sign in failed' });
 
     render(<LoginPage />);

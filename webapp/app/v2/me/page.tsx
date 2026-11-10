@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { ArrowLeft, ChevronRight, Globe, Leaf, Link2, Mail, Pencil, Phone, Settings, ShieldCheck } from 'lucide-react';
 import { ApiError, api } from '@/lib/api/v1/client';
+import type { ActivityPoints } from '@/lib/activityPoints';
 import type { Report, InspectionHistory, InspectionHistoryItem } from '@/lib/api/v1/types';
 import { SOCIAL_FIELDS, socialHref } from '@/lib/socials';
 import { useApi, invalidate } from '@/app/v2/_lib/useApi';
@@ -21,7 +22,11 @@ interface ProfilePayload {
   history?: InspectionHistoryItem[];
   pagination?: Omit<InspectionHistory, 'items'>;
   options?: { skills: string[]; focusAreas: string[] };
-  stats: { inspectionCount: number; distinctSiteCount: number };
+  stats: {
+    inspectionCount: number;
+    distinctSiteCount: number;
+  };
+  activityPoints?: ActivityPoints;
 }
 
 /** The existing profile route (US 1.0.1/1.0.2): supports viewing another steward with ?personId=. */
@@ -38,10 +43,14 @@ async function getProfile(personId: string | null): Promise<ProfilePayload> {
 const CONTACT_ICON = { email: Mail, phone: Phone, website: Globe } as Record<string, typeof Mail>;
 
 export default function YouPage() {
-  const router = useRouter();
-  const pathname = usePathname();
   const params = useSearchParams();
   const person = params.get('person');
+  return <ProfileView key={person ?? 'me'} person={person} editParameter={params.get('edit')} />;
+}
+
+function ProfileView({ person, editParameter }: { person: string | null; editParameter: string | null }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const me = useApi('me', api.me);
   const profile = useApi(`profile:${person ?? 'me'}`, () => getProfile(person));
   const sites = useApi('sites', api.sites);
@@ -54,11 +63,11 @@ export default function YouPage() {
   const history = separateHistory ? pagedHistory : { data: firstPage, error: profile.error, refetch: profile.refetch };
   const [patch, setPatch] = useState<Partial<Profile>>({});
   // Settings links here with ?edit=1 to open the editor.
-  const [editing, setEditing] = useState(() => params.get('edit') === '1');
+  const [editing, setEditing] = useState(editParameter === '1');
   const [toast, setToast] = useToast();
   const closeEditor = () => {
     setEditing(false);
-    if (params.get('edit')) window.history.replaceState(null, '', pathname);
+    if (editParameter) window.history.replaceState(null, '', pathname);
   };
 
   const own = profile.data ? profile.data.isOwner : person === null;
@@ -158,6 +167,44 @@ export default function YouPage() {
             <p className="mt-auto pt-1.5 text-[13px] leading-tight text-[var(--ink-2)]">Season goal</p>
           </div>
         </section>
+
+        {own && !profile.error && profile.data?.activityPoints && (
+          <section aria-labelledby="activity-points-heading" className="mt-8">
+            <SectionTitle><span id="activity-points-heading">Activity points</span></SectionTitle>
+            <p className="mt-1 text-[15px] text-[var(--ink-2)]">
+              Earn the site’s report points for an active inspection report and 2 points for each photo uploaded directly to a site. Archived reports and deleted contributions no longer count.
+            </p>
+            <div className={`${card} mt-3 flex items-end gap-2 px-4 py-4`} data-testid="activity-points">
+              <p className="num text-[40px] leading-none font-bold [font-stretch:87.5%]" data-testid="activity-points-total">
+                {profile.data.activityPoints.total}
+              </p>
+              <p className="pb-1 text-[15px] font-semibold text-[var(--ink-2)]">points</p>
+            </div>
+            {profile.data.activityPoints.recent.length === 0 ? (
+              <p className="mt-3 text-[15px] text-[var(--ink-2)]">
+                No points yet. Submit an inspection report or upload a photo.
+              </p>
+            ) : (
+              <ul aria-label="Recent activity points" className={`${card} mt-3 divide-y divide-[var(--line)] overflow-hidden`} data-testid="activity-points-history">
+                {profile.data.activityPoints.recent.map((award) => (
+                  <li key={award.key} className="flex min-h-16 items-center gap-3 px-4 py-3">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">
+                        {award.action === 'sir' ? 'Inspection report' : 'Photo uploaded'}
+                        {award.inspectionNo ? ` ${award.inspectionNo}` : ''}
+                      </span>
+                      <span className="mt-0.5 block text-sm text-[var(--ink-2)]">
+                        {award.siteName}
+                        {award.date ? ` · ${formatDate(award.date)}` : ''}
+                      </span>
+                    </span>
+                    <span className="num shrink-0 text-[17px] font-bold text-[var(--ink)]">+{award.points}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
 
         {own && profile.error && (
           <div className="mt-5">

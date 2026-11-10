@@ -1,101 +1,240 @@
-// __tests__/pages/AdminDashboard.test.tsx
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import * as queries from "@/utils/supabase/queries";
 
-// Must mock these BEFORE importing Dashboard
-jest.mock('@/utils/supabase/queries', () => ({
-  getTotalInspectionCount: jest.fn().mockResolvedValue(5),
-  getLastInspectionDate: jest.fn().mockResolvedValue('2025-11-30T00:00:00Z'),
-  getNaturalnessDistribution: jest.fn().mockResolvedValue([{ naturalness_score: 'Good', count: 3 }]),
-  getTopSitesDistribution: jest.fn().mockResolvedValue([{ namesite: 'Alpha', count: 5 }]),
+jest.mock("@/utils/supabase/queries", () => ({
+  getSirSummary: jest.fn(),
 }));
 
-jest.mock('@/utils/supabase/client', () => ({
-  createClient: jest.fn(() => ({
-    from: jest.fn(),
-    rpc: jest.fn(),
-  })),
+jest.mock("next/navigation", () => ({
+  useRouter: jest.fn(() => ({ push: jest.fn() })),
 }));
 
-jest.mock('@/utils/supabase/server', () => ({
-  createServerSupabase: jest.fn(),
-  createClient: jest.fn(),
-}));
-
-// Mock next/router
-jest.mock('next/navigation', () => ({
-  useRouter: jest.fn(),
-}));
-
-jest.mock("next/image", () => function MockImage(props: React.ImgHTMLAttributes<HTMLImageElement>) {
+jest.mock("next/image", () => function MockImage({
+  priority,
+  ...props
+}: React.ImgHTMLAttributes<HTMLImageElement> & { priority?: boolean }) {
+  void priority;
   // eslint-disable-next-line @next/next/no-img-element -- test mock of next/image
   return <img {...props} alt={props.alt} />;
 });
-jest.mock("../../app/admin/AdminNavBar", () => function MockAdminNavBar() { return <div>AdminNavBarMock</div>; });
-jest.mock("@/components/ProtectedRoute", () => function MockProtectedRoute({ children }: { children: React.ReactNode }) { return <div>{children}</div>; });
 
-// Mock Chart.js to prevent canvas errors in jsdom
-jest.mock('react-chartjs-2', () => ({
+jest.mock("../../app/admin/AdminNavBar", () => function MockAdminNavBar() {
+  return <div>AdminNavBarMock</div>;
+});
+
+jest.mock("@/components/ProtectedRoute", () => function MockProtectedRoute({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return <div>{children}</div>;
+});
+
+jest.mock("react-chartjs-2", () => ({
   Pie: () => <div data-testid="pie-chart">PieChartMock</div>,
 }));
 
-jest.mock('chart.js', () => ({
+jest.mock("chart.js", () => ({
   Chart: { register: jest.fn() },
   ArcElement: {},
   Tooltip: {},
   Legend: {},
 }));
 
-// Import AFTER mocks
 import Dashboard from "../../app/admin/dashboard/page";
 
-describe("Dashboard", () => {
+const populatedSummary: Awaited<ReturnType<typeof queries.getSirSummary>> = {
+  totalActiveSirs: 3,
+  activeSiteCount: 2,
+  lastInspectionDate: "2026-01-03",
+  lastRecordDate: "2026-01-11T01:00:00Z",
+  bySite: [
+    { label: "Alpha Site", count: 2 },
+    { label: "Beta Site", count: 1 },
+  ],
+  bySteward: [
+    { label: "Alice Steward", count: 2 },
+    { label: "Bob Steward", count: 1 },
+  ],
+  byVisitReason: [
+    { label: "Routine", count: 2 },
+    { label: "Research", count: 1 },
+  ],
+  naturalnessSpread: [
+    { label: "Good", count: 2 },
+    { label: "Poor", count: 1 },
+  ],
+};
+
+const emptySummary: Awaited<ReturnType<typeof queries.getSirSummary>> = {
+  totalActiveSirs: 0,
+  activeSiteCount: 0,
+  lastInspectionDate: null,
+  lastRecordDate: null,
+  bySite: [],
+  bySteward: [],
+  byVisitReason: [],
+  naturalnessSpread: [],
+};
+
+const filteredSummary: Awaited<ReturnType<typeof queries.getSirSummary>> = {
+  totalActiveSirs: 1,
+  activeSiteCount: 1,
+  lastInspectionDate: "2026-01-03",
+  lastRecordDate: "2026-01-10T18:00:00Z",
+  bySite: [{ label: "Gamma Site", count: 1 }],
+  bySteward: [{ label: "Carla Steward", count: 1 }],
+  byVisitReason: [{ label: "Patrol", count: 1 }],
+  naturalnessSpread: [{ label: "Great", count: 1 }],
+};
+
+describe("Admin Dashboard", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-
-    // Re-apply mocks after clearAllMocks since it resets mock implementations
-    jest.mocked(queries.getTotalInspectionCount).mockResolvedValue(5);
-    jest.mocked(queries.getLastInspectionDate).mockResolvedValue('2025-11-30T00:00:00Z');
-    jest.mocked(queries.getNaturalnessDistribution).mockResolvedValue([{ naturalness_score: 'Good', count: 3 }]);
-    jest.mocked(queries.getTopSitesDistribution).mockResolvedValue([{ namesite: 'Alpha', count: 5 }]);
-
-    global.fetch = jest.fn().mockImplementation((url: string) => {
-      if (url.includes("/api/homepage-images")) {
-        return Promise.resolve({ ok: true, json: async () => ({ items: [] }) });
-      }
-      if (url.includes("/api/gallery")) {
-        return Promise.resolve({ ok: true, json: async () => ({ items: [] }) });
-      }
-      return Promise.resolve({ ok: true, json: async () => ({ items: [] }) });
-    });
-
-    jest.spyOn(console, "log").mockImplementation(() => {});
+    jest.mocked(queries.getSirSummary).mockResolvedValue(populatedSummary);
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ items: [] }),
+    } as Response);
   });
 
-  it("renders loading initially", () => {
+  it("(7.0.3 AT1 success) shows every active SIR summary group", async () => {
     render(<Dashboard />);
-    expect(screen.getByText(/loading dashboard/i)).toBeInTheDocument();
-  });
 
-  it("renders stats cards after successful fetch", async () => {
-    render(<Dashboard />);
-    await waitFor(() =>
-      expect(screen.queryByText(/loading dashboard/i)).not.toBeInTheDocument()
-    );
-    expect(screen.getByText("Total Records")).toBeInTheDocument();
-    const allText = screen.getAllByText(/5/);
-    expect(allText.length).toBeGreaterThan(0);
+    expect(await screen.findByText("Active SIRs by Site")).toBeInTheDocument();
+    expect(screen.getByText("Active SIRs by Steward Name")).toBeInTheDocument();
+    expect(screen.getByText("Active SIRs by Q42 Visit Reason")).toBeInTheDocument();
+    expect(screen.getByText("Active SIR Q31 Naturalness Spread")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Active SIR Summary" })).getByText("Alpha Site")).toBeInTheDocument();
+    expect(screen.getByText("Alice Steward")).toBeInTheDocument();
+    expect(screen.getByText("Routine")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Active SIR Summary" })).getByText("Good")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Active SIR Naturalness Distribution" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Top 5 Sites by Active SIRs" })).toBeInTheDocument();
+    expect(screen.getByText("Total Reports").parentElement).toHaveTextContent("Active, unarchived SIRs");
     expect(screen.getByText("Last Record")).toBeInTheDocument();
-    const novemberElements = screen.queryAllByText(/November/);
-    const yearElements = screen.queryAllByText(/2025/);
-    expect(novemberElements.length + yearElements.length).toBeGreaterThan(0);
+    expect(screen.getByTestId("overview-active-records")).toHaveTextContent("3");
+    expect(screen.getByTestId("overview-last-record")).toHaveTextContent("Jan 10, 2026");
+    expect(screen.getByRole("link", { name: /Image Gallery/ })).toHaveAttribute("href", "/admin/gallery");
   });
 
-  it("renders charts with data", async () => {
+  it("(7.0.3 AT1 failure) shows an empty state when no active SIR matches", async () => {
+    jest.mocked(queries.getSirSummary).mockResolvedValue(emptySummary);
+
     render(<Dashboard />);
-    await waitFor(() => expect(screen.queryByText(/loading dashboard/i)).not.toBeInTheDocument());
-    expect(screen.getByText("Naturalness Distribution")).toBeInTheDocument();
-    expect(screen.getByText("Top 5 Sites")).toBeInTheDocument();
+
+    expect(await screen.findByText("No active SIRs match this date range.")).toBeInTheDocument();
+    expect(screen.getByTestId("overview-active-records")).toHaveTextContent("0");
+    expect(screen.getByTestId("overview-last-record")).toHaveTextContent("N/A");
+    expect(screen.getAllByText("No active SIR data available.")).toHaveLength(2);
+  });
+
+  it("(7.0.3 AT1 failure) keeps overview sections without reporting zero when the initial request fails", async () => {
+    jest.mocked(queries.getSirSummary).mockRejectedValue(new Error("Summary service unavailable."));
+    render(<Dashboard />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Summary service unavailable.");
+    expect(screen.getByTestId("overview-active-records")).toHaveTextContent("—");
+    expect(screen.getByTestId("overview-last-record")).toHaveTextContent("—");
+    expect(screen.getAllByText("Overview data is not available yet.")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: /Image Gallery/ })).toHaveAttribute("href", "/admin/gallery");
+  });
+
+  it("(7.0.3 AT2 success) recalculates every figure for an inclusive date range", async () => {
+    jest.mocked(queries.getSirSummary)
+      .mockResolvedValueOnce(populatedSummary)
+      .mockResolvedValueOnce(filteredSummary);
+    render(<Dashboard />);
+    await screen.findByText("Active SIRs by Site");
+
+    fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2026-01-01" } });
+    fireEvent.change(screen.getByLabelText("To date"), { target: { value: "2026-01-03" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply date range" }));
+
+    await waitFor(() => {
+      expect(queries.getSirSummary).toHaveBeenLastCalledWith("2026-01-01", "2026-01-03");
+    });
+    expect(await screen.findByText("1", { selector: "[data-testid='active-sir-total']" })).toBeInTheDocument();
+    expect(screen.getByTestId("active-site-total")).toHaveTextContent("1");
+    expect(screen.getByTestId("last-active-sir")).toHaveTextContent("Jan 3, 2026");
+    expect(screen.getByTestId("last-active-sir").querySelector("time")).toHaveAttribute("datetime", "2026-01-03");
+    expect(screen.getByText("Gamma Site")).toBeInTheDocument();
+    expect(screen.getByText("Carla Steward")).toBeInTheDocument();
+    expect(screen.getByText("Patrol")).toBeInTheDocument();
+    expect(screen.getByText("Great")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Active SIR Summary" })).queryByText("Alpha Site")).not.toBeInTheDocument();
+    expect(screen.getByTestId("overview-active-records")).toHaveTextContent("3");
+    expect(screen.queryByText("Alice Steward")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Active SIR summary updated. 1 active SIR shown."
+    );
+  });
+
+  it("(7.0.3 AT2 failure) refuses a reversed date range without replacing the figures", async () => {
+    render(<Dashboard />);
+    await screen.findByText("Active SIRs by Site");
+
+    fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2026-02-01" } });
+    fireEvent.change(screen.getByLabelText("To date"), { target: { value: "2026-01-01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply date range" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The start date must not be after the end date."
+    );
+    expect(queries.getSirSummary).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("3", { selector: "[data-testid='active-sir-total']" })).toBeInTheDocument();
+  });
+
+  it("(7.0.3 AT2 failure) hides stale figures when a filtered request fails", async () => {
+    jest.mocked(queries.getSirSummary)
+      .mockResolvedValueOnce(populatedSummary)
+      .mockRejectedValueOnce(new Error("Summary service unavailable."));
+    render(<Dashboard />);
+    await screen.findByText("Active SIRs by Site");
+
+    fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2026-01-01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply date range" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Summary service unavailable.");
+    expect(screen.queryByTestId("active-sir-total")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Active SIR Summary" })).queryByText("Alpha Site")).not.toBeInTheDocument();
+    expect(screen.getByTestId("overview-active-records")).toHaveTextContent("3");
+    expect(screen.getByRole("status")).toHaveTextContent("The active SIR summary did not update.");
+  });
+
+  it("(7.0.3 AT1 success) ranks only the top five Sites in the retained overview", async () => {
+    jest.mocked(queries.getSirSummary).mockResolvedValue({
+      ...populatedSummary,
+      bySite: Array.from({ length: 7 }, (_, index) => ({ label: `Site ${index + 1}`, count: 10 - index })),
+    });
+    render(<Dashboard />);
+    await screen.findByText("Active SIRs by Site");
+    const overview = within(screen.getByRole("region", { name: "Active SIR Overview" }));
+    expect(overview.getByText("Site 1")).toBeInTheDocument();
+    expect(overview.getByText("Site 5")).toBeInTheDocument();
+    expect(overview.queryByText("Site 6")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Active SIR Summary" })).getByText("Site 7")).toBeInTheDocument();
+  });
+
+  it("(7.0.3 AT2 failure) keeps the overview when a date range has no reports and restores the summary on Clear dates", async () => {
+    jest.mocked(queries.getSirSummary)
+      .mockResolvedValueOnce(populatedSummary)
+      .mockResolvedValueOnce(emptySummary)
+      .mockResolvedValueOnce(populatedSummary);
+    render(<Dashboard />);
+    await screen.findByText("Active SIRs by Site");
+    fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2100-01-01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply date range" }));
+    await screen.findByText("No active SIRs match this date range.");
+    expect(screen.getByTestId("active-sir-total")).toHaveTextContent("0");
+    const overview = within(screen.getByRole("region", { name: "Active SIR Overview" }));
+    expect(overview.getByTestId("overview-active-records")).toHaveTextContent("3");
+    expect(overview.getByText("Alpha Site")).toBeInTheDocument();
+    expect(overview.getByText("Good")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear dates" }));
+    await screen.findByText("Active SIRs by Site");
+    expect(screen.getByTestId("active-sir-total")).toHaveTextContent("3");
+    expect(screen.getByLabelText("From date")).toHaveValue("");
+    expect(queries.getSirSummary).toHaveBeenLastCalledWith(undefined, undefined);
   });
 });

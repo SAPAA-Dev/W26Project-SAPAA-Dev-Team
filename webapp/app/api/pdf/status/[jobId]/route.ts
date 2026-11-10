@@ -3,26 +3,35 @@ import { createClient } from '@/utils/supabase/server';
 import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { s3Client } from '@/lib/s3/client';
+import { reconcileJob } from '@/lib/export/jobStatus';
 
 const BUCKET = process.env.AWS_S3_BUCKET_NAME!;
 
 export async function GET(_req: Request, { params }: { params: Promise<{ jobId: string }> }) {
   const { jobId } = await params;
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { data: job, error } = await supabase
+  const { data: storedJob, error } = await supabase
     .from('S26_pdf_jobs')
-    .select('status, storage_path, error, created_by')
+    .select('id, created_at, status, storage_path, error, created_by')
     .eq('id', jobId)
     .single();
 
-  if (error || !job) return NextResponse.json({ error: 'Job not found' }, { status: 404 });
+  if (error || !storedJob) return NextResponse.json({ error: 'Job not found' }, { status: 404 });
 
   // RLS already limits reads to the owner's jobs; this check also holds if RLS changes.
-  if (job.created_by !== user.id) {
+  if (storedJob.created_by !== user.id) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
+  let job;
+  try {
+    job = await reconcileJob('S26_pdf_jobs', storedJob);
+  } catch (error) {
+    console.error('PDF job status recovery failed', { jobId, error });
+    return NextResponse.json({ error: 'The export status could not be saved. Try again.' }, { status: 503 });
   }
 
   if (job.status === 'complete' && job.storage_path) {
@@ -31,8 +40,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ jobId: 
       new GetObjectCommand({ Bucket: BUCKET, Key: job.storage_path }),
       { expiresIn: 3600 }
     );
-    return NextResponse.json({ status: job.status, downloadUrl });
+    return NextResponse.json({ status: job.status, downloadUrl }, { headers: { 'Cache-Control': 'private, no-store' } });
   }
 
-  return NextResponse.json({ status: job.status, error: job.error ?? null });
+  return NextResponse.json({ status: job.status, error: job.error ?? null }, { headers: { 'Cache-Control': 'private, no-store' } });
 }

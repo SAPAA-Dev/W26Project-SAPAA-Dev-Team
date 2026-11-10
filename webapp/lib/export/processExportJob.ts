@@ -2,6 +2,7 @@ import { createServerSupabase } from '@/utils/supabase/server';
 import { S3Client, GetObjectCommand, HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { Zip, ZipPassThrough } from 'fflate';
 import { s3Client } from '@/lib/s3/client';
+import { writeJobStatus } from './jobStatus';
 
 export const MAX_EXPORT_BYTES = 500 * 1024 * 1024;
 const GPX_BUCKET = 'gpx-tracks';
@@ -183,30 +184,31 @@ export async function processExportJob(jobId: string) {
     .single();
   if (jobError || !job) throw new Error('Export job not found');
 
+  let claimed = false;
+  let storagePath: string | undefined;
   try {
-    const { error: processingError } = await supabase.from('export_jobs').update({ status: 'processing' }).eq('id', jobId);
-    if (processingError) throw processingError;
+    claimed = await writeJobStatus(supabase, 'export_jobs', jobId, ['pending'], { status: 'processing' });
+    if (!claimed) return;
 
     const entries = await collectExportEntries(supabase);
     const { zip: zipBytes, missing } = await buildExportZip(entries, supabase, s3Client);
 
     const dateStamp = new Date().toISOString().split('T')[0];
     const key = `exports/${job.created_by}/${jobId}/SAPAA_All_Files_${dateStamp}.zip`;
+    storagePath = key;
     await s3Client.send(new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: zipBytes, ContentType: 'application/zip' }));
 
-    const { error: completionError } = await supabase
-      .from('export_jobs')
-      .update({ status: 'complete', storage_path: key, file_count: entries.length, missing_count: missing.length, finished_at: new Date().toISOString() })
-      .eq('id', jobId);
-    if (completionError) throw completionError;
+    const completed = await writeJobStatus(supabase, 'export_jobs', jobId, ['processing'], {
+      status: 'complete', storage_path: key, error: null, file_count: entries.length,
+      missing_count: missing.length, finished_at: new Date().toISOString(),
+    });
+    if (!completed) throw new Error('Export job is no longer processing');
   } catch (error) {
     // Only a message written for an Admin goes to the row. Anything else could name the bucket or a table.
     const message = error instanceof ExportError ? error.message : 'The export failed. Try again.';
-    if (!(error instanceof ExportError)) console.error('Export job failed', error);
-    const { error: failureError } = await supabase
-      .from('export_jobs')
-      .update({ status: 'failed', error: message, finished_at: new Date().toISOString() })
-      .eq('id', jobId);
-    if (failureError) throw failureError;
+    if (!(error instanceof ExportError)) console.error('Export job failed', { jobId, storagePath, error });
+    await writeJobStatus(supabase, 'export_jobs', jobId, claimed ? ['processing'] : ['pending'], {
+      status: 'failed', error: message, finished_at: new Date().toISOString(),
+    });
   }
 }

@@ -12,6 +12,8 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { s3Client } from '@/lib/s3/client';
 import pLimit from 'p-limit';
 import { PdfRequest, PdfReportData, PdfSiteData, PdfAttachment, PdfOptions } from './types';
+import { pdfInspectionDate } from './reportDates';
+import { inDateRange } from './dateRange';
 
 const BUCKET = process.env.AWS_S3_BUCKET_NAME!;
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
@@ -120,25 +122,11 @@ function filterResponsesByOptions(
     filtered = filtered.filter((r) => options.selectedResponseIds!.includes(r.id));
   }
 
-  if (options.dateFrom) {
-    const from = new Date(options.dateFrom);
-    filtered = filtered.filter((r) => {
-      if (!r.created_at) return false;
-      return new Date(r.created_at) >= from;
-    });
-  }
-  if (options.dateTo) {
-    const to = new Date(options.dateTo);
-    to.setHours(23, 59, 59, 999);
-    filtered = filtered.filter((r) => {
-      if (!r.created_at) return false;
-      return new Date(r.created_at) <= to;
-    });
-  }
+  filtered = filtered.filter((r) => inDateRange(r, options.dateFrom, options.dateTo));
 
   filtered.sort((a, b) => {
-    const da = new Date(a.created_at ?? 0).getTime();
-    const db = new Date(b.created_at ?? 0).getTime();
+    const da = pdfInspectionDate(a)?.getTime() ?? 0;
+    const db = pdfInspectionDate(b)?.getTime() ?? 0;
     return options.sortOrder === 'newest' ? db - da : da - db;
   });
 

@@ -1,7 +1,7 @@
 import { POST } from '@/app/api/pdf/route';
 import { createClient, createServerSupabase } from '@/utils/supabase/server';
 import { processPdfJob } from '@/lib/pdf/processPdfJob';
-import { NextRequest } from 'next/server';
+import { after, NextRequest } from 'next/server';
 
 jest.mock('next/server', () => ({
   NextResponse: {
@@ -66,6 +66,46 @@ describe('POST /api/pdf', () => {
     });
 
     (processPdfJob as jest.Mock).mockResolvedValue(undefined);
+  });
+
+  it.each(['complete', 'fail'])('(7.0.6 AT1, AT4; #358) after tracks the job until it can %s', async (outcome) => {
+    let callback!: () => Promise<void>;
+    (after as jest.Mock).mockImplementationOnce((work) => { callback = work; });
+    let finish!: () => void;
+    let fail!: (error: Error) => void;
+    const processing = new Promise<void>((resolve, reject) => { finish = resolve; fail = reject; });
+    (processPdfJob as jest.Mock).mockReturnValueOnce(processing);
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'admin-1', app_metadata: { role: 'admin', authenticated: true } } } });
+    const logging = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const response = await POST(makeRequest({ mode: 'multi-site', siteNames: ['Elk Island'] }));
+      expect(response.status).toBe(202);
+      expect(processPdfJob).not.toHaveBeenCalled();
+      const work = callback();
+      expect(work).toBeInstanceOf(Promise);
+      const settled = jest.fn();
+      void work.then(settled);
+      await Promise.resolve();
+      expect(settled).not.toHaveBeenCalled();
+      if (outcome === 'complete') finish();
+      else fail(new Error('Render failed'));
+      await work;
+      expect(settled).toHaveBeenCalledTimes(1);
+    } finally {
+      logging.mockRestore();
+    }
+  });
+
+  it.each([[''], [null], [42], [{}]])('(7.0.6 AT1; #358) refuses an invalid site name: %j', async (siteName) => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'admin-1', app_metadata: { role: 'admin', authenticated: true } } } });
+    const logging = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect((await POST(makeRequest({ mode: 'multi-site', siteNames: [siteName] }))).status).toBe(500);
+      expect(mockJobInsert).not.toHaveBeenCalled();
+      expect(processPdfJob).not.toHaveBeenCalled();
+    } finally {
+      logging.mockRestore();
+    }
   });
 
   // ── Auth Tests ──
@@ -243,7 +283,7 @@ describe('POST /api/pdf', () => {
     );
   });
 
-  it('creates a job for valid multi-site mode request', async () => {
+  it('(7.0.6 AT1, AT3) creates a job for a valid Admin multi-site request', async () => {
     mockGetUser.mockResolvedValue({
       data: { user: { id: 'u1', app_metadata: { role: 'admin', authenticated: true } } },
       error: null,

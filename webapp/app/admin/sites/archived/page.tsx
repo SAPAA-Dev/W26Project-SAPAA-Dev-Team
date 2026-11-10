@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { formatDate } from '@/lib/dates';
 import { useRouter } from 'next/navigation';
 import {
   getArchivedSites,
@@ -268,13 +269,7 @@ export default function ArchivedSitesPage() {
                       <Calendar className="w-4 h-4" />
                       <span>
                         Archived{' '}
-                        {item.archived_at
-                          ? new Date(item.archived_at).toLocaleDateString('en-US', {
-                              year: 'numeric',
-                              month: 'short',
-                              day: 'numeric',
-                            })
-                          : 'unknown date'}
+                        {formatDate(item.archived_at, 'medium', { missingLabel: 'unknown date' })}
                       </span>
                     </div>
 
@@ -282,11 +277,7 @@ export default function ArchivedSitesPage() {
                       <Calendar className="w-4 h-4" />
                       <span>
                         {item.inspectdate
-                          ? `Last inspection ${new Date(item.inspectdate).toLocaleDateString('en-US', {
-                              year: 'numeric',
-                              month: 'short',
-                              day: 'numeric',
-                            })}`
+                          ? `Last inspection ${formatDate(item.inspectdate)}`
                           : 'No inspection date'}
                       </span>
                     </div>

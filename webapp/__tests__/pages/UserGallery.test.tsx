@@ -146,7 +146,21 @@ describe("UserGalleryPage", () => {
     expect(screen.getAllByText("Riverlot 56 (NA)").length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText("Ski Trails").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Broken Tree Trunk").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("2026-01-31").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("Jan 31, 2026").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("finds photos by their displayed date and rejects a date without matches (#372)", async () => {
+    mockFetchSuccess();
+    render(<GalleryPage />);
+
+    await screen.findAllByText("Jan 31, 2026");
+    const search = screen.getByPlaceholderText(/search by site/i);
+
+    fireEvent.change(search, { target: { value: "Jan 31, 2026" } });
+    expect(screen.getAllByText("Jan 31, 2026")).not.toHaveLength(0);
+
+    fireEvent.change(search, { target: { value: "Feb 1, 2026" } });
+    expect(screen.queryByText("Jan 31, 2026")).not.toBeInTheDocument();
   });
 
   it("user can click an image card to open modal with metadata and associated site", async () => {
@@ -172,7 +186,7 @@ describe("UserGalleryPage", () => {
     expect(screen.getAllByText("Riverlot 56 (NA)").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Cross Country skil trails").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Ski Trails").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("2026-01-31").length).toBeGreaterThan(0);
+    expect(screen.getByText("January 31, 2026")).toBeInTheDocument();
     expect(
       screen.getByText("Riverlot56NA-2026-01-31-RaiyanaRahman-SkiTrails-aa05346a.jpg")
     ).toBeInTheDocument();

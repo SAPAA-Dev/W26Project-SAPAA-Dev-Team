@@ -229,3 +229,243 @@ export interface TrackUpload {
 export type BoundaryColorInput =
   | { scope: 'site'; areaId: number; color: string }
   | { scope: 'type'; areaType: string; color: string };
+
+// ---- v4.0 proof of concept: organizations, assets, site conditions, work orders ----
+
+export interface Organization {
+  id: number;
+  name: string;
+}
+
+/** US 8.0.2: a site added by hand for an organization. hasBoundary: a polygon was uploaded (US 8.0.3). */
+export interface OrgSite {
+  id: number;
+  slug: string;
+  name: string;
+  organizationId: number;
+  hasBoundary: boolean;
+}
+
+export interface NewOrgSiteInput {
+  name: string;
+  organizationId: number;
+}
+
+/** US 8.0.3: the polygon the browser parsed from a GeoJSON or KML file and showed as a preview. */
+export interface BoundaryInput {
+  fileName: string;
+  geometry: { type: 'MultiPolygon'; coordinates: number[][][][] };
+}
+
+export type AssetKind = 'gate' | 'sign' | 'shelter' | 'outhouse' | 'trail' | 'building' | 'other';
+export type AssetOwnership = 'owned' | 'on_loan' | 'on_site_not_owned';
+export type LockStatus = 'locked' | 'unlocked' | 'missing';
+
+/** US 8.0.6: a fixed asset. A sign on a gate has the gate as parentId, so the gate lists its signs. */
+export interface SiteAsset {
+  id: number;
+  parentId: number | null;
+  kind: AssetKind;
+  name: string;
+  ownership: AssetOwnership;
+  lockStatus: LockStatus | null;
+  latitude: number | null;
+  longitude: number | null;
+  notes: string;
+  createdAt: string;
+}
+
+export interface NewAssetInput {
+  kind: AssetKind;
+  name?: string;
+  parentId?: number | null;
+  ownership?: AssetOwnership;
+  lockStatus?: LockStatus | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  notes?: string;
+}
+
+export type ConditionCategory =
+  | 'fallen_tree'
+  | 'missing_sign'
+  | 'damaged_asset'
+  | 'flooding'
+  | 'trail_erosion'
+  | 'litter'
+  | 'suspicious_activity'
+  | 'other';
+export type ConditionSeverity = 'low' | 'medium' | 'high';
+/** In this order. A condition never moves back (see lib/poc/conditionStatus.ts). */
+export type ConditionStatus = 'reported' | 'reviewed' | 'in_work_order' | 'resolved';
+
+/** US 10.0.2: a problem with a pin. photoUrl: a short-lived signed URL, or null when there is no photo. */
+export interface SiteCondition {
+  id: number;
+  siteId: number;
+  siteSlug: string;
+  siteName: string;
+  assetId: number | null;
+  category: ConditionCategory;
+  description: string;
+  severity: ConditionSeverity | null;
+  status: ConditionStatus;
+  latitude: number;
+  longitude: number;
+  photoUrl: string | null;
+  reporterName: string;
+  observedAt: string;
+  inspectionOrderId: number | null;
+  workOrderId: number | null;
+}
+
+export interface NewConditionInput {
+  category: ConditionCategory;
+  description?: string;
+  severity?: ConditionSeverity | null;
+  latitude: number;
+  longitude: number;
+  assetId?: number | null;
+  /** From conditionPhotoUpload, after the browser put the photo in the bucket. */
+  photoPath?: string | null;
+  inspectionOrderId?: number | null;
+  reporterName?: string;
+  reporterPhone?: string;
+}
+
+/** Step 1 of a condition photo upload: the browser PUTs the photo to signedUrl, then sends `path`. */
+export interface PhotoUpload {
+  path: string;
+  signedUrl: string;
+}
+
+export interface ConditionFilter {
+  site?: string;
+  severity?: ConditionSeverity;
+  status?: ConditionStatus;
+}
+
+/** US 10.0.3: what an admin may change on review. */
+export interface ConditionReviewInput {
+  severity?: ConditionSeverity | null;
+  status?: ConditionStatus;
+}
+
+export type WorkOrderKind = 'repair' | 'standing' | 'education';
+export type WorkOrderStatus = 'open' | 'closed' | 'combined';
+
+/** US 10.0.1: one condition logged during an inspection visit on a standing order. */
+export interface WorkOrderInspectionVisit {
+  id: number;
+  observedAt: string;
+  category: ConditionCategory;
+}
+
+/** US 10.0.4: one job at one site, with the conditions it fixes. */
+export interface WorkOrder {
+  id: number;
+  siteId: number;
+  siteSlug: string;
+  siteName: string;
+  assetId: number | null;
+  kind: WorkOrderKind;
+  title: string;
+  locationNote: string;
+  targetDate: string | null;
+  estimatedHours: number | null;
+  skillsNeeded: string[];
+  status: WorkOrderStatus;
+  conditionIds: number[];
+  /** US 10.0.1: visits logged on a standing inspection order, newest first. Empty for other kinds. */
+  inspectionVisits: WorkOrderInspectionVisit[];
+  createdAt: string;
+}
+
+export interface NewWorkOrderInput {
+  siteSlug: string;
+  title: string;
+  kind?: WorkOrderKind;
+  assetId?: number | null;
+  locationNote?: string;
+  /** YYYY-MM-DD; required for a repair order, and not in the past. */
+  targetDate?: string | null;
+  estimatedHours?: number | null;
+  skillsNeeded?: string[];
+  conditionIds?: number[];
+}
+
+/** US 11.0.3: one clock-in and clock-out by one user on one work order. */
+export interface WorkOrderClockEntry {
+  id: number;
+  workOrderId: number;
+  clockedInAt: string;
+  clockedOutAt: string | null;
+  /** Rounded whole minutes; null while the clock runs. */
+  minutes: number | null;
+}
+
+/** US 11.0.3: an open work order with the caller's own time on it. */
+export interface ClockedWorkOrder {
+  id: number;
+  siteSlug: string;
+  siteName: string;
+  kind: WorkOrderKind;
+  title: string;
+  locationNote: string;
+  targetDate: string | null;
+  /** The caller's open entry on this order, or null. */
+  runningEntry: WorkOrderClockEntry | null;
+  /** The caller's completed minutes on this order. */
+  totalMinutes: number;
+}
+
+interface VolunteerHoursContribution {
+  userId: string;
+  personName: string;
+  workOrderId: number;
+  workOrderTitle: string;
+  siteName: string | null;
+}
+
+export interface VolunteerHoursReport {
+  startDate: string;
+  endDate: string;
+  totalMinutes: number;
+  completed: Array<VolunteerHoursContribution & { minutes: number }>;
+  running: Array<VolunteerHoursContribution & { clockedInAt: string; elapsedMinutes: number }>;
+}
+
+/** US 6.0.2: a personal access token as an Admin sees it. The token itself is never returned again. */
+export interface ApiToken {
+  id: number;
+  name: string;
+  createdAt: string;
+  expiresAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+}
+
+/** US 6.0.2: expiresAt is a calendar date (YYYY-MM-DD); the token expires at the end of that day, Edmonton time. */
+export interface NewApiTokenInput {
+  name: string;
+  expiresAt: string;
+}
+
+/** US 6.0.2: the only response that carries the token. */
+export interface CreatedApiToken {
+  token: string;
+  apiToken: ApiToken;
+}
+
+/** US 6.0.2: GET /api/v1/data. token is null for a signed-in Admin. */
+export interface DataIndex {
+  token: { name: string; expiresAt: string } | null;
+  datasets: string[];
+}
+
+/** US 6.0.2: one JSON page of GET /api/v1/data/{dataset}. nextAfter is null on the last page. */
+export interface DataPage {
+  dataset: string;
+  rows: Record<string, unknown>[];
+  nextAfter: number | null;
+}

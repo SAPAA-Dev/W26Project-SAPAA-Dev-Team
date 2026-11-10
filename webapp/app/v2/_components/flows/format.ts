@@ -1,31 +1,14 @@
 import type { Report } from '@/lib/api/v1/types';
 
-const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-
-/**
- * Report and photo dates are date columns ("2026-09-12"). new Date() reads those as midnight UTC,
- * so they are formatted in UTC to keep the same day in Alberta. Full timestamps use local time.
- */
-export function formatDate(value: string | null | undefined, style: 'medium' | 'long' = 'medium'): string {
-  if (!value) return 'No date';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return value;
-  return new Intl.DateTimeFormat('en-CA', {
-    dateStyle: style,
-    ...(DATE_ONLY.test(value) ? { timeZone: 'UTC' } : {}),
-  }).format(d);
-}
+export { formatDate } from '@/lib/dates';
 
 /** "October 2026", for grouping lists by month. */
-export function monthLabel(value: string | null): string {
+export function monthLabel(value: string | null, month: 'short' | 'long' = 'long'): string {
   if (!value) return 'No date';
   const d = new Date(value.length >= 7 ? `${value.slice(0, 7)}-01` : value);
   if (Number.isNaN(d.getTime())) return 'No date';
-  return new Intl.DateTimeFormat('en-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d);
+  return new Intl.DateTimeFormat('en-CA', { month, year: 'numeric', timeZone: 'UTC' }).format(d);
 }
-
-/** Today as YYYY-MM-DD in the device's time zone (toISOString would give tomorrow on an Alberta evening). */
-export const todayLocal = () => new Date().toLocaleDateString('en-CA');
 
 /** "just now", "12 s ago", "4 min ago", "3 h ago", "2 days ago". */
 export function since(ms: number): string {

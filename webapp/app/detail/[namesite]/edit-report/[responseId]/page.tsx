@@ -14,6 +14,7 @@ import {
   getDateOfVisitQuestionId,
 } from '@/utils/supabase/queries';
 import { createClient } from '@/utils/supabase/client';
+import { refreshReportViews } from '@/app/v2/_lib/useApi';
 import React, { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, AlertCircle } from "lucide-react";
@@ -354,6 +355,7 @@ export default function EditReportPage() {
     setMissingImageMetadataDetails([]);
     setIsSaving(true);
 
+    let answersSaved = false;
     try {
       // 2. Persist regular (non-image) answers - same delete+reinsert logic as before
       const data = await getQuestionResponseType();
@@ -415,6 +417,7 @@ export default function EditReportPage() {
       const dateOfVisitQuestionId = await getDateOfVisitQuestionId();
       const inspectionDate = responses[dateOfVisitQuestionId] as string;
       await updateSiteInspectionAnswers(responseId, answersArray, inspectionDate);
+      answersSaved = true;
 
       // 3. Update metadata for any existing attachments that changed
       const metadataUpdates: Promise<void>[] = [];
@@ -482,7 +485,6 @@ export default function EditReportPage() {
           }
         }
       }
-      router.push(`/detail/${encodeURIComponent(namesite)}?report=${responseId}`);
     } catch (error) {
       console.error('Error saving report:', error);
       if (error instanceof Error && error.message.startsWith('Required questions are missing: ')) {
@@ -492,9 +494,12 @@ export default function EditReportPage() {
         setMissingImageMetadataDetails([]);
         setShowRequiredPopup(true);
       }
+      return;
     } finally {
+      if (answersSaved) refreshReportViews(responseId, namesite);
       setIsSaving(false);
     }
+    router.push(`/detail/${encodeURIComponent(namesite)}?report=${responseId}`);
   };
 
   // ── Loading / auth guards ─────────────────────────────────────────────────

@@ -1,5 +1,7 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, renderHook, screen, fireEvent, waitFor } from '@testing-library/react';
+import { useApi } from '@/app/v2/_lib/useApi';
+import { api } from '@/lib/api/v1/client';
 import NewReportPage from '../../app/detail/[namesite]/new-report/page';
 
 // --- Mock setup ---
@@ -37,6 +39,7 @@ jest.mock('@/utils/supabase/queries', () => ({
   getCurrentUserUid: (...args: unknown[]) => mockGetCurrentUserUid(...args),
   getCurrentSiteId: (...args: unknown[]) => mockGetCurrentSiteId(...args),
   addSiteInspectionReport: (...args: unknown[]) => mockAddSiteInspectionReport(...args),
+  completeSiteInspectionSubmission: jest.fn(),
   getQuestionResponseType: (...args: unknown[]) => mockGetQuestionResponseType(...args),
   uploadSiteInspectionAnswers: (...args: unknown[]) => mockUploadSiteInspectionAnswers(...args),
   getSitesOnline: (...args: unknown[]) => mockGetSitesOnline(...args),
@@ -301,7 +304,71 @@ describe('Prevent Multiple Form Submissions', () => {
     });
   });
 
-  it('rolls back the created report if submission fails after the response row is created (7.0.5 AT5)', async () => {
+  it('refreshes the site views, Reports and You after submission (#362)', async () => {
+    const oldSite = { lastInspection: '2024-01-01', status: 'overdue' };
+    const updatedSite = { lastInspection: '2026-11-08', status: 'recent' };
+    let site = oldSite;
+    const read = jest.fn(async (url: string) => ({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: async () => url === '/api/v1/sites' || url === '/api/v1/reports' ? [site] : site,
+    }));
+    const originalFetch = global.fetch;
+    global.fetch = read as unknown as typeof fetch;
+
+    function useSiteReads() {
+      return {
+        list: useApi('sites', api.sites),
+        detail: useApi('site:Test Site', () => api.site('Test Site')),
+        reports: useApi('reports', api.reports),
+        me: useApi('me', api.me),
+        profile: useApi('profile:me', async () => (await fetch('/api/profile')).json()),
+      };
+    }
+
+    try {
+      const before = renderHook(useSiteReads);
+      await waitFor(() => {
+        expect(before.result.current.list.data).toEqual([oldSite]);
+        expect(before.result.current.detail.data).toEqual(oldSite);
+        expect(before.result.current.reports.data).toEqual([oldSite]);
+        expect(before.result.current.me.data).toEqual(oldSite);
+        expect(before.result.current.profile.data).toEqual(oldSite);
+      });
+      before.unmount();
+
+      mockGetQuestionsOnline.mockResolvedValue(mockQuestion);
+      mockAddSiteInspectionReport.mockResolvedValue({ id: 500 });
+      mockGetQuestionResponseType.mockResolvedValue([{ question_id: 1, obs_value: 1, obs_comm: 0 }]);
+      mockUploadSiteInspectionAnswers.mockImplementationOnce(async () => { site = updatedSite; });
+      render(<NewReportPage />);
+      fireEvent.click(await screen.findByRole('radio', { name: 'Yes' }));
+      fireEvent.click(screen.getByRole('button', { name: /Review & Submit/i }));
+
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/v2/sites?submitted=true'));
+
+      const after = renderHook(useSiteReads);
+      await waitFor(() => {
+        expect(after.result.current.list.data).toEqual([updatedSite]);
+        expect(after.result.current.detail.data).toEqual(updatedSite);
+        expect(after.result.current.reports.data).toEqual([updatedSite]);
+        expect(after.result.current.me.data).toEqual(updatedSite);
+        expect(after.result.current.profile.data).toEqual(updatedSite);
+      });
+      expect(read.mock.calls.slice(5)).toEqual(expect.arrayContaining([
+        ['/api/v1/sites', expect.objectContaining({ cache: 'no-cache' })],
+        ['/api/v1/sites/Test%20Site?includeInactive=1', expect.objectContaining({ cache: 'no-cache' })],
+        ['/api/v1/reports', expect.objectContaining({ cache: 'no-cache' })],
+        ['/api/v1/me', expect.objectContaining({ cache: 'no-cache' })],
+        ['/api/profile'],
+      ]));
+      after.unmount();
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  it('rolls back an incomplete report and keeps the answers visible (7.0.5 AT5, #362)', async () => {
     mockGetQuestionsOnline.mockResolvedValue(mockQuestion);
     mockAddSiteInspectionReport.mockResolvedValue({ id: 500 });
     mockGetQuestionResponseType.mockResolvedValue([{ question_id: 1, obs_value: 1, obs_comm: 0 }]);
@@ -325,6 +392,11 @@ describe('Prevent Multiple Form Submissions', () => {
     });
 
     expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not submit your report.');
+    expect(screen.getByRole('radio', { name: 'Yes' })).toBeChecked();
+    expect(JSON.parse(localStorage.getItem('inspection-draft-user-1-1') ?? '{}')).toMatchObject({
+      responses: { 1: 'Yes' },
+    });
   });
 
   it('does not submit when required popup is showing', async () => {
@@ -499,7 +571,7 @@ describe('Prevent Multiple Form Submissions', () => {
       expect(screen.queryByText(/Required Questions Missing/i)).not.toBeInTheDocument();
       expect(mockRollbackSiteInspectionSubmission).not.toHaveBeenCalled();
       await waitFor(() => {
-        expect(mockPush).toHaveBeenCalledWith('/sites?submitted=true');
+        expect(mockPush).toHaveBeenCalledWith('/v2/sites?submitted=true');
       });
     });
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { formatDate } from '@/lib/dates';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -23,14 +24,6 @@ import {
   type ArchivedSiteInspectionReport,
   type SiteInspectionReportDeleteImpact,
 } from '@/utils/supabase/queries';
-
-function formatDate(value: string | null): string {
-  if (!value) return 'Date not recorded';
-  return new Intl.DateTimeFormat('en-CA', {
-    dateStyle: 'medium',
-    timeZone: 'UTC',
-  }).format(new Date(value));
-}
 
 export default function ArchivedReportsPage() {
   const [reports, setReports] = useState<ArchivedSiteInspectionReport[]>([]);
@@ -203,12 +196,12 @@ export default function ArchivedReportsPage() {
                     <p className="font-bold text-[#254431]">
                       {report.inspectionNo ?? `Report #${report.id}`}
                     </p>
-                    <p className="text-sm text-[#5B655D]">{report.siteName ?? 'Unknown site'} · {formatDate(report.inspectionDate ?? report.createdAt)}</p>
+                    <p className="text-sm text-[#5B655D]">{report.siteName ?? 'Unknown site'} · {formatDate(report.inspectionDate ?? report.createdAt, 'medium', { missingLabel: 'Date not recorded' })}</p>
                     <p className="text-sm text-[#5B655D]">
                       Submitted by {report.submitterName ?? 'Unknown steward'}
                     </p>
                     <p className="mt-1 flex items-center gap-1 text-xs text-[#5B655D]">
-                      <Calendar className="h-3 w-3" /> Archived {formatDate(report.archivedAt)}
+                      <Calendar className="h-3 w-3" /> Archived {formatDate(report.archivedAt, 'medium', { missingLabel: 'Date not recorded' })}
                       {!report.isActive && ' · Was inactive'}
                     </p>
                   </div>

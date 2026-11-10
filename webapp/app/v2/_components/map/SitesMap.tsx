@@ -9,6 +9,7 @@ import { AnimatePresence, useReducedMotion } from 'motion/react';
 import * as m from 'motion/react-m';
 import { CloudOff, RotateCw, Maximize2, Minimize2, SlidersHorizontal, ChevronRight } from 'lucide-react';
 import { api, ApiError } from '@/lib/api/v1/client';
+import type { SiteSummary } from '@/lib/api/v1/types';
 import { applySiteQuery, STATUS_LABEL, useSiteQuery } from '../../_lib/siteQuery';
 import { useApi } from '../../_lib/useApi';
 import MotionProvider from '../../_lib/MotionProvider';
@@ -22,13 +23,13 @@ import MapSheet, { useHeight } from './MapSheet';
 import OfflineSavePanel from '@/components/map/OfflineSavePanel';
 import { listRegions } from '@/lib/map/offline/tileCache';
 import type { SavedRegion } from '@/lib/map/offline/tileCache';
-import { STYLE_URL } from './mapStyle';
+import { C, STATUS_FILL, STYLE_URL } from './mapStyle';
 import SiteCard from './SiteCard';
 import { KmlImportSheet } from '../admin/lazy';
 import MapAreaFilters from '@/components/map/MapAreaFilters';
 import MapSearchInput from '@/components/map/MapSearchInput';
 import { boundaryFilterOptions, defaultMapStatuses, filterBoundaryFeatures, MAP_STATUS_OPTIONS, type BoundaryFilterSelection } from '@/lib/map/boundaryFilters';
-import type { BoundaryFeature } from '@/lib/map/boundaries';
+import { BOUNDARY_COLOR_PATTERN, type BoundaryFeature } from '@/lib/map/boundaries';
 
 const SORT_NOTE = { urgency: 'most urgent first', name: 'A to Z', 'name-desc': 'Z to A', recent: 'recently visited first' } as const;
 
@@ -116,11 +117,38 @@ function SitesMapView() {
     (areaFilters.statuses !== null && (!areaFilters.statuses.has('Active') || !areaFilters.statuses.has('No status')));
   const queriedSites = useMemo(() => sites.data ? applySiteQuery(sites.data, shownQuery, me.data ?? null) : null, [sites.data, shownQuery, me.data]);
   const matchedNames = useMemo(() => hasAreaFilters ? new Set(areaMatches.map((area) => area.properties.site_name)) : null, [hasAreaFilters, areaMatches]);
-  const results = useMemo(() => {
+  const groups = useMemo(() => {
     if (!queriedSites) return null;
-    const matches = queriedSites.filter((site) => site.isActive !== false || areaFilters.statuses === null || areaFilters.statuses.has('Inactive'));
-    return matchedNames ? matches.filter((site) => matchedNames.has(site.name)) : matches;
+    const withBoundary: SiteSummary[] = [];
+    const withoutBoundary: SiteSummary[] = [];
+    for (const site of queriedSites) {
+      if (site.isActive === false && areaFilters.statuses !== null && !areaFilters.statuses.has('Inactive')) continue;
+      if (matchedNames && !matchedNames.has(site.name)) continue;
+      (site.center ? withBoundary : withoutBoundary).push(site);
+    }
+    return { withBoundary, withoutBoundary, ordered: [...withBoundary, ...withoutBoundary] };
   }, [queriedSites, matchedNames, areaFilters.statuses]);
+  const results = groups?.ordered;
+  const siteTypes = useMemo(() => {
+    const visibleSites = new Set((results ?? []).map((site) => site.slug));
+    const colorsByType = new Map<string, Set<string>>();
+    for (const { properties } of shownAreas?.features ?? []) {
+      const { siteSlug, status, color } = properties;
+      // MapCanvas keeps areas without a status as context when the site filters hide linked areas.
+      if (status && (!siteSlug || !visibleSites.has(siteSlug))) continue;
+      const label = (properties.areaType ?? properties.details?.area_type ?? '').trim();
+      if (!label) continue;
+      const fill = color && BOUNDARY_COLOR_PATTERN.test(color)
+        ? color.toLowerCase()
+        : status ? STATUS_FILL[status] : C.neutral;
+      const colors = colorsByType.get(label) ?? new Set<string>();
+      colors.add(fill);
+      colorsByType.set(label, colors);
+    }
+    return [...colorsByType]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([label, colors]) => ({ label, colors: [...colors].sort() }));
+  }, [results, shownAreas]);
   const index = results?.findIndex((s) => s.slug === query.selected) ?? -1;
   const selected = index >= 0 ? results![index] : null;
 
@@ -219,7 +247,7 @@ function SitesMapView() {
           <strong className="font-extrabold text-[var(--ink)]">
             {n} site{n === 1 ? '' : 's'},
           </strong>{' '}
-          {SORT_NOTE[query.sort]}
+          {SORT_NOTE[query.sort]}{groups?.withBoundary.length && groups.withoutBoundary.length ? ' in each group' : ''}
         </>
       ) : (
         'Loading sites'
@@ -227,9 +255,23 @@ function SitesMapView() {
     </p>
   );
 
+  const siteRows = (group: SiteSummary[]) => (
+    <ul className="divide-y divide-[var(--line)]">
+      {group.map((site) => (
+        <li
+          key={site.id}
+          data-slug={site.slug}
+          onMouseEnter={() => setHoverId(site.center ? site.id : null)}
+          onMouseLeave={() => setHoverId((current) => (current === site.id ? null : current))}
+        >
+          <SiteRow site={site} onSelect={() => select(site.slug)} oneLine />
+        </li>
+      ))}
+    </ul>
+  );
   const list = sites.error ? (
     <LoadError error={sites.error} onRetry={sites.refetch} />
-  ) : !results ? (
+  ) : !groups ? (
     <ul aria-hidden className="divide-y divide-[var(--line)]">
       {Array.from({ length: 6 }, (_, i) => (
         <li key={i} className="flex h-[86px] flex-col justify-center gap-2 px-4">
@@ -252,22 +294,24 @@ function SitesMapView() {
       </button>
     </div>
   ) : (
-    <ul className="divide-y divide-[var(--line)]">
-      {results.map((s) => (
-        <li
-          key={s.id}
-          data-slug={s.slug}
-          onMouseEnter={() => setHoverId(s.id)}
-          onMouseLeave={() => setHoverId((h) => (h === s.id ? null : h))}
-        >
-          <SiteRow site={s} onSelect={() => select(s.slug)} oneLine />
-        </li>
-      ))}
-    </ul>
+    <>
+      {groups.withBoundary.length > 0 && siteRows(groups.withBoundary)}
+      {groups.withoutBoundary.length > 0 && (
+        <section aria-labelledby="sites-without-boundary">
+          <h2 id="sites-without-boundary" className="border-y border-[var(--line)] bg-[var(--bg-sunken)] px-4 py-2 text-sm font-bold text-[var(--ink)]">
+            No boundary yet
+          </h2>
+          {siteRows(groups.withoutBoundary)}
+        </section>
+      )}
+    </>
   );
 
   const card = selected && (
-    <SiteCard site={selected} index={index} total={n} direction={dir} onStep={step} onClose={close} />
+    <SiteCard
+      site={selected} index={index} total={n} direction={dir} onStep={step} onClose={close}
+      onAddBoundary={me.data?.role === 'admin' ? () => setImportOpen(true) : undefined}
+    />
   );
 
   // Map-level problems: the sites still work, so these are notes, not walls.
@@ -410,7 +454,7 @@ function SitesMapView() {
         <div className="pointer-events-none absolute top-3 right-3 z-20 flex items-start gap-2">
           <div className="flex flex-col items-end gap-2 [&>*]:pointer-events-auto">
             {expandButton}
-            <MapKey align="right" />
+            <MapKey align="right" siteTypes={siteTypes} />
             {notices}
           </div>
           <MapButtons map={map} inset={inset} className="pointer-events-auto" onSaveOffline={() => setSaving(true)} />
@@ -430,7 +474,7 @@ function SitesMapView() {
           <div className="mt-2 flex items-center justify-between gap-2">
             <button type="button" aria-expanded={toolsOpen} onClick={() => setToolsOpen((value) => !value)} className={`press flex h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold ${CHROME}`}><SlidersHorizontal size={17} aria-hidden /><span className="sr-only">{toolsOpen ? 'Hide filters' : 'Filters'}</span></button>
             <SiteSort />
-            <MapKey compact align="right" />
+            <MapKey compact align="right" siteTypes={siteTypes} />
             {!expanded && expandButton}
           </div>
         </div>

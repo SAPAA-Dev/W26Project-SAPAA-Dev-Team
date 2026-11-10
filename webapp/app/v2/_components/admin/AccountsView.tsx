@@ -33,7 +33,7 @@ const FILTERS: [Filter, string][] = [
 ];
 const keep: Record<Filter, (u: User) => boolean> = {
   all: () => true,
-  pending: (u) => !u.authenticated,
+  pending: (u) => !u.authenticated && !u.accessRejected,
   approved: (u) => u.authenticated,
   admin: (u) => u.role === 'admin',
 };
@@ -148,7 +148,7 @@ export default function AccountsView() {
           ) : list.length === 0 ? (
             <EmptyState
               title={term ? `No one matches “${q.trim()}”` : filter === 'pending' ? 'No one is waiting' : 'No accounts here'}
-              body={filter === 'pending' && !term ? 'New sign-ups show up here until you approve them.' : undefined}
+              body={filter === 'pending' && !term ? 'New sign-ups show up here until you decide whether to approve them.' : undefined}
             />
           ) : (
             <ul className={`${card} divide-y divide-[var(--line)] overflow-hidden`}>
@@ -164,7 +164,9 @@ export default function AccountsView() {
                       <span className="flex items-center gap-1.5 text-sm text-[var(--ink-2)]">
                         {u.role === 'admin' && <ShieldCheck size={14} aria-hidden className="text-[var(--forest)]" />}
                         {u.role === 'admin' ? 'Admin' : 'Steward'}
-                        {!u.authenticated && <span className="font-semibold text-[var(--st-due-ink)]">Waiting for approval</span>}
+                        {!u.authenticated && (u.accessRejected
+                          ? <span className="font-semibold text-[var(--clay-ink)]">Rejected</span>
+                          : <span className="font-semibold text-[var(--st-due-ink)]">Waiting for approval</span>)}
                       </span>
                     </span>
                     {u.authenticated && <ChevronRight size={18} aria-hidden className="shrink-0 text-[var(--ink-2)]" />}
@@ -219,6 +221,7 @@ function AccountSheet({
   const [email, setEmail] = useState(user?.email ?? '');
   const [role, setRole] = useState<'steward' | 'admin'>(user?.role === 'admin' ? 'admin' : 'steward');
   const [approved, setApproved] = useState(user?.authenticated ?? true);
+  const [rejected, setRejected] = useState(user?.accessRejected === true && !user.authenticated);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [errors, setErrors] = useState<{ email?: string; password?: string; confirm?: string }>({});
@@ -241,7 +244,14 @@ function AccountSheet({
     setError(null);
     try {
       const r = user
-        ? await updateUser({ id: user.id, email: email.trim(), role, authenticated: approved, ...(password && { password }) })
+        ? await updateUser({
+            id: user.id,
+            email: email.trim(),
+            role,
+            authenticated: approved,
+            accessRejected: rejected,
+            ...(password && { password }),
+          })
         : await addUser({ email: email.trim(), password, role, authenticated: approved });
       if (!r.success) throw new Error(r.error);
       onSaved(user ? `${email.trim()} saved.` : `${email.trim()} added${approved ? ' and approved' : ''}.`);
@@ -312,11 +322,26 @@ function AccountSheet({
 
           <Toggle
             label="Approved"
-            hint={approved ? 'Can sign in and use the app.' : 'Waits for approval before they can sign in.'}
+            hint={approved ? 'Can sign in and use the app.' : 'Can sign in to check their status. Access requires approval.'}
             checked={approved}
-            onChange={setApproved}
+            onChange={(value) => {
+              setApproved(value);
+              if (value) setRejected(false);
+            }}
             disabled={busy}
           />
+          {user && !self && (
+            <Toggle
+              label="Rejected"
+              hint="Can sign in to see the decision. Cannot use the app."
+              checked={rejected}
+              onChange={(value) => {
+                setRejected(value);
+                if (value) setApproved(false);
+              }}
+              disabled={busy}
+            />
+          )}
 
           <fieldset className="flex flex-col gap-4 border-t border-[var(--line)] pt-4">
             <legend className="sr-only">Password</legend>

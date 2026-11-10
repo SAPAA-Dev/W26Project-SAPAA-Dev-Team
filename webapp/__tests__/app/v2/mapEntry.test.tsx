@@ -4,6 +4,10 @@ import { prefetch } from '@/app/v2/_lib/useApi';
 import { preloadMap } from '@/app/v2/_components/map/preload';
 
 let mockMode = 'map';
+jest.mock('next/navigation', () => ({
+  usePathname: () => '/v2/sites',
+  useSearchParams: () => new URLSearchParams(),
+}));
 jest.mock('@/app/v2/_lib/siteQuery', () => ({ useSiteQuery: () => ({ query: { mode: mockMode } }) }));
 jest.mock('@/app/v2/_lib/useApi', () => ({ prefetch: jest.fn() }));
 jest.mock('@/app/v2/_components/map/preload', () => ({ preloadMap: jest.fn() }));

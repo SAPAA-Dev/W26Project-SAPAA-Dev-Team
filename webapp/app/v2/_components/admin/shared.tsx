@@ -270,7 +270,7 @@ export function Toggle({
  * for changes to the site itself rather than to one of its reports.
  */
 export function refreshSite(slug: string | null, { site = false } = {}) {
-  const keys = ['reports', 'report:', 'photos', 'admin:archived'];
+  const keys = ['reports', 'report:', 'photos', 'admin:archived', 'profile:'];
   if (slug) keys.push(`site:${slug}`, `site-reports:${slug}`, `site-photos:${slug}`, `site-answers:${slug}`, `admin:responses:${slug}`);
   if (site) keys.push('sites', 'admin:', 'boundaries', 'me');
   keys.forEach(invalidate);

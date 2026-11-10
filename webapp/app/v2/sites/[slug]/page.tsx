@@ -11,6 +11,7 @@ import {
   Binoculars,
   ChevronRight,
   ClipboardPen,
+  Clock,
   Globe,
   Images,
   MapPinned,
@@ -33,6 +34,9 @@ import { ByQuestion, ReportTimeline, Retry, SkeletonCards } from '../../_compone
 import PhotoGrid from '../../_components/site/PhotoGrid';
 import SapaaAbout from '../../_components/site/SapaaAbout';
 import GpxTracks from '../../_components/site/GpxTracks';
+import SiteConditions from '../../_components/site/SiteConditions';
+import SiteAssets from '../../_components/site/SiteAssets';
+import BoundaryUpload from '../../_components/site/BoundaryUpload';
 import { AdminSiteTools } from '../../_components/admin/lazy';
 
 type Tab = 'reports' | 'questions' | 'photos';
@@ -182,7 +186,7 @@ function SiteView({ slug }: { slug: string }) {
                 <p className={`text-[34px] leading-none font-bold tracking-[-0.02em] [font-stretch:87.5%] ${TNUM}`}>
                   {s ? s.reportCount : ' '}
                 </p>
-                <p className="mt-1.5 text-[13px] text-[var(--sage)]">{!s ? ' ' : s.reportCount === 1 ? 'report' : 'reports'}</p>
+                <p className="mt-1.5 text-[13px] text-[var(--sage)]">{!s ? ' ' : s.reportCount === 1 ? 'active report' : 'active reports'}</p>
               </li>
             </ul>
           )}
@@ -263,8 +267,18 @@ function SiteView({ slug }: { slug: string }) {
             );
           })}
           <GpxTracks slug={slug} />
+          <li>
+            <Link href={`/v2/work-orders?site=${encodeURIComponent(slug)}`} className={`${ROW} font-semibold`}>
+              <Clock size={20} aria-hidden className="shrink-0 text-[var(--ink-2)]" />
+              <span className="flex-1">Clock in and out</span>
+              <ChevronRight size={18} aria-hidden className="shrink-0 text-[var(--ink-2)]" />
+            </Link>
+          </li>
         </ul>
         <SapaaAbout siteName={slug} hasArea={!!s?.hectares} />
+        <SiteConditions slug={slug} />
+        <SiteAssets slug={slug} isAdmin={me.data?.role === 'admin'} />
+        <BoundaryUpload slug={slug} />
 
         <section id="site-history" aria-label="Site history" className="reveal mt-8 scroll-mt-4">
           <Segmented tab={tab} onTab={setTab} />

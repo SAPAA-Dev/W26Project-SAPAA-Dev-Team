@@ -1,6 +1,7 @@
 'use server';
 
 import { createServerSupabase, createClient } from './server';
+import { edmontonToday, isIsoDate } from '@/lib/dates';
 import { requireApprovedAdmin, requireApprovedCaller } from '../auth-checks';
 import { refreshProtectedAreaLinks } from './siteLinks';
 import { deleteObjectsByKeys } from '../media/s3Delete';
@@ -21,6 +22,7 @@ import {
 } from '../../lib/map/gpxTrack';
 
 import { SITE_PAGE_FIELDS } from '@/lib/sitePageFields';
+import { fetchAll } from '@/lib/api/v1/server/db';
 import {
   getAttachmentsByResponseId,
   getReportQuestionKeyMap,
@@ -148,6 +150,22 @@ export interface SiteReportSummary {
   submitterName: string | null;
 }
 
+export interface SirSummaryCount {
+  label: string;
+  count: number;
+}
+
+export interface SirSummary {
+  totalActiveSirs: number;
+  activeSiteCount: number;
+  lastInspectionDate: string | null;
+  lastRecordDate: string | null;
+  bySite: SirSummaryCount[];
+  bySteward: SirSummaryCount[];
+  byVisitReason: SirSummaryCount[];
+  naturalnessSpread: SirSummaryCount[];
+}
+
 // The untyped client types a many-to-one embed as an array; at runtime it is one object.
 interface SiteRow {
   id: number;
@@ -215,14 +233,14 @@ export async function getQuestionResponseType() {
   }));
 }
 
-// Not exported: only addSiteInspectionReport calls it, after its caller check.
-async function getNextFormInspectionNumber() {
+// Not exported: only completeSiteInspectionSubmission calls it, after its caller check.
+async function getNextFormInspectionNumber(inspectionDate: string) {
   const supabase = createServerSupabase();
-  const currentYear = new Date().getFullYear();
+  const visitYear = Number(inspectionDate.slice(0, 4));
   // The database compares the numbers, so "2026-1000" follows "2026-999" and the
   // 1000-row response limit cannot hide the highest one. An empty year returns 0.
   const { data, error } = await supabase.rpc('get_max_inspection_number', {
-    p_year: currentYear,
+    p_year: visitYear,
   });
 
   // A report saved without a number cannot be numbered later, so fail the submission.
@@ -230,12 +248,14 @@ async function getNextFormInspectionNumber() {
 
   const nextNum = Number(data ?? 0) + 1;
   const paddedNum = nextNum.toString().padStart(3, "0");
-  return `${currentYear}-${paddedNum}`;
+  return `${visitYear}-${paddedNum}`;
 }
 
 export async function addSiteInspectionReport(siteId: number, inspectionDate: string) {
   // The report belongs to the signed-in user, never to an id the browser sends.
   const caller = await requireApprovedCaller('Only approved users can submit reports.');
+  if (!isIsoDate(inspectionDate)) throw new Error('The date of visit must be YYYY-MM-DD.');
+  if (inspectionDate > edmontonToday()) throw new Error('The date of visit cannot be in the future.');
   const supabase = createServerSupabase();
 
   // The page hides deactivated and archived sites, but this action is callable directly.
@@ -250,15 +270,14 @@ export async function addSiteInspectionReport(siteId: number, inspectionDate: st
   if (siteError) throw new Error(siteError.message || 'Failed to check the site');
   if (!site) throw new Error('This site is not accepting new reports.');
 
-  const newInspectNo = await getNextFormInspectionNumber();
-
   const { data, error } = await supabase
     .from('form_responses')
     .insert({
       site_id: siteId,
       user_id: caller.userId,
-      inspection_no: newInspectNo,
       inspection_date: inspectionDate,
+      // The caller needs an ID for S3 paths before the submission is ready to publish.
+      is_active: false,
     })
     .select('id')
     .single();
@@ -274,6 +293,43 @@ const REPORT_WRITE_DENIED = 'You are not allowed to change this report.';
 const READ_DENIED = 'Only approved users can view this data.';
 const REPORT_VIEW_DENIED = 'You are not allowed to view this report.';
 
+export async function completeSiteInspectionSubmission(responseId: number) {
+  const caller = await requireApprovedCaller(REPORT_WRITE_DENIED);
+  validateResponseId(responseId);
+  const supabase = createServerSupabase();
+  const { data: draft, error: draftError } = await supabase
+    .from('form_responses')
+    .select('inspection_date')
+    .eq('id', responseId)
+    .eq('user_id', caller.userId)
+    .eq('is_active', false)
+    .is('inspection_no', null)
+    .is('archived_at', null)
+    .maybeSingle();
+
+  if (draftError) throw new Error(draftError.message || 'Failed to read the inspection date');
+  if (!draft) throw new Error(REPORT_WRITE_DENIED);
+  const inspectionDate = draft.inspection_date;
+  if (!isIsoDate(inspectionDate)) throw new Error('The date of visit must be YYYY-MM-DD.');
+
+  const inspectionNo = await getNextFormInspectionNumber(inspectionDate);
+  const { data, error } = await supabase
+    .from('form_responses')
+    .update({ inspection_no: inspectionNo, is_active: true })
+    .eq('id', responseId)
+    .eq('user_id', caller.userId)
+    .eq('is_active', false)
+    .eq('inspection_date', inspectionDate)
+    .is('inspection_no', null)
+    .is('archived_at', null)
+    .select('inspection_no')
+    .maybeSingle();
+
+  if (error) throw new Error(error.message || 'Failed to submit site inspection report');
+  if (!data?.inspection_no) throw new Error(REPORT_WRITE_DENIED);
+  return { inspectionNo: data.inspection_no };
+}
+
 // Report writes run with the service role, so each one checks the caller first.
 // Only the report owner or an approved admin may change a report, and an archived
 // report changes only through the admin archive actions.
@@ -283,6 +339,7 @@ export async function requireReportWriter(responseId: number, errorMessage = REP
   siteId: number;
   createdAt: string | null;
   inspectionDate: string | null;
+  inspectionNo: string | null;
 }> {
   const caller = await requireApprovedCaller(errorMessage);
   validateResponseId(responseId);
@@ -290,7 +347,7 @@ export async function requireReportWriter(responseId: number, errorMessage = REP
   const supabase = createServerSupabase();
   const { data, error } = await supabase
     .from('form_responses')
-    .select('user_id, site_id, created_at, inspection_date')
+    .select('user_id, site_id, created_at, inspection_date, inspection_no')
     .eq('id', responseId)
     .is('archived_at', null)
     .maybeSingle();
@@ -299,7 +356,7 @@ export async function requireReportWriter(responseId: number, errorMessage = REP
   if (!data || (!caller.isAdmin && data.user_id !== caller.userId)) {
     throw new Error(errorMessage);
   }
-  return { ...caller, siteId: data.site_id, createdAt: data.created_at ?? null, inspectionDate: data.inspection_date ?? null };
+  return { ...caller, siteId: data.site_id, createdAt: data.created_at ?? null, inspectionDate: data.inspection_date ?? null, inspectionNo: data.inspection_no ?? null };
 }
 
 // The new-report page rolls back a report when its answers or photos fail to save.
@@ -311,7 +368,7 @@ export async function rollbackSiteInspectionSubmission(responseId: number) {
   const createdAt = report.createdAt ? new Date(report.createdAt).getTime() : NaN;
   // Only a submission that just failed can be undone. Older reports are removed
   // through the admin archive and delete flow (US 7.0.8), which asks to confirm.
-  if (!(Date.now() - createdAt <= ROLLBACK_WINDOW_MS)) {
+  if (report.inspectionNo !== null || !(Date.now() - createdAt <= ROLLBACK_WINDOW_MS)) {
     throw new Error(REPORT_WRITE_DENIED);
   }
 
@@ -1794,24 +1851,26 @@ export async function getFormResponsesBySiteAdmin(siteName: string): Promise<(Fo
     stewardId: Number(keyMap['Q13_FirstandLastNameForGuests']),
   };
 
-  const { data, error } = await supabase
-    .from('form_responses')
-    .select(`
-      id, user_id, created_at, inspection_date, inspection_no, is_active,
-      answers (
-        question_id, obs_value, obs_comm, is_hidden,
-        questions ( id, form_question, section_id,
-          form_sections!questions_section_id_fkey ( id, title ) )
-      )
-    `)
-    .eq('site_id', siteData.id)
-    .is('archived_at', null)
-    .order('inspection_date', { ascending: false })
-    .order('created_at', { ascending: false });
+  const data = await fetchAll<FormResponseRow & { is_active: boolean | null }>((from, to) =>
+    supabase
+      .from('form_responses')
+      .select(`
+        id, user_id, created_at, inspection_date, inspection_no, is_active,
+        answers (
+          question_id, obs_value, obs_comm, is_hidden,
+          questions ( id, form_question, section_id,
+            form_sections!questions_section_id_fkey ( id, title ) )
+        )
+      `)
+      .eq('site_id', siteData.id)
+      .is('archived_at', null)
+      .order('inspection_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(from, to)
+  );
 
-  if (error) throw new Error(error.message || 'Failed to fetch form responses');
-
-  return ((data ?? []) as unknown as (FormResponseRow & { is_active: boolean | null })[]).map((r) => {
+  return data.map((r) => {
     const {
       answers,
       naturalness,
@@ -2093,7 +2152,8 @@ export async function updateAttachmentMetadata(
   if (error) throw new Error(error.message || 'Failed to update attachment metadata');
 }
 
-// Replaces all answers for an existing response (delete + reinsert), keeping the same response_id
+// Replaces all answers for an existing response in one transaction (replace_report_answers),
+// keeping the same response_id. A failed insert leaves the old answers in place.
 export async function updateSiteInspectionAnswers(
   responseId: number,
   batchArray: Omit<SupabaseAnswer, 'response_id'>[],
@@ -2137,32 +2197,15 @@ export async function updateSiteInspectionAnswers(
 
   }
 
-  // Do not change answers while the report is in the archive.
-  const { error: updateDateError } = await supabase
-    .from('form_responses')
-    .update({
-      inspection_date: inspectionDate?.trim() || report.inspectionDate,
-    })
-    .eq('id', responseId)
-    .is('archived_at', null)
-    .select('id')
-    .single();
+  // #411: the date update, the delete and the insert are one database transaction. A failed
+  // insert no longer leaves the report with no answers.
+  const { data, error: saveError } = await supabase.rpc('replace_report_answers', {
+    p_response_id: responseId,
+    p_inspection_date: inspectionDate?.trim() || report.inspectionDate,
+    p_answers: batchArray,
+  });
 
-  if (updateDateError) throw new Error(updateDateError.message || 'Failed to clear existing answers');
-
-  const { error: deleteError } = await supabase
-    .from('answers')
-    .delete()
-    .eq('response_id', responseId);
-
-  if (deleteError) throw new Error(deleteError.message || 'Failed to clear existing answers');
-
-  const rows = batchArray.map(a => ({ ...a, response_id: responseId }));
-  const { data, error: insertError } = await supabase
-    .from('answers')
-    .insert(rows);
-
-  if (insertError) throw new Error(insertError.message || 'Failed to reinsert updated answers');
+  if (saveError) throw new Error(saveError.message || 'Failed to save the report answers');
 
   return data;
 }
@@ -2198,7 +2241,7 @@ export async function getSiteIdForResponse(responseId: number): Promise<number |
 export async function getTotalInspectionCount(): Promise<number> {
   await requireApprovedCaller(READ_DENIED);
   const supabase = createServerSupabase();
-  // Dashboard totals include only reports that are still in normal use.
+  // The site lists and dashboard share this total. It includes inactive and unlinked reports.
   const { count, error } = await supabase
     .from('form_responses')
     .select('*', { count: 'exact', head: true })
@@ -2219,6 +2262,221 @@ export async function getLastInspectionDate(): Promise<string | null> {
     .single();
   if (error || !data) return null;
   return data.created_at;
+}
+
+const SIR_SUMMARY_PAGE_SIZE = 1000;
+const SIR_SUMMARY_RESPONSE_BATCH_SIZE = 100;
+const SIR_SUMMARY_DENIED = 'Only approved admins can view the active SIR summary.';
+
+interface SirSummaryResponseRow {
+  id: number;
+  inspection_date: string | null;
+  created_at: string | null;
+  sites_pa: { namesite: string } | null;
+}
+
+interface SirSummaryAnswerRow {
+  id: number;
+  response_id: number;
+  question_id: number;
+  obs_value: string | null;
+  obs_comm: string | null;
+}
+
+function validateSirSummaryDate(value: string | undefined, label: string): string | null {
+  if (!value) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw new Error(`The ${label} date is not valid.`);
+  }
+
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+    throw new Error(`The ${label} date is not valid.`);
+  }
+  return value;
+}
+
+function countSirSummaryValue(counts: Map<string, number>, value: string) {
+  counts.set(value, (counts.get(value) ?? 0) + 1);
+}
+
+function toSirSummaryCounts(counts: Map<string, number>): SirSummaryCount[] {
+  return [...counts.entries()]
+    .map(([label, count]) => ({ label, count }))
+    .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label));
+}
+
+function emptySirSummary(): SirSummary {
+  return {
+    totalActiveSirs: 0,
+    activeSiteCount: 0,
+    lastInspectionDate: null,
+    lastRecordDate: null,
+    bySite: [],
+    bySteward: [],
+    byVisitReason: [],
+    naturalnessSpread: [],
+  };
+}
+
+export async function getSirSummary(
+  fromDate?: string,
+  toDate?: string
+): Promise<SirSummary> {
+  await requireApprovedAdmin(SIR_SUMMARY_DENIED);
+
+  const validFromDate = validateSirSummaryDate(fromDate, 'start');
+  const validToDate = validateSirSummaryDate(toDate, 'end');
+  if (validFromDate && validToDate && validFromDate > validToDate) {
+    throw new Error('The start date must not be after the end date.');
+  }
+
+  const supabase = createServerSupabase();
+  const responseRows: SirSummaryResponseRow[] = [];
+
+  for (let from = 0; ; from += SIR_SUMMARY_PAGE_SIZE) {
+    let query = supabase
+      .from('form_responses')
+      .select(`
+        id, inspection_date, created_at,
+        sites_pa (namesite)
+      `)
+      .eq('is_active', true)
+      .is('archived_at', null)
+      .order('id', { ascending: true });
+
+    if (validFromDate) query = query.gte('inspection_date', validFromDate);
+    if (validToDate) query = query.lte('inspection_date', validToDate);
+
+    const { data, error } = await query.range(from, from + SIR_SUMMARY_PAGE_SIZE - 1);
+    if (error) throw new Error(error.message || 'Failed to fetch active SIRs');
+
+    responseRows.push(...((data ?? []) as unknown as SirSummaryResponseRow[]));
+    if (!data || data.length < SIR_SUMMARY_PAGE_SIZE) break;
+  }
+
+  if (responseRows.length === 0) return emptySirSummary();
+
+  const { data: questionRows, error: questionError } = await supabase
+    .from('questions')
+    .select('id, "question key"');
+  if (questionError) throw new Error(questionError.message || 'Failed to fetch SIR question keys');
+
+  const questionIds = {
+    naturalness: new Set<number>(),
+    steward: new Set<number>(),
+    visitReason: new Set<number>(),
+  };
+
+  for (const question of (questionRows ?? []) as Array<{ id: number; 'question key': string }>) {
+    const questionKey = question['question key'];
+    if (questionKey === 'Q31_Naturalness') questionIds.naturalness.add(question.id);
+    if (questionKey === 'Q13_FirstandLastNameForGuests') questionIds.steward.add(question.id);
+    if (/^Q42(?:_|$)/.test(questionKey)) questionIds.visitReason.add(question.id);
+  }
+
+  if (questionIds.naturalness.size === 0) throw new Error('The Q31 naturalness question is missing.');
+  if (questionIds.steward.size === 0) throw new Error('The steward-name question is missing.');
+  if (questionIds.visitReason.size === 0) throw new Error('The Q42 visit-reason question is missing.');
+
+  const requestedQuestionIds = [
+    ...questionIds.naturalness,
+    ...questionIds.steward,
+    ...questionIds.visitReason,
+  ];
+  const responseIds = responseRows.map((response) => response.id);
+  const answerRows: SirSummaryAnswerRow[] = [];
+
+  for (let batchStart = 0; batchStart < responseIds.length; batchStart += SIR_SUMMARY_RESPONSE_BATCH_SIZE) {
+    const responseIdBatch = responseIds.slice(
+      batchStart,
+      batchStart + SIR_SUMMARY_RESPONSE_BATCH_SIZE
+    );
+
+    for (let from = 0; ; from += SIR_SUMMARY_PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from('answers')
+        .select('id, response_id, question_id, obs_value, obs_comm')
+        .in('response_id', responseIdBatch)
+        .in('question_id', requestedQuestionIds)
+        .order('id', { ascending: true })
+        .range(from, from + SIR_SUMMARY_PAGE_SIZE - 1);
+
+      if (error) throw new Error(error.message || 'Failed to fetch active SIR summary answers');
+      answerRows.push(...((data ?? []) as SirSummaryAnswerRow[]));
+      if (!data || data.length < SIR_SUMMARY_PAGE_SIZE) break;
+    }
+  }
+
+  const answersByResponse = new Map<number, SirSummaryAnswerRow[]>();
+  for (const answer of answerRows) {
+    const responseAnswers = answersByResponse.get(answer.response_id) ?? [];
+    responseAnswers.push(answer);
+    answersByResponse.set(answer.response_id, responseAnswers);
+  }
+
+  const siteCounts = new Map<string, number>();
+  const stewardCounts = new Map<string, number>();
+  const visitReasonCounts = new Map<string, number>();
+  const naturalnessCounts = new Map<string, number>();
+
+  for (const response of responseRows) {
+    countSirSummaryValue(siteCounts, response.sites_pa?.namesite?.trim() || 'Unknown Site');
+
+    const stewardNames = new Set<string>();
+    const visitReasons = new Set<string>();
+    const naturalnessScores = new Set<string>();
+
+    for (const answer of answersByResponse.get(response.id) ?? []) {
+      if (questionIds.steward.has(answer.question_id)) {
+        const stewardName = answer.obs_comm?.trim() || answer.obs_value?.trim();
+        if (stewardName) stewardNames.add(stewardName);
+      }
+      if (questionIds.visitReason.has(answer.question_id)) {
+        const visitReason = answer.obs_value?.trim() || answer.obs_comm?.trim();
+        if (visitReason) visitReasons.add(visitReason);
+      }
+      if (questionIds.naturalness.has(answer.question_id)) {
+        const naturalnessScore = answer.obs_value?.trim();
+        if (naturalnessScore) naturalnessScores.add(naturalnessScore);
+      }
+    }
+
+    if (stewardNames.size === 0) stewardNames.add('No steward name');
+    if (visitReasons.size === 0) visitReasons.add('No Q42 answer');
+    if (naturalnessScores.size === 0) naturalnessScores.add('No Q31 score');
+
+    for (const stewardName of stewardNames) countSirSummaryValue(stewardCounts, stewardName);
+    for (const visitReason of visitReasons) countSirSummaryValue(visitReasonCounts, visitReason);
+    for (const naturalnessScore of naturalnessScores) {
+      countSirSummaryValue(naturalnessCounts, naturalnessScore);
+    }
+  }
+
+  const inspectionDates = responseRows
+    .map((response) => response.inspection_date)
+    .filter((date): date is string => Boolean(date))
+    .sort((left, right) => right.localeCompare(left));
+
+  const recordDates = responseRows
+    .map((response) => response.created_at)
+    .filter((date): date is string => Boolean(date))
+    .sort((left, right) => Date.parse(right) - Date.parse(left));
+
+  return {
+    totalActiveSirs: responseRows.length,
+    activeSiteCount: new Set(
+      responseRows
+        .map((response) => response.sites_pa?.namesite?.trim())
+        .filter((siteName): siteName is string => Boolean(siteName))
+    ).size,
+    lastInspectionDate: inspectionDates[0] ?? null,
+    lastRecordDate: recordDates[0] ?? null,
+    bySite: toSirSummaryCounts(siteCounts),
+    bySteward: toSirSummaryCounts(stewardCounts),
+    byVisitReason: toSirSummaryCounts(visitReasonCounts),
+    naturalnessSpread: toSirSummaryCounts(naturalnessCounts),
+  };
 }
 
 export async function getDateOfVisitQuestionId() {

@@ -7,6 +7,7 @@ import { preloadMap } from '../_components/map/preload';
 import dynamic from 'next/dynamic';
 import { useSiteQuery } from '../_lib/siteQuery';
 import SitesList, { SitesSkeleton } from '../_components/sites/SitesList';
+import { Toast, useToast, useUrlParam } from '../_components/flows/ui';
 
 // MapLibre touches window; load the map only when the user switches to it.
 const SitesMap = dynamic(() => import('../_components/map/SitesMap'), { ssr: false });
@@ -25,6 +26,15 @@ export default function SitesPage() {
 
 function Sites() {
   const { query } = useSiteQuery();
+  const [submitted, setSubmitted] = useUrlParam('submitted');
+  const [message, showToast] = useToast();
+
+  useEffect(() => {
+    if (submitted !== 'true') return;
+    showToast('Report submitted.');
+    setSubmitted('');
+  }, [submitted, setSubmitted, showToast]);
+
   useEffect(() => {
     if (query.mode !== 'map') return;
     preloadMap();
@@ -33,5 +43,10 @@ function Sites() {
     prefetch('boundaries', api.boundaries);
     prefetch('tracks', api.tracks);
   }, [query.mode]);
-  return query.mode === 'map' ? <SitesMap /> : <SitesList />;
+  return (
+    <>
+      <Toast message={message} />
+      {query.mode === 'map' ? <SitesMap /> : <SitesList />}
+    </>
+  );
 }

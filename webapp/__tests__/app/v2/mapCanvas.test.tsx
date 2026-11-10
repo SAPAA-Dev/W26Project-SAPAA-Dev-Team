@@ -3,6 +3,7 @@ import { act, render } from '@testing-library/react';
 import MapCanvas from '@/app/v2/_components/map/MapCanvas';
 import { Map as MapLibreMap } from 'maplibre-gl';
 import { createPopupContent } from '@/components/map/SiteMap';
+import type { BoundaryCollection, SiteSummary } from '@/lib/api/v1/types';
 
 const mockHandlers: Record<string, (event: { error?: Error }) => void> = {};
 const mockSetStyle = jest.fn();
@@ -135,6 +136,44 @@ it('loads overlays, keeps the nearest pin selectable, and fits the filtered site
   expect(mockMap.setFeatureState).toHaveBeenCalledWith({ source: 'sites', id: 1 }, { selected: false });
 });
 
+
+it('draws a pin and highlights the saved outline only for the site with a boundary (2.0.1 AT1, 8.0.3 AT2)', () => {
+  const site = {
+    id: 10, slug: 'Organization site', name: 'Organization site', center: [-113.5, 53.5], status: 'never',
+  } as SiteSummary;
+  const withoutBoundary = { ...site, id: 11, slug: 'Unmapped site', name: 'Unmapped site', center: null };
+  const geometry = {
+    type: 'MultiPolygon' as const,
+    coordinates: [[[[-113.5, 53.5], [-113.499996, 53.5], [-113.499996, 53.500004], [-113.5, 53.5]]]],
+  };
+  const boundaries: BoundaryCollection = {
+    type: 'FeatureCollection',
+    canEditColors: true,
+    features: [{
+      type: 'Feature', id: 44, geometry,
+      properties: {
+        areaId: 44, name: site.name, areaType: 'Organization site', siteId: site.id,
+        siteSlug: site.slug, status: site.status, color: null,
+      },
+    }],
+  };
+  render(<MapCanvas
+    sites={[site, withoutBoundary]} boundaries={boundaries} online={true} regions={[]} selected={site} hoverId={null}
+    inset={{ top: 0, right: 0, bottom: 0, left: 0 }}
+    onSelect={jest.fn()} onReady={jest.fn()} onOffline={jest.fn()} onMissingTiles={jest.fn()}
+  />);
+  act(() => mockHandlers['style.load']({}));
+
+  expect(mockSetData).toHaveBeenCalledWith({
+    type: 'FeatureCollection',
+    features: [expect.objectContaining({ id: site.id, geometry: { type: 'Point', coordinates: site.center } })],
+  });
+  expect(mockSetData).toHaveBeenCalledWith({
+    type: 'FeatureCollection',
+    features: [expect.objectContaining({ id: 44, geometry, properties: expect.objectContaining({ slug: site.slug }) })],
+  });
+  expect(mockMap.setFeatureState).toHaveBeenCalledWith({ source: 'boundaries', id: 44 }, { selected: true });
+});
 
 it('allows world zoom without province pan limits', () => {
   mount(true);

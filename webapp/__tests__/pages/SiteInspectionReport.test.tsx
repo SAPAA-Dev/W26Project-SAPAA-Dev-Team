@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, within, act } from '@testing-librar
 import NewReportPage from '../../app/detail/[namesite]/new-report/page';
 import MainContent, { type ResponseValue } from '../../app/detail/[namesite]/new-report/MainContent';
 import StickyFooter from '../../app/detail/[namesite]/new-report/Footer';
+import { invalidate } from '@/app/v2/_lib/useApi';
 
 // --- Mock setup ---
 
@@ -10,6 +11,7 @@ const mockPush = jest.fn();
 const mockBack = jest.fn();
 
 jest.mock('@/components/HeaderDropdown', () => () => null);
+jest.mock('@/app/v2/_lib/useApi', () => ({ invalidate: jest.fn() }));
 jest.mock('next/navigation', () => ({
   useParams: () => ({ namesite: 'Test%20Site' }),
   useRouter: () => ({ push: mockPush, back: mockBack }),
@@ -28,6 +30,7 @@ const mockGetCurrentSiteId = jest.fn();
 const mockAddSiteInspectionReport = jest.fn();
 const mockGetQuestionResponseType = jest.fn();
 const mockUploadSiteInspectionAnswers = jest.fn();
+const mockCompleteSubmission = jest.fn();
 const mockGetSitesOnline = jest.fn();
 const mockScrollTo = jest.fn();
 const mockGetDateOfVisitQuestionId = jest.fn();
@@ -39,6 +42,7 @@ jest.mock('@/utils/supabase/queries', () => ({
   getCurrentUserUid: (...args: unknown[]) => mockGetCurrentUserUid(...args),
   getCurrentSiteId: (...args: unknown[]) => mockGetCurrentSiteId(...args),
   addSiteInspectionReport: (...args: unknown[]) => mockAddSiteInspectionReport(...args),
+  completeSiteInspectionSubmission: (...args: unknown[]) => mockCompleteSubmission(...args),
   getQuestionResponseType: (...args: unknown[]) => mockGetQuestionResponseType(...args),
   uploadSiteInspectionAnswers: (...args: unknown[]) => mockUploadSiteInspectionAnswers(...args),
   getSitesOnline: (...args: unknown[]) => mockGetSitesOnline(...args),
@@ -1237,7 +1241,7 @@ describe('W26 US 1.0.26 - Persist Site Inspection Form Draft', () => {
       mockGetQuestionResponseType.mockResolvedValue([{ question_id: 1, obs_value: 1, obs_comm: 0 }]);
       fireEvent.click(screen.getByRole('button', { name: /Review & Submit/i }));
 
-      await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/sites?submitted=true'));
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/v2/sites?submitted=true'));
       expect(mockRollbackSiteInspectionSubmission).not.toHaveBeenCalled();
     } finally {
       spies.forEach((spy) => spy.mockRestore());
@@ -1401,7 +1405,7 @@ describe('W26 US 1.0.27 - Enforce Required Questions on Site Inspection Form (al
     ]);
   });
 
-  it('successfully calls uploadSiteInspectionAnswers when all required questions are answered', async () => {
+  it('publishes the report and refreshes profile points after saving the answers (1.0.5 AT1)', async () => {
     const mockQuestions = [
       { 
         id: 1, 
@@ -1455,6 +1459,10 @@ describe('W26 US 1.0.27 - Enforce Required Questions on Site Inspection Form (al
         obs_value: 'Yes'
       });
     });
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith('profile:'));
+    expect(mockCompleteSubmission).toHaveBeenCalledWith(500);
+    expect((invalidate as jest.Mock).mock.invocationCallOrder[0])
+      .toBeGreaterThan(mockCompleteSubmission.mock.invocationCallOrder[0]);
   });
 });
 
@@ -1776,7 +1784,7 @@ describe('W26 US 1.0.28 - Autofill Form Fields from User Account', () => {
         />
       );
     }
-    render(<ControlledMainContent />);
+    return render(<ControlledMainContent />);
   }
 
   it('autofills all available fields when a new form is opened', async () => {
@@ -1792,7 +1800,7 @@ describe('W26 US 1.0.28 - Autofill Form Fields from User Account', () => {
     expect(latestResponses[32]).toBe('jane@sapaa.org');
     expect(latestResponses[34]).toBe('Jane Steward');
     expect(latestResponses[35]).toBe('780-555-1234');
-    expect(latestResponses[37]).toBe(new Date().toISOString().split('T')[0]);
+    expect(latestResponses[37]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
   it("autofills user's name into question Q13", async () => {
@@ -1834,18 +1842,18 @@ describe('W26 US 1.0.28 - Autofill Form Fields from User Account', () => {
     expect(latestResponses[35]).toBe('780-555-1234');
   });
 
-  it('autofills date of visit (Q21) with the current date', async () => {
-    mockGetQuestionsOnline.mockResolvedValue(autofillQuestions);
-    const mockOnChange = jest.fn();
-    renderAutofillContent(mockOnChange);
+  it('uses the Edmonton day for the default and maximum visit date (#423)', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-06-01T01:00:00.000Z'));
+    try {
+      mockGetQuestionsOnline.mockResolvedValue(autofillQuestions);
+      const mockOnChange = jest.fn();
+      const { container } = renderAutofillContent(mockOnChange);
 
-    await waitFor(() => {
-      expect(mockOnChange).toHaveBeenCalled();
-    });
-
-    const today = new Date().toISOString().split('T')[0];
-    const latestResponses = mockOnChange.mock.calls[mockOnChange.mock.calls.length - 1][0];
-    expect(latestResponses[37]).toBe(today);
+      await waitFor(() => expect(mockOnChange).toHaveBeenCalledWith(expect.objectContaining({ 37: '2026-05-31' })));
+      expect(container.querySelector('input[type="date"]')).toHaveAttribute('max', '2026-05-31');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('does not autofill fields when the user has no data for them', async () => {

@@ -2,6 +2,7 @@ import React from 'react';
 import { Document, Page, View, Text, Image } from '@react-pdf/renderer';
 import { styles } from './styles';
 import { PdfReportData, PdfSiteData, PdfAttachment, FormAnswer } from './types';
+import { formatPdfInspectionDate } from './reportDates';
 import path from 'path';
 
 function groupAnswersBySection(answers: FormAnswer[]) {
@@ -126,13 +127,7 @@ function NaturalnessSummary({
       else label = 'Poor';
 
       scores.push({
-        date: r.created_at
-          ? new Date(r.created_at).toLocaleDateString('en-US', {
-              year: 'numeric',
-              month: 'short',
-              day: 'numeric',
-            })
-          : 'N/A',
+        date: formatPdfInspectionDate(r, 'short') ?? 'N/A',
         score: val,
         label,
       });
@@ -207,22 +202,14 @@ function InspectionHeader({
   steward,
   naturalnessScore,
 }: {
-  date: string | null;
+  date: string;
   inspectionNo: string | null;
   steward: string | null;
   naturalnessScore: string | null;
 }) {
-  const displayDate = date
-    ? new Date(date).toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      })
-    : 'N/A';
-
   return (
     <View style={styles.inspectionHeader}>
-      <Text style={styles.inspectionTitle}>Inspection - {displayDate}</Text>
+      <Text style={styles.inspectionTitle}>Inspection - {date}</Text>
       <View style={styles.inspectionMeta}>
         {inspectionNo && (
           <Text style={styles.inspectionMetaItem}>No: {inspectionNo}</Text>
@@ -356,7 +343,7 @@ export function InspectionReportDocument({
           return (
             <React.Fragment key={response.id}>
               <InspectionHeader
-                date={response.created_at}
+                date={formatPdfInspectionDate(response, 'long') ?? 'N/A'}
                 inspectionNo={response.inspection_no}
                 steward={response.steward}
                 naturalnessScore={response.naturalness_score}

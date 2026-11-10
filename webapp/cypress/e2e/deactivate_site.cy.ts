@@ -7,8 +7,6 @@
 
 export {};
 
-// Relative: Cypress adds baseUrl, which CI sets to the port its server got (CYPRESS_BASE_URL).
-const APP = '';
 const SITE = 'Riverlot 56 (NA)';
 
 beforeEach(() => {
@@ -30,7 +28,7 @@ after(() => cy.task('deleteAddedSites'));
 
 function login(user: 'ADMIN' | 'STEWARD') {
   cy.clearCookies();
-  cy.visit(`${APP}/`);
+  cy.visit('/');
   cy.get('#email').type(Cypress.env(`${user}_EMAIL`));
   cy.get('#password').type(Cypress.env(`${user}_PASSWORD`), { log: false });
   cy.get('button.font-bold').click();
@@ -43,7 +41,7 @@ function siteCard() {
 
 // Opens the edit modal for the site on /admin/sites, flips "Visible to all users" and saves.
 function toggleVisibility(expectedAfter: 'true' | 'false') {
-  cy.visit(`${APP}/admin/sites`);
+  cy.visit('/admin/sites');
   cy.task<{ id: number }>('getSiteInfo', SITE).then(({ id }) => {
     cy.get(`[data-testid="edit-site-button-${id}"]`).click();
   });
@@ -111,7 +109,7 @@ describe('Deactivate and reactivate a site (US 2.0.3)', () => {
     cy.get('[role="toolbar"][aria-label="Admin"]').should('not.exist');
     cy.get('nav[aria-label="Main"]').should('not.contain', 'Users');
 
-    cy.visit(`${APP}/admin/sites`);
+    cy.visit('/admin/sites');
     cy.get('[data-testid="add-site-button"]').should('not.exist');
     cy.get('[data-testid^="edit-site-button-"]').should('not.exist');
     cy.get('[data-testid="edit-site-active-toggle"]').should('not.exist');
@@ -121,7 +119,7 @@ describe('Deactivate and reactivate a site (US 2.0.3)', () => {
   it('(2.0.3 AT4) the inspections of a deactivated site can still be viewed', () => {
     cy.task('setSiteActive', { namesite: SITE, is_active: false });
     login('ADMIN');
-    cy.visit(`${APP}/admin/sites/${encodeURIComponent(SITE)}`);
+    cy.visit(`/admin/sites/${encodeURIComponent(SITE)}`);
     cy.contains('Inspection Reports (1)').should('be.visible');
     cy.contains('h3', 'January 15, 2026').should('be.visible').click();
     cy.contains('E2E archive report answer').should('be.visible');
@@ -130,7 +128,7 @@ describe('Deactivate and reactivate a site (US 2.0.3)', () => {
   it('(2.0.3 AT5) a new site is active by default', () => {
     const name = `E2E Added Active ${Date.now()}`;
     login('ADMIN');
-    cy.visit(`${APP}/admin/sites`);
+    cy.visit('/admin/sites');
     cy.get('[data-testid="add-site-button"]').click();
     cy.get('[data-testid="add-site-name-input"]').type(name);
     cy.get('[data-testid="add-site-save-button"]').click();

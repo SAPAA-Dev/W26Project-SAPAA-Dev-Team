@@ -18,9 +18,18 @@ theme:
         name: Switch to light mode
 nav:
   - Home: 'index.md'
+  - User Guide:
+      - Overview: 'user-guide/index.md'
+      - Steward Guide: 'user-guide/steward.md'
+      - Admin Guide: 'user-guide/admin.md'
+      - Proof of Concept Guide: 'user-guide/proof-of-concept.md'
+      - Data Access Guide: 'user-guide/data-access.md'
   - Project Overview: 'project-overview.md'
   - User Stories: 'user-stories.md'
   - User Story Summaries: 'user-stories-summaries.md'
+  - Proof of Concept:
+      - PoC Backlog: 'poc-backlog-polished.md'
+      - PoC Backlog Review: 'poc-backlog-review.md'
   - Project Management: 'project-management.md'
   - Software Design: 'software-design.md'
   - UI/UX design: 'ui-design.md'
@@ -33,7 +42,9 @@ nav:
   - Meeting Minutes: 'meeting-minutes.md'
   - Contributing: 'contributing.md'
   - Issues Backlog: 'issues.md'
-  - Sprint 3 Test Plan: 'test-plan.md'
+  - Test Plan: 'test-plan.md'
+  - Traceability Matrix: 'traceability-matrix.md'
+  - Sprint 3 Release Checks: 'sprint-3-release.md'
   - Archive (inherited):
       - Media Storage Architecture: 'aws-architecture.md'
       - User Manual: 'user-manual.md'
@@ -42,6 +53,4 @@ nav:
       - Deployment Instructions: 'Deployment-manual.md'
       - Static Analysis: 'sonar-qube.md'
       - Job Documentation: 'job-documentation.md'
-      - Traceability Matrix: 'traceability-matrix.md'
-      - Sprint 3 release checks: sprint-3-release.md
       - Winter 2026 Requirements: 'index-WINTER2026.md'

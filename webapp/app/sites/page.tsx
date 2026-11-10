@@ -4,6 +4,7 @@
 
 
 import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
+import { formatDate } from '@/lib/dates';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getSitesOnline, getTotalInspectionCount, getProtectedAreaBoundaries, getGpxTracksForMap, SiteSummary } from '@/utils/supabase/queries';
 import { gpxTracksToLineFeatureCollection } from '@/lib/map/gpxTrack';
@@ -125,7 +126,7 @@ export default function HomeClient() {
   const [showSortMenu, setShowSortMenu] = useState(false);
   const [currentUser, setCurrentUser] = useState<{ email: string; role: string; name:string; avatar:string } | null>(null);
   const [userLoading, setUserLoading] = useState(true);
-  const [totalResponses, setTotalResponses] = useState<number>(0);
+  const [totalReports, setTotalReports] = useState<number>(0);
   const [activeTooltip, setActiveTooltip] = useState<number | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('cards');
   const [selectedAreaTypes, setSelectedAreaTypes] = useState<ReadonlySet<string> | null>(null);
@@ -249,7 +250,7 @@ export default function HomeClient() {
 
 
   useEffect(() => {
-    getTotalInspectionCount().then(setTotalResponses).catch(() => {});
+    getTotalInspectionCount().then(setTotalReports).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -353,8 +354,8 @@ export default function HomeClient() {
       daysSince(s.inspectdate) > 730
     ).length;
     
-    return { totalSites, totalInspections, totalResponses, activeThisYear, needsAttention };
-  }, [sites, totalResponses]);
+    return { totalSites, totalInspections, totalReports, activeThisYear, needsAttention };
+  }, [sites, totalReports]);
 
   // Middleware answers an unapproved user's data requests with 403, so the load fails for
   // them. ProtectedRoute wraps the error too, so they see "Awaiting Admin Approval" instead.
@@ -463,9 +464,10 @@ export default function HomeClient() {
         },
         {
           icon: <ClipboardList className="w-5 h-5 text-[#356B43]" />,
-          label: 'Total Responses',
-          value: stats.totalResponses,
-          tooltip: 'Total inspection form submissions across all sites.',
+          label: 'Total Reports',
+          value: stats.totalReports,
+          scope: 'All non-archived reports',
+          tooltip: 'Includes inactive reports and reports without a site. Excludes archived reports.',
           bg: 'bg-white', border: 'border-[#E4EBE4]',
           textColor: 'text-[#254431]', labelColor: 'text-[#5B655D]',
           tooltipBg: 'bg-white', tooltipText: 'text-[#254431]', tooltipBorder: 'border-[#E4EBE4]', arrowColor: 'border-t-white',
@@ -507,6 +509,7 @@ export default function HomeClient() {
             <div className={`text-xs ${card.labelColor} font-medium uppercase tracking-wide`}>{card.label}</div>
           </div>
           <div className={`text-2xl sm:text-3xl font-bold ${card.textColor}`}>{card.value}</div>
+          {card.scope && <p className="mt-1 text-xs text-[#5B655D]">{card.scope}</p>}
         </div>
       ))}
     </div>
@@ -698,13 +701,7 @@ export default function HomeClient() {
                     <div className="flex items-center gap-2 text-sm text-[#5B655D]">
                       <Calendar className="w-4 h-4" />
                       <span>
-                        {hasDate
-                          ? new Date(item.inspectdate!).toLocaleDateString('en-US', {
-                              year: 'numeric',
-                              month: 'short',
-                              day: 'numeric',
-                            })
-                          : 'Never inspected'}
+                        {formatDate(hasDate ? item.inspectdate : null, 'medium', { missingLabel: 'Never inspected' })}
                       </span>
                     </div>
 

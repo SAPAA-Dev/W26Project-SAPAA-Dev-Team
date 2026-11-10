@@ -42,14 +42,14 @@ config:
 sequenceDiagram
     autonumber off
     actor Steward
-    participant Edit as Edit page<br/>edit-report/[responseId]
+    participant Edit as Edit page<br/>/detail/[namesite]/edit-report/[responseId]
     participant Auth as Supabase Auth
     participant Server as Server actions<br/>utils/supabase/queries.ts
     participant DB as Supabase DB
 
     Note over Steward,DB: Covers US 4.0.4. Platform: web. The edit page exists.<br/>"(proposed)" = the step is not in the code today.
 
-    Steward->>Edit: Open own SIR from the site page and select Edit
+    Steward->>Edit: Select Edit on own SIR on /v2/reports/[id]<br/>or on the classic site page
     Edit->>Server: getFormResponseById(responseId)
     Server->>Auth: requireReportWriter: get caller from session
     Server->>DB: Read user_id of the form_responses row that is not archived
@@ -80,11 +80,11 @@ sequenceDiagram
                 Server->>DB: Insert new answers
                 DB-->>Server: Saved
                 Server-->>Edit: Success
-                Edit-->>Steward: Go to /sites?edited=true
+                Edit-->>Steward: Go to /detail/[namesite]?report=[responseId]
             end
         end
     end
 
     Note over Edit,DB: The server actions use createServerSupabase, which bypasses RLS, so each one<br/>checks the caller first (#242, #251). Delete and insert are not in one transaction:<br/>a failed insert leaves the SIR with no answers.
-    Note over Edit,DB: AT 4: the site page, admin site page and PDF export read answers,<br/>so they show the new answers. New photos use the new-report upload flow (not shown).
+    Note over Edit,DB: AT 4: the site page, admin site page and PDF export read answers,<br/>so they show the new answers. New photos upload through /api/s3/presign and insertInspectionAttachments,<br/>as in the new-report flow (not shown).
     Note over Steward,DB: An approved Admin can view and edit any SIR that is not archived.<br/>The server check allows it. Whether Admins should keep this right is still open.

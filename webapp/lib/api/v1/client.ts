@@ -1,6 +1,14 @@
 // Typed browser client for /api/v1. UI code calls these, never Supabase or server actions.
+import { invalidate } from '@/app/v2/_lib/useApi';
+import { freshReads, readCache } from './readCache';
+
+export { freshReads } from './readCache';
+
 import type {
   AdminInbox,
+  ApiToken,
+  CreatedApiToken,
+  NewApiTokenInput,
   BoundaryCollection,
   BoundaryColorInput,
   FormSection,
@@ -16,42 +24,28 @@ import type {
   SiteTrack,
   TrackCollection,
   TrackUpload,
+  BoundaryInput,
+  ClockedWorkOrder,
+  ConditionFilter,
+  ConditionReviewInput,
+  NewAssetInput,
+  NewConditionInput,
+  NewOrgSiteInput,
+  NewWorkOrderInput,
+  Organization,
+  OrgSite,
+  PhotoUpload,
+  SiteAsset,
+  SiteCondition,
+  WorkOrder,
+  WorkOrderClockEntry,
+  VolunteerHoursReport,
 } from './types';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
   }
-}
-
-/*
- * Safe reads may be answered from the browser's HTTP cache (the API allows 30 s fresh, then 5 min stale
- * while it refetches). After a write, reads go to the network until anything cached before the write
- * has aged out. The deadline survives a reload of this tab.
- */
-const FRESH_KEY = 'v2:fresh-until';
-const STALE_WINDOW_MS = 330_000;
-let freshUntil: number | null = null;
-
-/** Call after any write (or a manual retry): reads skip the HTTP cache for the next few minutes. */
-export function freshReads() {
-  freshUntil = Date.now() + STALE_WINDOW_MS;
-  try {
-    sessionStorage.setItem(FRESH_KEY, String(freshUntil));
-  } catch {
-    // storage blocked: this page still reads fresh
-  }
-}
-
-function readCache(): RequestCache {
-  if (freshUntil === null) {
-    try {
-      freshUntil = Number(sessionStorage.getItem(FRESH_KEY)) || 0;
-    } catch {
-      freshUntil = 0;
-    }
-  }
-  return Date.now() < freshUntil ? 'no-cache' : 'default';
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -86,13 +80,21 @@ export const api = {
   boundaries: () => call<BoundaryCollection>('/map/boundaries'),
   form: () => call<FormSection[]>('/form'),
   reports: () => call<Report[]>('/reports'),
-  report: (id: number) => call<Report>(`/reports/${id}`),
-  submitReport: (input: NewReportInput) => {
+  report: (id: number, includeInactive = false) => call<Report>(`/reports/${id}${includeInactive ? '?includeInactive=1' : ''}`),
+  submitReport: async (input: NewReportInput) => {
     freshReads();
-    return call<{ id: number; inspectionNo: string }>('/reports', { method: 'POST', body: JSON.stringify(input) });
+    const report = await call<{ id: number; inspectionNo: string }>('/reports', { method: 'POST', body: JSON.stringify(input) });
+    invalidate('profile:me');
+    return report;
   },
   photos: () => call<Photo[]>('/photos'),
   adminInbox: () => call<AdminInbox>('/admin/inbox'),
+
+  // ---- US 6.0.2: personal access tokens (Admins) ----
+  apiTokens: () => call<ApiToken[]>('/admin/tokens', { cache: 'no-store' }),
+  createApiToken: (input: NewApiTokenInput) =>
+    call<CreatedApiToken>('/admin/tokens', { method: 'POST', body: JSON.stringify(input) }),
+  revokeApiToken: (id: number) => call<{ id: number }>(`/admin/tokens/${id}`, { method: 'DELETE' }),
 
   // ---- Reports and profile history (sprint 3) ----
   reportAnswers: (id: number) => call<ReportAnswersForEdit>(`/reports/${id}/answers`),
@@ -136,4 +138,67 @@ export const api = {
     freshReads();
     return call<{ ok: true }>('/map/boundaries/color', { method: 'PUT', body: JSON.stringify(input) });
   },
+
+  // ---- v4.0 proof of concept ----
+  organizations: () => call<Organization[]>('/org/organizations'),
+  orgSites: (organizationId?: number) =>
+    call<OrgSite[]>(`/org/sites${organizationId ? `?organization=${organizationId}` : ''}`),
+  createOrgSite: (input: NewOrgSiteInput) => {
+    freshReads();
+    return call<OrgSite>('/org/sites', { method: 'POST', body: JSON.stringify(input) });
+  },
+  saveBoundary: (s: string, input: BoundaryInput) => {
+    freshReads();
+    return call<{ protectedAreaId: number }>(`/sites/${slug(s)}/boundary`, { method: 'PUT', body: JSON.stringify(input) });
+  },
+  siteAssets: (s: string) => call<SiteAsset[]>(`/sites/${slug(s)}/assets`),
+  createAsset: (s: string, input: NewAssetInput) => {
+    freshReads();
+    return call<SiteAsset>(`/sites/${slug(s)}/assets`, { method: 'POST', body: JSON.stringify(input) });
+  },
+  siteConditions: (s: string) => call<SiteCondition[]>(`/sites/${slug(s)}/conditions`),
+  /** Two steps: put the photo in the bucket through a signed URL, then send its path with the report. */
+  uploadConditionPhoto: async (s: string, file: File): Promise<string> => {
+    const { path, signedUrl } = await call<PhotoUpload>(`/sites/${slug(s)}/conditions/photo-url`, {
+      method: 'POST',
+      body: JSON.stringify({ contentType: file.type }),
+    });
+    const body = new FormData();
+    body.append('cacheControl', '3600');
+    body.append('', file, file.name);
+    const apikey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    const put = await fetch(signedUrl, { method: 'PUT', body, headers: { 'x-upsert': 'false', ...(apikey && { apikey }) } });
+    if (!put.ok) throw new ApiError(put.status, 'The photo did not save. Try again.');
+    return path;
+  },
+  reportCondition: (s: string, input: NewConditionInput) => {
+    freshReads();
+    return call<SiteCondition>(`/sites/${slug(s)}/conditions`, { method: 'POST', body: JSON.stringify(input) });
+  },
+  conditions: (filter: ConditionFilter = {}) => {
+    const q = new URLSearchParams(Object.entries(filter).filter(([, v]) => v) as [string, string][]);
+    return call<SiteCondition[]>(`/org/conditions${q.size ? `?${q}` : ''}`);
+  },
+  reviewCondition: (id: number, input: ConditionReviewInput) => {
+    freshReads();
+    return call<SiteCondition>(`/org/conditions/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
+  },
+  workOrders: (site?: string) => call<WorkOrder[]>(`/org/work-orders${site ? `?site=${slug(site)}` : ''}`),
+  createWorkOrder: (input: NewWorkOrderInput) => {
+    freshReads();
+    return call<WorkOrder>('/org/work-orders', { method: 'POST', body: JSON.stringify(input) });
+  },
+
+  // ---- US 11.0.3: clock in and out on an open work order ----
+  openWorkOrders: () => call<ClockedWorkOrder[]>('/work-orders', { cache: 'no-store' }),
+  clockIn: (id: number) => {
+    freshReads();
+    return call<WorkOrderClockEntry>(`/work-orders/${id}/clock-in`, { method: 'POST' });
+  },
+  clockOut: (id: number) => {
+    freshReads();
+    return call<WorkOrderClockEntry>(`/work-orders/${id}/clock-out`, { method: 'POST' });
+  },
+  volunteerHours: (start: string, end: string) =>
+    call<VolunteerHoursReport>(`/org/volunteer-hours?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`),
 };

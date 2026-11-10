@@ -7,5 +7,6 @@ export function AddPhotosSheet({ open, onClose }: { open: boolean; onClose: () =
   return <UploadImages open={open} onClose={onClose} onUploaded={() => {
     invalidate('photos');
     invalidate('site-photos:');
+    invalidate('profile:me');
   }} />;
 }

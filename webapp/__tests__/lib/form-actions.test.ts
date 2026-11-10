@@ -175,6 +175,40 @@ describe("saveQuestion option writes (#273)", () => {
     expect(consoleError).not.toHaveBeenCalled();
   });
 
+  it("deactivates every option when the admin removes them all (#421)", async () => {
+    const [, softDeleteQ] = mockWrites(ok, ok);
+
+    await expect(saveQuestion({ ...withOptions, options: [] })).resolves.toEqual({ success: true });
+
+    expect(serviceFrom).toHaveBeenNthCalledWith(2, "question_options");
+    expect(softDeleteQ.update).toHaveBeenCalledWith({ is_active: false });
+    expect(softDeleteQ.eq).toHaveBeenCalledWith("question_id", 1);
+    expect(softDeleteQ.eq).toHaveBeenCalledWith("is_active", true);
+    expect(softDeleteQ.not).not.toHaveBeenCalled();
+    expect(serviceFrom).toHaveBeenCalledTimes(2);
+  });
+
+  it("deactivates the old options when the admin replaces them all with new ones (#421)", async () => {
+    const [, softDeleteQ, insertQ] = mockWrites(ok, ok, ok);
+
+    await expect(
+      saveQuestion({ ...withOptions, options: [{ id: -1, option_text: "New", is_active: true }] })
+    ).resolves.toEqual({ success: true });
+
+    expect(softDeleteQ.update).toHaveBeenCalledWith({ is_active: false });
+    expect(softDeleteQ.not).not.toHaveBeenCalled();
+    expect(insertQ.insert).toHaveBeenCalledWith({ question_id: 1, option_text: "New", is_active: true, position: 0 });
+  });
+
+  it("reports failure when deactivating every removed option fails (#421)", async () => {
+    mockWrites(ok, failed);
+
+    await expect(saveQuestion({ ...withOptions, options: [] })).resolves.toEqual({
+      success: false,
+      error: "Some answer options were not saved. Try again.",
+    });
+  });
+
   it.each([
     ["the soft delete", [ok, failed, ok, ok, ok]],
     ["an option update", [ok, ok, ok, failed, ok]],

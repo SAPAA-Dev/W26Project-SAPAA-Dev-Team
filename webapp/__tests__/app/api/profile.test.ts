@@ -19,7 +19,7 @@ type QueryResult = Record<string, unknown>;
 
 function makeQuery(result: QueryResult) {
   const query: Record<string, unknown> = {};
-  ['select', 'eq', 'not', 'is', 'order', 'range', 'overrideTypes', 'update'].forEach((method) => {
+  ['select', 'eq', 'not', 'is', 'in', 'order', 'range', 'limit', 'overrideTypes', 'update'].forEach((method) => {
     query[method] = jest.fn(() => query);
   });
   query.maybeSingle = jest.fn(async () => result);
@@ -142,10 +142,13 @@ describe('/api/profile', () => {
         accountCreatedAt: null,
         countyCount: 0,
         topCounty: null,
+
       });
+      expect(body).not.toHaveProperty('activityPoints');
       expect(body.history).toEqual([]);
       expect(body.isOwner).toBe(false);
       expect(mockAdminFrom).not.toHaveBeenCalledWith('form_responses');
+      expect(mockAdminFrom).not.toHaveBeenCalledWith('homepage_image_uploads');
       expect(mockRpc).not.toHaveBeenCalled();
     });
 
@@ -156,8 +159,9 @@ describe('/api/profile', () => {
       expect(response.status).toBe(200);
       expect(mockRpc).toHaveBeenCalledWith('get_distinct_inspected_site_count', { p_user_id: VIEWER.id });
       expect(body.stats.distinctSiteCount).toBe(2);
-      expect(mockAdminFrom).toHaveBeenCalledTimes(4);
+      expect(mockAdminFrom).toHaveBeenCalledTimes(5);
       expect(mockAdminFrom).toHaveBeenCalledWith('people');
+      expect(mockAdminFrom).toHaveBeenCalledWith('homepage_image_uploads');
     });
 
     describe('skill and focus area options (1.0.6 AT1)', () => {
@@ -208,7 +212,7 @@ describe('/api/profile', () => {
       });
     });
 
-    it('calculates user contribution statistics from all active reports (1.0.4 AT1)', async () => {
+    it('calculates user contribution statistics and excludes archived reports (1.0.4 AT1)', async () => {
       jest.useFakeTimers().setSystemTime(new Date('2026-10-25T12:00:00.000Z'));
       const peopleQuery = makeQuery({ data: PERSON, error: null });
       const historyQuery: Record<string, unknown> = {
@@ -250,7 +254,7 @@ describe('/api/profile', () => {
         error: null,
       };
       [historyQuery, aggregateQuery].forEach((query) => {
-        ['select', 'eq', 'not', 'is', 'order', 'range', 'overrideTypes'].forEach((method) => {
+        ['select', 'eq', 'not', 'is', 'in', 'order', 'range', 'limit', 'overrideTypes'].forEach((method) => {
           query[method] = jest.fn(() => query);
         });
       });
@@ -258,7 +262,7 @@ describe('/api/profile', () => {
       mockAdminFrom.mockImplementation((table: string) => {
         if (table !== 'form_responses') return peopleQuery;
         responseQueryCount += 1;
-        return responseQueryCount === 1 ? historyQuery : aggregateQuery;
+        return [historyQuery, aggregateQuery][responseQueryCount - 1] ?? aggregateQuery;
       });
 
       const response = await GET(makeRequest({ personId: '42' }) as never);
@@ -274,9 +278,10 @@ describe('/api/profile', () => {
         accountCreatedAt: '2024-06-15T12:00:00.000Z',
         countyCount: 2,
         topCounty: { name: 'Strathcona County', reportCount: 2 },
+
       });
       expect(aggregateQuery.select).toHaveBeenCalledWith(
-        'id, site_id, inspection_date, created_at, sites_pa(id, namesite, ab_counties(id, county))',
+        'id, site_id, inspection_date, created_at, inspection_no, sites_pa(id, namesite, sir_points, is_active, archived_at, ab_counties(id, county))',
         undefined,
       );
     });
@@ -286,7 +291,7 @@ describe('/api/profile', () => {
       const historyQuery: Record<string, unknown> = { data: [], error: null, count: 0 };
       const aggregateQuery: Record<string, unknown> = { data: null, error: { message: 'boom' } };
       [historyQuery, aggregateQuery].forEach((query) => {
-        ['select', 'eq', 'not', 'is', 'order', 'range', 'overrideTypes'].forEach((method) => {
+        ['select', 'eq', 'not', 'is', 'in', 'order', 'range', 'limit', 'overrideTypes'].forEach((method) => {
           query[method] = jest.fn(() => query);
         });
       });
@@ -295,6 +300,136 @@ describe('/api/profile', () => {
         if (table !== 'form_responses') return peopleQuery;
         responseQueryCount += 1;
         return responseQueryCount === 1 ? historyQuery : aggregateQuery;
+      });
+
+      const response = await GET(makeRequest({ personId: '42' }) as never);
+      const body = await response.json();
+
+      expect(response.status).toBe(500);
+      expect(body.error).toBe('Unable to load profile activity.');
+    });
+
+    it('adds SIR and photo points and shows how each was earned (1.0.5 AT1, AT2, AT3)', async () => {
+      const peopleQuery = makeQuery({ data: PERSON, error: null });
+      const historyQuery: Record<string, unknown> = { data: [], error: null, count: 0 };
+      const aggregateQuery: Record<string, unknown> = {
+        data: [
+          {
+            id: 1,
+            site_id: 5,
+            inspection_date: '2026-09-12',
+            created_at: null,
+            inspection_no: '2026-001',
+            sites_pa: {
+              id: 5,
+              namesite: 'Beaver Hills Sample',
+              sir_points: 3,
+              ab_counties: { id: 10, county: 'Beaver County' },
+            },
+          },
+          {
+            id: 2,
+            site_id: 6,
+            inspection_date: '2026-09-10',
+            created_at: null,
+            inspection_no: '2026-002',
+            sites_pa: {
+              id: 6,
+              namesite: 'Elk Island Sample',
+              sir_points: 8,
+              ab_counties: { id: 11, county: 'Elk County' },
+            },
+          },
+        ],
+        error: null,
+      };
+      const photosQuery: Record<string, unknown> = {
+        data: [
+          {
+            id: 21,
+            site_id: 6,
+            created_at: '2026-09-13T12:00:00.000Z',
+            date: '2026-09-13',
+            sites_pa: { id: 6, namesite: 'Elk Island Sample' },
+          },
+        ],
+        error: null,
+      };
+      [historyQuery, aggregateQuery, photosQuery].forEach((query) => {
+        ['select', 'eq', 'not', 'is', 'in', 'order', 'range', 'limit', 'overrideTypes'].forEach((method) => {
+          query[method] = jest.fn(() => query);
+        });
+      });
+      let responseQueryCount = 0;
+      mockAdminFrom.mockImplementation((table: string) => {
+        if (table === 'people') return peopleQuery;
+        if (table === 'homepage_image_uploads') return photosQuery;
+        responseQueryCount += 1;
+        return [historyQuery, aggregateQuery][responseQueryCount - 1] ?? aggregateQuery;
+      });
+
+      const response = await GET(makeRequest({ personId: '42' }) as never);
+      const body = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(body.activityPoints.total).toBe(13);
+      expect(body.activityPoints.recent).toEqual([
+        expect.objectContaining({ action: 'photo', siteName: 'Elk Island Sample', points: 2, date: '2026-09-13' }),
+        expect.objectContaining({ action: 'sir', siteName: 'Beaver Hills Sample', points: 3, date: '2026-09-12', inspectionNo: '2026-001' }),
+        expect.objectContaining({ action: 'sir', siteName: 'Elk Island Sample', points: 8, date: '2026-09-10', inspectionNo: '2026-002' }),
+      ]);
+      expect(photosQuery.select).toHaveBeenCalledWith('id, created_at, date, sites_pa(id, namesite, is_active, archived_at)');
+      expect(photosQuery.eq).toHaveBeenCalledWith('user_id', VIEWER.id);
+      expect(photosQuery.not).toHaveBeenCalledWith('site_id', 'is', null);
+      expect(aggregateQuery.is).toHaveBeenCalledWith('archived_at', null);
+      expect(aggregateQuery.eq).toHaveBeenCalledWith('is_active', true);
+
+      // After archive and delete, the filtered queries no longer return those rows.
+      aggregateQuery.data = (aggregateQuery.data as unknown[]).slice(0, 1);
+      photosQuery.data = [];
+      responseQueryCount = 0;
+      const after = await GET(makeRequest({ personId: '42' }) as never);
+      expect((await after.json()).activityPoints).toEqual({
+        total: 3,
+        recent: [expect.objectContaining({ key: 'sir-1' })],
+      });
+    });
+
+    it('keeps points and photo ownership private on another person’s profile (1.0.5 AT3 failure)', async () => {
+      const otherPerson = { ...PERSON, auth_user_id: '22222222-2222-2222-2222-222222222222' };
+      const peopleQuery = makeQuery({ data: otherPerson, error: null });
+      const reportsQuery = makeQuery({
+        data: [{ id: 8, site_id: 5, sites_pa: { id: 5, namesite: 'Elk Island', sir_points: 8 } }],
+        error: null,
+        count: 1,
+      });
+      mockAdminFrom.mockImplementation((table: string) => table === 'people' ? peopleQuery : reportsQuery);
+
+      const response = await GET(makeRequest({ personId: '42' }) as never);
+      expect(response.status).toBe(200);
+      const body = await response.json();
+      expect(body.isOwner).toBe(false);
+      expect(body).not.toHaveProperty('activityPoints');
+      expect(mockAdminFrom).not.toHaveBeenCalledWith('homepage_image_uploads');
+      expect((reportsQuery.select as jest.Mock).mock.calls.every(([columns]) => !columns.includes('sir_points'))).toBe(true);
+    });
+
+    it('answers 500 when the photo points cannot be loaded (1.0.5 AT2 failure)', async () => {
+      const peopleQuery = makeQuery({ data: PERSON, error: null });
+      const historyQuery: Record<string, unknown> = { data: [], error: null, count: 0 };
+      const aggregateQuery: Record<string, unknown> = { data: [], error: null };
+      const photosQuery: Record<string, unknown> = { data: null, error: { message: 'boom' } };
+      [historyQuery, aggregateQuery, photosQuery].forEach((query) => {
+        ['select', 'eq', 'not', 'is', 'in', 'order', 'range', 'limit', 'overrideTypes'].forEach((method) => {
+          query[method] = jest.fn(() => query);
+        });
+      });
+      let responseQueryCount = 0;
+      mockAdminFrom.mockImplementation((table: string) => {
+        if (table === 'people') return peopleQuery;
+        if (table === 'homepage_image_uploads') return photosQuery;
+        responseQueryCount += 1;
+        return [historyQuery, aggregateQuery][responseQueryCount - 1] ?? aggregateQuery;
       });
 
       const response = await GET(makeRequest({ personId: '42' }) as never);
@@ -318,7 +453,7 @@ describe('/api/profile', () => {
         count: 3,
       };
       const responsesQuery: Record<string, unknown> = { ...responsesResult };
-      ['select', 'eq', 'not', 'is', 'order', 'range', 'overrideTypes'].forEach((method) => {
+      ['select', 'eq', 'not', 'is', 'in', 'order', 'range', 'limit', 'overrideTypes'].forEach((method) => {
         responsesQuery[method] = jest.fn(() => responsesQuery);
       });
       mockAdminFrom.mockImplementation((table: string) =>
@@ -349,7 +484,7 @@ describe('/api/profile', () => {
       // A form_responses query whose final await gives `result`.
       function responsesQuery(result: Record<string, unknown>) {
         const query: Record<string, unknown> = { ...result };
-        ['select', 'eq', 'not', 'is', 'order', 'range', 'overrideTypes'].forEach((method) => {
+        ['select', 'eq', 'not', 'is', 'in', 'order', 'range', 'limit', 'overrideTypes'].forEach((method) => {
           query[method] = jest.fn(() => query);
         });
         return query;

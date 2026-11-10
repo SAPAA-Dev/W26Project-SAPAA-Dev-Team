@@ -28,7 +28,9 @@ import { middleware } from '@/middleware';
 
 // rotate: getUser() refreshes the session and writes a new auth cookie, as supabase-js does.
 function signedInAs(user: unknown, rotate = false) {
+  const from = jest.fn();
   (createServerClient as jest.Mock).mockImplementation((_url, _key, options) => ({
+    from,
     auth: {
       getUser: jest.fn(async () => {
         if (rotate) options.cookies.setAll([{ name: 'sb-auth', value: 'rotated', options: {} }]);
@@ -36,12 +38,14 @@ function signedInAs(user: unknown, rotate = false) {
       }),
     },
   }));
+  return { from };
 }
 
-function makeRequest(path: string, method = 'GET') {
+function makeRequest(path: string, method = 'GET', headers: Record<string, string> = {}) {
   const url = new URL(`http://localhost${path}`);
   return {
     method,
+    headers: new Headers(headers),
     nextUrl: { pathname: url.pathname, clone: () => new URL(url.toString()) },
     cookies: { getAll: () => [], set: jest.fn() },
   } as unknown as Parameters<typeof middleware>[0];
@@ -70,9 +74,10 @@ describe('middleware approval gate (US 3.0.8, #5)', () => {
     expect(response.cookies.getAll()).toEqual([expect.objectContaining({ name: 'sb-auth', value: 'rotated' })]);
   });
 
-  it('lets an approved user load the new sites page without another redirect', async () => {
-    signedInAs(approved);
+  it('regression guard: lets an approved user load the new sites page without onboarding (5.0.9 AT3, AT7)', async () => {
+    const { from } = signedInAs(approved);
     expect(await middleware(makeRequest('/v2/sites'))).toEqual({ type: 'next' });
+    expect(from).not.toHaveBeenCalled();
   });
 
   it('does not redirect a server action on the old sites page', async () => {
@@ -80,16 +85,52 @@ describe('middleware approval gate (US 3.0.8, #5)', () => {
     expect(await middleware(makeRequest('/sites', 'POST'))).toEqual({ type: 'next' });
   });
 
-  it('lets an unapproved user load /sites, which shows the awaiting-approval screen', async () => {
-    signedInAs(unapproved);
-    const res = await middleware(makeRequest('/sites'));
-    expect(res).toEqual({ type: 'next' });
+  it('regression guard: keeps an unapproved user on /sites for the status screen (5.0.9 AT1, AT2)', async () => {
+    const { from } = signedInAs(unapproved, true);
+    const response = await middleware(makeRequest('/sites?userId=another-applicant'));
+    expect(response).toEqual({ type: 'next' });
+    expect(response.cookies.getAll()).toEqual([expect.objectContaining({ name: 'sb-auth', value: 'rotated' })]);
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it('regression guard: redirects a signed-out status request without a database read (5.0.9 AT6)', async () => {
+    const { from } = signedInAs(null);
+    expect(await middleware(makeRequest('/access-request'))).toEqual({
+      type: 'redirect',
+      location: 'http://localhost/login',
+    });
+    expect(from).not.toHaveBeenCalled();
   });
 
   it('redirects an unapproved user from another page to /sites', async () => {
     signedInAs(unapproved);
     const res = await middleware(makeRequest('/detail/Some%20Site?tab=reports'));
     expect(res).toEqual({ type: 'redirect', location: 'http://localhost/sites' });
+  });
+
+  it('lets an unapproved user load the access-request form (5.0.6 AT6)', async () => {
+    signedInAs(unapproved);
+    expect(await middleware(makeRequest('/access-request'))).toEqual({ type: 'next' });
+  });
+
+  it('lets an unapproved user post the access request (5.0.6 AT6)', async () => {
+    signedInAs(unapproved);
+    expect(await middleware(makeRequest('/api/access-request', 'POST'))).toEqual({ type: 'next' });
+  });
+
+  it('still redirects an unapproved user from another page to /sites (5.0.6 AT6)', async () => {
+    signedInAs(unapproved);
+    expect(await middleware(makeRequest('/access-request/preview'))).toEqual({
+      type: 'redirect',
+      location: 'http://localhost/sites',
+    });
+  });
+
+  it('keeps a rotated auth cookie on the access-request form (5.0.6 AT6)', async () => {
+    signedInAs(unapproved, true);
+    const res = await middleware(makeRequest('/access-request'));
+    expect(res).toEqual({ type: 'next' });
+    expect(res.cookies.getAll()).toEqual([expect.objectContaining({ name: 'sb-auth', value: 'rotated' })]);
   });
 
   it('treats a user with no approval flag as unapproved', async () => {
@@ -138,5 +179,55 @@ describe('middleware approval gate (US 3.0.8, #5)', () => {
     signedInAs(null, true);
     const res = await middleware(makeRequest('/sites'));
     expect(res.cookies.getAll()).toEqual([expect.objectContaining({ name: 'sb-auth', value: 'rotated' })]);
+  });
+});
+
+describe('middleware personal access tokens (US 6.0.2)', () => {
+  const bearer = { authorization: 'Bearer sapaa_pat_abc' };
+
+  it('(6.0.2 AT2) lets a bearer token reach /api/v1 with no cookie check', async () => {
+    signedInAs(null);
+    (createServerClient as jest.Mock).mockClear();
+    expect(await middleware(makeRequest('/api/v1/sites', 'GET', bearer))).toEqual({ type: 'next' });
+    expect(createServerClient).not.toHaveBeenCalled();
+  });
+
+  it('(6.0.2 AT2) still sends a signed-out request without a token to /login', async () => {
+    signedInAs(null);
+    expect(await middleware(makeRequest('/api/v1/sites'))).toEqual({ type: 'redirect', location: 'http://localhost/login' });
+  });
+
+  it.each(['POST', 'PUT', 'PATCH', 'DELETE'])('(6.0.2 AT3) answers a token on %s with 403 and never asks Supabase', async (method) => {
+    signedInAs(null);
+    (createServerClient as jest.Mock).mockClear();
+    const res = await middleware(makeRequest('/api/v1/sites', method, bearer));
+    expect(res).toEqual({ type: 'json', status: 403, body: { error: 'A token can only read data.' } });
+    expect(createServerClient).not.toHaveBeenCalled();
+  });
+
+  it('(6.0.2 AT3) a token GET still passes, and a write without a token is not given the token answer', async () => {
+    signedInAs(null);
+    expect(await middleware(makeRequest('/api/v1/sites', 'GET', bearer))).toEqual({ type: 'next' });
+    expect(await middleware(makeRequest('/api/v1/sites', 'POST'))).toEqual({ type: 'redirect', location: 'http://localhost/login' });
+  });
+
+  it.each([
+    ['a token on a page', '/v2/sites', { authorization: 'Bearer sapaa_pat_abc' }],
+    ['a token on another /api route', '/api/gallery', { authorization: 'Bearer sapaa_pat_abc' }],
+    ['a bearer that is not a SAPAA token', '/api/v1/sites', { authorization: 'Bearer eyJhbGciOi' }],
+  ])('(6.0.2 AT4) does not skip the cookie check for %s', async (_name, path, headers) => {
+    signedInAs(null);
+    expect(await middleware(makeRequest(path, 'GET', headers))).toEqual({ type: 'redirect', location: 'http://localhost/login' });
+  });
+
+  it('(6.0.2 AT2) serves the CLI file to a signed-out request', async () => {
+    signedInAs(null);
+    expect(await middleware(makeRequest('/cli/sapaa.mjs'))).toEqual({ type: 'next' });
+  });
+
+  it('(6.0.2 AT2) keeps every other /cli path and method behind sign-in', async () => {
+    signedInAs(null);
+    expect(await middleware(makeRequest('/cli/other.mjs'))).toEqual({ type: 'redirect', location: 'http://localhost/login' });
+    expect(await middleware(makeRequest('/cli/sapaa.mjs', 'POST'))).toEqual({ type: 'redirect', location: 'http://localhost/login' });
   });
 });

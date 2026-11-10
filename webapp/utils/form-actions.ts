@@ -136,18 +136,21 @@ export async function saveQuestion(question: FormQuestion): Promise<FormActionRe
     .filter((o) => o.id > 0)
     .map((o) => o.id);
 
-  if (existingOptionIds.length > 0) {
-    const { error: softDeleteError } = await supabase
-      .from("question_options")
-      .update({ is_active: false })
-      .eq("question_id", question.id)
-      .eq("is_active", true)
-      .not("id", "in", `(${existingOptionIds.join(",")})`);
+  let softDelete = supabase
+    .from("question_options")
+    .update({ is_active: false })
+    .eq("question_id", question.id)
+    .eq("is_active", true);
 
-    if (softDeleteError) {
-      console.error(`saveQuestion: option soft delete failed for question ${question.id}:`, softDeleteError);
-      return optionsNotSaved;
-    }
+  if (existingOptionIds.length > 0) {
+    softDelete = softDelete.not("id", "in", `(${existingOptionIds.join(",")})`);
+  }
+
+  const { error: softDeleteError } = await softDelete;
+
+  if (softDeleteError) {
+    console.error(`saveQuestion: option soft delete failed for question ${question.id}:`, softDeleteError);
+    return optionsNotSaved;
   }
 
   // 3. Update or insert each option, with its index as its position

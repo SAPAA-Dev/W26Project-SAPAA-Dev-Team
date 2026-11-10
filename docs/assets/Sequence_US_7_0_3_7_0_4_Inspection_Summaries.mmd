@@ -48,20 +48,21 @@ sequenceDiagram
     participant Server as Server actions<br/>utils/supabase/queries.ts
     participant DB as Supabase DB
 
-    Note over Admin,DB: Covers US 7.0.3 and US 7.0.4. Both read web app SIR data through server actions.<br/>US 7.0.4 is in the MoSCoW group Would Like But Won't Get. It stays here for reference.<br/>"(proposed)" = the step is not in the code today.
+    Note over Admin,DB: Covers US 7.0.3 and US 7.0.4. Both read web app SIR data through server actions.<br/>US 7.0.3 is implemented on the Admin dashboard. US 7.0.4 is in the MoSCoW group<br/>Would Like But Won't Get and stays here for reference. "(proposed)" applies only to US 7.0.4.
 
     Note over Admin,DB: US 7.0.3 See all inspections in one view
-    Admin->>Dash: Open all-SIR summary. Set a date range (AT 2) (proposed)
-    Dash->>Server: getSirSummary(fromDate, toDate) (proposed)
-    Server->>Server: Check caller is Admin<br/>from a trusted role source, store not decided (proposed)
+    Admin->>Dash: Open the active SIR summary. Set an inclusive date range (AT 2)
+    Dash->>Server: getSirSummary(fromDate, toDate)
+    Server->>Server: requireApprovedAdmin checks role and approval<br/>in Supabase app_metadata
     alt Caller is not Admin (AT 3)
         Server-->>Dash: Refuse. Return no data
         Dash-->>Admin: Show "not allowed"
     else Caller is Admin
-        Server->>DB: Count active SIRs in the range: per site, per steward,<br/>per Q42 answer, and Q31 score spread (proposed)
-        DB-->>Server: Totals
-        Server-->>Dash: Summary
-        Dash-->>Admin: Show tables and charts (AT 1)
+        Server->>DB: Page active, unarchived SIRs in the inclusive range<br/>and their Q13 steward-name, Q42 reason and Q31 naturalness answers
+        DB-->>Server: SIRs, Site names, question keys and answers
+        Server->>Server: Count each SIR per Site, steward name,<br/>Q42 answer and Q31 score
+        Server-->>Dash: Active SIR summary
+        Dash-->>Admin: Show labelled totals, tables and naturalness chart (AT 1)
     end
 
     Note over Admin,DB: US 7.0.4 Compare one question across years
@@ -79,4 +80,4 @@ sequenceDiagram
         SitePage-->>Steward: List answers by date (AT 1, AT 2, AT 3)
     end
 
-    Note over Dash,DB: Today getTotalInspectionCount, get_naturalness_distribution and get_top_sites_distribution<br/>have no role check and no date range. The site page groups by question id, newest first.<br/>Legacy SIRs in inspectheader and inspectdetails are not read (schema split).<br/>Open question: "every SIR" in 7.0.4 AT 2 includes deactivated SIRs only if the team decides so.<br/>getFormResponsesBySite reads active SIRs only.
+    Note over Dash,DB: getSirSummary reads active, unarchived web app SIRs and applies both inspection-date boundaries.<br/>Legacy SIRs in inspectheader and inspectdetails are not read because they belong to the legacy schema.<br/>The site page for proposed US 7.0.4 groups by question id, newest first.<br/>getFormResponsesBySite reads active SIRs only.

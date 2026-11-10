@@ -18,6 +18,7 @@ export interface ProtectedAreaBoundaryRow {
   id: number;
   name: string;
   fid: number;
+  folder?: string | null;
   area_type: string;
   subtype: string | null;
   iucn: string | null;
@@ -94,6 +95,7 @@ export interface BoundaryColorRequest {
 export type BoundaryColorResult = { ok: true } | { ok: false; error: string };
 
 export const DEFAULT_COORDINATE_DECIMALS = 5;
+export const ORGANIZATION_BOUNDARY_FOLDER = 'Organization uploads';
 
 /**
  * The simplifier works in degrees. At the latitude of Alberta 0.0001 degrees is about
@@ -260,8 +262,7 @@ export function simplifyMultiPolygon(
 /**
  * Turns table rows into the FeatureCollection that MapLibre reads.
  *
- * A boundary that collapses at this tolerance is left out. The map then draws one
- * shape fewer instead of a shape with no area.
+ * Imported boundaries that collapse at this tolerance are left out.
  */
 export function toBoundaryFeatureCollection(
   rows: ProtectedAreaBoundaryRow[],
@@ -270,7 +271,10 @@ export function toBoundaryFeatureCollection(
   const features: BoundaryFeature[] = [];
 
   for (const row of rows) {
-    const geometry = simplifyMultiPolygon(roundCoordinates(row.geometry), tolerance);
+    // Rounding or a positive tolerance can erase a valid small upload before the user can zoom in.
+    const geometry = row.folder === ORGANIZATION_BOUNDARY_FOLDER
+      ? simplifyMultiPolygon(row.geometry, 0)
+      : simplifyMultiPolygon(roundCoordinates(row.geometry), tolerance);
     if (geometry === null) continue;
 
     features.push({

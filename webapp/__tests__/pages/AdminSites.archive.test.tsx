@@ -229,8 +229,8 @@ describe('Admin Sites archive flow (US 2.0.4)', () => {
       expect(screen.queryByText('Duck Lake')).not.toBeInTheDocument();
     });
     expect(screen.getByText('Goose Marsh')).toBeInTheDocument();
-    // Archiving deletes nothing, so the response total does not change.
-    expect(screen.getByText('Total Responses').closest('.stat-card')).toHaveTextContent('10');
+    // Archiving the site keeps its reports in the total.
+    expect(screen.getByText('Total Reports').closest('.stat-card')).toHaveTextContent('10');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 

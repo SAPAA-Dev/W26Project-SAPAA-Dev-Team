@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { EyeOff, Image as ImageIcon, Loader2, Lock } from "lucide-react";
 import { getQuestionsOnline } from '@/utils/supabase/queries';
+import { edmontonToday } from '@/lib/dates';
 import MarkdownText from "@/components/MarkdownText";
 
 interface Question {
@@ -103,7 +104,7 @@ export default function MainContent({
   const goToPreviousSectionRef = useRef<() => void>(() => {});
   const goToNextSectionRef = useRef<() => void>(() => {});
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = edmontonToday();
 
   useEffect(() => {
     async function fetchQuestions() {
@@ -500,7 +501,7 @@ export default function MainContent({
             caption: '',
             identifier: '',
             photographer: '',
-            date: new Date().toISOString().split('T')[0],
+            date: edmontonToday(),
             previewUrl: URL.createObjectURL(file),
           }));
           handleResponse(question.id, [...localImages, ...newImages]);

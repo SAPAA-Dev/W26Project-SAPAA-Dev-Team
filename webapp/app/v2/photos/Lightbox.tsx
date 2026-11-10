@@ -122,7 +122,7 @@ export function Lightbox({
                     </Detail>
                   )}
                   <Detail icon={<CalendarDays size={14} aria-hidden />} label="Taken">
-                    {formatDate(p.date)}
+                    {formatDate(p.date, 'long')}
                   </Detail>
                   {p.photographer && (
                     <Detail icon={<Camera size={14} aria-hidden />} label="Photographer">

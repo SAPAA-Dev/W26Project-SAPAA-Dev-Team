@@ -17,7 +17,7 @@ export async function getAdminInbox(caller: Caller): Promise<AdminInbox> {
 
   return {
     pendingUsers: users.data.users
-      .filter((u) => u.app_metadata?.authenticated !== true)
+      .filter((u) => u.app_metadata?.authenticated !== true && u.app_metadata?.access_rejected !== true)
       .map((u) => ({ id: u.id, email: u.email ?? null, createdAt: u.created_at }))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     recentReports: reports.slice(0, 10),

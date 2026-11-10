@@ -1,0 +1,38 @@
+# User Guide
+
+This guide shows how to use the SAPAA web app (SIR, the Site Inspection Report app). Each page has
+numbered steps and screenshots of the current app.
+
+| Page | For | What it shows |
+| --- | --- | --- |
+| [Steward guide](steward.md) | Stewards | Sign up, sign in, find a site, inspect a site, upload a GPX track, see your reports, photos and profile. |
+| [Admin guide](admin.md) | Admins | Approve accounts, manage stewards, manage sites, manage reports and photos, export data. |
+| [Proof of concept guide](proof-of-concept.md) | Organization admins and stewards | The Sprint 4 proof of concept: organization sites, boundaries, assets, site conditions and work orders. It is not in production. |
+
+## Where to open the app
+
+* Production (SAPAA Dev): see [SAPAA Dev production deployment](../sapaa-dev-production-deployment.md) for the URL and the release process.
+* Local development: see [Contributing](../contributing.md) for `npm run dev` and the seed accounts.
+
+The app works on a phone and on a computer. On a phone, the tabs are at the bottom of the screen.
+On a computer, the tabs are in a bar at the bottom centre of the screen.
+
+## Roles
+
+| Role | Can do |
+| --- | --- |
+| Pending | Sign in and see the "Awaiting Admin Approval" screen. Nothing else. |
+| Steward | See all active sites, inspect sites, edit their own reports, upload photos and GPX tracks, edit their own profile. |
+| Admin | All steward actions, and manage accounts, sites, reports, photos, the inspection form and exports. |
+
+The full permission rules are in the [User Model](../user-model.md).
+
+## About the screenshots
+
+The screenshots come from a local copy of the app with demo data (demo protected areas, sites, reports and
+people). They do not show real users or real reports. Screens from the proof of concept come from the
+`sprint-4` branch.
+
+The local copy has no Protomaps map key. For this reason, the map screenshots show the site boundaries,
+the pins and the GPX tracks on a plain background. In production, the same maps show a basemap with roads,
+water and place names below them.

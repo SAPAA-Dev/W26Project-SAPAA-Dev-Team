@@ -44,7 +44,7 @@ sequenceDiagram
     actor Steward
     actor Admin
     participant Page as Site page<br/>app/detail/[namesite]
-    participant Server as Server actions<br/>SiteSafetyPriorityActions (proposed)
+    participant Server as Server actions<br/>SiteSafetyActions (proposed)
     participant DB as Supabase DB<br/>site_safety (proposed)
 
     Note over Steward,DB: Covers US 2.0.11. No safety information exists in the code today.<br/>"(proposed)" = the step is not in the code today.

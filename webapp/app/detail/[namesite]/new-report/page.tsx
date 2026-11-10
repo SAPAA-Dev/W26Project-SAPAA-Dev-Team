@@ -1,7 +1,8 @@
 "use client";
 
-import { getQuestionsOnline, isSteward, addSiteInspectionReport, getCurrentUserUid, getCurrentSiteId, getQuestionResponseType, uploadSiteInspectionAnswers, insertInspectionAttachments, rollbackSiteInspectionSubmission, getDateOfVisitQuestionId} from '@/utils/supabase/queries';
+import { getQuestionsOnline, isSteward, addSiteInspectionReport, completeSiteInspectionSubmission, getCurrentUserUid, getCurrentSiteId, getQuestionResponseType, uploadSiteInspectionAnswers, insertInspectionAttachments, rollbackSiteInspectionSubmission, getDateOfVisitQuestionId} from '@/utils/supabase/queries';
 import { createClient } from '@/utils/supabase/client';
+import { invalidate } from '@/app/v2/_lib/useApi';
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useParams, useRouter, usePathname } from "next/navigation";
@@ -119,7 +120,9 @@ export default function NewReportPage() {
   const [restoredActiveSection, setRestoredActiveSection] = useState<number | null>(null);
   const [hasDroppedDraftPhotos, setHasDroppedDraftPhotos] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);  const [sectionNavigation, setSectionNavigation] = useState<SectionNavigationState>({
+  const [submitFailed, setSubmitFailed] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [sectionNavigation, setSectionNavigation] = useState<SectionNavigationState>({
     activeSection: null,
     isOnLastSection: false,
     canGoPrevious: false,
@@ -496,6 +499,7 @@ export default function NewReportPage() {
     setValidationAttempted(true);
     // Prevent multiple submissions
     if (isSubmitting) return;
+    setSubmitFailed(false);
     
     const questionNumberMap = buildQuestionNumberMap(questions);
     const missingRequiredNumbers = questions
@@ -522,7 +526,8 @@ export default function NewReportPage() {
       const siteId = await getCurrentSiteId(namesite);
       const dateOfVisitQuestionId = await getDateOfVisitQuestionId();
       const inspectionDate = responses[dateOfVisitQuestionId] as string;
-      siteInspectionReportId = (await addSiteInspectionReport(siteId, inspectionDate)).id;
+      const { id: responseId } = await addSiteInspectionReport(siteId, inspectionDate);
+      siteInspectionReportId = responseId;
 
       // We need to figure out whether the answer to each question should be placed in the obs_value or obs_comm column in Supabase
       // So we convert the question response types into a map that we can search for it
@@ -590,7 +595,7 @@ export default function NewReportPage() {
                   filename: file.name,
                   contentType: file.type,
                   fileSize: file.size,
-                  responseId: siteInspectionReportId!,
+                  responseId,
                   questionId: Number(questionId),
                   siteId: Number(siteId),
                   date: image.date,
@@ -602,10 +607,8 @@ export default function NewReportPage() {
                 // 2) upload the file to S3 using the presigned URL
                 await uploadFileToS3(uploadUrl, file);
                 
-                if (siteInspectionReportId === null) throw new Error("No report ID available");
-
                 attachmentsRows.push({
-                    response_id: siteInspectionReportId,
+                    response_id: responseId,
                     question_id: Number(questionId),
                     site_id: Number(siteId),
                     storage_key: key,
@@ -621,7 +624,7 @@ export default function NewReportPage() {
 
               if (hiddenQuestionIds.has(Number(questionId))) {
                 answersArray.push({
-                  response_id: siteInspectionReportId!,
+                  response_id: responseId,
                   question_id: Number(questionId),
                   obs_value: null,
                   obs_comm: null,
@@ -645,7 +648,7 @@ export default function NewReportPage() {
                 answer.forEach(subAnswer => {
                     const isOther = subAnswer === 'Other';
                     answersArray.push({
-                        response_id: siteInspectionReportId!,
+                        response_id: responseId,
                         question_id: Number(questionId),
                         obs_value: isValueType ? String(subAnswer) : null,
                         obs_comm: isOther ? commValue : (isCommType ? String(subAnswer) : null),
@@ -655,7 +658,7 @@ export default function NewReportPage() {
             } else {
                 const isOther = answer === 'Other';
                 answersArray.push({
-                    response_id: siteInspectionReportId!,
+                    response_id: responseId,
                     question_id: Number(questionId),
                     obs_value: isValueType ? String(answer) : null,
                     obs_comm: isOther ? commValue : (isCommType ? String(answer) : null),
@@ -663,42 +666,47 @@ export default function NewReportPage() {
                 });
             }
           }
-            if (answersArray.length > 0) {
-            await uploadSiteInspectionAnswers(answersArray);
-          }
+      if (answersArray.length > 0) {
+        await uploadSiteInspectionAnswers(answersArray);
+      }
 
-          if (attachmentsRows.length > 0) {
-            await insertInspectionAttachments(attachmentsRows);
-          }
+      if (attachmentsRows.length > 0) {
+        await insertInspectionAttachments(attachmentsRows);
+      }
+      await completeSiteInspectionSubmission(responseId);
+    } catch (error) {
+      console.error(error);
+      if (siteInspectionReportId !== null) {
+        try {
+          await rollbackSiteInspectionSubmission(siteInspectionReportId);
+        } catch (rollbackError) {
+          console.error('Failed to roll back incomplete submission:', rollbackError);
+        }
+      }
+      if (isMountedRef.current) {
+        setSubmitFailed(true);
+        setIsSubmitting(false);
+      }
+      return;
+    }
 
+    if (draftKey) {
+      try {
+        localStorage.removeItem(draftKey);
+      } catch (error) {
+        console.error('Could not clear the inspection draft:', error);
+      }
+    }
 
-
-            if (draftKey) {
-              // The report is already saved, so a storage error here must not
-              // reach the rollback below.
-              try {
-                localStorage.removeItem(draftKey);
-              } catch (error) {
-                console.error('Could not clear the inspection draft:', error);
-              }
-            }
-
-            if (isMountedRef.current) {
-              router.push('/sites?submitted=true');
-            }
-          } catch (error) {
-            console.error(error);
-            if (siteInspectionReportId !== null) {
-              try {
-                await rollbackSiteInspectionSubmission(siteInspectionReportId);
-              } catch (rollbackError) {
-                console.error('Failed to roll back incomplete submission:', rollbackError);
-              }
-            }
-            if (isMountedRef.current) {
-              setIsSubmitting(false);
-            }
-          }
+    invalidate('sites');
+    invalidate(`site:${namesite}`);
+    invalidate(`site-reports:${namesite}`);
+    invalidate('reports');
+    invalidate('me');
+    invalidate('profile:');
+    if (isMountedRef.current) {
+      router.push('/v2/sites?submitted=true');
+    }
   };
 
   // The form waits for the draft, so that a steward who returns to a saved
@@ -712,13 +720,17 @@ export default function NewReportPage() {
     );
   }
 
+  const notice = submitFailed
+    ? 'Could not submit your report. Your answers are still in the form. Try again.'
+    : toastMessage;
+
   return (
     <div className={`min-h-screen bg-[#F7F2EA] flex flex-col ${showVerification ? 'overflow-hidden max-h-screen' : ''}`}>
 
-      {toastMessage && (
-        <div className="fixed top-5 right-5 z-[200] max-w-md animate-in slide-in-from-top-2 fade-in duration-300">
+      {notice && (
+        <div role="alert" className="fixed top-5 right-5 z-[200] max-w-md animate-in slide-in-from-top-2 fade-in duration-300">
           <div className="bg-[#B91C1C] text-white px-4 py-3 rounded-xl shadow-xl border border-red-300">
-            <p className="text-sm font-medium">{toastMessage}</p>
+            <p className="text-sm font-medium">{notice}</p>
           </div>
         </div>
       )}

@@ -292,11 +292,12 @@ describe('HomeClient', () => {
       });
     });
 
-    it('should display total responses count', async () => {
+    it('shows the Total Reports label and its scope (#370)', async () => {
       render(<HomeClient />);
 
       await waitFor(() => {
-        expect(screen.getByText('Total Responses')).toBeInTheDocument();
+        const reportCard = screen.getByText('Total Reports').closest('.stat-card');
+        expect(reportCard).toHaveTextContent('All non-archived reports');
       });
     });
 

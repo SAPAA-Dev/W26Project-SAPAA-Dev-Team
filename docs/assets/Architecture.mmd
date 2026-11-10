@@ -1,10 +1,11 @@
 %% SAPAA system architecture, Fall 2026.
 %% The diagram shows the system as the code is today. Items with the "proposed" style do not exist in the code.
-%% Evidence: webapp/utils/supabase/*.ts, webapp/app/api/**, webapp/app/auth/**, webapp/middleware.ts,
-%% webapp/lib/pdf/*.ts, webapp/utils/admin-actions.ts, webapp/utils/media/s3Delete.ts,
-%% webapp/utils/kml-import-actions.ts, webapp/lib/map/kmlImport.ts, webapp/scripts/local_*.js,
-%% FNR/src/services/*.ts, FNR/src/screens/*.tsx, .github/workflows/*.yaml
-%% Checked against origin/main 9009d0d on October 11, 2026. The googleSheets/ client was removed in c7f7cb4.
+%% Evidence: webapp/middleware.ts, webapp/app/v2/**, webapp/app/api/v1/**, webapp/lib/api/v1/**,
+%% webapp/app/api/**, webapp/utils/*.ts, webapp/lib/pdf/processPdfJob.ts, webapp/lib/export/processExportJob.ts,
+%% webapp/lib/map/basemap.ts, webapp/lib/map/offline/tileCache.ts, webapp/components/map/*.ts(x),
+%% webapp/supabase/migrations/*.sql, webapp/scripts/local_*.js, FNR/src/services/*.ts, FNR/src/screens/*.tsx,
+%% .github/workflows/*.yaml, docs/software-design.md (Web app structure, Sprint 4)
+%% Checked against sprint-4 d26a0539 on November 3, 2026.
 flowchart TB
     subgraph Legend["Legend"]
         direction LR
@@ -18,42 +19,45 @@ flowchart TB
 
     subgraph ClientLayer["1. Client layer"]
         Browser["Web browser<br/>admins and stewards"]
+        V2Ui["v2 user interface, webapp/app/v2/<br/>sites, reports, photos, me, admin/accounts,<br/>proof of concept: org, org/sites, org/conditions, org/work-orders<br/>typed client lib/api/v1/client.ts"]
+        Maps["Web maps, MapLibre GL<br/>components/map/SiteMap.tsx, app/v2/_components/map/<br/>site boundaries and GPX tracks"]
+        TileCache[("Offline tile cache<br/>Cache Storage protomaps-tiles-v1<br/>saved areas in localStorage")]
         Mobile["StewardLog mobile app<br/>Expo 54, React Native 0.81<br/>FNR/"]
         SQLite[("expo-sqlite<br/>offline copy of site data")]
-        SiteMap["Site map component, US 2.0.1 and 2.0.6<br/>components/map/SiteMap.tsx<br/>MapLibre GL, protected area polygons"]
     end
 
-    subgraph AppLayer["2. Application layer: Vercel"]
-        Next["Next.js 16 web app, webapp/<br/>pages, server actions,<br/>middleware.ts refreshes the session and sends<br/>signed-out users to /login (also /api;<br/>not /login, /signup, /auth, /error).<br/>Approval gate: an unapproved user gets GET /sites only,<br/>other pages redirect to /sites, API and POST get 403<br/>handlers /auth/callback, /auth/confirm"]
-        Api["API route handlers<br/>webapp/app/api/<br/>S3 presign, galleries and image delete, profile,<br/>PDF, geocode, heatmap, OpenAPI"]
-        KmlImport["KML import server action, US 6.0.1<br/>utils/kml-import-actions.ts<br/>parser lib/map/kmlImport.ts"]
+    subgraph AppLayer["2. Application layer: Vercel, SAPAA Dev project"]
+        Next["Next.js 16 web app, webapp/<br/>middleware.ts: session refresh, sign-in redirect,<br/>approval gate, approved user /sites to /v2/sites<br/>older pages and admin tools<br/>server actions utils/*.ts: admin, steward, form,<br/>KML import, GPX save, site priority, queries"]
+        ApiV1["REST API v1, app/api/v1/<br/>handlers lib/api/v1/server/<br/>route(): signed-in and approved check,<br/>then admin or owner check per route"]
+        Api["Older route handlers, app/api/<br/>S3 presign, image lists and edits, profile,<br/>PDF, export of all files, OpenAPI"]
         PdfJob["PDF job<br/>lib/pdf/processPdfJob.ts<br/>runs after the response"]
+        ExportJob["Export of all files, US 3.0.3<br/>lib/export/processExportJob.ts<br/>runs after the response"]
     end
 
     subgraph DataLayer["3. Data and storage layer"]
         subgraph Supabase["Supabase"]
             Auth["Supabase Auth<br/>sessions and OAuth sign-in"]
-            Database[("PostgreSQL<br/>web app tables<br/>legacy tables: mobile app")]
-            Storage[("Supabase Storage, bucket kml-imports<br/>private, 50 MiB, admin-only RLS")]
+            Database[("PostgreSQL<br/>web app tables, for example sites_pa, form_responses,<br/>gpx_tracks, export_jobs, S26_pdf_jobs<br/>proof of concept: organizations, site_assets,<br/>site_conditions, work_orders<br/>legacy tables: mobile app")]
+            Storage[("Supabase Storage, private buckets<br/>kml-imports: KML and KMZ staging<br/>gpx-tracks: GPX files<br/>site-condition-photos: condition photos")]
             Edge["Edge Functions get-users, add-user, delete-user<br/>source is not in this repository"]
         end
-        S3[("AWS S3 bucket, ca-central-1<br/>inspection photos and PDF files")]
+        S3[("AWS S3 bucket, ca-central-1<br/>inspection and homepage photos,<br/>PDF files, export ZIP files")]
     end
 
     subgraph ExternalLayer["4. External services"]
         OAuth{{"OAuth providers<br/>Google, Microsoft Azure, GitHub"}}
-        OpenCage{{"OpenCage Geocoding API"}}
-        Protomaps{{"Protomaps basemap<br/>api.protomaps.com style and tiles<br/>needs NEXT_PUBLIC_PROTOMAPS_API_KEY"}}
-        Osm{{"OpenStreetMap tiles<br/>admin dashboard heat map"}}
-        GoogleMaps{{"Google My Maps embed"}}
-        Cdn{{"cdnjs<br/>PDF.js, Leaflet marker icons"}}
+        Protomaps{{"Protomaps basemap<br/>api.protomaps.com style, tiles, fonts, sprites<br/>needs NEXT_PUBLIC_PROTOMAPS_API_KEY"}}
         Fonts{{"Google Fonts<br/>Inter, DM Sans"}}
+        OpenCage{{"OpenCage Geocoding API"}}
+        GoogleMaps{{"Google My Maps embed"}}
+        Cdn{{"cdnjs<br/>PDF.js"}}
         INaturalist{{"iNaturalist API<br/>US 4.0.5, US 4.0.7"}}:::proposed
     end
 
-    subgraph ToolingLayer["5. Build and documentation tooling"]
-        GitHub["GitHub repository"]
-        Actions["GitHub Actions<br/>push: Jest, MkDocs build, hook tests<br/>pull_request: PR checks, labeler, reviewer gate,<br/>diagrams (generate, render, push)"]
+    subgraph ToolingLayer["5. Build, deployment and documentation tooling"]
+        GitHub["GitHub repository<br/>course main to prod"]
+        Actions["GitHub Actions on the self-hosted runner CI<br/>team Cybera instance<br/>push: Jest, build, lint, MkDocs build, hook tests<br/>pull_request: PR checks, labeler, reviewer gate,<br/>diagrams, diagram SVG check, Cypress"]
+        DevRepo["SAPAA-Dev repository<br/>main branch"]
         Pages{{"GitHub Pages<br/>project documentation"}}
     end
 
@@ -62,30 +66,39 @@ flowchart TB
         LocalS3[("scripts/local_s3.js<br/>LocalStack S3 through lstk<br/>s3.localhost.localstack.cloud:4566")]
     end
 
-    Browser -->|"HTTPS: pages and server actions"| Next
+    Browser -->|"HTTPS: older pages and server actions"| Next
+    Browser -->|"runs the /v2 pages"| V2Ui
     Browser -->|"fetch /api/*"| Api
-    Browser -->|"PUT file with presigned URL"| S3
-    Browser -->|"loads on /sites and /admin/sites"| SiteMap
-    SiteMap -->|"map style and vector tiles (API key in the URL)"| Protomaps
-    Browser -->|"heat map tiles (Leaflet)"| Osm
-    Browser -->|"marker icons"| Cdn
+    Browser -->|"PUT photo with presigned URL"| S3
+    Browser -->|"upload: KML with supabase-js,<br/>GPX and condition photo with signed upload URL"| Storage
     Browser -->|"web fonts, globals.css"| Fonts
-    Browser -->|"upload .kml/.kmz (supabase-js)"| Storage
+    Browser -->|"older /sites and /admin/sites map"| Maps
+    V2Ui -->|"fetch /api/v1/*"| ApiV1
+    V2Ui -->|"some admin server actions"| Next
+    V2Ui -->|"/api/pdf, PATCH /api/site-images"| Api
+    V2Ui -->|"v2 map"| Maps
+    Maps -->|"style and vector tiles (API key in the URL)"| Protomaps
+    Maps -->|"save an area, zoom 5 to 14;<br/>offline: sapaa-offline:// reads tiles"| TileCache
 
     Next -->|"supabase-js: sign in, session cookies;<br/>Admin API with service role (create, delete, approve users)"| Auth
-    Next -->|"supabase-js: queries"| Database
+    Next -->|"supabase-js: queries and RPC"| Database
+    Next -->|"KML import, GPX save: download and remove"| Storage
     Next -->|"AWS SDK: delete objects (SIR rollback)"| S3
-    Next -->|"server action getProtectedAreaBoundaries: GeoJSON"| SiteMap
-    Next -->|"server action"| KmlImport
-    KmlImport -->|"download and remove (service role)"| Storage
-    KmlImport -->|"upsert protected_areas"| Database
+    Next -->|"server actions: boundaries, GPX tracks"| Maps
+    ApiV1 -->|"service-role client after the caller check;<br/>GPX list and delete with RLS"| Database
+    ApiV1 -->|"signed upload and read URLs"| Storage
+    ApiV1 -->|"reuses report write actions, saveGpxTrack"| Next
+    ApiV1 -->|"GeoJSON: /map/boundaries, /map/tracks"| Maps
     Api -->|"supabase-js: queries"| Database
     Api -->|"AWS SDK: presigned PUT and GET URLs, delete objects"| S3
-    Api -->|"geocode an address"| OpenCage
     Api -->|"start job with after()"| PdfJob
+    Api -->|"start job with after()"| ExportJob
     PdfJob -->|"read report data"| Database
     PdfJob -->|"read images, write PDF file"| S3
-    Api -.->|"proposed: photo import, top observations"| INaturalist
+    ExportJob -->|"read export_jobs and reports"| Database
+    ExportJob -->|"read photos and PDF files, write ZIP file"| S3
+    ExportJob -->|"download GPX files"| Storage
+    ApiV1 -.->|"proposed: photo import, top observations"| INaturalist
 
     Auth -->|"OAuth redirect"| OAuth
 
@@ -98,8 +111,10 @@ flowchart TB
     Mobile -->|"WebView map"| GoogleMaps
     Mobile -->|"PDF.js in WebView"| Cdn
 
-    GitHub -->|"push"| Actions
+    GitHub -->|"push and pull_request"| Actions
     Actions -->|"deploy docs on push to main"| Pages
+    Actions -->|"sapaa-dev-release.yaml:<br/>copy the commit after CI passes on prod"| DevRepo
+    DevRepo -->|"Vercel builds a staged production deployment,<br/>the client promotes it"| Next
 
     LocalSupabase -.->|"local only: replaces hosted Supabase"| Next
     LocalS3 -.->|"local only: AWS_ENDPOINT_URL_S3"| Next
@@ -107,5 +122,5 @@ flowchart TB
     classDef proposed stroke-dasharray: 5 5,fill:#fff8e1,stroke:#b8860b
     classDef external fill:#eef3ff,stroke:#4a6fa5
     classDef store fill:#eaf7ea,stroke:#3c763d
-    class LegendExternal,OAuth,OpenCage,Protomaps,Osm,GoogleMaps,Cdn,Fonts,Pages external
-    class LegendStore,SQLite,Database,S3,Storage,LocalS3 store
+    class LegendExternal,OAuth,OpenCage,Protomaps,GoogleMaps,Cdn,Fonts,Pages external
+    class LegendStore,SQLite,TileCache,Database,S3,Storage,LocalS3 store

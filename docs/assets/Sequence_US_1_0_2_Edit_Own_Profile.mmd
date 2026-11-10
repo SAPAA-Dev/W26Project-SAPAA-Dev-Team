@@ -48,6 +48,7 @@ sequenceDiagram
     participant DB as Supabase<br/>PostgreSQL
 
     Note over Steward,DB: Covers US 1.0.2.
+    Note over Steward,DB: v2 UI: EditProfileSheet.tsx on /v2/me sends the same PATCH /api/profile.
 
     Steward->>Profile: Open own profile and select Edit profile
     activate Profile

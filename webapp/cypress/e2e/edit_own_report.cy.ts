@@ -7,8 +7,6 @@
 
 export {};
 
-// Relative: Cypress adds baseUrl, which CI sets to the port its server got (CYPRESS_BASE_URL).
-const APP = '';
 const SITE = 'Riverlot 56 (NA)';
 const REPORT = 'E2E-ARCHIVE-1';
 const REPORT_DATE = 'January 15, 2026';
@@ -31,7 +29,7 @@ after(() => cy.task('restoreReport', REPORT));
 
 function login(user: 'STEWARD' | 'PROFILE_USER_A') {
   cy.clearCookies();
-  cy.visit(`${APP}/`);
+  cy.visit('/');
   cy.get('#email').type(Cypress.env(`${user}_EMAIL`));
   cy.get('#password').type(Cypress.env(`${user}_PASSWORD`), { log: false });
   cy.get('button.font-bold').click();
@@ -41,7 +39,7 @@ function login(user: 'STEWARD' | 'PROFILE_USER_A') {
 function editPath() {
   return cy
     .task<Report>('getReport', REPORT)
-    .then(({ id }) => `${APP}/detail/${encodeURIComponent(SITE)}/edit-report/${id}`);
+    .then(({ id }) => `/detail/${encodeURIComponent(SITE)}/edit-report/${id}`);
 }
 
 describe('Edit a previous inspection (US 4.0.4)', () => {
@@ -53,7 +51,7 @@ describe('Edit a previous inspection (US 4.0.4)', () => {
       cy.contains('h1', 'Edit Inspection Report').should('be.visible');
       cy.contains('button', 'Save Changes').should('be.visible');
       // The seeded report is linked from its site page, so the history shows the date.
-      cy.visit(`${APP}/detail/${encodeURIComponent(SITE)}`);
+      cy.visit(`/detail/${encodeURIComponent(SITE)}`);
       cy.contains(REPORT_DATE).should('exist');
     });
   });

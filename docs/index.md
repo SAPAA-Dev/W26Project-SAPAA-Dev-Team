@@ -1,47 +1,51 @@
-# Documentation (Sprint 1), Fall 2026
+# SAPAA Documentation, Fall 2026
 
-## Project overview
+This site has the documents for the Fall 2026 CMPUT 401 project for the Stewards of Alberta's Protected Areas
+Association (SAPAA). The app is SIR (Site Inspection Report). Stewards use it to inspect protected areas, and
+admins use it to manage sites, stewards and reports.
 
-Start here to understand the core mission, problem domain, target audience, and key goals of the product.
+## Current status
 
-See [Project Overview](project-overview.md).
+* Sprint 1, Sprint 2 and Sprint 3 are released. The Sprint 3 release record is in [Sprint 3 release checks](sprint-3-release.md).
+* The v2 user interface and the site maps are live on SAPAA Dev. See [SAPAA Dev production deployment](sapaa-dev-production-deployment.md).
+* Sprint 4 is in progress. It includes the go-live fixes from the client's feedback and a proof of concept
+  for organization stewards. See [Project Management](project-management.md).
 
-## User stories
+## Use the app
 
-Read this for feature requirements, acceptance criteria, and specific user needs driving Sprint 1 development.
+Read the [User Guide](user-guide/index.md) for step-by-step instructions with screenshots:
 
-See [User Stories](user-stories.md) and [User Story Summaries](user-stories-summaries.md).
+* [Steward guide](user-guide/steward.md)
+* [Admin guide](user-guide/admin.md)
+* [Proof of concept guide](user-guide/proof-of-concept.md)
 
-## High-level software design
+## Requirements
 
-Consult this to review system architecture, data models, tech stack choices, and component interactions.
+* [Project Overview](project-overview.md): the mission, the users, the scope and the goals.
+* [User Stories](user-stories.md) and [User Story Summaries](user-stories-summaries.md): the features and their acceptance tests.
+* [Proof of concept backlog](poc-backlog-polished.md) and [Proof of concept backlog review](poc-backlog-review.md): the v4.0 stories and the Sprint 4 plan for them.
 
-See [Software Design](software-design.md).
+## Design
 
-## Low-fidelity user interface
+* [Software Design](software-design.md): the architecture, the data model, the diagrams and the tech stack.
+* [User Model](user-model.md): the roles and the permissions.
+* [UI/UX Design](ui-design.md): the screens, the usability heuristics, the colour contrast and the keyboard use.
+* [API Documentation](api-documentation.md): the REST API and the server actions.
+* [Wireframes](interactive-wireframe/index.md): the low-fidelity mock-up. A static image is also available: [Wireframe image](wireframe-F26.png).
 
-View this visual mock-up to see the intended screen layouts and the navigation between the screens before you start
-design or frontend tasks.
+## Development and release
 
-See [Wireframes](interactive-wireframe/index.md). A static image is also available: [Wireframe image](wireframe-F26.png).
+* [Contributing](contributing.md): set up the project, branches, commits, reviews, tests and migrations.
+* [SAPAA Dev production deployment](sapaa-dev-production-deployment.md): the production environment and the release pipeline.
+* [Sprint 3 release checks](sprint-3-release.md) and [Branch Integration Audit](branch-integration-audit.md): release records.
+* [Test Plan](test-plan.md) and [Traceability Matrix](traceability-matrix.md): what we test, and which test covers each acceptance test.
 
-## Sprint planning
+## Planning and team
 
-Check this to track task allocations, sprint backlogs, timeline milestones, and current progress metrics.
-
-See [Project Management](project-management.md).
-
-## Teamwork
-
-Refer here to see the team canvas, the Scrum roles for each sprint, and the Belbin team roles.
-
-See [Teamwork](teamwork.md).
-
-## Meeting minutes
-
-Read the notes from the team meetings and the client meetings.
-
-See [Meeting Minutes](meeting-minutes.md).
+* [Project Management](project-management.md): the sprint plans, the task status and the points.
+* [Issues Backlog](issues.md): the open work.
+* [Teamwork](teamwork.md): the team canvas, the Scrum roles for each sprint and the Belbin team roles.
+* [Meeting Minutes](meeting-minutes.md): the notes from the team meetings and the client meetings.
 
 ## Archive
 
@@ -57,5 +61,6 @@ committed, and each pull request needs the approval of two team members.
 | Entity | Resource | Subject | Date |
 |---|---|---|---|
 | Anthropic | Claude (Claude Code), model Claude Opus 5.5 | Checking documents against the course rubric and the user stories, formatting and consistency fixes, diagram edits, and GitHub issue creation for Sprint 1 and Sprint 2 | September 2026 |
+| Anthropic | Claude (Claude Code), model Claude Opus 5.5 | Documentation refresh against the code and GitHub, meeting minutes from transcripts, and user guide screenshots taken from a local copy of the app with demo data | November 2026 |
 
 Team members add a row for each other AI tool that they use.

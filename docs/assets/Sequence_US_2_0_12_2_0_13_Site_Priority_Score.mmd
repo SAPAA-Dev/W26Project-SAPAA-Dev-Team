@@ -43,7 +43,7 @@ sequenceDiagram
     autonumber off
     actor Admin
     actor Steward
-    participant Page as Site page<br/>app/detail/[namesite]
+    participant Page as Site page<br/>/v2/sites/[slug] and<br/>app/detail/[namesite]<br/>SitePriority.tsx
     participant Server as Server actions<br/>site-priority-actions.ts
     participant DB as Supabase DB<br/>sites_pa priority columns
 

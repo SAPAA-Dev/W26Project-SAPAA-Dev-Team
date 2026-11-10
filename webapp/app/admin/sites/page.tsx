@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
+import { formatDate } from '@/lib/dates';
 import { useRouter } from 'next/navigation';
+import { takeBackDestination } from '@/lib/navigationStack';
 import { getAllSites, getArchivedSites, getCounties, getProtectedAreaChoices, updateSite, toggleSiteActive, createSite, getTotalInspectionCount, getProtectedAreaBoundaries, setSiteBoundaryColor, setSiteTypeBoundaryColor, getGpxTracksForMap, SiteSummary, County, ProtectedAreaChoice, SiteDeleteImpact, archiveSite, getSiteDeleteImpact } from '@/utils/supabase/queries';
 import { gpxTracksToLineFeatureCollection } from '@/lib/map/gpxTrack';
 import type { GpxTrackLineFeatureCollection } from '@/lib/map/gpxTrack';
@@ -74,7 +76,7 @@ export default function AdminSitesPage() {
     direction: 'asc',
   });
   const [showSortMenu, setShowSortMenu] = useState(false);
-  const [totalResponses, setTotalResponses] = useState<number>(0);
+  const [totalReports, setTotalReports] = useState<number>(0);
   const [showPdfModal, setShowPdfModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [activeTooltip, setActiveTooltip] = useState<number | null>(null);
@@ -98,7 +100,7 @@ export default function AdminSitesPage() {
   const archivedCount = archivedSites.length;
 
   useEffect(() => {
-    getTotalInspectionCount().then(setTotalResponses).catch(() => {});
+    getTotalInspectionCount().then(setTotalReports).catch(() => {});
     getArchivedSites().then(setArchivedSites).catch(() => {});
   }, []);
 
@@ -258,8 +260,8 @@ export default function AdminSitesPage() {
       daysSince(s.inspectdate) > 730
     ).length;
     
-    return { totalSites, totalInspections, totalResponses, activeThisYear, needsAttention };
-  }, [sites, totalResponses]);
+    return { totalSites, totalInspections, totalReports, activeThisYear, needsAttention };
+  }, [sites, totalReports]);
 
   const handleSaveSite = async (data: { id: number; namesite: string; ab_county: number | null; is_active: boolean; protected_area_id: number | null }) => {
     setSaving(true);
@@ -391,21 +393,7 @@ const handleCloseArchive = () => {
 };
 
   // Handle Back Button Navigation
-  const handleBack = () => {
-    const stack: string[] = JSON.parse(sessionStorage.getItem('navStack') || '[]')
-
-    if (stack.length > 1) {
-      stack.pop() // remove current page
-      const previous = stack[stack.length - 1]
-      stack.pop() // remove previous since we're navigating there
-      sessionStorage.setItem('navStack', JSON.stringify(stack))
-      router.push(previous)
-    } else {
-      stack.pop() // clear current page before navigating to fallback
-      sessionStorage.setItem('navStack', JSON.stringify(stack))
-      router.push('/sites')
-    }
-  }
+  const handleBack = () => router.push(takeBackDestination());
 
   if (error) {
     return (
@@ -500,9 +488,10 @@ const handleCloseArchive = () => {
               },
               {
                 icon: <ClipboardList className="w-5 h-5 text-[#356B43]" />,
-                label: 'Total Responses',
-                value: stats.totalResponses,
-                tooltip: 'Total inspection form submissions across all sites.',
+                label: 'Total Reports',
+                value: stats.totalReports,
+                scope: 'All non-archived reports',
+                tooltip: 'Includes inactive reports and reports without a site. Excludes archived reports.',
                 bg: 'bg-white', border: 'border-[#E4EBE4]',
                 textColor: 'text-[#254431]', labelColor: 'text-[#5B655D]',
                 tooltipBg: 'bg-white', tooltipText: 'text-[#254431]', tooltipBorder: 'border-[#E4EBE4]', arrowColor: 'border-t-white',
@@ -544,6 +533,7 @@ const handleCloseArchive = () => {
                   <div className={`text-xs ${card.labelColor} font-medium uppercase tracking-wide`}>{card.label}</div>
                 </div>
                 <div className={`text-2xl sm:text-3xl font-bold ${card.textColor}`}>{card.value}</div>
+                {card.scope && <p className="mt-1 text-xs text-[#5B655D]">{card.scope}</p>}
               </div>
             ))}
           </div>
@@ -794,13 +784,7 @@ const handleCloseArchive = () => {
                         <div className="flex items-center gap-2 text-sm text-[#5B655D]">
                           <Calendar className="w-4 h-4" />
                           <span>
-                            {item.inspectdate
-                              ? new Date(item.inspectdate).toLocaleDateString('en-US', {
-                                  year: 'numeric',
-                                  month: 'short',
-                                  day: 'numeric',
-                                })
-                              : 'No inspection date'}
+                            {formatDate(item.inspectdate, 'medium', { missingLabel: 'No inspection date' })}
                           </span>
                         </div>
 

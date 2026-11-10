@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import ReportDetailPage from '@/app/v2/reports/[id]/page';
 
-jest.mock('next/navigation', () => ({ useParams: () => ({ id: '42' }), useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
+jest.mock('next/navigation', () => ({ useParams: () => ({ id: '42' }), useRouter: () => ({ back: jest.fn(), push: jest.fn() }), useSearchParams: () => new URLSearchParams() }));
 jest.mock('@/app/v2/_lib/useApi', () => ({ useApi: (key: string) => ({ data: key === 'me' ? { role: 'steward' } : {
   id: 42, siteName: 'Northwest', siteSlug: 'Northwest', date: '2023-07-23',
   answers: [{ section: 'Visit', question: 'Q1 Notes', value: '[Site](https://example.com/site)', comment: '[More](https://example.com/notes)' },

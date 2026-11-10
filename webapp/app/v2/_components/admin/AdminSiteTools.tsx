@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Archive,
@@ -211,10 +212,11 @@ export default function AdminSiteTools({ slug, site }: { slug: string; site?: Si
               {quality.map(({ r, score, issues }) => (
                 <li key={r.id} className={`flex gap-3 py-3 ${r.is_active ? '' : 'opacity-60'}`}>
                   <span className="min-w-0 flex-1">
-                    <span className="num block font-semibold">
+                    {/* F006a: open the report that is missing data. A disabled report, or any report of an inactive site, needs the admin-only includeInactive read. */}
+                    <Link href={`/v2/reports/${r.id}${r.is_active && site.isActive !== false ? '' : '?includeInactive=1'}`} className="num block font-semibold underline-offset-2 hover:underline">
                       {formatDate(r.inspection_date ?? r.created_at)}
                       {r.inspection_no && <span className="font-normal text-[var(--ink-2)]"> · {r.inspection_no}</span>}
-                    </span>
+                    </Link>
                     {!r.is_active && <span className="block text-sm font-semibold text-[var(--st-due-ink)]">Disabled</span>}
                     <span className="block text-sm text-[var(--ink-2)]">{issues.length ? issues.join(', ') : 'All data present'}</span>
                   </span>

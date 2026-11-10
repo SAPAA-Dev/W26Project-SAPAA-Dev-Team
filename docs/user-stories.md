@@ -10,6 +10,28 @@ The client's project charters are on the SAPAA page [Student Opportunities – 2
 
 The line below each story title names the one charter project that is the best match for the story. If the line says "none (team request)", the story is not in a charter project.
 
+## Story Status
+
+Status on November 6, 2026. Sprint 4 is on `sprint-4`; US 10.0.1 is in review in [PR #428](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/428). The sprint plan is in [Project Management](project-management.md). The test of each acceptance test (AT) is in the [Traceability Matrix](traceability-matrix.md).
+
+| Status | Stories |
+|---|---|
+| Done, Sprint 2 (release `sprint-2`) | US 1.0.1, 1.0.2, 2.0.2, 2.0.3, 2.0.4, 2.0.5, 2.0.6, 2.0.10, 3.0.2, 4.0.6, 5.0.4, 7.0.1, 7.0.5, 7.0.6, 7.0.7, 7.0.8 |
+| Done, Sprint 3 (release `sprint-3`) | US 1.0.3, 1.0.4, 1.0.6, 2.0.8, 2.0.9, 2.0.12, 2.0.13, 2.0.14, 3.0.3, 4.0.2, 5.0.2, 6.0.1 |
+| Done, Sprint 3, with an AT1 follow-up in Sprint 4 | US 2.0.1 (AT1 passes locally for sites with and without boundaries. Frank's confirmation is pending in [#329](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/329).) |
+| Done, Sprint 3, with AT coverage added in Sprint 4 | US 4.0.4 (AT4: saved edits appear in report views, history, and exports, [#332](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/332)) |
+| Sprint 4, implemented and tested, not merged (Saumya, added November 7) | US 6.0.2 ([#434](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/434)) and US 6.0.3 ([#435](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/435)): read-only API tokens and a command-line tool for two people outside the team who build visualizations |
+| Sprint 4, in progress | US 1.0.5, 5.0.5, 5.0.7, 5.0.8 ([#306](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/306)), 5.0.9, 7.0.3. US 1.0.5 shows activity points and recent contributions on the steward's own profile in `feat/inspection-activity-points`. US 5.0.6 supplies the shared access-request schema, OAuth form and callback gate. US 5.0.9 routes applicants to their saved status, adds a status check and restricts access to private review fields on `feat/access-request-status`. Approved users continue to the application. The other access-request stories have no code: no sign-up form, no review screen and no terms editor. The inherited admin dashboard shows the total SIR count, the naturalness spread and the top sites, but not the counts per steward or per visit reason, or a date range (US 7.0.3). US 7.0.3 is in review in [PR #445](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/445) and adds those counts and the date range; its Cypress tests are not run. |
+| Proof of concept, Sprint 4, done | US 8.0.2, 8.0.3, 8.0.6, 10.0.2, 10.0.3, 10.0.4, 10.0.5, merged into `sprint-4` by [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356). The stories are in the [proof of concept backlog](poc-backlog-polished.md). |
+| Proof of concept, Sprint 4, in review | US 10.0.1 in [PR #428](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/428), US 13.0.1 in [PR #440](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/440). |
+| Proof of concept, Sprint 4, in progress | US 11.0.3 in [PR #429](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/429); AT2 is partial until US 11.0.2 merges. |
+| Proof of concept, Sprint 4, not started | US 9.0.1, 9.0.4, 9.0.6, 9.0.7, 11.0.1, 11.0.2, 11.0.4. The plan is in the [backlog review](poc-backlog-review.md). |
+| Proposed, no number | Show the last 5 GPX files of a site, tied to a visit ([#334](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/334)). Frank asked for it on October 23. It has no points or priority. |
+| Removed | US 3.0.4 (October 26, 2026) |
+| Won't Have | US 2.0.11, 4.0.5, 4.0.7, 7.0.4, 7.0.9 |
+
+Sprint 4 also has the go-live fixes from Frank's November 1 email ([#349](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/349) to [#354](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/354)). They are fixes, not user stories. They are in review in [PR #355](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/355).
+
 ---
 ## 1 - People Management
 ---
@@ -65,13 +87,13 @@ The line below each story title names the one charter project that is the best m
 ### US 1.0.5 - Earn Points for Inspection Activity | Story Points: 5
 *Charter project: 2b – Person Management*
 
-> As a **Steward**, **I want** to earn points for visiting Sites, contributing photos, and other inspection activity, **so that** I have a reason to visit more natural areas
+> As a **Steward**, **I want** to earn points for inspection reports and direct photo uploads, **so that** I have a reason to visit more natural areas.
 
 > **Acceptance Tests**
 
-> 1. Given I submit a SIR, When the submission succeeds, Then my activity points increase by the amount of activity-specific points I earned from the site
-> 2. Given I contribute a photo directly, When the upload succeeds, Then my activity points increase by the amount specified for uploading a photo for that site
-> 3. Given I have activity points, When I open my profile, Then the current total is shown
+> 1. When I submit an active SIR successfully, my activity points increase by the site's report point value. The default is 5.
+> 2. When I upload a photo directly to a site successfully, my activity points increase by 2. The photo point value is the same for all sites.
+> 3. When I open my own profile, I see my current point total and the five most recent contributions that still count. A report archive or a contribution delete removes its points. An edit to the report answers or photo details keeps the point value.
 
 ### US 1.0.6 - Select and Edit Skills and Focus Areas | Story Points: 2
 *Charter project: 2b – Person Management*
@@ -95,7 +117,7 @@ The line below each story title names the one charter project that is the best m
 
 > **Acceptance Tests**
 
-> 1. Given the map view is open, When it loads, Then every active Site is drawn with its boundary
+> 1. Given the map view is open, When it loads, Then every active Site with a boundary is drawn with that boundary, and every active Site without one is listed as "No boundary yet" and can be opened
 > 2. Given a GPX track was uploaded for a Site, When I zoom to that Site, Then the track is drawn as a line in a style different from the Site boundary
 > 3. Given I am on a Site's page, I can navigate to view its location on the map
 > 4. Given a Site is selected on the map, When the selection changes, Then only the newly selected Site is highlighted
@@ -173,7 +195,7 @@ The line below each story title names the one charter project that is the best m
 
 > 1. Given the map view is open, When I select a Site, Then that Site's detail view opens
 > 2. Given the detail view is open, When it loads, Then it shows the same name, county and last inspection date as the Site page reached from the home page
-> 3. Given the detail view is open, When I select "View SIRs", Then I am directed to the past SIRs
+> 3. Given the detail view is open, When I select "View site & SIRs", Then the Site page opens with its list of past SIRs
 
 ### US 2.0.9 - Upload a GPX Track of a Site Visit | Story Points: 5
 *Charter project: 2c – Map Management*
@@ -498,6 +520,35 @@ The line below each story title names the one charter project that is the best m
 > 3. Given the list of active Sites, When the link is finished, Then each Site is linked to a boundary or is on a list of Sites with no boundary for an Admin to fix
 > 4. Given I am a Steward, When I request the list of Sites with no boundary, Then the server refuses
 
+### US 6.0.2 - Read SAPAA Data Through the API With a Personal Access Token | Story Points: 8
+*Charter project: none (client request: Frank's data visualization layer)*
+
+> As an **Admin**, **I want** to give a named person a read-only personal access token for the SAPAA API, **so that** they can read all the data for visualizations without a web app account or access to the codebase
+
+> **Acceptance Tests**
+
+> 1. Given I am an Admin, When I create a token with a name and an expiry date, Then the token is shown once and only its hash is stored
+> 2. Given a valid token, When it is sent as `Authorization: Bearer <token>` to `GET /api/v1/sites`, Then the response is the site list an Admin sees, with the personal fields (steward, email, phone) set to null
+> 3. Given a valid token, When it is sent with a `POST`, `PATCH` or `DELETE` request to any `/api/v1` route, Then the server refuses with 403 and no data changes
+> 4. Given a revoked or expired token, When it is sent to any `/api/v1` route, Then the server refuses with 401
+> 5. Given a valid token, When it reads `GET /api/v1/data/{dataset}` page by page with `?format=csv` or JSON, Then all the rows of that dataset are returned once, with no row missing or repeated
+> 6. Given a token was used, When I open the token list, Then I see its name, expiry and last-used time, and I can revoke it
+> 7. Given I am a Steward, When I try to create or list tokens, Then the server refuses
+
+### US 6.0.3 - Read SAPAA Data From a Command-Line Tool | Story Points: 5
+*Charter project: none (client request: Frank's data visualization layer)*
+
+> As a **Data Analyst** with a token from an Admin, **I want** a `sapaa` command-line tool, **so that** I can list, filter and download SAPAA data from a terminal or a script
+
+> **Acceptance Tests**
+
+> 1. Given I downloaded `sapaa.mjs` from the web app, When I run `sapaa login` and paste my token, Then `sapaa whoami` shows the token name and expiry, and the saved token file can be read only by me
+> 2. Given `SAPAA_TOKEN` is set, When I run a command in a script, Then it works with no login
+> 3. Given I am logged in, When I run `sapaa sites list`, Then the active sites are printed as a table, and with `--json` as JSON
+> 4. Given I am logged in, When I run `sapaa reports list --site <slug> --from <date> --to <date>`, Then only the reports of that site in that date range are printed
+> 5. Given I am logged in, When I run `sapaa export <dataset> --format csv --out <file>`, Then the file has every row of the dataset across all pages
+> 6. Given a revoked or expired token, When I run any command, Then it says to run `sapaa login` again and exits with code 1
+
 ---
 ## 7 - Inspections and Media
 ---
@@ -628,7 +679,7 @@ The line below each story title names the one charter project that is the best m
 
 ### Should Have
 
-*13 stories, 62 story points.*
+*15 stories, 75 story points.*
 
 | ID | Story | Points |
 |---|---|---|
@@ -643,9 +694,10 @@ The line below each story title names the one charter project that is the best m
 | US 7.0.5 | Delete an Image and Clean Up After It | 5 |
 | US 7.0.6 | Export More Than 50 Site Inspection Reports | 5 |
 | US 7.0.8 | Delete a Site Inspection Report | 5 |
-
 | US 1.0.6 | Select and Edit Skills and Focus Areas | 2 |
 | US 2.0.14 | Color Map Sites by Type | 2 |
+| US 6.0.2 | Read SAPAA Data Through the API With a Personal Access Token | 8 |
+| US 6.0.3 | Read SAPAA Data From a Command-Line Tool | 5 |
 
 ### Could Have
 
