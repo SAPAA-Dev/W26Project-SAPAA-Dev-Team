@@ -104,6 +104,9 @@ On November 3, 2026, these seven stories are not started. US 5.0.8 has the issue
     - Applicant sees whether a request is pending, approved, or rejected.
 - **US 7.0.3 - See All Inspections in One View** (Charter 1)
     - Admin views summary counts across all SIRs.
+- **US 1.0.7 - Keep One Person Record per Volunteer** (Charter 2b)
+    - Owner: Saumya. Added on November 8, 2026, for Frank's F016. In review.
+    - Each volunteer is one person with a permanent member number and several logins. Admin merges, undoes, detaches a login and gives old reports by typed email. See [Person Management](person-management.md).
 
 ### Sprint 4: Proof of Concept (v4.0)
 

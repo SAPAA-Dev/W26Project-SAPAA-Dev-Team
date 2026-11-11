@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowUpRight, ChevronRight, Clock, FileText, Loader2, LogOut, Mail, Pencil, ShieldCheck, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, ChevronRight, Clock, FileText, Loader2, LogOut, Mail, Pencil, ShieldCheck, UserRound, UsersRound } from 'lucide-react';
 import { useSignOut } from '@/hooks/useSignOut';
 import { api } from '@/lib/api/v1/client';
 import { useApi } from '@/app/v2/_lib/useApi';
@@ -64,6 +64,19 @@ export default function SettingsPage() {
               <span className="flex-1">
                 Clock in and out
                 <span className="block text-[13px] font-normal text-[var(--ink-2)]">Record your hours on an open work order.</span>
+              </span>
+              <ChevronRight size={18} aria-hidden className="text-[var(--ink-2)]" />
+            </Link>
+          </li>
+        </Group>
+
+        <Group title="Community">
+          <li>
+            <Link href="/v2/members" className={LINK_ROW}>
+              <UsersRound size={20} aria-hidden className="shrink-0 text-[var(--ink-2)]" />
+              <span className="flex-1">
+                Members
+                <span className="block text-[13px] font-normal text-[var(--ink-2)]">The members roster, for approved members.</span>
               </span>
               <ChevronRight size={18} aria-hidden className="text-[var(--ink-2)]" />
             </Link>

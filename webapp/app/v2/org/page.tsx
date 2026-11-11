@@ -8,6 +8,7 @@ const LINKS = [
   ['/v2/org/sites', 'Sites', 'Add a site, its boundary and its assets.'],
   ['/v2/org/conditions', 'Conditions', 'Review the problems volunteers reported.'],
   ['/v2/org/work-orders', 'Work orders', 'Plan the repairs: date, hours and skills.'],
+  ['/v2/org/certification-types', 'Certification types', 'Set up the certificates needed for work party roles.'],
   ['/v2/org/volunteer-hours', 'Volunteer hours', 'See completed and running volunteer time by work order.'],
 ] as const;
 

@@ -120,6 +120,15 @@ describe('(US 10.0.2) report a condition', () => {
     expect(screen.getAllByText(/^Reported/)).toHaveLength(2);
   });
 
+  it('(1.0.7 MA-connect) names the reporting person with the member number, and nothing when there is none', async () => {
+    mockData['site-conditions'] = [condition(2, { reportedBy: 'Frank Potter · SAPAA-000123' }), condition(1, { reportedBy: null })];
+    render(<SiteConditions slug="Riverlot 56" />);
+
+    const rows = screen.getAllByRole('listitem');
+    expect(within(rows[0]).getByText(/^Reported by Frank Potter · SAPAA-000123/)).toBeInTheDocument();
+    expect(within(rows[1]).getByText(/^Reported ·/)).toBeInTheDocument();
+  });
+
   it('(AT3) says the photo did not save and does not send the report when the upload fails', async () => {
     (api.uploadConditionPhoto as jest.Mock).mockRejectedValue(new Error('network'));
     render(<SiteConditions slug="Riverlot 56" />);

@@ -73,7 +73,7 @@ describe('Access-request page (US 5.0.6)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Send access request/ }));
 
-    expect(screen.getByText('Enter a reason for access.')).toBeInTheDocument();
+    expect(screen.getByText('Choose a reason for access.')).toBeInTheDocument();
     expect(screen.getByText('Accept both terms to continue.')).toBeInTheDocument();
     expect(global.fetch).not.toHaveBeenCalled();
   });
@@ -84,7 +84,7 @@ describe('Access-request page (US 5.0.6)', () => {
     const [termOne] = screen.getAllByRole('checkbox');
     fireEvent.click(termOne);
     fireEvent.change(screen.getByLabelText(/Reason for access/), {
-      target: { value: 'I monitor a site in my county.' },
+      target: { value: 'Current SAPAA Member' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Send access request/ }));
 
@@ -100,7 +100,7 @@ describe('Access-request page (US 5.0.6)', () => {
     renderPage();
 
     fireEvent.change(screen.getByLabelText(/Reason for access/), {
-      target: { value: 'I monitor a site in my county.' },
+      target: { value: 'Current SAPAA Member' },
     });
     const checkboxes = screen.getAllByRole('checkbox');
     fireEvent.click(checkboxes[0]);
@@ -114,7 +114,7 @@ describe('Access-request page (US 5.0.6)', () => {
       body: JSON.stringify({
         fullName: 'Jamie Rivera',
         phone: '',
-        reason: 'I monitor a site in my county.',
+        reason: 'Current SAPAA Member',
         otherDetails: '',
         acceptedTermOne: true,
         acceptedTermTwo: true,
@@ -135,17 +135,28 @@ describe('Access-request page (US 5.0.6)', () => {
   it('(5.0.6 AT7) restores the draft when the applicant comes back', async () => {
     window.localStorage.setItem(
       `sapaa-access-request-draft:${baseProps.userId}`,
-      JSON.stringify({ fullName: 'Jamie Rivera', phone: '780-555-0100', reason: 'Saved reason', otherDetails: 'Saved details' })
+      JSON.stringify({ fullName: 'Jamie Rivera', phone: '780-555-0100', reason: 'Current SAPAA Member', otherDetails: 'Saved details' })
     );
 
     renderPage();
 
-    expect(await screen.findByDisplayValue('Saved reason')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('Current SAPAA Member')).toBeInTheDocument();
     expect(screen.getByDisplayValue('780-555-0100')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Saved details')).toBeInTheDocument();
   });
 
-  it('(5.0.6 AT7) shows the status and no form for an existing request', () => {
+  it('(5.0.6 AT7) preserves a legacy free-text reason under Other without restoring consent', async () => {
+    window.localStorage.setItem(`sapaa-access-request-draft:${baseProps.userId}`, JSON.stringify({
+      fullName: 'Jamie Rivera', phone: '', reason: 'I monitor a site in my county.', otherDetails: 'Saved details',
+      acceptedTermOne: true, acceptedTermTwo: true,
+    }));
+    renderPage();
+    expect(await screen.findByDisplayValue('Other')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Other details/)).toHaveValue('I monitor a site in my county.\nSaved details');
+    screen.getAllByRole('checkbox').forEach((checkbox) => expect(checkbox).not.toBeChecked());
+  });
+
+  it('(5.0.6 AT9) shows the status and no form for an existing request', () => {
     renderPage({
       existingRequest: { status: 'pending', createdAt: '2026-11-06T12:00:00.000Z' },
     });
@@ -229,7 +240,7 @@ describe('Access-request page (US 5.0.6)', () => {
     renderPage();
 
     fireEvent.change(screen.getByLabelText(/Reason for access/), {
-      target: { value: 'I monitor a site in my county.' },
+      target: { value: 'Current SAPAA Member' },
     });
     const checkboxes = screen.getAllByRole('checkbox');
     fireEvent.click(checkboxes[0]);
@@ -239,6 +250,59 @@ describe('Access-request page (US 5.0.6)', () => {
     await waitFor(() => {
       expect(screen.getByText('Unable to save your access request. Try again.')).toBeInTheDocument();
     });
-    expect(screen.getByLabelText(/Reason for access/)).toHaveValue('I monitor a site in my county.');
+    expect(screen.getByLabelText(/Reason for access/)).toHaveValue('Current SAPAA Member');
+  });
+
+  it('(5.0.6 AT4) requires details when the applicant selects Other', () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText(/Reason for access/), { target: { value: 'Other' } });
+    const checkboxes = screen.getAllByRole('checkbox');
+    fireEvent.click(checkboxes[0]);
+    fireEvent.click(checkboxes[1]);
+    fireEvent.click(screen.getByRole('button', { name: /Send access request/ }));
+
+    expect(screen.getByText('Enter other details for your reason for access.')).toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('(5.0.8 AT4) loads new terms and clears consent after a version conflict', async () => {
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce({ status: 409, ok: false, json: async () => ({ code: 'TERMS_CHANGED' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ version: 2, terms: ['New term one', 'New term two'] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ request: { status: 'pending', createdAt: '2026-11-06T12:00:00Z' } }) });
+    renderPage();
+    fireEvent.change(screen.getByLabelText(/Reason for access/), { target: { value: 'Current SAPAA Member' } });
+    const checkboxes = screen.getAllByRole('checkbox');
+    fireEvent.click(checkboxes[0]);
+    fireEvent.click(checkboxes[1]);
+    fireEvent.click(screen.getByRole('button', { name: /Send access request/ }));
+
+    expect(await screen.findByText('New term one')).toBeInTheDocument();
+    screen.getAllByRole('checkbox').forEach((checkbox) => expect(checkbox).not.toBeChecked());
+    expect(screen.getByText('The terms changed. Review and accept the current terms.')).toBeInTheDocument();
+
+    const newCheckboxes = screen.getAllByRole('checkbox');
+    fireEvent.click(newCheckboxes[0]);
+    fireEvent.click(newCheckboxes[1]);
+    fireEvent.click(screen.getByRole('button', { name: /Send access request/ }));
+    await screen.findByText('Your request is waiting for review');
+    const secondPost = (global.fetch as jest.Mock).mock.calls[2];
+    expect(JSON.parse(secondPost[1].body)).toMatchObject({ termsVersion: 2 });
+  });
+
+  it('(5.0.8 AT9) hides old terms if the new version cannot be loaded', async () => {
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce({ status: 409, ok: false, json: async () => ({ code: 'TERMS_CHANGED' }) })
+      .mockRejectedValueOnce(new Error('No network'));
+    renderPage();
+    fireEvent.change(screen.getByLabelText(/Reason for access/), { target: { value: 'Current SAPAA Member' } });
+    const checkboxes = screen.getAllByRole('checkbox');
+    fireEvent.click(checkboxes[0]);
+    fireEvent.click(checkboxes[1]);
+    fireEvent.click(screen.getByRole('button', { name: /Send access request/ }));
+
+    expect(await screen.findByText('Access requests are not available yet')).toBeInTheDocument();
+    expect(screen.queryByText('I accept the Terms and Conditions.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Send access request/ })).not.toBeInTheDocument();
   });
 });

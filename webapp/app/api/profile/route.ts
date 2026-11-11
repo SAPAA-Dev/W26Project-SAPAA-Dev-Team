@@ -6,7 +6,8 @@ import { buildActivityPoints, type ActivityPointPhoto, type ActivityPointReport 
 
 const PROFILE_SELECT = 'id, auth_user_id, display_name, skills, focus_areas';
 // socials.person_id is the primary key, so PostgREST embeds one object (or null), not a list.
-const PROFILE_WITH_SOCIALS_SELECT = `${PROFILE_SELECT}, socials(email, phone, website, instagram, facebook, x, linkedin)`;
+// person_logins lists every login of the person (1.0.7): reports of all of them belong to the profile.
+const PROFILE_WITH_SOCIALS_SELECT = `${PROFILE_SELECT}, socials(email, phone, website, instagram, facebook, x, linkedin), person_logins(auth_user_id), person_report_credits(response_id)`;
 const PAGE_SIZE = 10;
 const AGGREGATE_PAGE_SIZE = 1000;
 const MAX_TAGS = 12;
@@ -24,6 +25,8 @@ type ProfileRow = {
   skills: string[] | null;
   focus_areas: string[] | null;
   socials?: Partial<Socials> | null;
+  person_logins?: { auth_user_id: string }[];
+  person_report_credits?: { response_id: number }[];
 };
 
 type InspectionRow = {
@@ -155,17 +158,25 @@ export async function GET(request: NextRequest) {
   const pageValue = Number.parseInt(request.nextUrl.searchParams.get('page') ?? '1', 10);
   const page = Number.isFinite(pageValue) && pageValue > 0 ? Math.min(pageValue, MAX_PAGE) : 1;
   const admin = createServerSupabase();
-  const profileQuery = admin.from('people').select(PROFILE_WITH_SOCIALS_SELECT);
+  // The viewer's own profile is found through their login link, so every login of a person
+  // sees the same profile (1.0.7 AT8). The inner embed only filters; it returns no columns.
   const { data, error } = requestedId
-    ? await profileQuery.eq('id', requestedId).maybeSingle()
-    : await profileQuery.eq('auth_user_id', viewer.id).maybeSingle();
+    ? await admin.from('people').select(PROFILE_WITH_SOCIALS_SELECT).eq('id', requestedId).maybeSingle()
+    : await admin
+      .from('people')
+      .select(`${PROFILE_WITH_SOCIALS_SELECT}, viewer_login:person_logins!inner()`)
+      .eq('viewer_login.auth_user_id', viewer.id)
+      .maybeSingle();
 
   if (profileTableMissing(error)) return unavailableResponse();
   if (error) return NextResponse.json({ error: 'Unable to load this profile.' }, { status: 500 });
   if (!data) return NextResponse.json({ error: 'Profile not found.' }, { status: 404 });
 
   const profile = data as ProfileRow;
-  const isOwner = profile.auth_user_id === viewer.id;
+  const loginIds = (profile.person_logins ?? []).map((login) => login.auth_user_id);
+  // F016: reports credited to a person without a login (person_report_credits) count too.
+  const creditIds = (profile.person_report_credits ?? []).map((credit) => credit.response_id);
+  const isOwner = loginIds.includes(viewer.id);
   const summary = {
     id: profile.id,
     displayName: profile.display_name,
@@ -176,7 +187,7 @@ export async function GET(request: NextRequest) {
 
   // A person with no linked login cannot own inspections, and user_id is a uuid, so the
   // inspection queries must not run at all.
-  if (!profile.auth_user_id) {
+  if (loginIds.length === 0 && creditIds.length === 0) {
     return NextResponse.json({
       profile: { ...summary, role: 'Steward' },
       isOwner,
@@ -197,21 +208,28 @@ export async function GET(request: NextRequest) {
 
   // Role is display-only. It is never used here (or anywhere in this route) to
   // authorize a request.
-  const { data: roleData } = await admin.auth.admin.getUserById(profile.auth_user_id);
+  const roleUserId = profile.auth_user_id ?? loginIds[0];
+  const roleData = roleUserId ? (await admin.auth.admin.getUserById(roleUserId)).data : { user: null };
   const role = roleData.user?.app_metadata?.role === 'admin' ? 'Admin' : 'Steward';
   const accountCreatedAt = roleData.user?.created_at ?? null;
   const from = (page - 1) * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
 
   // Archived reports stay saved for restore, but they do not belong in profile history.
-  const activeReports = (columns: string, options?: { count: 'exact'; head?: boolean }) =>
-    admin
-      .from('form_responses')
-      .select(columns, options)
-      .eq('user_id', profile.auth_user_id)
+  // ponytail: credited ids go in the URL, fine for a few hundred credits per person.
+  const activeReports = (columns: string, options?: { count: 'exact'; head?: boolean }) => {
+    const query = admin.from('form_responses').select(columns, options);
+    // A person with credits and no login filters by id only: an empty user_id.in.() is never sent (1.0.7 R-emptyin).
+    return (!creditIds.length
+      ? query.in('user_id', loginIds)
+      : loginIds.length
+        ? query.or(`user_id.in.(${loginIds.join(',')}),id.in.(${creditIds.join(',')})`)
+        : query.in('id', creditIds)
+    )
       .eq('is_active', true)
       .not('site_id', 'is', null)
       .is('archived_at', null);
+  };
 
   const fetchAggregateReports = async () => {
     const reports: AggregateInspectionRow[] = [];
@@ -241,7 +259,8 @@ export async function GET(request: NextRequest) {
       const { data: photoPage, error: photoError } = await admin
         .from('homepage_image_uploads')
         .select('id, created_at, date, sites_pa(id, namesite, is_active, archived_at)')
-        .eq('user_id', profile.auth_user_id)
+        // Photos from every login of the person count (1.0.7 AT8).
+        .in('user_id', loginIds)
         .not('site_id', 'is', null)
         .order('id', { ascending: true })
         .range(from, from + AGGREGATE_PAGE_SIZE - 1)
@@ -257,8 +276,7 @@ export async function GET(request: NextRequest) {
     return { data: photos, error: null };
   };
 
-  // Count sites in the database because loading every report only to count it is slow.
-  const [historyResult, { data: siteCount, error: siteCountError }, aggregateResult, photoResult] =
+  const [historyResult, aggregateResult, photoResult] =
     await Promise.all([
       activeReports('id, site_id, inspection_date, created_at, sites_pa(id, namesite, archived_at, is_active)', { count: 'exact' })
         .order('inspection_date', { ascending: false, nullsFirst: false })
@@ -266,7 +284,6 @@ export async function GET(request: NextRequest) {
         .order('id', { ascending: false })
         .range(from, to)
         .overrideTypes<InspectionRow[], { merge: false }>(),
-      admin.rpc('get_distinct_inspected_site_count', { p_user_id: profile.auth_user_id }),
       fetchAggregateReports(),
       isOwner ? fetchPhotos() : { data: [], error: null },
     ]);
@@ -281,7 +298,7 @@ export async function GET(request: NextRequest) {
     count = totalResult.count;
   }
 
-  if (inspectionsError || siteCountError) {
+  if (inspectionsError) {
     return NextResponse.json({ error: 'Unable to load inspection history.' }, { status: 500 });
   }
 
@@ -317,7 +334,8 @@ export async function GET(request: NextRequest) {
     isOwner,
     stats: {
       inspectionCount: count ?? 0,
-      distinctSiteCount: Number(siteCount ?? 0),
+      // Counted from the reports already read, because the database count takes only one login (1.0.7).
+      distinctSiteCount: new Set(aggregateReports.map((report) => report.site_id)).size,
       ...contributionStats,
     },
     ...(isOwner && { activityPoints: buildActivityPoints(aggregateReports, photos) }),
@@ -372,10 +390,14 @@ export async function PATCH(request: NextRequest) {
     };
     // Older clients send no socials. Then they are left as they are.
     const socials = body.socials === undefined ? null : normaliseSocials(body.socials);
+    // Any login of the person edits the same profile (1.0.7 AT8).
+    const { data: personId, error: personError } = await sessionClient.rpc('current_person_id');
+    if (personError) return NextResponse.json({ error: 'Unable to save your profile.' }, { status: 500 });
+    if (personId === null) return NextResponse.json({ error: 'Profile not found.' }, { status: 404 });
     const { data, error } = await sessionClient
       .from('people')
       .update(update)
-      .eq('auth_user_id', viewer.id)
+      .eq('id', personId)
       .select(PROFILE_SELECT)
       .maybeSingle();
 

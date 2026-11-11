@@ -121,6 +121,8 @@ export interface Me {
   role: 'steward' | 'admin';
   approved: boolean;
   person: PersonRef | null;
+  /** The person's permanent member number (1.0.7 AT1), for example SAPAA-000123. */
+  memberNo: string | null;
   stats: { reports: number; sites: number };
   assignedSiteIds: number[];
 }
@@ -216,6 +218,8 @@ export interface SiteTrack {
   fileName: string;
   pointCount: number;
   createdAt: string;
+  /** The uploader as "Display Name · SAPAA-000123" (1.0.7). Null when the login has no person. */
+  uploadedBy: string | null;
   canDelete: boolean;
 }
 
@@ -235,6 +239,37 @@ export type BoundaryColorInput =
 export interface Organization {
   id: number;
   name: string;
+}
+
+export interface CertificationType {
+  id: number;
+  organizationId: number;
+  name: string;
+  description: string;
+  issuer: string;
+  /** A certificate of this type must have an expiry date. */
+  expiryRequired: boolean;
+}
+
+export interface OrganizationCertificationTypes extends Organization {
+  types: CertificationType[];
+}
+
+export interface NewCertificationTypeInput {
+  organizationId: number;
+  name: string;
+  description: string;
+  issuer: string;
+  /** Omit to keep the database default (true). */
+  expiryRequired?: boolean;
+}
+
+export interface EditCertificationTypeInput {
+  organizationId: number;
+  description: string;
+  issuer: string;
+  /** Omit to keep the saved value. */
+  expiryRequired?: boolean;
 }
 
 /** US 8.0.2: a site added by hand for an organization. hasBoundary: a polygon was uploaded (US 8.0.3). */
@@ -314,6 +349,8 @@ export interface SiteCondition {
   longitude: number;
   photoUrl: string | null;
   reporterName: string;
+  /** The reporting login as "Display Name · SAPAA-000123" (1.0.7). Set by the site list only. */
+  reportedBy?: string | null;
   observedAt: string;
   inspectionOrderId: number | null;
   workOrderId: number | null;

@@ -22,6 +22,7 @@ nav:
       - Overview: 'user-guide/index.md'
       - Steward Guide: 'user-guide/steward.md'
       - Admin Guide: 'user-guide/admin.md'
+      - My Details and Members: 'user-guide/my-details-and-members.md'
       - Proof of Concept Guide: 'user-guide/proof-of-concept.md'
       - Data Access Guide: 'user-guide/data-access.md'
   - Project Overview: 'project-overview.md'
@@ -34,6 +35,7 @@ nav:
   - Software Design: 'software-design.md'
   - UI/UX design: 'ui-design.md'
   - User Model: 'user-model.md'
+  - Person Management: 'person-management.md'
   - API Documentation: 'api-documentation.md'
   - SAPAA Dev Production: 'sapaa-dev-production-deployment.md'
   - Branch Integration Audit: 'branch-integration-audit.md'
@@ -54,3 +56,9 @@ nav:
       - Static Analysis: 'sonar-qube.md'
       - Job Documentation: 'job-documentation.md'
       - Winter 2026 Requirements: 'index-WINTER2026.md'
+markdown_extensions:
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format

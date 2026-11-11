@@ -1,10 +1,13 @@
 import { getSitePriority, saveSitePriorityScores } from "../../utils/site-priority-actions";
 import { createClient, createServerSupabase } from "../../utils/supabase/server";
+import { getPersonLabels } from "@/lib/personLabels";
 
 jest.mock("../../utils/supabase/server", () => ({
   createClient: jest.fn(),
   createServerSupabase: jest.fn(),
 }));
+
+jest.mock("@/lib/personLabels", () => ({ getPersonLabels: jest.fn() }));
 
 // A chainable query builder whose final await resolves to `result`.
 function builder(result: unknown) {
@@ -38,7 +41,10 @@ describe("site-priority-actions", () => {
     (createServerSupabase as jest.Mock).mockReturnValue({ from: serviceFrom });
   }
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (getPersonLabels as jest.Mock).mockResolvedValue(new Map());
+  });
 
   describe("saveSitePriorityScores", () => {
     it("saves the three scores, the date and the admin, and returns the priority (2.0.12 AT1, AT2)", async () => {
@@ -57,6 +63,16 @@ describe("site-priority-actions", () => {
         priority_saved_at: expect.any(String),
       }));
       expect(write.eq).toHaveBeenCalledWith("id", 7);
+    });
+
+    it("returns the saving admin as the person (1.0.7 MA-connect)", async () => {
+      setup("admin");
+      serviceFrom.mockReturnValue(builder({ data: SCORED_ROW, error: null }));
+      (getPersonLabels as jest.Mock).mockResolvedValue(new Map([["user-uuid", { label: "Frank Potter · SAPAA-000123" }]]));
+
+      const result = await saveSitePriorityScores(7, { abuses: 2, biological: 3, time: 4 });
+
+      expect(result).toMatchObject({ success: true, priority: { savedBy: "Frank Potter · SAPAA-000123" } });
     });
 
     it("refuses a steward and writes nothing (2.0.12 AT5)", async () => {
@@ -119,7 +135,9 @@ describe("site-priority-actions", () => {
         priority: 9,
         savedAt: "2020-01-01T00:00:00Z",
         needsReassessment: false,
+        savedBy: null,
       });
+      expect(getPersonLabels).toHaveBeenCalledWith([null]);
     });
 
     it("tells an admin to reassess points saved more than a year ago (2.0.13 AT1)", async () => {
@@ -146,7 +164,31 @@ describe("site-priority-actions", () => {
       setup("admin");
       const empty = { priority_abuses: null, priority_biological: null, priority_time: null, priority_saved_at: null };
       userFrom.mockReturnValue(builder({ data: empty, error: null }));
-      expect(await getSitePriority(7)).toEqual({ scores: null, priority: null, savedAt: null, needsReassessment: false });
+      expect(await getSitePriority(7)).toEqual({ scores: null, priority: null, savedAt: null, needsReassessment: false, savedBy: null });
+    });
+
+    it("shows an admin who scored the site as the person, with the member number (1.0.7 MA-connect)", async () => {
+      setup("admin");
+      userFrom.mockReturnValue(builder({ data: { ...SCORED_ROW, priority_saved_by: "login-9" }, error: null }));
+      (getPersonLabels as jest.Mock).mockResolvedValue(new Map([["login-9", { label: "Frank Potter · SAPAA-000123" }]]));
+
+      expect((await getSitePriority(7))?.savedBy).toBe("Frank Potter · SAPAA-000123");
+      expect(getPersonLabels).toHaveBeenCalledWith(["login-9"]);
+    });
+
+    it("gives a steward no name and looks nobody up (1.0.7 MA-connect)", async () => {
+      setup("steward");
+      userFrom.mockReturnValue(builder({ data: { ...SCORED_ROW, priority_saved_by: "login-9" }, error: null }));
+
+      expect((await getSitePriority(7))?.savedBy).toBeNull();
+      expect(getPersonLabels).toHaveBeenCalledWith([null]);
+    });
+
+    it("shows no name, and no email or id, when the saving login has no person (1.0.7 MA-connect)", async () => {
+      setup("admin");
+      userFrom.mockReturnValue(builder({ data: { ...SCORED_ROW, priority_saved_by: "login-9" }, error: null }));
+
+      expect((await getSitePriority(7))?.savedBy).toBeNull();
     });
 
     it("returns null with no valid session", async () => {

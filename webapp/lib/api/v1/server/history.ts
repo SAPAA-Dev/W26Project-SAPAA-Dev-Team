@@ -32,24 +32,47 @@ export async function getInspectionHistory(
   const page = Number.isFinite(pageValue) && pageValue > 0 ? Math.min(pageValue, MAX_PAGE) : 1;
   const empty: InspectionHistory = { items: [], page: 1, pageSize: PAGE_SIZE, total: 0 };
 
-  let userId: string | null = caller.userId;
+  // A person's history covers the reports of every login linked to them (1.0.7 AT8), and the reports credited
+  // to them (person_report_credits, F016), as GET /api/profile does (1.0.7 R-F5).
+  type Owner = { person_logins: { auth_user_id: string }[]; person_report_credits?: { response_id: number }[] };
+  const OWNER = 'person_logins(auth_user_id), person_report_credits(response_id)';
+  let userIds: string[] = [caller.userId];
+  let creditIds: number[] = [];
   if (person !== null) {
     // people.id is a bigint. Anything else cannot match a row.
     if (!/^\d+$/.test(person) || BigInt(person) > MAX_BIGINT) throw new HttpError(404, 'Profile not found.');
-    const { data, error } = await db().from('people').select('auth_user_id').eq('id', person).maybeSingle();
+    const { data, error } = await db().from('people').select(OWNER).eq('id', person).maybeSingle();
     if (error) throw new Error(error.message);
     if (!data) throw new HttpError(404, 'Profile not found.');
-    userId = data.auth_user_id;
+    const owner = data as unknown as Owner;
+    userIds = owner.person_logins.map((login) => login.auth_user_id);
+    creditIds = (owner.person_report_credits ?? []).map((credit) => credit.response_id);
+  } else {
+    const { data, error } = await db()
+      .from('person_logins')
+      .select(`people(${OWNER})`)
+      .eq('auth_user_id', caller.userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    const own = data?.people as unknown as Owner | null | undefined;
+    if (own) {
+      userIds = own.person_logins.map((login) => login.auth_user_id);
+      creditIds = (own.person_report_credits ?? []).map((credit) => credit.response_id);
+    }
   }
-  // A person with no linked login owns no reports, and user_id is a uuid, so the query must not run.
-  if (!userId) return empty;
+  // A person with no linked login and no credits owns no reports, and user_id is a uuid, so the query must not run.
+  if (userIds.length === 0 && creditIds.length === 0) return empty;
 
   const from = (page - 1) * PAGE_SIZE;
+  // ponytail: credited ids go in the URL, fine for a few hundred credits per person.
+  const owned = (query: ReturnType<ReturnType<ReturnType<typeof db>['from']>['select']>) => {
+    if (creditIds.length === 0) return query.in('user_id', userIds);
+    // An empty user_id.in.() is not sent: a person with credits and no login filters by id only.
+    if (userIds.length === 0) return query.in('id', creditIds);
+    return query.or(`user_id.in.(${userIds.join(',')}),id.in.(${creditIds.join(',')})`);
+  };
   const active = (columns: string, options: { count: 'exact'; head?: boolean }) =>
-    db()
-      .from('form_responses')
-      .select(columns, options)
-      .eq('user_id', userId)
+    owned(db().from('form_responses').select(columns, options))
       .eq('is_active', true)
       .not('site_id', 'is', null)
       .is('archived_at', null);

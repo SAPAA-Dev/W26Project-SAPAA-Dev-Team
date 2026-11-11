@@ -1,9 +1,11 @@
 import { HttpError, type Caller } from '@/lib/api/v1/server/auth';
 import { createConditionPhotoUpload, createSiteCondition, listSiteConditions } from '@/lib/api/v1/server/conditions';
 import { db } from '@/lib/api/v1/server/db';
+import { getPersonLabels } from '@/lib/personLabels';
 
 jest.mock('@/utils/supabase/server', () => ({ createClient: jest.fn(), createServerSupabase: jest.fn() }));
 jest.mock('@/lib/api/v1/server/db', () => ({ db: jest.fn() }));
+jest.mock('@/lib/personLabels', () => ({ getPersonLabels: jest.fn() }));
 jest.mock('@/lib/api/v1/server/sites', () => ({ findSite: jest.fn(async () => ({ id: 7, namesite: 'Riverlot 56' })) }));
 
 const caller: Caller = { userId: 'user-1', email: null, isAdmin: false };
@@ -36,7 +38,10 @@ const ok = { data: { id: 1 }, error: null };
 const fail = (message = 'x') => ({ data: null, error: { message } });
 const status = async (p: Promise<unknown>) => p.then(() => 0, (e: HttpError) => e.status);
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  (getPersonLabels as jest.Mock).mockResolvedValue(new Map());
+});
 
 describe('(US 10.0.2) report a site condition', () => {
   it('(AT1) saves a missing-sign report linked to the asset and the inspection order, with its photo', async () => {
@@ -79,6 +84,19 @@ describe('(US 10.0.2) report a site condition', () => {
     expect(conditions.order).toHaveBeenCalledWith('observed_at', { ascending: false });
     expect(createSignedUrls).toHaveBeenCalledTimes(1);
     expect(list.map((c) => [c.category, c.latitude, c.photoUrl])).toEqual([['fallen_tree', 53.5005, 'u-b'], ['missing_sign', 53.5, 'u-a']]);
+  });
+
+  it('(1.0.7 MA-connect) lists the reporter as the person, and null for a login with no person or a failed lookup', async () => {
+    const rows = [row(2, { reporter_user_id: 'user-1' }), row(1, { reporter_user_id: 'user-9' }), row(3)];
+    setup({ site_conditions: query({ data: rows, error: null }) }, { createSignedUrls: jest.fn(async () => ({ data: [], error: null })) });
+    (getPersonLabels as jest.Mock).mockResolvedValue(new Map([['user-1', { label: 'Frank Potter · SAPAA-000123' }]]));
+
+    const list = await listSiteConditions(caller, 'Riverlot 56');
+
+    expect(getPersonLabels).toHaveBeenCalledWith(['user-1', 'user-9', undefined]);
+    expect(list.map((c) => c.reportedBy)).toEqual(['Frank Potter · SAPAA-000123', null, null]);
+    // The typed name stays: it is what the reporter wrote.
+    expect(list[0].reporterName).toBe('Ana');
   });
 
   it('(AT3) saves nothing when the photo is not in the bucket', async () => {

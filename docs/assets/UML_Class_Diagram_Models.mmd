@@ -80,6 +80,38 @@ classDiagram
         +activity_points: number
         +created_at: timestamp
         +updated_at: timestamp
+        +member_no: string?
+        +merged_into: number?
+        +merged_at: timestamp?
+        +person_type: string
+        +first_name: string?
+        +last_name: string?
+        +other_names: string?
+        +nickname: string?
+        +pronouns: string?
+        +preferred_login: string?
+        +address_street: string?
+        +address_city: string?
+        +address_province: string?
+        +address_postal_code: string?
+        +address_country: string?
+        +nearest_leap_year: number?
+        +biography: string?
+        +photo_path: string?
+        +emergency_name: string?
+        +emergency_relationship: string?
+        +emergency_phone: string?
+        +emergency_notes: string?
+        +membership_type: string?
+        +next_pay_due: date?
+        +next_pay_waived: boolean
+        +share_contact: boolean
+        +branched_from: number?
+        +member_since: date?
+        +level_changed_at: timestamp?
+        +is_super_user: boolean
+        +membership_approved_at: timestamp?
+        +membership_approved_by: string?
     }
 
     class Socials {
@@ -356,6 +388,8 @@ classDiagram
     Organization "0..1" <-- "0..*" Site : organization_id
     Site "1" *-- "0..1" SiteSteward : site_id
     Person "1" *-- "0..*" SiteSteward : steward_id
+    Person "0..1" <-- "0..*" Person : merged_into
+    Person "0..1" <-- "0..*" Person : branched_from
     Person "1" *-- "0..1" Socials : person_id
     Site "0..1" <-- "0..*" FormResponse : site_id
     FormResponse "1" *-- "0..*" Answer : response_id

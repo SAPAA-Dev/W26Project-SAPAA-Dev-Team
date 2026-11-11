@@ -43,6 +43,7 @@ const PERSON = {
   display_name: 'Jamie Rivera',
   skills: ['Bird ID'],
   focus_areas: ['Wetlands'],
+  person_logins: [{ auth_user_id: VIEWER.id }],
 };
 
 describe('/api/profile', () => {
@@ -50,10 +51,11 @@ describe('/api/profile', () => {
   const mockAdminFrom = jest.fn();
   const mockRpc = jest.fn();
   const mockGetUserById = jest.fn();
+  const mockSessionRpc = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, from: jest.fn() });
+    (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, rpc: mockSessionRpc, from: jest.fn() });
     (createServerSupabase as jest.Mock).mockReturnValue({
       from: mockAdminFrom,
       rpc: mockRpc,
@@ -62,6 +64,7 @@ describe('/api/profile', () => {
     mockGetUser.mockResolvedValue({ data: { user: VIEWER }, error: null });
     mockAdminFrom.mockReturnValue(makeQuery({ data: PERSON, error: null }));
     mockRpc.mockResolvedValue({ data: 2, error: null });
+    mockSessionRpc.mockResolvedValue({ data: PERSON.id, error: null });
     mockGetUserById.mockResolvedValue({
       data: { user: { app_metadata: { role: 'admin' }, created_at: '2024-06-15T12:00:00.000Z' } },
     });
@@ -126,7 +129,7 @@ describe('/api/profile', () => {
 
     it('returns an empty history when the person has no linked login', async () => {
       mockAdminFrom.mockReturnValue(
-        makeQuery({ data: { ...PERSON, auth_user_id: null }, error: null }),
+        makeQuery({ data: { ...PERSON, auth_user_id: null, person_logins: [] }, error: null }),
       );
 
       const response = await GET(makeRequest({ personId: '42' }) as never);
@@ -152,16 +155,89 @@ describe('/api/profile', () => {
       expect(mockRpc).not.toHaveBeenCalled();
     });
 
-    it('counts distinct sites in SQL instead of reading every inspection', async () => {
-      const response = await GET(makeRequest({ personId: '42' }) as never);
-      const body = await response.json();
+    describe('every login of a person (1.0.7 AT8)', () => {
+      const OTHER_LOGIN = '22222222-2222-2222-2222-222222222222';
+      const twoLogins = { ...PERSON, auth_user_id: OTHER_LOGIN, person_logins: [{ auth_user_id: OTHER_LOGIN }, { auth_user_id: VIEWER.id }] };
 
-      expect(response.status).toBe(200);
-      expect(mockRpc).toHaveBeenCalledWith('get_distinct_inspected_site_count', { p_user_id: VIEWER.id });
-      expect(body.stats.distinctSiteCount).toBe(2);
-      expect(mockAdminFrom).toHaveBeenCalledTimes(5);
-      expect(mockAdminFrom).toHaveBeenCalledWith('people');
-      expect(mockAdminFrom).toHaveBeenCalledWith('homepage_image_uploads');
+      function tables(profileRow: unknown, reports: unknown[]) {
+        const profileQuery = makeQuery({ data: profileRow, error: null });
+        const reportsQuery: Record<string, unknown> = { data: reports, error: null, count: reports.length };
+        ['select', 'eq', 'in', 'or', 'not', 'is', 'order', 'range', 'overrideTypes'].forEach((method) => {
+          reportsQuery[method] = jest.fn(() => reportsQuery);
+        });
+        const photosQuery = makeQuery({ data: [], error: null });
+        mockAdminFrom.mockImplementation((table: string) => {
+          if (table === 'form_responses') return reportsQuery;
+          if (table === 'homepage_image_uploads') return photosQuery;
+          return profileQuery;
+        });
+        return { profileQuery, reportsQuery, photosQuery };
+      }
+
+      it('finds the signed-in profile through the login link, not the first login', async () => {
+        const { profileQuery, photosQuery } = tables(twoLogins, []);
+
+        const response = await GET(makeRequest({}) as never);
+        const body = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(photosQuery.in).toHaveBeenCalledWith('user_id', [OTHER_LOGIN, VIEWER.id]);
+        expect(body.activityPoints).toEqual(expect.objectContaining({ total: 0 }));
+        expect(profileQuery.select).toHaveBeenCalledWith(expect.stringContaining('viewer_login:person_logins!inner()'));
+        expect(profileQuery.eq).toHaveBeenCalledWith('viewer_login.auth_user_id', VIEWER.id);
+        expect(body.isOwner).toBe(true);
+        expect(body.profile.id).toBe(42);
+      });
+
+      it('counts reports and distinct sites over both logins', async () => {
+        const site = (id: number) => ({ id, namesite: `Site ${id}`, ab_counties: null });
+        const { reportsQuery } = tables(twoLogins, [
+          { id: 1, site_id: 5, inspection_date: '2026-09-01', created_at: null, sites_pa: site(5) },
+          { id: 2, site_id: 5, inspection_date: '2026-09-02', created_at: null, sites_pa: site(5) },
+          { id: 3, site_id: 6, inspection_date: '2026-09-03', created_at: null, sites_pa: site(6) },
+        ]);
+
+        const body = await (await GET(makeRequest({ personId: '42' }) as never)).json();
+
+        expect(reportsQuery.in).toHaveBeenCalledWith('user_id', [OTHER_LOGIN, VIEWER.id]);
+        expect(body.stats.inspectionCount).toBe(3);
+        expect(body.stats.distinctSiteCount).toBe(2);
+        expect(mockRpc).not.toHaveBeenCalled();
+      });
+
+      it('(1.0.7 F016g, 1.0.7 R-emptyin) counts reports credited to a person with no login, without an empty user_id.in.()', async () => {
+        const credited = { ...PERSON, auth_user_id: null, person_logins: [], person_report_credits: [{ response_id: 31 }, { response_id: 32 }] };
+        const { reportsQuery } = tables(credited, [
+          { id: 31, site_id: 5, inspection_date: '2026-09-01', created_at: null, sites_pa: { id: 5, namesite: 'Site 5', ab_counties: null } },
+          { id: 32, site_id: 6, inspection_date: '2026-09-02', created_at: null, sites_pa: { id: 6, namesite: 'Site 6', ab_counties: null } },
+        ]);
+
+        const body = await (await GET(makeRequest({ personId: '42' }) as never)).json();
+
+        expect(reportsQuery.in).toHaveBeenCalledWith('id', [31, 32]);
+        expect(reportsQuery.or).not.toHaveBeenCalled();
+        expect(reportsQuery.in).not.toHaveBeenCalledWith('user_id', []);
+        expect(body.stats.inspectionCount).toBe(2);
+        expect(body.stats.distinctSiteCount).toBe(2);
+        expect(mockGetUserById).not.toHaveBeenCalled();
+      });
+
+      it('answers 404 when the signed-in login is linked to no person', async () => {
+        tables(null, []);
+
+        const response = await GET(makeRequest({}) as never);
+
+        expect(response.status).toBe(404);
+        expect(mockAdminFrom).not.toHaveBeenCalledWith('form_responses');
+      });
+
+      it('is not the owner of a profile that none of the logins belong to', async () => {
+        tables({ ...PERSON, person_logins: [{ auth_user_id: OTHER_LOGIN }] }, []);
+
+        const body = await (await GET(makeRequest({ personId: '42' }) as never)).json();
+
+        expect(body.isOwner).toBe(false);
+      });
     });
 
     describe('skill and focus area options (1.0.6 AT1)', () => {
@@ -193,7 +269,7 @@ describe('/api/profile', () => {
       });
 
       it('gives the list to nobody but the owner', async () => {
-        peopleTables([{ skills: ['Bird ID'], focus_areas: [] }], null, { ...PERSON, auth_user_id: 'someone-else' });
+        peopleTables([{ skills: ['Bird ID'], focus_areas: [] }], null, { ...PERSON, person_logins: [{ auth_user_id: 'someone-else' }] });
 
         const body = await (await GET(makeRequest({ personId: '99' }) as never)).json();
 
@@ -271,7 +347,8 @@ describe('/api/profile', () => {
       expect(response.status).toBe(200);
       expect(body.stats).toEqual({
         inspectionCount: 4,
-        distinctSiteCount: 2,
+        // Sites 5, 6 and 7, counted from the reports themselves (1.0.7).
+        distinctSiteCount: 3,
         topSite: { name: 'Beaver Hills', visitCount: 2 },
         mostRecentSite: { name: 'Elk Island', inspectionDate: '2026-10-24T12:00:00.000Z' },
         reportsThisYear: 3,
@@ -379,7 +456,8 @@ describe('/api/profile', () => {
         expect.objectContaining({ action: 'sir', siteName: 'Elk Island Sample', points: 8, date: '2026-09-10', inspectionNo: '2026-002' }),
       ]);
       expect(photosQuery.select).toHaveBeenCalledWith('id, created_at, date, sites_pa(id, namesite, is_active, archived_at)');
-      expect(photosQuery.eq).toHaveBeenCalledWith('user_id', VIEWER.id);
+      // Photos from every login of the person count (1.0.7 AT8).
+      expect(photosQuery.in).toHaveBeenCalledWith('user_id', [VIEWER.id]);
       expect(photosQuery.not).toHaveBeenCalledWith('site_id', 'is', null);
       expect(aggregateQuery.is).toHaveBeenCalledWith('archived_at', null);
       expect(aggregateQuery.eq).toHaveBeenCalledWith('is_active', true);
@@ -396,7 +474,11 @@ describe('/api/profile', () => {
     });
 
     it('keeps points and photo ownership private on another person’s profile (1.0.5 AT3 failure)', async () => {
-      const otherPerson = { ...PERSON, auth_user_id: '22222222-2222-2222-2222-222222222222' };
+      const otherPerson = {
+        ...PERSON,
+        auth_user_id: '22222222-2222-2222-2222-222222222222',
+        person_logins: [{ auth_user_id: '22222222-2222-2222-2222-222222222222' }],
+      };
       const peopleQuery = makeQuery({ data: otherPerson, error: null });
       const reportsQuery = makeQuery({
         data: [{ id: 8, site_id: 5, sites_pa: { id: 5, namesite: 'Elk Island', sir_points: 8 } }],
@@ -603,7 +685,7 @@ describe('/api/profile', () => {
     it('writes with the signed-in client so the database applies the rules (1.0.2 AT2)', async () => {
       const updateQuery = makeQuery({ data: { ...PERSON, display_name: 'Jamie R.' }, error: null });
       const sessionFrom = jest.fn().mockReturnValue(updateQuery);
-      (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, from: sessionFrom });
+      (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, rpc: mockSessionRpc, from: sessionFrom });
 
       const response = await PATCH(makeRequest({}, validBody) as never);
       const body = await response.json();
@@ -619,11 +701,34 @@ describe('/api/profile', () => {
       expect(createServerSupabase).not.toHaveBeenCalled();
     });
 
+    it('(1.0.7 AT8) edits the person of the signed-in login, whichever login it is', async () => {
+      const updateQuery = makeQuery({ data: PERSON, error: null });
+      (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, rpc: mockSessionRpc, from: jest.fn(() => updateQuery) });
+
+      const response = await PATCH(makeRequest({}, validBody) as never);
+
+      expect(response.status).toBe(200);
+      expect(mockSessionRpc).toHaveBeenCalledWith('current_person_id');
+      expect(updateQuery.eq).toHaveBeenCalledWith('id', 42);
+      expect(updateQuery.eq).not.toHaveBeenCalledWith('auth_user_id', expect.anything());
+    });
+
+    it('(1.0.7 AT8) answers 404 and writes nothing for a login linked to no person', async () => {
+      mockSessionRpc.mockResolvedValue({ data: null, error: null });
+      const sessionFrom = jest.fn();
+      (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, rpc: mockSessionRpc, from: sessionFrom });
+
+      const response = await PATCH(makeRequest({}, validBody) as never);
+
+      expect(response.status).toBe(404);
+      expect(sessionFrom).not.toHaveBeenCalled();
+    });
+
     it('saves contact details for the signed-in person only (1.0.2 AT1)', async () => {
       const updateQuery = makeQuery({ data: PERSON, error: null });
       const socialsQuery = { upsert: jest.fn().mockResolvedValue({ error: null }) };
       const sessionFrom = jest.fn((table: string) => (table === 'socials' ? socialsQuery : updateQuery));
-      (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, from: sessionFrom });
+      (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, rpc: mockSessionRpc, from: sessionFrom });
 
       const response = await PATCH(
         makeRequest({}, { ...validBody, socials: { email: 'jamie@example.com', website: '' } }) as never,
@@ -642,7 +747,7 @@ describe('/api/profile', () => {
       const updateQuery = makeQuery({ data: { ...PERSON, display_name: 'Jamie R.' }, error: null });
       const socialsQuery = { upsert: jest.fn().mockResolvedValue({ error: { message: 'rls' } }) };
       const sessionFrom = jest.fn((table: string) => (table === 'socials' ? socialsQuery : updateQuery));
-      (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, from: sessionFrom });
+      (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, rpc: mockSessionRpc, from: sessionFrom });
 
       const response = await PATCH(
         makeRequest({}, { ...validBody, socials: { email: 'jamie@example.com' } }) as never,
@@ -656,7 +761,7 @@ describe('/api/profile', () => {
 
     it('rejects a blank contact email and writes nothing (1.0.2 AT3)', async () => {
       const sessionFrom = jest.fn();
-      (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, from: sessionFrom });
+      (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, rpc: mockSessionRpc, from: sessionFrom });
 
       const response = await PATCH(makeRequest({}, { ...validBody, socials: { email: '  ' } }) as never);
       const body = await response.json();
@@ -668,7 +773,7 @@ describe('/api/profile', () => {
 
     it('rejects a non-https link and writes nothing', async () => {
       const sessionFrom = jest.fn();
-      (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, from: sessionFrom });
+      (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, rpc: mockSessionRpc, from: sessionFrom });
 
       const response = await PATCH(makeRequest({}, { ...validBody, socials: { x: 'javascript:alert(1)' } }) as never);
 
@@ -679,7 +784,7 @@ describe('/api/profile', () => {
     it('leaves contact details alone when the request has none', async () => {
       const updateQuery = makeQuery({ data: PERSON, error: null });
       const sessionFrom = jest.fn().mockReturnValue(updateQuery);
-      (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, from: sessionFrom });
+      (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, rpc: mockSessionRpc, from: sessionFrom });
 
       await PATCH(makeRequest({}, validBody) as never);
 
@@ -705,7 +810,7 @@ describe('/api/profile', () => {
 
     it('accepts a display name of 29 characters (1.0.2 AT4)', async () => {
       const updateQuery = makeQuery({ data: PERSON, error: null });
-      (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, from: jest.fn(() => updateQuery) });
+      (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, rpc: mockSessionRpc, from: jest.fn(() => updateQuery) });
 
       const response = await PATCH(makeRequest({}, { ...validBody, displayName: 'x'.repeat(29) }) as never);
 

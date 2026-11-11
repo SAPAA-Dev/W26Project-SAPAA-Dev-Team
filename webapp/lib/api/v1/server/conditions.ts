@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { getPersonLabels } from '@/lib/personLabels';
 import type { ConditionCategory, ConditionSeverity, ConditionStatus, PhotoUpload, SiteCondition } from '../types';
 import { HttpError, type Caller } from './auth';
 import { db } from './db';
@@ -43,6 +44,7 @@ export interface ConditionRow {
   longitude: number;
   photo_path: string | null;
   reporter_name: string;
+  reporter_user_id?: string | null;
   observed_at: string;
   inspection_order_id: number | null;
   work_order_id: number | null;
@@ -95,7 +97,11 @@ export async function listSiteConditions(caller: Caller, slug: string): Promise<
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as unknown as ConditionRow[];
   const urls = await signPhotoUrls(rows.map((r) => r.photo_path));
-  return rows.map((r) => toSiteCondition(r, (r.photo_path && urls.get(r.photo_path)) || null));
+  const people = await getPersonLabels(rows.map((r) => r.reporter_user_id)); // 1.0.7 MA-connect
+  return rows.map((r) => ({
+    ...toSiteCondition(r, (r.photo_path && urls.get(r.photo_path)) || null),
+    reportedBy: (r.reporter_user_id && people.get(r.reporter_user_id)?.label) || null,
+  }));
 }
 
 /** Step 1 of a photo: a one-use signed upload URL for a new key in the caller's own folder. */

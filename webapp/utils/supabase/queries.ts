@@ -1229,9 +1229,10 @@ export async function getArchivedSiteInspectionReports(): Promise<ArchivedSiteIn
   let peopleByAuthId = new Map<string, { id: number; displayName: string }>();
 
   if (userIds.length > 0) {
+    // Through the login link, so a report from a merged-in login shows the kept person (1.0.7).
     const { data: people, error: peopleError } = await supabase
-      .from('people')
-      .select('id, auth_user_id, display_name')
+      .from('person_logins')
+      .select('auth_user_id, people(id, display_name)')
       .in('auth_user_id', userIds);
 
     if (peopleError) {
@@ -1239,13 +1240,12 @@ export async function getArchivedSiteInspectionReports(): Promise<ArchivedSiteIn
     }
 
     peopleByAuthId = new Map(
-      (people ?? []).map((person: {
-        id: number;
+      ((people ?? []) as unknown as Array<{
         auth_user_id: string;
-        display_name: string;
-      }) => [
-        person.auth_user_id,
-        { id: person.id, displayName: person.display_name },
+        people: { id: number; display_name: string };
+      }>).map((login) => [
+        login.auth_user_id,
+        { id: login.people.id, displayName: login.people.display_name },
       ])
     );
   }
@@ -2023,17 +2023,18 @@ export async function getAllSiteReports(): Promise<SiteReportSummary[]> {
   const userIds = [...new Set(rows.map((row) => row.user_id).filter((id): id is string => Boolean(id)))];
   let peopleByAuthId = new Map<string, { id: number; displayName: string }>();
   if (userIds.length > 0) {
+    // Through the login link, so a report from a merged-in login shows the kept person (1.0.7).
     const { data: people, error: peopleError } = await supabase
-      .from('people')
-      .select('id, auth_user_id, display_name')
+      .from('person_logins')
+      .select('auth_user_id, people(id, display_name)')
       .in('auth_user_id', userIds);
 
     if (peopleError) throw new Error(peopleError.message || 'Failed to fetch inspection submitters');
 
     peopleByAuthId = new Map(
-      (people ?? []).map((person: { id: number; auth_user_id: string; display_name: string }) => [
-        person.auth_user_id,
-        { id: person.id, displayName: person.display_name },
+      ((people ?? []) as unknown as Array<{ auth_user_id: string; people: { id: number; display_name: string } }>).map((login) => [
+        login.auth_user_id,
+        { id: login.people.id, displayName: login.people.display_name },
       ])
     );
   }

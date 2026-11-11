@@ -166,7 +166,7 @@ git log -5 --oneline
 
 Exit code zero means the named branch is an ancestor. If a check fails, integrate and review the missing changes before release. Do not copy selected map files without their shared parsers, authorization checks, tests, and API callers.
 
-Since November 2, `sprint-4` holds the proof of concept (PR #356). Its migration, `20261102000000_create_poc_sites_assets_conditions.sql`, is for the proof of concept Supabase project only. It must not run on the production project, so production does not have the proof of concept tables. Check this before a release that includes `sprint-4`.
+Since November 2, `sprint-4` holds the proof of concept (PR #356). Its migration, `20261102000000_create_poc_sites_assets_conditions.sql`, is for the proof of concept Supabase project only. The US 9.0.4 migration `20261110010000_create_certification_types.sql` depends on it and is also for the proof of concept project only. These migrations must not run on the production project, so production does not have the proof of concept tables. Check this before a release that includes `sprint-4`.
 
 The US 5.0.6 branch adds `20261106000000_create_access_requests.sql`. It creates the access-request tables and the active terms version. A release that includes the access-request code needs this migration in production first. A human applies it in the Supabase dashboard (see [Contributing: Production database migrations](contributing.md#production-database-migrations)).
 

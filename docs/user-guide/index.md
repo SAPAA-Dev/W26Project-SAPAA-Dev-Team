@@ -7,6 +7,7 @@ numbered steps and screenshots of the current app.
 | --- | --- | --- |
 | [Steward guide](steward.md) | Stewards | Sign up, sign in, find a site, inspect a site, upload a GPX track, see your reports, photos and profile. |
 | [Admin guide](admin.md) | Admins | Approve accounts, manage stewards, manage sites, manage reports and photos, export data. |
+| [My details and the members roster](my-details-and-members.md) | Members | Your membership card and member number, the yearly terms, your own details, and the members roster. |
 | [Proof of concept guide](proof-of-concept.md) | Organization admins and stewards | The Sprint 4 proof of concept: organization sites, boundaries, assets, site conditions and work orders. It is not in production. |
 
 ## Where to open the app

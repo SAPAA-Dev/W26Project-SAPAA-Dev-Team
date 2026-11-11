@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import AccessRequestPage from '@/app/access-request/page';
 import SitesLayout from '@/app/sites/layout';
-import { createClient } from '@/utils/supabase/server';
+import { createAnonSupabase, createClient } from '@/utils/supabase/server';
 
 const mockRefresh = jest.fn();
 jest.mock('next/navigation', () => ({
@@ -14,7 +14,7 @@ jest.mock('next/navigation', () => ({
 jest.mock('@/hooks/useSignOut', () => ({
   useSignOut: () => ({ signOut: jest.fn(), error: null }),
 }));
-jest.mock('@/utils/supabase/server', () => ({ createClient: jest.fn() }));
+jest.mock('@/utils/supabase/server', () => ({ createClient: jest.fn(), createAnonSupabase: jest.fn() }));
 jest.mock('@/app/access-request/AccessRequestClient', () => ({
   __esModule: true,
   default: ({ existingRequest, statusUnavailable }: { existingRequest: object | null; statusUnavailable: boolean }) => (
@@ -105,11 +105,13 @@ describe('Access-request status page (US 5.0.9)', () => {
   });
 
   it('loads the active terms only when the applicant has no request (5.0.9 AT1 failure)', async () => {
-    const { requestQuery, termsQuery } = setRequest('pending');
+    const { requestQuery } = setRequest('pending');
     requestQuery.maybeSingle.mockResolvedValue({ data: null });
+    const rpc = jest.fn().mockResolvedValue({ data: [], error: null });
+    (createAnonSupabase as jest.Mock).mockReturnValue({ rpc });
     render(await AccessRequestPage());
     expect(screen.getByTestId('request-status')).toHaveTextContent('null');
-    expect(termsQuery.eq).toHaveBeenCalledWith('is_active', true);
+    expect(rpc).toHaveBeenCalledWith('get_active_access_terms');
   });
 
   it('allows a signed-in visitor to read their own status (5.0.9 AT6 success)', async () => {

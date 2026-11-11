@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowUpRight, Building2, ChevronRight, ClipboardList, KeyRound, LayoutDashboard, UsersRound } from 'lucide-react';
+import { ArrowUpRight, Building2, ChevronRight, ClipboardList, IdCard, KeyRound, LayoutDashboard, ShieldCheck, SlidersHorizontal, UsersRound } from 'lucide-react';
 import { api } from '@/lib/api/v1/client';
 import { useApi } from '@/app/v2/_lib/useApi';
 import { card, SectionTitle } from '@/app/v2/_components/flows/ui';
@@ -41,6 +41,26 @@ export default function AdminSettingsLinks() {
           </Link>
         </li>
         <li>
+          <Link href="/v2/admin/people" className={ROW}>
+            <IdCard size={20} aria-hidden className={ICON} />
+            <span className="min-w-0 flex-1">
+              People
+              <span className="block text-sm font-normal text-[var(--ink-2)]">Member numbers, merge duplicates</span>
+            </span>
+            <ChevronRight size={18} aria-hidden className="text-[var(--ink-2)]" />
+          </Link>
+        </li>
+        <li>
+          <Link href="/v2/admin/membership" className={ROW}>
+            <SlidersHorizontal size={20} aria-hidden className={ICON} />
+            <span className="min-w-0 flex-1">
+              Membership settings
+              <span className="block text-sm font-normal text-[var(--ink-2)]">Levels, custom fields and groups</span>
+            </span>
+            <ChevronRight size={18} aria-hidden className="text-[var(--ink-2)]" />
+          </Link>
+        </li>
+        <li>
           <Link href="/v2/org" className={ROW}>
             <Building2 size={20} aria-hidden className={ICON} />
             <span className="min-w-0 flex-1">
@@ -61,6 +81,7 @@ export default function AdminSettingsLinks() {
           </Link>
         </li>
         {[
+          { href: '/admin/access-terms', label: 'Access terms', Icon: ShieldCheck },
           { href: '/admin/form-editor', label: 'Inspection form editor', Icon: ClipboardList },
           { href: '/admin/dashboard', label: 'Dashboard', Icon: LayoutDashboard },
         ].map(({ Icon, ...l }) => (

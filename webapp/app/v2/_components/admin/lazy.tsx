@@ -29,3 +29,4 @@ export function AdminPhotoActions(props: ComponentProps<typeof PhotoActions>) {
   return props.photo.canEdit || isAdmin ? <PhotoActions {...props} /> : null;
 }
 export const AdminSettingsLinks = adminOnly(() => import('./AdminSettingsLinks'));
+export const AdminPeopleCard = adminOnly(() => import('./AdminPeopleCard'));

@@ -28,11 +28,15 @@ import type {
   ClockedWorkOrder,
   ConditionFilter,
   ConditionReviewInput,
+  CertificationType,
+  EditCertificationTypeInput,
   NewAssetInput,
   NewConditionInput,
+  NewCertificationTypeInput,
   NewOrgSiteInput,
   NewWorkOrderInput,
   Organization,
+  OrganizationCertificationTypes,
   OrgSite,
   PhotoUpload,
   SiteAsset,
@@ -140,6 +144,15 @@ export const api = {
   },
 
   // ---- v4.0 proof of concept ----
+  certificationTypes: () => call<OrganizationCertificationTypes[]>('/org/certification-types', { cache: 'no-store' }),
+  createCertificationType: (input: NewCertificationTypeInput) => {
+    freshReads();
+    return call<CertificationType>('/org/certification-types', { method: 'POST', body: JSON.stringify(input) });
+  },
+  editCertificationType: (id: number, input: EditCertificationTypeInput) => {
+    freshReads();
+    return call<CertificationType>(`/org/certification-types/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
+  },
   organizations: () => call<Organization[]>('/org/organizations'),
   orgSites: (organizationId?: number) =>
     call<OrgSite[]>(`/org/sites${organizationId ? `?organization=${organizationId}` : ''}`),

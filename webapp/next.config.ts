@@ -15,6 +15,8 @@ const nextConfig: NextConfig = {
   // A stray lockfile higher up (e.g. ~/package-lock.json) makes Turbopack pick the
   // wrong workspace root and crawl it. Pin the root to this app.
   turbopack: { root: __dirname },
+  // A person photo (US 1.0.7, F016) is sent to a server action and may be up to 5 MB; the default limit is 1 MB.
+  experimental: { serverActions: { bodySizeLimit: '6mb' } },
 };
 
 export default nextConfig;

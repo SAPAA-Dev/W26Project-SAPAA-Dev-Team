@@ -69,29 +69,29 @@ Sprint 4. Each team also has acceptance-test work for stories that are already m
 |---|---|---|---|
 | A | Aaron, Alissa, Chris | Volunteers, certificates, access terms, activity points, Sprint 3 AT gaps | 33 |
 | B | Jayden, Abhinav | Work parties, work orders and time, OAuth access requests, the all-SIR summary, Sprint 4 release | 28 |
-| C | Saumya, Zanab | Access-request sign-up and decisions, Product Owner | 16 |
+| C | Saumya, Zanab | Access-request sign-up and decisions, data access (US 6.0.2, 6.0.3, from November 7), person management (US 1.0.7, from November 8), Product Owner | 37 |
 
-Saumya finished 17 points in PR #356. On November 7 Saumya took US 6.0.2 and US 6.0.3 (13 points), the data access for the outside visualization group. Chris has only the three
+Saumya finished 17 points in PR #356. On November 7 Saumya took US 6.0.2 and US 6.0.3 (13 points), the data access for the outside visualization group. On November 8 Saumya took US 1.0.7 (8 points, Frank's F016). Chris has only the three
 stories that Chris has already started (5.0.8, 9.0.4 and 11.0.2). The other work goes to Aaron,
 Alissa, Jayden and Zanab.
 
 ## Story map
 
-The full story set is in [User Stories](user-stories.md): 43 user stories in seven feature areas,
-198 story points, prioritised with MoSCoW. The set follows the September 25, 2026 client meeting
+The full story set is in [User Stories](user-stories.md): 44 user stories in seven feature areas,
+206 story points, prioritised with MoSCoW. The set follows the September 25, 2026 client meeting
 (see [Meeting Minutes](meeting-minutes.md)), plus later additions. Placement follows
 [User Story Summaries](user-stories-summaries.md).
 
 | Feature area | Sprint 1 | Sprint 2 | Sprint 3 | Sprint 4 | Sprint 5 | Unscheduled | Won't Have |
 |---|---|---|---|---|---|---|---|
-| 1 - People Management | - | 1.0.1 (5, M) ✓, 1.0.2 (3, M) ✓ | 1.0.3 (2, S) ✓, 1.0.4 (2, M) ✓, 1.0.6 (2, S) ✓ | 1.0.5 (5, C) | - | - | - |
+| 1 - People Management | - | 1.0.1 (5, M) ✓, 1.0.2 (3, M) ✓ | 1.0.3 (2, S) ✓, 1.0.4 (2, M) ✓, 1.0.6 (2, S) ✓ | 1.0.5 (5, C), 1.0.7 (8, M) | - | - | - |
 | 2 - Place Management | - | 2.0.2 (3, M) ✓, 2.0.3 (3, S) ✓, 2.0.4 (8, M) ✓, 2.0.5 (5, M) ✓, 2.0.6 (5, S) ✓, 2.0.10 (1, M) ✓ | 2.0.1 (8, S) ~, 2.0.8 (3, M) ✓, 2.0.9 (5, M) ✓, 2.0.12 (8, C) ✓, 2.0.13 (3, C) ✓, 2.0.14 (2, S) ✓ | - | - | - | 2.0.11 (5, W) |
 | 3 - Admin Persona | - | 3.0.2 (5, S) ✓ | 3.0.3 (8, M) ✓ | - | - | - | 3.0.4 (3, W) |
 | 4 - General Features | - | 4.0.6 (1, M) ✓ | 4.0.2 (13, S) ✓, 4.0.4 (5, S) ✓ | - | - | - | 4.0.5 (5, W), 4.0.7 (5, W) |
 | 5 - Access and Accounts | - | 5.0.4 (2, S) ✓ | 5.0.2 (2, M) ✓ | 5.0.5 (8, M), 5.0.6 (5, M), 5.0.7 (8, M), 5.0.8 (5, M), 5.0.9 (3, M) | - | - | - |
 | 6 - Data and Places | - | - | 6.0.1 (5, M) ✓ | - | - | - | - |
 | 7 - Inspections and Media | - | 7.0.1 (2, C) ✓, 7.0.5 (5, S) ✓, 7.0.6 (5, S) ✓, 7.0.7 (5, M) ✓, 7.0.8 (5, S) ✓ | - | 7.0.3 (5, C) | - | - | 7.0.4 (5, W), 7.0.9 (5, W) |
-| **Committed points** | **0** | **63** | **68** | **39** | **0** | **0** | **28** |
+| **Committed points** | **0** | **63** | **68** | **47** | **0** | **0** | **28** |
 
 Numbers in brackets: story points and MoSCoW priority (M = Must Have, S = Should Have, C = Could Have, W = Won't Have).
 
@@ -1015,15 +1015,44 @@ The acceptance tests are in [User Stories](user-stories.md).
 |:---:|:---:|:---:|:---:|
 |[US 1.0.5](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/381) - Earn Points for Inspection Activity|5|Aaron|Implemented on `feat/inspection-activity-points`. Review and deployment pending.|
 |[US 5.0.5](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/382) - Request Access During Email Sign-Up|8|Zanab|Not started|
-|[US 5.0.6](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/383) - Complete an Access Request With Google or Microsoft|5|Abhinav|Implemented, in review (November 6)|
+|[US 5.0.6](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/383) - Complete an Access Request With Google or Microsoft|5|Abhinav|Merged in [PR #405](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/405) on November 6; shared terms contract needs review|
 |[US 5.0.7](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/384) - Review and Decide Access Requests|8|Zanab|Not started|
-|[US 5.0.8](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/385) - Manage Access Terms|5|Chris|In progress, no PR yet ([#306](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/306) open)|
+|[US 5.0.8](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/385) - Manage Access Terms|5|Chris|In review in [PR #407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407): editor, OAuth request integration and migration; production migration, email sign-up integration and client terms review pending ([#306](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/306) open)|
 |[US 5.0.9](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/386) - View My Access-Request Status|3|Aaron|Implemented on `feat/access-request-status`. Review and migration pending.|
-|[US 7.0.3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/387) - See All Inspections in One View|5|Jayden|In review in [PR #445](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/445)|
-|[US 6.0.2](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/434) - Read SAPAA Data Through the API With a Personal Access Token|8|Saumya|Implemented and tested on `feat/api-access-tokens`, not merged (added November 7)|
+|[US 7.0.3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/387) - See All Inspections in One View|5|Jayden|Merged in [PR #445](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/445)|
+|[US 6.0.2](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/434) - Read SAPAA Data Through the API With a Personal Access Token|8|Saumya|Merged in [#437](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/437) (added November 7)|
 |[US 6.0.3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/435) - Read SAPAA Data From a Command-Line Tool|5|Saumya|Implemented and tested on `feat/sapaa-cli`, not merged (added November 7)|
+|[US 1.0.7](user-stories.md#us-107-keep-one-person-record-per-volunteer-story-points-8) - Keep One Person Record per Volunteer|8|Saumya (Red)|In review (November 8), on `feat/person-management`|
 
-**Committed:** 39 points, and 13 points of US 6.0.2 and US 6.0.3 added on November 7 (see [Data access stories](#data-access-stories-november-7-2026)). **Re-estimate:** 61 points (see [Re-estimate after Sprint 3](#re-estimate-after-sprint-3)).
+**US 1.0.7 (added November 8, 2026).** It answers Frank's fault list entry F016 (person
+management: a person data structure, account management moved to it, support for gamification). It
+also supports F010 (two Frank Potter records) and F014 (Frank's reports under several emails). The
+design is in [Person Management](person-management.md). On November 8 the charter requirements
+[F016 - Student Proj 2b](assets/F016%20-%20Student%20Proj%202b.pdf) were added to the story as
+AT9 to AT22 (person types, branching, the Annex attributes, membership and the members roster). Tasks, all commits on
+`feat/person-management`:
+
+| Task | State |
+|---|---|
+| Migration `20261108000000_person_identity.sql`: member number, `person_logins`, merged records, the identity log and the merge, undo, detach and assign functions. Green reviews it. A human applies it in the Supabase dashboard after `20261106030000`. | In review, not applied |
+| Server actions for the People page, with the approved-admin check first | In review |
+| Admin People page `/v2/admin/people`: search, possible duplicates, merge, undo, detach a login, give reports by typed email, history | In review |
+| Member number on the profile; every login opens the same profile | In review |
+| Tests: unit, database and UI, one for each AT (see [Traceability Matrix](traceability-matrix.md#1-people-management)) | In progress |
+| Docs: Person Management, User Model, User Stories, UI design, Admin guide | In review |
+| Project 2b (F016) migration `20261108000100_person_profile.sql`: person type, Annex columns, `person_emails`, `person_phones`, `person_terms_acceptances`, `person_report_credits`, the `person-photos` bucket, and the create, branch, assign-by-name and roster functions. Merge and undo cover the new data. Green reviews it. | In progress, not applied |
+| Project 2b server actions: new person with a duplicate check, profile, emails, phones, photo, membership, terms, branch, give reports by typed name, roster CSV export; member actions for their own details, terms and the roster | In progress |
+| Project 2b admin UI: New person, type and membership filters, Export roster CSV, tabbed person sheet (Overview, Profile, Membership, Logins & access, Branches, History), Give reports by typed name | In progress |
+| Project 2b member UI: membership card and terms banner on `/v2/me`, Edit my details, members roster `/v2/members` | In progress |
+| Project 2b tests: AT9 to AT22, labelled "(1.0.7 F016a)" to "(1.0.7 F016g)" and "(1.0.7 F016-annex)" | In progress |
+| Project 2b docs: requirement mapping and Annex table, decisions for Frank, AT9 to AT22, traceability, UI design, Admin guide, member guide | In review |
+| Frank's answers (November 9): migration `20261109000000_person_frank_answers.sql`, server, UI, docs. AT36 to AT45, labelled "(1.0.7 FA-1)" to "(1.0.7 FA-10)". | In review |
+
+**Committed:** 39 points, 13 points of US 6.0.2 and US 6.0.3 added on November 7 (see [Data access stories](#data-access-stories-november-7-2026)), and 8 points of US 1.0.7 added on November 8. **Re-estimate:** 61 points (see [Re-estimate after Sprint 3](#re-estimate-after-sprint-3)).
+
+**US 5.0.8 review fixes (PR #407):** bounded and trimmed terms, field error focus and recovery, visible audit details (editor name or email, Edmonton time), clear version names, one reason list, legacy drafts, AT5 with version 2 active and AT6 failure tests are implemented. The SQL is in `20261110020000_manage_access_terms.sql` with a local database test; production applies it with the code. Email sign-up and the client retest in #306 remain open.
+
+**US 5.0.8 tasks:** A human applies `20261110020000_manage_access_terms.sql` in the order in the [access-terms contract](proposed-access-terms-contract.md), in the same release as the code. The owner of US 5.0.5 must connect the email request flow to the active terms. The client must confirm the terms text in [#306](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/306).
 
 | US 1.0.5 task | Status |
 |---|---|
@@ -1154,7 +1183,7 @@ labelled Jest test for each AT, a Cypress test for the main path and a
 | B | Jayden | 11.0.1 (5), 11.0.4 (5), 7.0.3 (5) | 2: 10.0.4, 10.0.5 | Review of the PoC migration (`20261102000000_create_poc_sites_assets_conditions.sql`); TA feedback: #373, #374 | 15 |
 | B | Abhinav | 10.0.1 (3), 11.0.3 (5), 5.0.6 (5) | 1: 10.0.2 | #306 with Chris; #369 (security); Sprint 4 release notes and release; TA feedback: #377 | 13 |
 | C | Zanab | 5.0.5 (8), 5.0.7 (8) | 2: 8.0.6, 10.0.3 | Product Owner: #333 and #334 with Frank; TA feedback: #375, #376 | 16 |
-| C | Saumya | 6.0.2 (8), 6.0.3 (5), added November 7 | - | - | 13 |
+| C | Saumya | 6.0.2 (8), 6.0.3 (5), added November 7; 1.0.7 (8), added November 8 | - | - | 21 |
 
 The go-live tasks #357 to #367 and #335 are not user stories. They come after the stories. Owners
 (November 6): Zanab #335, #357 and #367; Jayden #358, #359 and #365; Alissa #360, #361 and #366;
@@ -1268,7 +1297,7 @@ each AT ([traceability](traceability-matrix.md#6-data-and-places)). A security r
 review found a token could read people data through the admin inbox and the report routes. The fix:
 a token reads only an allowlist of routes, the personal fields are `null`, hidden answers are not
 sent, and the CSV export guards against spreadsheet formulas. The migration
-`20261107000000_create_api_tokens.sql` must be run in the Supabase dashboard before the release, and
+`20261107000100_create_api_tokens.sql` must be run in the Supabase dashboard before the release, and
 Green reviews it ([#436](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/436)). The Cypress spec is written but not run locally.
 
 **Open questions for Frank.** Who the two people are, and if SAPAA needs a data-sharing agreement.
@@ -1290,7 +1319,7 @@ and its teams are a draft. On November 4, 2026, each PoC story got a GitHub issu
 | [US 8.0.3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/389) - Upload a site boundary (GeoJSON or KML) | 5 | Saumya | Merged into `sprint-4` (PR #356) |
 | [US 8.0.6](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/390) - Record fixed site assets | 3 | Zanab | Merged into `sprint-4` (PR #356) |
 | [US 9.0.1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/391) - Contact and emergency details | 3 | Alissa | Not started |
-| [US 9.0.4](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/392) - Certification types | 3 | Chris | In progress, no PR yet |
+| [US 9.0.4](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/392) - Certification types | 3 | Chris | Draft PR #406: review fixes, paged reads and form errors tested; role picker pending |
 | [US 9.0.6](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/393) - Upload my certificate | 3 | Alissa | Not started |
 | [US 9.0.7](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/394) - Approve a certificate | 3 | Alissa | Not started |
 | [US 10.0.1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/395) - Standing work order | 3 | Abhinav | In review ([PR #428](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/428)) |
@@ -1299,7 +1328,7 @@ and its teams are a draft. On November 4, 2026, each PoC story got a GitHub issu
 | [US 10.0.4](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/398) - Create a work order | 3 | Zanab | Merged into `sprint-4` (PR #356) |
 | [US 10.0.5](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/399) - Combine nearby conditions into one work order | 5 | Saumya | Merged into `sprint-4` (PR #356) |
 | [US 11.0.1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/400) - Schedule a work party | 5 | Jayden | Not started |
-| [US 11.0.2](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/401) - Sign up only for roles I am certified for | 5 | Chris | In progress, no PR yet |
+| [US 11.0.2](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/401) - Sign up only for roles I am certified for | 5 | Chris | Draft PR #408: typed eligibility helper and review fixes; sign-up, approval and capacity integration pending |
 | [US 11.0.3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/402) - Clock in and out on a work order | 5 | Abhinav | In review in PR #429; AT2 partial |
 | [US 11.0.4](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/403) - Close a work order with an after photo | 5 | Jayden | Not started |
 | [US 13.0.1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/404) - Volunteer hours report | 3 | Aaron | In review in [PR #440](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/440). |
@@ -1311,6 +1340,23 @@ and its teams are a draft. On November 4, 2026, each PoC story got a GitHub issu
 | Verify AT1 to AT3 and update the report docs. | See the [traceability matrix](traceability-matrix.md). |
 
 **Merged:** 7 stories, 26 of 64 points. "Not started" means that no branch or PR exists.
+
+**US 9.0.4 review fixes:** shared admin guard, all type and membership pages, shared focus tokens, inline duplicate errors, and membership audit fields are addressed. SQL application is separate from merge.
+
+**US 9.0.4 tasks:** Review the [proposed certification schema](proposed-certification-schema.md), assign organization admins in the PoC database, and connect the types to the role picker of US 11.0.1.
+
+**US 11.0.2 review fixes:** Tests name the eligibility helper and do not claim full AT coverage.
+`checkRoleCertifications` returns an explicit ineligible result for an invalid work-party date,
+uses the pending/approved/rejected status union, and reports each missing name once.
+
+The type model follows [PR #406](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/406):
+each named level is a separate `certification_types.id`, and its proposed `expiry_required`
+column maps to `expiryRequired`. There is no automatic equivalence between levels. Certificate
+upload and approval tables remain with US 9.0.6 and US 9.0.7; work parties, requirements and
+capacity remain with US 11.0.1. A future sign-up must recheck eligibility and capacity in one
+atomic operation. The work-party-date rule still needs the client confirmation marked in the AT.
+
+**US 11.0.2 tasks:** Connect the certificate check to the approval data, role sign-up, and an atomic capacity check after US 9.0.6, 9.0.7 and 11.0.1 define those tables.
 
 [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) merged into `sprint-4`
 on November 2 (MDT). Its first commit adds the shared PoC schema

@@ -50,9 +50,13 @@ export async function middleware(request: NextRequest) {
     return response
   }
 
+  const path = request.nextUrl.pathname
+  const publicAccessTerms = request.method === 'GET' && path === '/api/access-terms'
+
   // Allow access to login, signup, and auth pages without authentication
   if (
     !user &&
+    !publicAccessTerms &&
     !request.nextUrl.pathname.startsWith('/login') &&
     !request.nextUrl.pathname.startsWith('/signup') &&
     !request.nextUrl.pathname.startsWith('/forgot-password') &&
@@ -67,10 +71,10 @@ export async function middleware(request: NextRequest) {
   }
 
   // Keep the access gate in front of protected routes, including server actions.
-  const path = request.nextUrl.pathname
   if (
     user &&
     user.app_metadata?.authenticated !== true &&
+    !publicAccessTerms &&
     !['/login', '/signup', '/forgot-password', '/reset-password', '/auth', '/error'].some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
   ) {
     if (request.method === 'GET' && path === '/sites') {

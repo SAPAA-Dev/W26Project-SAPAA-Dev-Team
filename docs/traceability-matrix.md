@@ -150,6 +150,51 @@ Cypress execution remains a human check.
 | US 1.0.6 | AT1 | Skills and focus areas use dropdowns with an "Other" option | `__tests__/components/TagPicker.test.tsx:13,30` | Component | S+F | Yes | Pass | [#308](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/308) |
 | US 1.0.6 | AT2 | Typing a skill or focus area suggests similar existing values | `__tests__/components/TagPicker.test.tsx:41`, `__tests__/lib/profileTags.test.ts` | Component, Unit | S+F | Yes | Pass | [#308](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/308) |
 | US 1.0.6 | AT3 | An edited skill or focus area shows on the profile after Save | `__tests__/components/ProfilePage.test.tsx:433`, `__tests__/components/TagPicker.test.tsx:94` | Component | S | Yes | Pass | [#308](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/308) |
+| US 1.0.7 | AT1 | The member number stays the same when the email or name changes | `__tests__/lib/apiV1Reports.test.ts:228`, `__tests__/app/v2/PeopleView.test.tsx:101,114`, `__tests__/app/v2/personEntryPoints.test.tsx:18`, `__tests__/db/person-identity.test.ts:148,158`, `__tests__/lib/personActions.test.ts:135,155` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT2 | A merge puts both logins, reports, steward sites and points on one person; the other record stays as merged | `__tests__/lib/apiV1Reports.test.ts:319,326`, `__tests__/lib/steward-actions.test.ts:130`, `__tests__/app/v2/PeopleView.test.tsx:127,152`, `__tests__/db/person-identity.test.ts:164,202`, `__tests__/lib/personActions.test.ts:162,242,323,344,355,509,520` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT3 | Same-name people are never merged on their own; they are listed as possible duplicates and can stay apart | `__tests__/app/v2/PeopleView.test.tsx:165,180`, `__tests__/app/v2/personEntryPoints.test.tsx:44,53`, `__tests__/lib/personActions.test.ts:181,197` | Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT4 | Undo of a merge moves the logins, steward sites, profile fields and points back | `__tests__/app/v2/PeopleView.test.tsx:187,202`, `__tests__/db/person-identity.test.ts:164,217`, `__tests__/lib/personActions.test.ts:290,304,462,469,475,509`, `__tests__/lib/personProfileActions.test.ts:586,594` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT5 | Detaching a login makes a new person with its own member number and that login's reports | `__tests__/app/v2/PeopleView.test.tsx:214,229`, `__tests__/db/person-identity.test.ts:235,256`, `__tests__/lib/personActions.test.ts:375,392,402` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT6 | Old reports with a typed Q11 email and no account are given to a person; logged and undoable | `__tests__/app/v2/PeopleView.test.tsx:247,267`, `__tests__/db/person-identity.test.ts:262,287`, `__tests__/lib/personActions.test.ts:416,422,429,445,454` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT7 | Every change is logged with who, when and why; only an approved Admin can make it (a merge needs a Super-User, AT37) | `__tests__/app/v2/PeopleView.test.tsx:284,293`, `__tests__/app/v2/personEntryPoints.test.tsx:38,58`, `__tests__/db/person-identity.test.ts:293`, `__tests__/lib/personActions.test.ts:125,234,258,336,408` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT8 | Any linked login sees and edits the same profile | `__tests__/app/api/profile.test.ts:177,192,704,716`, `__tests__/lib/apiV1Reports.test.ts:209,272,304`, `__tests__/app/v2/profileMemberNo.test.tsx:20,25`, `__tests__/db/person-identity.test.ts:305,324` | DB, Unit, API, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT9 | A Person is an individual, a household or an organization, shown on the People page and the roster | `__tests__/db/person-profile.test.ts:178`, `__tests__/lib/personProfileActions.test.ts:209,215,230`, `__tests__/app/v2/PeopleProfile.test.tsx:89,106` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT10 | Creating a Person lists likely duplicates (same name or email) before Create | `__tests__/db/person-profile.test.ts:275,290,295,308`, `__tests__/lib/personProfileActions.test.ts:274,287,292,308`, `__tests__/app/v2/PeopleProfile.test.tsx:130,145,160,170` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT11 | A Person with no login gets old reports by typed Q11 email or Q12 name; logged and undoable | `__tests__/db/person-profile.test.ts:408,436,449,478`, `__tests__/lib/personProfileActions.test.ts:636,643,652,659`, `__tests__/app/api/profile.test.ts:208`, `__tests__/lib/apiV1Reports.test.ts:219,282,291`, `__tests__/app/v2/PeopleProfile.test.tsx:356,375` | DB, Unit, API, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT12 | Branching makes a new Person with its own member number, "Branched from" and the picked logins; undoable | `__tests__/db/person-profile.test.ts:318,357,369,385`, `__tests__/lib/personProfileActions.test.ts:239,249,265`, `__tests__/app/v2/PeopleProfile.test.tsx:191,207,217` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT13 | An Admin edits every Annex attribute; invalid values are refused and nothing changes | `__tests__/db/person-profile.test.ts:178,198,212,218,248,688`, `__tests__/lib/personProfileActions.test.ts:315,334,364,380,390,415,424,534,545,559,567`, `__tests__/app/v2/PeopleProfile.test.tsx:236,261,274,287,303,313,330,483`, `__tests__/db/person-review-fixes.test.ts:169,228` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT14 | A member edits their own details but not their type or membership (no sharing switch since November 9, AT42) | `__tests__/db/person-profile.test.ts:255`, `__tests__/lib/personProfileActions.test.ts:721,730,740,752,766`, `__tests__/app/v2/myMembership.test.tsx:145,159,180,190`, `__tests__/db/person-review-fixes.test.ts:169` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT15 | Membership type and expiry give the state Current, Due soon, Overdue, Lapsed, Waived, Lifetime, Pending or No membership | `__tests__/lib/personProfileActions.test.ts:448,472,482`, `__tests__/app/v2/PeopleProfile.test.tsx:399,415`, `__tests__/app/v2/myMembership.test.tsx:44,55` | Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT16 | One terms acceptance per year, by the member or recorded by an Admin | `__tests__/db/person-profile.test.ts:239`, `__tests__/lib/personProfileActions.test.ts:506,520,776`, `__tests__/app/v2/PeopleProfile.test.tsx:454`, `__tests__/app/v2/myMembership.test.tsx:92,106,114,128`, `__tests__/app/v2/PeopleMembershipAdmin.test.tsx:802` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT17 | The person sheet shows login approval and the SIR role (Member, Administrator or Super-User) derived from the logins | `__tests__/lib/personProfileActions.test.ts:605,615`, `__tests__/app/v2/PeopleProfile.test.tsx:339,348`, `__tests__/lib/personFrankAnswers.test.ts:260`, `__tests__/app/v2/personFrankAnswers.test.tsx:212` | Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT18 | Membership types GoA staff and Invited guest; access still goes through the access request | `__tests__/lib/personProfileActions.test.ts:622,630` | Unit | S+F | Yes | Partial: the two membership types are tested. The access-request half is not tested here, because it belongs to the access-request stories (US 5.0.5 to 5.0.7), which this story does not change. | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT19 | Reports (with credits), steward sites, points, membership and terms show together on the person sheet | `__tests__/lib/personProfileActions.test.ts:636`, `__tests__/app/v2/PeopleProfile.test.tsx:428,442`, `__tests__/app/v2/myMembership.test.tsx:72,82`, `__tests__/lib/apiV1Reports.test.ts:282,291`, `__tests__/app/api/profile.test.ts:208`, `__tests__/lib/personActions.test.ts:509` | Unit, API, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT20 | Approved members read the roster; unapproved callers get no rows (contact for every member since November 9, AT42) | `__tests__/db/person-profile.test.ts:629,665,678`, `__tests__/lib/personProfileActions.test.ts:793,816,826`, `__tests__/app/v2/MembersRoster.test.tsx:32,84,97,104`, `__tests__/db/person-review-fixes.test.ts:114,130,147,158,285` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT21 | Admins export the roster as a CSV that is safe for a spreadsheet; others are refused | `__tests__/lib/personProfileActions.test.ts:682,704`, `__tests__/app/v2/PeopleProfile.test.tsx:496,507` | Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT22 | A merge moves emails, phones, terms and credits and fills blank fields; undo reverses exactly that | `__tests__/db/person-profile.test.ts:489,508,585,605,615`, `__tests__/lib/personProfileActions.test.ts:586,594` | DB, Unit | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT23 | Admins create, edit, reorder and renew levels; a level in use cannot be deleted; others are refused | `__tests__/lib/membershipActions.test.ts:180,200,212,229,239,261,277`, `__tests__/db/membership-admin.test.ts:162,175,187,204,210,216,231,340,355,753`, `__tests__/app/v2/MembershipSettings.test.tsx:68,82,90,102,125,144,156,167,188`, `__tests__/app/v2/PeopleMembershipAdmin.test.tsx:363,624,643,651,662,670`, `__tests__/app/v2/personEntryPoints.test.tsx:25,32`, `__tests__/lib/personProfileActions.test.ts:458,465` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT24 | Custom fields of ten types with visibility and applies-to show under More details; invalid values are refused | `__tests__/lib/membershipActions.test.ts:303,313,325,339,356,371,384,401`, `__tests__/db/membership-admin.test.ts:247,257,280,286`, `__tests__/app/v2/MembershipSettings.test.tsx:204,218,242,266,283,296,307`, `__tests__/app/v2/PeopleMembershipAdmin.test.tsx:561,595,615` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT25 | Groups with members and roles; hidden groups stay hidden from members; archived groups take no one new | `__tests__/lib/membershipActions.test.ts:452,461,479,490,511`, `__tests__/db/membership-admin.test.ts:403,416,426,436`, `__tests__/app/v2/MembershipSettings.test.tsx:324,333,350,361,381`, `__tests__/app/v2/PeopleMembershipAdmin.test.tsx:548,556` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT26 | Admin notes are added, edited, pinned and deleted; members cannot read or write them | `__tests__/lib/membershipActions.test.ts:535,545`, `__tests__/db/membership-admin.test.ts:459,470,479`, `__tests__/app/v2/PeopleMembershipAdmin.test.tsx:683,707,724,733` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT27 | The dashboard tiles filter the list; Renewal follow-up lists due and lapsed people with Copy emails | `__tests__/lib/membershipActions.test.ts:580,591,620,639`, `__tests__/db/membership-admin.test.ts:687,734`, `__tests__/app/v2/PeopleMembershipAdmin.test.tsx:113,135,150,157,166,173,190,789,828`, `__tests__/db/person-review-fixes.test.ts:264` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT28 | Saved views store and restore the People filters in this browser | `__tests__/app/v2/PeopleMembershipAdmin.test.tsx:202,224,233,252` | UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT29 | Bulk set level, renew, add to or remove from a group and record terms; people not changed are listed | `__tests__/lib/membershipActions.test.ts:650,665,685,697,712,731,748`, `__tests__/app/v2/PeopleMembershipAdmin.test.tsx:272,286,297,318,330,802,814` | Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT30 | CSV import: mapping, preview with errors and duplicates, a decision per row, and the result | `__tests__/lib/membershipActions.test.ts:815,827,831,840,852,885,915,922,929,939,948,968,984,999,1025`, `__tests__/app/v2/PeopleMembershipAdmin.test.tsx:388,433,446,457,466,484,508,522` | Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT31 | CSV export of all or selected people, with custom fields and groups, safe for a spreadsheet | `__tests__/lib/membershipActions.test.ts:771,790,804,929`, `__tests__/app/v2/PeopleMembershipAdmin.test.tsx:341,351,522` | Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT32 | A member sees their level colour, groups and member since, and edits only member-editable fields | `__tests__/lib/membershipActions.test.ts:425`, `__tests__/db/membership-admin.test.ts:302,323`, `__tests__/app/v2/myMembership.test.tsx:204,219,235,258,278` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT33 | The roster shows the level, visible groups and roster fields, and filters by group | `__tests__/lib/membershipActions.test.ts:1043`, `__tests__/db/membership-admin.test.ts:491,533,542`, `__tests__/app/v2/MembersRoster.test.tsx:129,144,168`, `__tests__/lib/personProfileActions.test.ts:816`, `__tests__/db/person-review-fixes.test.ts:285` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT34 | GPX tracks, conditions, priority scores and History name the Person as "Name · SAPAA-000123" | `__tests__/lib/personLabels.test.ts:33,44,53,64,72,78,84`, `__tests__/app/api/v1/tracks.test.ts:114,123`, `__tests__/app/api/conditions.test.ts:89`, `__tests__/lib/site-priority-actions.test.ts:68,170,179,187`, `__tests__/lib/personActions.test.ts:281`, `__tests__/app/v2/GpxTracks.test.tsx:20`, `__tests__/app/v2/SiteConditions.test.tsx:123`, `__tests__/components/SitePriority.test.tsx:101,108`, `__tests__/app/v2/PeopleMembershipAdmin.test.tsx:746` | Unit, API, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT35 | A merge moves field values, group memberships and notes; undo moves exactly those back | `__tests__/db/membership-admin.test.ts:380,557,597,634,645,660` | DB | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT36 | A Super-User picks each differing detail in a merge; blanks are still filled; undo restores exactly | `__tests__/lib/personFrankAnswers.test.ts:165,182,187,201`, `__tests__/db/frank-answers.test.ts:158,200,225,243,263,272`, `__tests__/app/v2/personFrankAnswers.test.tsx:122,145,161,181`, `__tests__/lib/personProfileActions.test.ts:586,594` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT37 | Only a Super-User merges, undoes a merge and makes or removes a Super-User; any approved Admin makes the first one | `__tests__/lib/personFrankAnswers.test.ts:220,228,235,240,248,260`, `__tests__/db/frank-answers.test.ts:287,303,321,372`, `__tests__/app/v2/personFrankAnswers.test.tsx:212,231,245,257,266` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT38 | Membership expires takes any date or Waived with an optional reason; each change is in History and cannot be undone | `__tests__/lib/personFrankAnswers.test.ts:291,301,308,317`, `__tests__/lib/membershipFrankAnswers.test.ts:185,196`, `__tests__/db/frank-answers.test.ts:386,404`, `__tests__/app/v2/personFrankAnswers.test.tsx:296,313,321`, `__tests__/lib/membershipActions.test.ts:673`, `__tests__/db/person-review-fixes.test.ts:194`, `__tests__/lib/personReviewFixes.test.ts:43,51`, `__tests__/app/v2/PeopleMembershipAdmin.test.tsx:771` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT39 | A calendar-year level renews to Dec 31 (next year from July 1, Edmonton time); a lifetime level has no Renew | `__tests__/lib/membershipFrankAnswers.test.ts:105,112,120,128,137,145,152,160,175`, `__tests__/db/frank-answers.test.ts:418,438`, `__tests__/app/v2/personFrankAnswers.test.tsx:332,349,359,368,389`, `__tests__/app/v2/PeopleMembershipAdmin.test.tsx:771` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT40 | A level that needs approval shows Pending until an Admin approves; approving needs this year's terms | `__tests__/lib/personFrankAnswers.test.ts:336,343,354,375`, `__tests__/lib/membershipFrankAnswers.test.ts:205,224`, `__tests__/db/frank-answers.test.ts:452,483,495,510`, `__tests__/app/v2/personFrankAnswers.test.tsx:399,409,424,435,445`, `__tests__/app/v2/myMembership.test.tsx:328`, `__tests__/db/person-review-fixes.test.ts:194,239` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT41 | A choice field that allows Other saves "Other: text" (1 to 80 characters); Frank's four fields are seeded | `__tests__/lib/membershipFrankAnswers.test.ts:249,255,272,279,290`, `__tests__/db/frank-answers.test.ts:523,548`, `__tests__/app/v2/personFrankAnswers.test.tsx:470,483,494,503,520,533`, `__tests__/app/v2/myMembership.test.tsx:340,354`, `__tests__/app/v2/MembersRoster.test.tsx:67` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT42 | The roster shows every member's email and phone, never the address or emergency contact; no sharing switch | `__tests__/lib/personFrankAnswers.test.ts:385,395`, `__tests__/db/frank-answers.test.ts:570,594`, `__tests__/app/v2/personFrankAnswers.test.tsx:552,561`, `__tests__/app/v2/MembersRoster.test.tsx:46,57`, `__tests__/db/person-review-fixes.test.ts:114,130,147,158,285`, `__tests__/lib/personProfileActions.test.ts:816` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT43 | Profile incomplete: chip, filter, dashboard tile, sheet banner and "Your profile is missing"; a member cannot clear a required detail | `__tests__/lib/personFrankAnswers.test.ts:117,121,128,135,140,420,425,432,440`, `__tests__/app/v2/personFrankAnswers.test.tsx:575,590,598`, `__tests__/app/v2/myMembership.test.tsx:286,295,302`, `__tests__/lib/personReviewFixes.test.ts:16,21,26` | Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT44 | Groups are hidden everywhere in the UI while switched off for 2026, and come back when switched on | `__tests__/lib/personFrankAnswers.test.ts:157`, `__tests__/app/v2/personFrankAnswers.test.tsx:615,629,635,641`, `__tests__/app/v2/myMembership.test.tsx:317`, `__tests__/app/v2/MembersRoster.test.tsx:73` | Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT45 | Mailing-list import: year columns, AREA/ORG and Comments are detected, and each row shows its effects | `__tests__/lib/membershipFrankAnswers.test.ts:311,319,324,336,344,356,361,373,386,394`, `__tests__/app/v2/personFrankAnswers.test.tsx:669,699`, `__tests__/lib/membershipActions.test.ts:915,922,929`, `__tests__/app/v2/PeopleMembershipAdmin.test.tsx:508,522,530` | Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
 
 Notes:
 
@@ -184,6 +229,54 @@ Notes:
   `ProfilePage.test.tsx:173` loads the profile, remounts it after a new report, and checks that
   the SIR count moves from 3 to 4 (AT2).
 - 1.0.6 and 3.0.3 merged through #308 and #309. US 3.0.4 was removed on October 26; #310 was closed without merge.
+- 1.0.7 (November 8, 2026, on `feat/person-management`): the tests of AT1 to AT8 carry a
+  "1.0.7 ATn" label. The later tests carry the label of their requirement, not the AT number:
+  "1.0.7 F016..." (AT9 to AT22), "1.0.7 MA-..." (AT23 to AT35), "1.0.7 FA-..." (AT36 to AT45) and
+  "1.0.7 R-..." (review fixes, any AT). In some files the label is only on the `describe` block.
+  `__tests__/db/person-identity.test.ts` runs the real migration functions on a local Supabase
+  (`npm run test:db`); CI does not run it. AT7 checks both the server action (a steward or an
+  unapproved admin is refused before the database is called) and the function grants (the
+  `authenticated` role cannot execute the functions). The design is in
+  [Person Management](person-management.md).
+- 1.0.7 AT9 to AT22 (Project 2b, added November 8, 2026): the requirements are in
+  [F016 - Student Proj 2b](assets/F016%20-%20Student%20Proj%202b.pdf). The test names carry the
+  requirement label, "(1.0.7 F016a)" to "(1.0.7 F016g)" and "(1.0.7 F016-annex)", as listed in
+  [Project 2b requirements (F016)](person-management.md#project-2b-requirements-f016).
+  `person-profile.test.ts` runs on a local Supabase, like
+  `person-identity.test.ts`.
+- 1.0.7 AT23 to AT35 (membership administration, added November 8, 2026): the test names carry
+  "(1.0.7 MA-levels)", "(1.0.7 MA-fields)", "(1.0.7 MA-groups)", "(1.0.7 MA-notes)",
+  "(1.0.7 MA-dashboard)", "(1.0.7 MA-views)", "(1.0.7 MA-bulk)", "(1.0.7 MA-import)",
+  "(1.0.7 MA-export)", "(1.0.7 MA-me)", "(1.0.7 MA-roster)", "(1.0.7 MA-connect)" and
+  "(1.0.7 MA-merge)". The Settings link tests carry "(1.0.7 MA-entry)" (AT23) and the History actor
+  test carries "(1.0.7 MA-history)" (AT34). In `membershipActions.test.ts` the label is on the `describe` block, so the
+  line numbers point at the `it` lines inside it. The lines in `membership-admin.test.ts` at
+  `:187,257,416,470` are `it.each` tables of refused values. The 14 Jest files with these tests
+  passed locally on November 8, 2026 (264 tests in all). `__tests__/db/membership-admin.test.ts` runs the migration
+  `20261108000200_membership_admin.sql` on a local Supabase (`npm run test:db`); CI does not run it.
+- 1.0.7 AT36 to AT45 (Frank's answers, added November 9, 2026): the test names carry
+  "(1.0.7 FA-1)" to "(1.0.7 FA-10)", one label for each answer in
+  [Frank's answers](person-management.md#franks-answers-november-9-2026). In
+  `personFrankAnswers.test.ts` and `membershipFrankAnswers.test.ts` (under `__tests__/lib/`) the
+  label is on the `describe` block, so the line numbers point at the `it` lines inside it.
+  `__tests__/db/frank-answers.test.ts` runs the migration `20261109000000_person_frank_answers.sql`
+  on a local Supabase (`npm run test:db`); CI does not run it. The five Jest files with FA tests in
+  `__tests__/lib/` and `__tests__/app/v2/` passed locally on November 9, 2026 (147 tests).
+- 1.0.7 line numbers (November 9, 2026): the rows of AT1 to AT35 were checked against the test
+  files after Frank's answers moved the lines. Each cited line is now the `it(` or `it.each(` line
+  of a test with the row's label. AT7, AT14, AT15, AT17 and AT20 have a new short text, because
+  Frank's answers changed what they check (see the notes "Changed November 9" in
+  [US 1.0.7](user-stories.md#us-107-keep-one-person-record-per-volunteer-story-points-8)).
+- 1.0.7 review fixes (November 10, 2026, PR #443): the line numbers of AT1 to AT45 were checked
+  again. Each cited line is the `it(` or `it.each(` line of the test, found by its title. The tests
+  added for the review carry "(1.0.7 R-F1)" to "(1.0.7 R-F16)" for the findings F1 to F16,
+  "(1.0.7 R-renew)", "(1.0.7 R-edmonton)", "(1.0.7 R-emptyin)", "(1.0.7 R-bulk-expiry)" and
+  "(1.0.7 R-AT19)". They are listed in the rows of the ATs they cover. `__tests__/db/person-review-fixes.test.ts`
+  runs the migration `20261110000000_person_review_fixes.sql` on a local Supabase
+  (`npm run test:db`); CI does not run it. AT18 is partial: the tests cover the two membership
+  types, but the access-request half belongs to the access-request stories (US 5.0.5 to 5.0.7) and
+  is not built here. The changes are in
+  [Review fixes](person-management.md#review-fixes-november-10-2026).
 
 ## 2 - Place Management
 
@@ -345,6 +438,15 @@ Notes:
 | US 5.0.2 | AT2 | Verify a code before setting a new password | [Local email, code and password check](sprint-3-release.md#acceptance-evidence); `__tests__/pages/ResetPassword.test.tsx`, `__tests__/app/password-reset-verify-code.test.ts` | Browser, API, Page | S+F | Yes | Pass | [#295](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/295) |
 | US 5.0.2 | AT3 | Sign in with the new password and not with the old one | [Local email, code and password check](sprint-3-release.md#acceptance-evidence); `__tests__/pages/ResetPassword.test.tsx`, `__tests__/app/password-reset-verify-code.test.ts` | Browser, API, Page | S+F | Yes | Pass | [#295](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/295) |
 | US 5.0.2 | AT4 | Reset the password without admin intervention | [Local email, code and password check](sprint-3-release.md#acceptance-evidence); `__tests__/pages/ResetPassword.test.tsx`, `__tests__/app/password-reset-verify-code.test.ts` | Browser, API, Page | S+F | Yes | Pass | [#295](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/295) |
+| US 5.0.8 | AT1 | An admin views and edits both terms | `__tests__/pages/AccessTermsPage.test.tsx`, `__tests__/components/AccessTermsEditor.test.tsx`, `__tests__/lib/access-terms-actions.test.ts` | Page, Component, Unit | S+F | Yes | Pass (Jest). Live database pending the migration | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
+| US 5.0.8 | AT2 | Neither term can be empty or longer than 20,000 characters; invalid fields get focus and clear errors on change | `__tests__/components/AccessTermsEditor.test.tsx`, `__tests__/lib/access-terms-actions.test.ts`, `__tests__/db/access-terms.test.ts` | Component, Unit, DB | S+F | Yes | Pass (Jest and local database) | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
+| US 5.0.8 | AT3 | Saved terms become active for new requests | `__tests__/lib/access-terms-actions.test.ts`, `__tests__/app/access-terms-route.test.ts`, `__tests__/pages/AccessRequestPage.test.tsx`, `__tests__/db/access-terms.test.ts` | Unit, API, Page, DB | S+F | Yes | Pass (Jest and local database) | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
+| US 5.0.8 | AT4 | Each request keeps the accepted version | `__tests__/lib/accessRequestSubmission.test.ts`, `__tests__/app/api/access-request.test.ts`, `__tests__/pages/AccessRequest.test.tsx`, `__tests__/db/access-terms.test.ts` | Unit, API, Component, DB | S+F | Yes | Pass (Jest and local database) | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
+| US 5.0.8 | AT5 | With version 2 active, an approved user who accepted version 1 continues without new terms and the request keeps version 1; a new applicant sees version 2 | `__tests__/pages/AccessRequestPage.test.tsx`, `__tests__/db/access-terms.test.ts` | Page, DB | S+F | Yes | Pass (Jest and local database) | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
+| US 5.0.8 | AT6 | Record the editor and update time | `__tests__/lib/access-terms-actions.test.ts`, `__tests__/pages/AccessTermsPage.test.tsx`, `__tests__/db/access-terms.test.ts` | Unit, Page, DB | S+F | Yes | Pass (Jest and local database). The page shows the editor name or email and Edmonton time, and refreshes after a save | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
+| US 5.0.8 | AT7 | A non-admin cannot open the editor or save | `__tests__/lib/access-terms-actions.test.ts`, `__tests__/pages/AccessTermsPage.test.tsx`, `__tests__/db/access-terms.test.ts` | Unit, Page, DB | S+F | Yes | Partial: full browser check pending | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
+| US 5.0.8 | AT8 | A failed update keeps the active terms | `__tests__/lib/access-terms-actions.test.ts`, `__tests__/components/AccessTermsEditor.test.tsx`, `__tests__/db/access-terms.test.ts` | Unit, Component, DB | S+F | Yes | Pass (Jest and local database) | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
+| US 5.0.8 | AT9 | Sign-up and OAuth forms show active terms | `__tests__/app/access-terms-route.test.ts`, `__tests__/pages/AccessRequestPage.test.tsx`, `__tests__/pages/AccessRequest.test.tsx` | API, Page, Component | S+F | Yes | Partial: OAuth form uses active terms; email sign-up has no request flow yet | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
 | US 5.0.6 | AT1 | Google and Microsoft buttons remain available | `__tests__/pages/Login.test.tsx:56,84,93`, `__tests__/pages/Signup.test.tsx`, `cypress/e2e/access_request.cy.ts` | Unit, E2E | S+F | Yes | Pass (local) | - |
 | US 5.0.6 | AT2 | An unapproved OAuth user without a request goes to the form | `__tests__/app/auth-callback.test.ts`, `__tests__/pages/AccessRequest.test.tsx` | Unit, Component | S+F | Yes | Pass (local) | - |
 | US 5.0.6 | AT3 | The form uses the provider name and email | `__tests__/pages/AccessRequest.test.tsx` | Component | S+F | Yes | Pass (local) | - |
@@ -574,6 +676,13 @@ US 10.0.1 is in review in [PR #428](https://github.com/UAlberta-CMPUT401/F26proj
 | US 10.0.5 | AT1 | One work order has both tasks with their pins and photos | `__tests__/app/v2/WorkOrdersPage.test.tsx:140` | Component | S | Yes | Pass | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
 | US 10.0.5 | AT2 | Both conditions link to the same order, and no second order is made | `__tests__/app/v2/WorkOrdersPage.test.tsx:140` | Component | S | Yes | Pass | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
 | US 10.0.5 | AT3 | Conditions from two sites cannot be combined, and the message says why | `__tests__/app/api/v1/workOrders.test.ts:192`, `__tests__/app/v2/OrgConditionsPage.test.tsx:125` | API, Component | F | Yes | Pass | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
+| US 9.0.4 | AT1 | Add separate types and pick them for a role | `__tests__/app/api/v1/certificationTypes.test.ts`, `__tests__/app/v2/CertificationTypesPage.test.tsx` | Unit, Component | S+F | Yes | Partial: the role picker (US 11.0.1) is not built | [#406](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/406) |
+| US 9.0.4 | AT2 | Edit a type's description and issuer | `__tests__/app/api/v1/certificationTypes.test.ts`, `__tests__/app/v2/CertificationTypesPage.test.tsx` | Unit, Component | S+F | Yes | Pass | [#406](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/406) |
+| US 9.0.4 | AT3 | Refuse a duplicate name in the organization | `__tests__/app/api/v1/certificationTypes.test.ts`, `__tests__/app/v2/CertificationTypesPage.test.tsx`, `__tests__/db/certification-types.test.ts` | Unit, Component, DB | S+F | Yes | Pass | [#406](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/406) |
+| US 11.0.2 | AT1 | Sign up with an approved, valid certificate | `__tests__/lib/poc/workPartyCertification.test.ts` | Unit | S+F | No | Partial: eligibility only; sign-up not connected | [#408](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/408) |
+| US 11.0.2 | AT2 | Refuse a missing, expired or unapproved certificate and name it | `__tests__/lib/poc/workPartyCertification.test.ts` | Unit | S+F | No | Partial: eligibility only; sign-up not connected | [#408](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/408) |
+| US 11.0.2 | AT3 | Hold two qualified roles | `__tests__/lib/poc/workPartyCertification.test.ts` | Unit | - | No | Partial: eligibility only; role assignment not connected | [#408](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/408) |
+| US 11.0.2 | AT4 | Refuse sign-up to a full role | - | - | - | No | Not tested | [#408](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/408) |
 | US 11.0.3 | AT1 | A clock-in at 10:15 and a clock-out at 11:45 save one 90-minute entry; all entry pages count toward the total, fresh data shows it, and a closed order, an archived or inactive site, a missing clock or a failed entry page is refused | `__tests__/app/api/v1/workClock.test.ts` (AT1), `__tests__/app/v2/WorkClockPage.test.tsx` (AT1) | API, Component | S+F | Yes | Pass | [#429](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/429) |
 | US 11.0.3 | AT2 | The entry has no role, so two roles on one work party cannot make two entries; a race on the unique index returns the open entry (partial) | `__tests__/app/api/v1/workClock.test.ts` (AT2) | API | S+F | Yes | Pass (partial) | [#429](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/429) |
 | US 11.0.3 | AT3 | A second clock-in returns the running entry, inserts nothing and shows the running clock; fresh data replaces a cached clock and keeps keyboard focus, and a running entry past the first 1000 entries is found | `__tests__/app/api/v1/workClock.test.ts` (AT3), `__tests__/app/v2/WorkClockPage.test.tsx` (AT3) | API, Component | S+F | Yes | Pass | [#429](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/429) |
@@ -607,25 +716,47 @@ Notes:
 - 13.0.1: Cypress was omitted. The API and component tests use fixture shifts and open clocks.
   A browser check with actual shifts needs the PoC time-entry migration and test work orders.
 
+- 9.0.4: the API and page tests mock the database. AT3 has a server check that ignores letter case
+  before the insert, and `__tests__/db/certification-types.test.ts` checks the unique index of the PoC
+  migration `20261110010000_create_certification_types.sql` on a local Supabase. The role picker
+  belongs to US 11.0.1. No Cypress test covers the new page; the PoC migration is not applied to
+  the Supabase project that Cypress uses. See the [schema notes](proposed-certification-schema.md).
+- 11.0.2 has an isolated certificate check. No signup endpoint, capacity check, certificate
+  approval integration or role assignment exists yet. A final sign-up must recheck the certificate
+  and capacity as part of the same atomic database operation; the isolated check does not do that.
+  The work-party-date rule is still marked for client confirmation in the PoC backlog.
+- 11.0.2: the tests are named "(11.0.2 eligibility helper)" and carry no AT label, because there is
+  no sign-up path yet. AT3 only checks eligibility for each role; no test holds two roles. The
+  helper's `expiryRequired` flag maps to `expiry_required` in the PR #406 schema proposal.
+
 ## Sprint 4 course stories
 
 These Sprint 4 stories had no code and no test on November 3, 2026. US 1.0.5 has local API and
-component tests on `feat/inspection-activity-points`. US 5.0.6 got code and tests on
-`feat/access-request` on November 6, 2026; the story is in review and is not merged. US 5.0.9
+component tests on `feat/inspection-activity-points`. US 5.0.6 was merged on
+November 6, 2026. US 5.0.9
 has local status-page tests on `feat/access-request-status`. The ATs are in
 [User Stories](user-stories.md).
 
 | US | ATs | Status |
 |---|---|---|
 | US 1.0.5 | AT1 to AT3 | Pass (local Jest). React component tests cover the UI. Cypress is omitted because the full report and photo flows write to Supabase and S3. |
+| US 1.0.7 | AT1 to AT8 | Pass on the story branch (added November 8, 2026; rows in [1 - People Management](#1-people-management)) |  
+| US 1.0.7 | AT9 to AT22 | Pass on the story branch, AT18 partial (Project 2b, added November 8, 2026; rows in [1 - People Management](#1-people-management)) |  
+| US 1.0.7 | AT23 to AT35 | Pass on the story branch (membership administration, added November 8, 2026; rows in [1 - People Management](#1-people-management)) |  
+| US 1.0.7 | AT36 to AT45 | Pass on the story branch (Frank's answers, added November 9, 2026; rows in [1 - People Management](#1-people-management)) |  
 | US 5.0.5 | AT1 to AT11 | Not yet tested |
 | US 5.0.6 | AT1 to AT10 | Tested (Jest and API; the Cypress spec is written but not run; provider sign-in is manual) |
 | US 5.0.7 | AT1 to AT11 | Not yet tested |
-| US 5.0.8 | AT1 to AT9 | Not yet tested |
+| US 5.0.8 | AT1 to AT9 | See [Access and Accounts](#5-access-and-accounts) | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
 | US 5.0.9 | AT1 to AT7 | Pass (local Jest). Cypress cases for the pending and rejected screens await a run. The database permission tests were not rerun for this revision. Component tests cover Edit account. US 5.0.7 tracks formal request review. |
 | US 7.0.3 | AT1 to AT3 | Jest pass on the story branch; the E2E specs are not run yet ([#445](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/445)) |
 
 Add one row for each AT to the table of the story's area when the story's PR adds its tests.
+
+The access-terms editor and OAuth request flow need `20261110020000_manage_access_terms.sql`. Its
+database test ran on a local Supabase only; production needs the migration. The email sign-up
+request flow belongs to US 5.0.5. No Cypress test covers the editor: the repository rules prohibit
+running Cypress here, and the Cypress database does not have the migration.
 
 ## Sprint 4 dev tasks
 
@@ -860,6 +991,16 @@ This is a release configuration change with no app UI change. No Cypress test ap
 
 Release runner check: CI and sync use the existing `self-hosted` runner after the owner decision. `actionlint` checks both workflows. The hosted run [41249841693](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/41249841693) failed before startup because of account billing; it is not a failed application test or a completed pipeline check.
 
+US 9.0.4 review checks also cover reads past 1000 types, failure on a later page, empty API
+strings, inline duplicate errors, and keyboard focus on Name. The role picker remains outside
+PR #406. The schema is the PoC migration `20261110010000_create_certification_types.sql`; a human
+applies it by hand in the PoC project.
+
+US 5.0.8 review fixes add an AT5 test with version 2 active, an audit failure case for AT6, trim
+and length checks, and recovery of legacy free-text reasons without restoring consent. The shared
+reason list is used by the page and submission helper. The SQL is now a migration with a local
+database test; no Cypress run is claimed. AT9 email integration and client checks for #306 remain
+open.
 
 ## Go-live email — November 1, 2026
 

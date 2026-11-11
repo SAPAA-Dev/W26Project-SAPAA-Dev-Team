@@ -186,6 +186,38 @@ erDiagram
         integer activity_points "users cannot edit it (1.0.5)"
         timestamptz created_at
         timestamptz updated_at
+        text member_no
+        bigint merged_into FK
+        timestamptz merged_at
+        text person_type
+        text first_name
+        text last_name
+        text other_names
+        text nickname
+        text pronouns
+        text preferred_login
+        text address_street
+        text address_city
+        text address_province
+        text address_postal_code
+        text address_country
+        integer nearest_leap_year
+        text biography
+        text photo_path
+        text emergency_name
+        text emergency_relationship
+        text emergency_phone
+        text emergency_notes
+        text membership_type
+        date next_pay_due
+        boolean next_pay_waived
+        boolean share_contact
+        bigint branched_from FK
+        date member_since
+        timestamptz level_changed_at
+        boolean is_super_user
+        timestamptz membership_approved_at
+        uuid membership_approved_by FK
     }
 
     site_stewards["WEB site_stewards"] {
@@ -369,6 +401,145 @@ erDiagram
         timestamptz last_used_at
     }
 
+    person_logins["WEB person_logins"] {
+        uuid auth_user_id PK, FK
+        bigint person_id FK
+        timestamptz linked_at
+        uuid linked_by FK
+    }
+
+    person_identity_log["WEB person_identity_log"] {
+        bigint id PK
+        text action
+        bigint person_id FK
+        bigint other_person_id FK
+        bigint undoes FK
+        jsonb moved
+        text reason
+        uuid actor FK
+        timestamptz created_at
+        timestamptz undone_at
+        uuid undone_by FK
+    }
+
+    person_emails["WEB person_emails"] {
+        bigint id PK
+        bigint person_id FK
+        text email
+        text label
+        boolean is_primary
+        timestamptz created_at
+    }
+
+    person_phones["WEB person_phones"] {
+        bigint id PK
+        bigint person_id FK
+        text number
+        text kind
+        boolean is_primary
+        timestamptz created_at
+    }
+
+    person_terms_acceptances["WEB person_terms_acceptances"] {
+        bigint id PK
+        bigint person_id FK "unique (person_id, year)"
+        integer year "unique (person_id, year)"
+        timestamptz accepted_at
+        uuid recorded_by FK
+    }
+
+    person_report_credits["WEB person_report_credits"] {
+        bigint id PK
+        bigint person_id FK
+        bigint response_id FK, UK
+        bigint log_id FK
+        timestamptz created_at
+    }
+
+    membership_levels["WEB membership_levels"] {
+        text code PK
+        text name
+        text description
+        integer renewal_months
+        integer grace_days
+        boolean requires_approval
+        boolean active
+        boolean shown_in_roster
+        text colour
+        integer sort_order
+        timestamptz created_at
+        text renewal_mode
+    }
+
+    person_field_definitions["WEB person_field_definitions"] {
+        bigint id PK
+        text key UK
+        text label
+        text help_text
+        text field_type
+        text[] options
+        boolean required
+        text visibility
+        boolean member_editable
+        text[] applies_to
+        integer sort_order
+        boolean archived
+        timestamptz created_at
+        boolean allow_other
+    }
+
+    person_field_values["WEB person_field_values"] {
+        bigint person_id PK, FK
+        bigint field_id PK, FK
+        jsonb value
+        timestamptz updated_at
+        uuid updated_by FK
+    }
+
+    person_groups["WEB person_groups"] {
+        bigint id PK
+        text name UK
+        text description
+        text kind
+        boolean visible_to_members
+        boolean archived
+        timestamptz created_at
+    }
+
+    person_group_members["WEB person_group_members"] {
+        bigint group_id PK, FK
+        bigint person_id PK, FK
+        text role
+        date joined_at
+        uuid added_by FK
+    }
+
+    person_notes["WEB person_notes"] {
+        bigint id PK
+        bigint person_id FK
+        text body
+        boolean pinned
+        uuid created_by FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    organization_admins["WEB organization_admins"] {
+        bigint organization_id PK, FK
+        uuid user_id PK, FK
+        uuid added_by FK
+        timestamptz added_at
+    }
+
+    certification_types["WEB certification_types"] {
+        bigint id PK
+        bigint organization_id FK
+        text name
+        text description
+        text issuer
+        boolean expiry_required
+    }
+
     ab_counties |o--o{ sites_pa : "ab_county"
     protected_areas |o--o| sites_pa : "protected_area_id"
     auth_users |o--o{ sites_pa : "priority_saved_by"
@@ -387,6 +558,9 @@ erDiagram
     auth_users |o--o{ homepage_image_uploads : "user_id"
     auth_users ||--o{ S26_pdf_jobs : "created_by"
     auth_users |o--o| people : "auth_user_id"
+    people |o--o{ people : "merged_into"
+    people |o--o{ people : "branched_from"
+    auth_users |o--o{ people : "membership_approved_by"
     sites_pa ||--o| site_stewards : "site_id"
     people ||--o{ site_stewards : "steward_id"
     auth_users |o--o{ site_stewards : "assigned_by"
@@ -415,8 +589,35 @@ erDiagram
     work_orders ||--o{ work_order_time_entries : "work_order_id"
     auth_users ||--o{ work_order_time_entries : "user_id"
     auth_users ||--o{ api_tokens : "created_by"
+    auth_users ||--o| person_logins : "auth_user_id"
+    people ||--o{ person_logins : "person_id"
+    auth_users |o--o{ person_logins : "linked_by"
+    people ||--o{ person_identity_log : "person_id"
+    people |o--o{ person_identity_log : "other_person_id"
+    person_identity_log |o--o{ person_identity_log : "undoes"
+    auth_users |o--o{ person_identity_log : "actor"
+    auth_users |o--o{ person_identity_log : "undone_by"
+    people ||--o{ person_emails : "person_id"
+    people ||--o{ person_phones : "person_id"
+    people ||--o{ person_terms_acceptances : "person_id"
+    auth_users |o--o{ person_terms_acceptances : "recorded_by"
+    people ||--o{ person_report_credits : "person_id"
+    form_responses ||--o| person_report_credits : "response_id"
+    person_identity_log |o--o{ person_report_credits : "log_id"
+    people ||--o{ person_field_values : "person_id"
+    person_field_definitions ||--o{ person_field_values : "field_id"
+    auth_users |o--o{ person_field_values : "updated_by"
+    person_groups ||--o{ person_group_members : "group_id"
+    people ||--o{ person_group_members : "person_id"
+    auth_users |o--o{ person_group_members : "added_by"
+    people ||--o{ person_notes : "person_id"
+    auth_users |o--o{ person_notes : "created_by"
+    organizations ||--o{ organization_admins : "organization_id"
+    auth_users ||--o{ organization_admins : "user_id"
+    auth_users |o--o{ organization_admins : "added_by"
+    organizations ||--o{ certification_types : "organization_id"
 
-    class ab_counties,sites_pa,form_sections,question_keys,questions,question_options,form_responses,answers,attachments,homepage_image_uploads,S26_pdf_jobs,people,site_stewards,protected_areas,socials,site_page_fields,gpx_tracks,export_jobs,organizations,site_assets,work_orders,site_conditions,access_terms,access_requests,work_order_time_entries,api_tokens web
+    class ab_counties,sites_pa,form_sections,question_keys,questions,question_options,form_responses,answers,attachments,homepage_image_uploads,S26_pdf_jobs,people,site_stewards,protected_areas,socials,site_page_fields,gpx_tracks,export_jobs,organizations,site_assets,work_orders,site_conditions,access_terms,access_requests,work_order_time_entries,api_tokens,person_logins,person_identity_log,person_emails,person_phones,person_terms_acceptances,person_report_credits,membership_levels,person_field_definitions,person_field_values,person_groups,person_group_members,person_notes,organization_admins,certification_types web
     class luperson shared
     %% END GENERATED: er
 

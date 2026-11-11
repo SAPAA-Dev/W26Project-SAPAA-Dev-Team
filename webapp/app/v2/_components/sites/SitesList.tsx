@@ -12,7 +12,7 @@ import { ago, applySiteQuery, STATUS_INK, useSiteQuery } from '../../_lib/siteQu
 import { canSpeculate, prefetchSite, siteIntent, useSites, whenIdle } from './useSites';
 import { preloadMap } from '../map/preload';
 import QueryBar from './QueryBar';
-import { AdminSitesBar } from '../admin/lazy';
+import { AdminPeopleCard, AdminSitesBar } from '../admin/lazy';
 import SiteRow, { StatusTag } from './SiteRow';
 import PhotoHero, { BrandMark } from './PhotoHero';
 import QuickActions, { type QuickAction } from './QuickActions';
@@ -101,6 +101,8 @@ function SitesHome({ onRetry }: { onRetry: () => void }) {
           {drafts.slice(0, 2).map((d) => (
             <DraftBanner key={d.slug} draft={d} />
           ))}
+
+          <AdminPeopleCard />
 
           {mine.length > 0 && (
             <section aria-labelledby="your-sites" className="reveal mt-7 px-4 md:px-0">

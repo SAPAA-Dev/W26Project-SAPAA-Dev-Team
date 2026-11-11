@@ -103,11 +103,15 @@ One Supabase database holds three groups of tables:
   `people`, `site_stewards`, `socials`, `gpx_tracks`, `export_jobs`, `S26_pdf_jobs`. Sprint 3 added
   `gpx_tracks`, `export_jobs`, `protected_areas.boundary_color` and the priority score columns on
   `sites_pa`.
+- **Access terms.** PR #405 added an `access_terms` row for each version. The
+  [save and read functions](proposed-access-terms-contract.md) are in
+  `20261110020000_manage_access_terms.sql`. A trigger keeps the text of a published version.
 - **Proof of concept tables (Sprint 4).** `organizations`, `site_assets`, `work_orders`,
   `site_conditions` and `work_order_time_entries`, and the column `sites_pa.organization_id`
   (`20261102000000_create_poc_sites_assets_conditions.sql`, and
   `20261106010000_create_work_order_time_entries.sql` for the time entries). RLS is on with no
   policies, so only the server reads and writes them, after the caller check.
+  `organization_admins` and `certification_types` are in `20261110010000_create_certification_types.sql` ([notes](proposed-certification-schema.md)).
 - **Access-request tables (US 5.0.6).** `access_terms` holds one row for each version of the two
   terms. `access_requests` holds one row for each applicant, with the accepted terms version and
   the pending, approved or rejected status
@@ -183,7 +187,9 @@ The proof of concept follows the client's v4.0 document (`docs/poc-backlog-polis
   The PoC report has no maximum range or index on `clocked_in_at`. Wide ranges can require a scan
   of the time entries and more pages.
 
-The code has no organization role. An "organization admin" is an approved admin of the app. See
+The original PoC routes treat an approved app admin as an organization admin. The new certification
+type routes also check membership in the proposed `organization_admins` table. The other PoC routes
+do not yet use that membership. See
 [User Model: Roles and permissions as implemented](user-model.md#roles-and-permissions-as-implemented).
 
 ### Deployment

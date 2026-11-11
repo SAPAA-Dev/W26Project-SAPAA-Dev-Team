@@ -13,6 +13,7 @@ const SCORED = {
   priority: 9,
   savedAt: "2026-10-01T00:00:00Z",
   needsReassessment: false,
+  savedBy: null,
 };
 
 describe("SitePriority", () => {
@@ -95,6 +96,21 @@ describe("SitePriority", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Each score must be a whole number from 0 to 5.");
     expect(saveSitePriorityScores).toHaveBeenCalledWith(7, { abuses: 2, biological: null, time: null });
+  });
+
+  it("shows an admin who scored the site, as the person with the member number (1.0.7 MA-connect)", async () => {
+    (getSitePriority as jest.Mock).mockResolvedValue({ ...SCORED, savedBy: "Frank Potter · SAPAA-000123" });
+    render(<SitePriority siteId={7} isAdmin />);
+
+    expect(await screen.findByTestId("site-priority-saved-by")).toHaveTextContent("Scored by Frank Potter · SAPAA-000123");
+  });
+
+  it("shows no 'Scored by' line when the server sends no name (1.0.7 MA-connect)", async () => {
+    (getSitePriority as jest.Mock).mockResolvedValue(SCORED);
+    render(<SitePriority siteId={7} isAdmin />);
+
+    await screen.findByTestId("site-priority-value");
+    expect(screen.queryByTestId("site-priority-saved-by")).not.toBeInTheDocument();
   });
 
   describe("one-year reminder (2.0.13)", () => {

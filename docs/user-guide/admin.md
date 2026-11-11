@@ -30,9 +30,11 @@ An admin can do all the steward tasks too. For those tasks, see the steward guid
 2. Select **Settings** (the button at the top of the page).
 3. Go to **Admin tools**.
 
-The **Admin tools** group has three links:
+The **Admin tools** group has these links:
 
 * **Accounts and approvals**. It shows how many people wait for approval.
+* **People**. Member numbers and duplicate people. See [People and member numbers](#people-and-member-numbers).
+* **Membership settings**. Levels, custom fields and groups. See [Membership settings](#membership-settings).
 * **Inspection form editor**. This link opens the classic view.
 * **Dashboard**. This link opens the classic view.
 
@@ -93,6 +95,563 @@ To change the decision, find the person under **People**, turn on **Approved**, 
 2. Select **Delete account**.
 3. Read the message. Reports that the person filed stay on their sites.
 4. Select **Delete account** to confirm, or **Cancel**.
+
+> **Tip:** If a volunteer has a second account that they no longer use, do not delete it. Merge it
+> into their person on the **People** page. Their reports from that account then stay with them.
+
+## Access terms (in progress)
+
+This editor needs the [database migration](../proposed-access-terms-contract.md) before it can save
+to the live database. The OAuth access-request form uses the active terms. The email sign-up request
+flow is still in progress.
+
+1. Open **Settings**, then select **Access terms** under **Admin tools**.
+2. Edit both terms. Neither term can be empty.
+3. Select **Save terms**. The page says when the terms were saved, and shows your name or email
+   and the save time under **Updated by** and **Updated at**.
+
+If another admin changes the terms first, the page asks you to reload. It also asks you to reload
+when it cannot confirm the result of a save. After reload, check the current terms before you edit
+them again.
+
+## People and member numbers
+
+A **person** is one volunteer. A **login** is one email that can sign in. One person can have
+several logins, for example a work email and a Gmail. Every login of a person opens the same
+profile. Each person has a member number, for example `SAPAA-000123`. It never changes, even when
+the name or the email changes.
+
+A Person can be one individual, one household (a family) or one organization. A Person can have
+no login, for example a member who moved away or died.
+
+The design is in [Person Management](../person-management.md).
+
+### Find a person
+
+1. Select **You** in the tab bar, then **Settings**.
+2. In **Admin tools**, select **People**.
+3. Type a name, an email or a member number in **Search by name, email or member number**.
+4. Select the person. The person sheet opens.
+
+The list shows active people. To see merged people too, turn on **Show merged**. To narrow the
+list, use the filters: type, level, membership state (including **Pending**), **No login** and
+**Profile incomplete**. The state **Active (current, due soon, overdue, lifetime or waived)** shows
+the members in those states. Pending, lapsed and no membership are not active. A row can show a **Super-User** badge and a **Profile incomplete** chip.
+
+The person sheet has seven tabs: **Overview**, **Profile**, **Membership**, **Notes**,
+**Logins & access**, **Branches** and **History**. **Overview** shows the member number, the type,
+the membership state and how many reports, steward sites, points and terms acceptances the person
+has.
+
+### Fill in a profile that is incomplete
+
+Frank's Annex lists the details that a complete member record has: the type, the membership level,
+the membership expiry (or Waived, or a level that never expires), the first and last name (a
+household or organization needs only its name), an email, the street address and city, and this
+year's terms. The emergency contact is optional.
+
+1. On the **People** page, select **Profile incomplete** in the filters, or the
+   **Profile incomplete** tile.
+2. Open a person. The **Profile incomplete** panel says what is missing, for example
+   "Missing: Email, Street address."
+3. Select **Open Profile** or **Open Membership**, fill in what you know, and save.
+
+A new person still needs only a name, because many old records are incomplete. The member sees the
+same list on their own page and can fill in their own details.
+
+### Add a new person
+
+Use this for a new member, a household or an organization. Use it also for someone who will never
+sign in, for example a member who moved away or died, so that you can give them their old reports.
+
+1. On the **People** page, select **New person**.
+2. Pick the type: **Individual**, **Household** or **Organization**.
+3. Type the name. You can type an email.
+4. Type a **Reason**, for example "Member since 1998, moved to BC, has paper reports".
+5. Read **Possible matches**. The app lists people with the same name or email.
+6. If one of them is the same Person, open it instead. If not, select **Create**.
+
+The new Person gets a member number and has no login. When the person signs up later, merge the new
+login's person into this one.
+
+### Edit the details of a person
+
+1. Open the person. Select the **Profile** tab.
+2. Change the names, pronouns, preferred login, emails, phones, address, nearest leap year,
+   biography, photo or emergency contact.
+3. In the emails and phones lists, mark one as **Primary**.
+4. Select **Save**.
+
+The biography is at most 500 characters. A photo must be JPEG, PNG or WebP, at most 5 MB. Only an
+admin can change the type of a Person. The member also sees emails and phones in the members
+roster, but never the address or the emergency contact.
+
+### Set the membership and its expiry
+
+1. Open the person. Select the **Membership** tab.
+2. Pick the **Membership type**. The list has the levels from
+   [Membership settings](#membership-settings). At first they are Paid annual, In-kind annual,
+   Lifetime, and under **GoA and Guest**, GoA staff and Invited guest.
+3. Pick the **Membership expires** date, or turn on **Waived**. You can pick any date, for example
+   time that the board approved pro bono. A level that never expires has no date.
+4. Type a **Reason** if you want. It is optional and is saved in History.
+5. Select **Save membership**.
+
+The state chip then says **Pending** (waiting for approval), **Current**, **Due soon** (within 30
+days), **Overdue**, **Lapsed** (expired more than the level's grace days ago), **Waived**,
+**Lifetime** or **No membership**. A lapsed member keeps their access to the app. The tab also
+shows **Member since** (the month of the person's first level) and **Level changed**.
+
+Every change of level, expiry or waiver is listed in **History** as "Changed the membership", with
+the old and new values. It cannot be undone there. To go back, set the old values again.
+
+The app does not take payments. After the member pays, select **Renew**. The button names the new
+date, for example **Renew to Dec 31, 2027**:
+
+* A **calendar-year** level (the five levels from Frank's table) ends on December 31. A membership
+  that has not expired, or is inside its grace days, moves to December 31 of the next year. A new
+  or lapsed membership ends on December 31 of this year, or of next year when you renew on or after
+  July 1.
+* A level that renews **every N months** adds the months to today or the current expiry, whichever
+  is later.
+
+**Renew** shows only when the level renews, the membership is not waived and there are no unsaved
+changes.
+
+### Approve a new membership
+
+Every level from Frank's table needs approval. A person who gets such a level shows as **Pending**
+until an admin approves the membership. Approving needs this year's terms.
+
+1. On the **People** page, select the **Pending approval** tile, or the **Pending** tab under the
+   tiles.
+2. Open the person. Select the **Membership** tab.
+3. If this year's terms are not recorded, record them first (see
+   [Record a terms acceptance](#record-a-terms-acceptance)), or wait until the member accepts them.
+4. Type a **Note** if you want, and select **Approve membership**.
+
+The person is no longer Pending, and **History** lists the approval. People who had a level before
+November 9, 2026 were approved when the change was installed. If you remove a person's membership
+and later give them a level again, they are Pending again and need a new approval. A change from
+one level to another keeps the approval.
+
+> **Note:** A government official or an invited guest still signs up and asks for access like a
+> member. After you approve the access request, set their membership type to **GoA staff** or
+> **Invited guest**.
+
+### Record a terms acceptance
+
+A member accepts the terms and conditions once a year on their profile. If they agreed on paper or
+by email, record it for them.
+
+1. Open the person. Select the **Membership** tab.
+2. Under **Terms**, select **Record acceptance** for this year.
+
+The list shows each year that the person accepted, with the date. A second acceptance for the same
+year changes nothing.
+
+### Branch a new Person
+
+Use this when a household or organization splits, for example when a child gets their own
+membership or starts to send their own reports.
+
+1. Open the household or organization. Select the **Branches** tab.
+2. Select **Branch a new Person**.
+3. Type the name and pick the type of the new Person.
+4. Pick the logins that move to the new Person. You can pick none.
+5. Type a **Reason** and select **Branch**.
+
+The new Person gets its own member number and shows "Branched from" the household. The picked
+logins and their reports move. Steward sites, contact details, membership and points stay with the
+household. To reverse it, undo the branch in **History**.
+
+### Read the logins of a person
+
+The person sheet shows the **Member number**, **Contact email**, **Reports**, **Activity points**,
+**Steward of**, **Skills** and **Focus areas**. Under **Logins** it lists each email that can sign
+in, with:
+
+* **Primary** on the main login.
+* **Approved** or **Waiting for approval**.
+* **Admin** or **Steward**, and the date of the last sign-in.
+
+Approval and role belong to each login, not to the person. To change them, use the
+[Accounts](#accounts-and-approvals) page. The tab also shows the **SIR-SAPAA role**: Member,
+Administrator or Super-User.
+
+### Make a Super-User
+
+A Super-User is an administrator who can also merge people, undo a merge, and make or remove other
+Super-Users. Frank's "Uber-User" is the Super-User.
+
+1. Open the person. The person needs a login that is an approved admin. Give the admin role on the
+   [Accounts](#accounts-and-approvals) page first.
+2. Select the **Logins & access** tab.
+3. Under **Super-User**, select **Make Super-User**, type a **Reason** and confirm.
+
+To take it away, select **Remove Super-User**. Only a Super-User sees these buttons. While no one is
+a Super-User, any administrator can make the first one. Make at least one Super-User after the
+change is installed, so that someone can merge.
+
+> **Note:** For now any approved admin can still give the admin role on the Accounts page.
+
+### Check possible duplicates
+
+The **Possible duplicates** list shows pairs of people who may be the same volunteer, with the
+reason, for example "Same name" or "Same contact email". The app only suggests. It never merges
+people on its own.
+
+1. Select **Review** on a pair.
+2. Check their emails, sites and reports.
+3. Merge them only if they are the same human. If they are two people, do nothing. They stay two
+   people.
+
+> **Caution:** Two people can have the same name. A father and his son, both called Chris Lammer,
+> are two people. Do not merge them. Ask the volunteer by email or phone if you are not sure.
+
+### Merge two people
+
+Merge when one volunteer has two records, for example after they signed up again with a new email.
+Only a Super-User can merge. Other admins see "Only a Super-User can merge people."
+
+1. Open the person to keep. Usually this is the person with the email that the volunteer uses now.
+2. Select **Merge another person into this one**.
+3. In **Find the other person**, search for the other record and select it.
+4. Read **What moves**: the logins, reports, steward sites and activity points. To keep the other
+   record instead, select **Keep ... instead**.
+5. Under **Choose the details to keep**, pick the value that stays for each detail that differs,
+   for example the name, the address or the membership. The kept record's value is picked first.
+   **Keep all of ...** and **Take all of ...** pick every row at once. A detail that only one record
+   has is always kept.
+6. Type a **Reason**, for example "Same volunteer, confirmed by phone on November 8".
+7. Type `MERGE` in **Type MERGE to confirm**.
+8. Select **Merge**.
+
+After the merge:
+
+* All logins of the other record sign in to the kept person.
+* Their reports, steward sites and points show on the kept person.
+* The details you picked are on the kept person. Blank details are filled from the other record.
+* Skills and focus areas are added. The contact email moves only if the kept person has none, or
+  if you picked the other person's contact email.
+* The other record is not deleted. It shows "Merged into" with the kept person, and it is
+  read-only.
+
+### Undo a change
+
+Use this when a merge, a login move or a report assignment was wrong.
+
+1. Open the person. Go to **History**.
+2. Select **Undo** on the change.
+3. Type a **Reason**.
+4. Select **Undo change**.
+
+Only what the change moved goes back. The details you picked in a merge go back too. If a later
+change touched the same people, undo the later change first. An undo cannot be undone. To do the
+change again, do it again. Only a Super-User can undo a merge. A membership change and a
+Super-User change cannot be undone from History.
+
+### Move a login to a new person
+
+Use this when one login of a person belongs to someone else, for example when a father and his son
+were merged by mistake long ago.
+
+1. Open the person. The person must have two or more logins.
+2. Under **Logins**, select **Move to a new person** on the login.
+3. Type the **New person's name** (1 to 29 characters) and a **Reason**.
+4. Select **Move login**.
+
+The app makes a new person with its own member number. The login and its reports go to the new
+person. Steward sites, contact details, skills and points stay with the old person.
+
+### Give old reports by typed email
+
+Some older reports have an email typed in question 11 but no account. You can give them to a
+person.
+
+1. Open the person.
+2. Select **Give reports by typed email**.
+3. Type the email in **Email typed on the reports** and select **Check**. The app shows how many
+   reports have this email and no account.
+4. Type a **Reason**.
+5. Select **Give N reports**.
+
+The reports go to the main login of the person. Do this once for each email that the volunteer
+typed. A person with no login also gets the reports. They are credited to the person.
+
+### Give old reports by typed name
+
+Some older reports have no account and no email, but the steward typed their name in question 12.
+
+1. Open the person.
+2. Select **Give reports by typed name**.
+3. Type the name as the steward typed it, and select **Check**. Upper and lower case and extra
+   spaces do not matter. The app shows how many reports match.
+4. Type a **Reason**.
+5. Select **Give N reports**.
+
+> **Caution:** Two people can have the same name. Check the count before you confirm. If it was
+> wrong, undo it in **History**.
+
+### Export the members roster
+
+The Alberta Societies Act says that members may inspect the list of members. The export replaces
+the membership spreadsheet.
+
+1. On the **People** page, select **Export roster CSV**.
+2. Open the file in a spreadsheet.
+
+The file has one row for each active person: member number, type, names, primary email, primary
+phone, address, membership type, next pay or waived, this year's terms (Y or N) and the number of
+logins. It has personal details. Store it safely and do not share it outside the board.
+
+Members see a shorter roster in the app. See
+[My details and the members roster](my-details-and-members.md).
+
+### Read the history
+
+The **History** of a person lists every new person, branch, merge, undo, login move, report
+assignment, membership change ("Changed the membership") and Super-User change ("Changed Super-User
+access"). Each entry
+shows what changed, the reason, the admin and the date. An undone change shows **Undone**. The
+admin is named as a person with a member number, for example "Jane Doe · SAPAA-000123". When the
+admin's login has no person, History says "Someone without a person record". It never shows the
+login email.
+
+### Read the membership dashboard
+
+**Membership at a glance** is at the top of the **People** page. It has the tiles **Active
+members**, **Due soon**, **Overdue**, **Lapsed**, **Pending approval**, **New this month**,
+**No terms this year** and **Profile incomplete**. **Active members** counts the people who are
+current, due soon, overdue, lifetime or waived.
+
+* Select a tile to filter the list to those people. Select it again to clear the filter.
+* **By level** shows how many people have each level. Select a level in the legend to filter by it.
+
+### Follow up on renewals
+
+**Renewal follow-up** is under the tiles.
+
+1. Pick **Due soon** (due in the next 30 days), **Lapsed** or **Pending** (waiting for approval).
+2. Read the list: name, email and due date. Select a name to open the person.
+3. Select **Copy emails**. The emails of the list are copied, so you can paste them into an email.
+
+**Copy emails** is off when no one in the list has an email. If the browser does not allow the copy,
+the page says so; select the emails in the list and copy them by hand.
+
+### Save a set of filters as a view
+
+1. Set the filters, for example level **Paid annual** and state **Due soon**.
+2. Under the filters, select **Save view**, type a **View name** and select **Save**.
+3. Later, select the view's name to set the same filters again. Select it again to clear them.
+   Select **Delete view** (the X next to the name) to remove it.
+
+Views are kept in this browser only. Another computer or another admin does not see them. If the
+browser does not allow storage, the page says so.
+
+### Change many people at once
+
+1. On the **People** page, select **Select**. Each row gets a checkbox, and an action bar shows how
+   many people are selected.
+2. Check the people. Use the filters first to find them.
+3. Pick an action:
+    * **Set level**: a level, and an optional **Membership expires** date. Leave the date empty to
+      keep each person's date or to let the level decide.
+    * **Renew**: each expiry moves forward by the rule of that person's level (see
+      [Set the membership and its expiry](#set-the-membership-and-its-expiry)).
+    * **Add to group** or **Remove from group**: a group, and an optional **Role** when you add.
+      These are hidden while groups are switched off (2026).
+    * **Record terms**: a **Year**, for members who agreed outside the app.
+    * **Export selected**: a CSV file of the checked people.
+4. Select the action's button in the dialog, for example **Set level**. The app changes each person on their own. If some people could not be changed, the
+   dialog lists them with the reason and stays open.
+5. To leave Select mode, select **Done selecting**.
+
+You can change at most 500 people at once. Each change of level or expiry is listed in that
+person's History.
+
+### Import people from a CSV file
+
+Use this to bring in a membership spreadsheet. Save it as CSV, with the column names in the first
+row. The file can have up to 2000 rows and 2 MB. Nothing is saved until the last step.
+
+1. On the **People** page, select **Import CSV**.
+2. **Choose a file.** Pick the CSV file. The app reads it.
+3. **Match the columns.** For each column, pick where it goes: Name shown, First name, Last name,
+   email, phone, Type of person, Membership level, Membership expires (the expiry date), address
+   parts, Pronouns, Biography, **Area or organization**, **Comment (saved as a private note)**,
+   **Membership year YYYY**, a custom field, or **Skip this column**. Columns the app recognised show
+   **Detected**. At least one column must go to a name. Select **Preview rows**.
+4. **Check the rows.** The app shows how many rows it will create, update and skip. Each row shows
+   its problems and its possible duplicates (same name or email). For each row, pick:
+    * **Create**: a new Person;
+    * **Update existing**: pick the Person to update (only when the row has a possible duplicate);
+    * **Skip**.
+
+    When a row matches more than one person, for example one by email and another by name, the app
+    does not pick one. Select **Update existing**, then pick the person in **Choose the person**.
+    **Import** stays off until every such row has a person. An email that another row of the file
+    also has (for example two members of a family) is only a warning, "Same email as row N in this
+    file. Check that they are different people." The row can still be imported. A row with a
+    problem is skipped. **Skip all possible duplicates** skips every row that has one.
+5. Select **Import N people**.
+6. **Import finished.** Read how many people were created and updated, and the rows that failed.
+   Select **Done**.
+
+Each new Person gets a member number, and its History says "Imported from" and the file name. An
+update adds a new email as a non-primary email. To check a large file, try a few rows first.
+
+### Import Frank's mailing list
+
+SAPAA's current member records are a mailing-list spreadsheet with the columns LAST NAME,
+FIRST NAME, E-MAIL, AREA/ORG, one column for each year (for example 2025 and 2026), and Comments.
+
+1. Open the spreadsheet. Save it as CSV (File > Save as > CSV). Keep the first row with the column
+   names.
+2. On the **People** page, select **Import CSV**, then pick the file.
+3. In **Match the columns**, check what the app detected:
+    * LAST NAME goes to **Last name**, FIRST NAME to **First name** and E-MAIL to **Email**.
+    * AREA/ORG goes to **Area or organization**, an admin-only field.
+    * Each year column, for example 2026, goes to **Membership year 2026**. Only a column named
+      exactly like a year from 2000 to 2100 is a year column.
+    * Comments goes to **Comment (saved as a private note)**.
+4. Select **Preview rows**. Each row lists its effects:
+    * A year cell with "y", "yes", "paid" or "x" (any case) gives the level Paid annual and an
+      expiry of December 31 of that year. When several years are marked, the latest year wins.
+      If a level column is also matched, that level is used instead.
+    * A year cell with other text, for example "(Board)", sets the expiry to December 31 of that
+      year, does not set a level, and adds a note "2026: (Board)".
+    * An empty year cell does nothing.
+    * A Comments cell becomes a private note "Imported comment: ...".
+    * Names stay as typed. A name in capital letters stays in capital letters; correct it later on
+      the Profile tab if you want.
+5. Decide **Create**, **Update existing** or **Skip** for each row, as in
+   [Import people from a CSV file](#import-people-from-a-csv-file).
+6. Select **Import N people**.
+
+Then check the new people: filter by **Pending approval** and **Profile incomplete**. Most imported
+people have no address and no terms for this year yet. The spreadsheet has personal details. Delete
+the CSV copy from your computer when you are done.
+
+### Export people
+
+On the **People** page, select **Export all**. The CSV file has one row for each person, with the
+member number, the details, the membership level and state, **Member since**, the groups, the
+number of logins and one column for each custom field. To export
+only some people, use **Export selected** in Select mode.
+
+The file opens in a spreadsheet, and the import reads it back without changes to the mapping. It
+has personal details. Store it safely.
+
+### Keep notes on a person
+
+1. Open the person. Select the **Notes** tab.
+2. Type the note in **New note** (at most 2000 characters) and select **Add note**.
+3. To change a note, select **Pin note** (pinned notes show first), **Edit note** or **Delete note**.
+
+Only admins read notes. The person and other members never see them. Each note shows the admin
+and the date. A merged person cannot get new notes.
+
+### Fill in More details
+
+**More details** are the custom fields from [Membership settings](#membership-settings).
+
+1. Open the person. Select the **Profile** tab.
+2. Scroll to **More details**. Fill in the fields. A field shows only when it applies to this kind
+   of person (individual, household or organization).
+3. Select **Save details**. Only the fields you changed are saved.
+
+A required field must be filled in. If a value is not valid, the app names the field and saves
+nothing.
+
+## Membership settings
+
+Membership settings set what membership means in SAPAA: the levels, the custom fields and the
+groups. Only admins can open it.
+
+1. Select **You**, then **Settings**.
+2. In **Admin tools**, select **Membership settings**. You can also select **Membership settings**
+   at the top of the **People** page.
+
+The page has three tabs: **Levels**, **Custom fields** and **Groups**. For 2026 SAPAA does not use
+groups, so the **Groups** tab is hidden (Frank, November 9, 2026). The groups that exist are kept.
+
+### Levels
+
+A level is a kind of membership, for example Paid annual or Lifetime.
+
+1. On the **Levels** tab, select **New level**, or select **Edit** on a level.
+2. Fill in:
+    * **Name**, at most 60 characters. The **Code** is made from the name. It never changes after
+      Save, because files and reports use it.
+    * **Description**, at most 500 characters.
+    * **Colour**: Forest, Sage, Honey, Clay, Sky or Stone. The colour shows as a dot next to the
+      level name.
+    * **When it ends**: **Calendar year** (every membership ends on December 31), **Every N
+      months** (then **Renews every (months)**, from 1 to 120), or **Never expires**, for a
+      lifetime membership.
+    * **Grace period (days)**, from 0 to 365: the number of days after the end date before the
+      membership lapses.
+    * **Needs approval**: a new member shows as **Pending** until an admin approves them. Also
+      **Shown in the members roster** and **Active**.
+3. Read the preview, then select **Save**.
+
+To change the order, use **Move up** and **Move down**. The order is the order of the lists.
+
+You can delete only a level that no one has. If people have it, turn off **Active** instead. People
+who have an inactive level keep it, but no one new can get it.
+
+### Custom fields
+
+A custom field keeps one more detail about each person, for example a certification.
+
+1. On the **Custom fields** tab, select **New field**, or **Edit** on a field.
+2. Fill in:
+    * **Label**, at most 80 characters. The **Key** is made from the label and never changes after
+      Save. Imports and exports use it.
+    * **Help text**, a short line under the field.
+    * **Type of answer**: Short text, Long text, Number, Date, Single choice, Multiple choice,
+      Yes or no, Web link, Email address or Phone number. A choice needs 1 to 50 options, each different.
+    * **Let people answer "Other"**, for a single or multiple choice. It adds an Other choice with a
+      text box, up to 80 characters, saved as "Other: their text".
+    * **Who sees it**: **Admin only**, **The person and admins**, or **Every member** (also in the
+      members roster).
+    * **Required**: an admin must fill it in.
+    * **Members can edit it**: the person changes it in Edit my details. Turn on a visibility other
+      than Admin only first.
+    * **Applies to**: every kind of person, or only individuals, households or organizations.
+3. Read the preview, then select **Save**.
+
+Use **Move up** and **Move down** to change the order. **Archive** hides a field but keeps its
+values. Turn on **Show archived fields** to see them and **Restore** one.
+
+Frank asked for three fields that members fill in and admins can update: **Important to me**,
+**Volunteer interests** and **Certificates** (admins update these once a year). Each allows Other.
+**Area or organization** is admin only; the mailing-list import fills it.
+
+### Groups
+
+> **Note:** The Groups tab is hidden for 2026. These steps apply when SAPAA turns groups on again.
+
+A group is a committee, a team, an interest group, a household or another group. A person can be in
+many groups, each with a role such as Chair.
+
+1. On the **Groups** tab, select **New group**, or **Edit** on a group.
+2. Type the **Name** (at most 80 characters), pick the **Kind of group**, and type a
+   **Description**.
+3. Turn **Visible to members** on or off. A hidden group never shows to members, on their card or
+   in the roster.
+4. Select **Save**.
+
+To change the members, select **Members** on the group:
+
+1. In **Find a person to add**, type a name or a member number.
+2. Type a **Role** if you want, for example Chair or Treasurer.
+3. Select the person to add them.
+4. To change a role, edit it and select **Save role**. To remove a person, select **Remove** next
+   to the name.
+
+**Archive** keeps the group and its members but no one can be added. **Restore** brings it back.
 
 ## Site admin tools
 
@@ -380,3 +939,11 @@ The dashboard shows statistics about the inspection data. It opens the classic v
 * An admin cannot delete their own account.
 * An admin cannot delete a site that is not archived. Archive it first.
 * A deleted site, report, photo or account cannot be restored.
+* An admin cannot delete a person or change a member number. A merge, a login move and a report
+  assignment can be undone, but an undo cannot.
+* An admin who is not a Super-User cannot merge people or undo a merge.
+* A membership change cannot be undone from History. Set the old values again.
+
+Access terms review update (US 5.0.8): each term can have at most 20,000 characters. The editor
+focuses an invalid field and clears its error as you edit. The page shows who last published the
+terms and when. A successful save refreshes those audit details.

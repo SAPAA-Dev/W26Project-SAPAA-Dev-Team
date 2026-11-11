@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { createClient } from '@/utils/supabase/server';
+import { createAnonSupabase, createClient } from '@/utils/supabase/server';
 import { readAccessRequestStatus } from '@/lib/accessRequestStatus';
 import AccessRequestClient from './AccessRequestClient';
 import AccessRequestStatusCard from './AccessRequestStatusCard';
@@ -43,21 +43,22 @@ export default async function AccessRequestPage() {
     return <AccessRequestStatusCard request={null} accountApproval />;
   }
 
-  const { data: termsRow } = request || requestError
-    ? { data: null }
-    : await supabase
-        .from('access_terms')
-        .select('version, term_one, term_two')
-        .eq('is_active', true)
-        .maybeSingle();
+  const { data: termsData, error: termsError } = request || requestError
+    ? { data: null, error: null }
+    : await createAnonSupabase().rpc('get_active_access_terms');
 
   const email = user.email ?? '';
   const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
+  const termsRow = !termsError && Array.isArray(termsData) && termsData.length === 1
+    ? termsData[0] : null;
   const terms: AccessTerms | null = termsRow
+    && Number.isSafeInteger(termsRow.version) && termsRow.version > 0
+    && typeof termsRow.term_one === 'string' && termsRow.term_one.trim()
+    && typeof termsRow.term_two === 'string' && termsRow.term_two.trim()
     ? {
-        version: termsRow.version as number,
-        termOne: termsRow.term_one as string,
-        termTwo: termsRow.term_two as string,
+        version: termsRow.version,
+        termOne: termsRow.term_one,
+        termTwo: termsRow.term_two,
       }
     : null;
   return (

@@ -18,6 +18,7 @@ The user stories are in [PoC backlog](../poc-backlog-polished.md) and [PoC backl
 | Section | User story |
 | --- | --- |
 | [Open the organization tools](#open-the-organization-tools) | Hub for US 8.0.2, 10.0.3, 10.0.4 |
+| [Manage certification types](#manage-certification-types) | US 9.0.4 Certification types (in progress) |
 | [Add a site](#add-a-site) | US 8.0.2 Add a site that is not in the government data |
 | [Upload a site boundary](#upload-a-site-boundary) | US 8.0.3 Upload a GeoJSON or KML site boundary (US 8.0.4 KML is part of it) |
 | [Record site assets](#record-site-assets) | US 8.0.6 Record fixed site assets |
@@ -29,8 +30,9 @@ The user stories are in [PoC backlog](../poc-backlog-polished.md) and [PoC backl
 ## Before you start
 
 * Open the `sprint-4` version of the app. The production app does not have these screens.
-* For the admin sections, sign in with an **Admin** account. In the PoC, the app's Admin role is the
-  organization admin.
+* For the admin sections, sign in with an **Admin** account. The certification types page also needs
+  an organization membership. Its [schema](../proposed-certification-schema.md) is a PoC migration that
+  a person applies by hand. Until then, that page is not ready for use.
 * For [Report a site condition](#report-a-site-condition-steward) and
   [Clock in and out](#clock-in-and-out), sign in with any approved account (a steward or an admin).
 * To upload a boundary, have a `.geojson`, `.json` or `.kml` file with a polygon in WGS84 (longitude and latitude).
@@ -46,6 +48,7 @@ The user stories are in [PoC backlog](../poc-backlog-polished.md) and [PoC backl
 | Open **Organization tools** (sites, conditions, work orders) | No | Yes |
 | Add a site, upload a boundary, add an asset | No | Yes |
 | Review a condition and create a work order | No | Yes |
+| Manage certification types | No | Only for organizations assigned to the admin |
 
 If a steward opens an organization page, the page does not load the data. It shows
 "Only an organization admin can do this."
@@ -67,12 +70,29 @@ If a steward opens an organization page, the page does not load the data. It sho
 
     ![The Settings page. Under Admin tools, the Organization tools row says "Sites, site conditions and work orders".](../images/user-guide/poc/01-settings-organization-tools.png)
 
-4. The **Admin** page opens. It has four links: **Sites**, **Conditions**, **Work orders** and
-   **Volunteer hours**.
+4. The **Admin** page opens. It has five links: **Sites**, **Conditions**, **Work orders**,
+   **Volunteer hours** and **Certification types**. The screenshot below predates the
+   certification link.
 
     ![The Organization Admin page with the links Sites, Conditions and Work orders.](../images/user-guide/poc/02-org-admin-hub.png)
 
 You can also type the address `/v2/org` after the app address.
+
+## Manage certification types
+
+This page is in progress. A person must review and apply the proposed PoC schema and assign the
+admin to an organization before the page can save data. The work-party role picker is not ready.
+
+1. On the **Admin** page, select **Certification types**.
+2. In **Organization**, select an organization assigned to your admin account.
+3. Enter a **Name**. Enter a **Description** and **Issuer** if needed.
+4. Select **Add type**. The saved type appears in the list.
+5. To change a type, select its **Edit** button, change the description or issuer, then select
+   **Save changes**. Select **Cancel** to stop editing.
+
+The app refuses an empty name. It also refuses a name that already exists in that organization,
+even when the letters use different case.
+If a save fails, the list keeps the previous values and the form keeps the entered text.
 
 ## Add a site
 

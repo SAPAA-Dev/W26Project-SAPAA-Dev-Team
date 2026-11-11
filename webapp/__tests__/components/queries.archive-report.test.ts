@@ -238,7 +238,7 @@ describe('Site Inspection Report archive queries (US 7.0.8)', () => {
     const peopleQuery = {
       select: jest.fn().mockReturnThis(),
       in: jest.fn().mockResolvedValue({
-        data: [{ id: 12, auth_user_id: 'user-1', display_name: 'Alex Steward' }],
+        data: [{ auth_user_id: 'user-1', people: { id: 12, display_name: 'Alex Steward' } }],
         error: null,
       }),
     };

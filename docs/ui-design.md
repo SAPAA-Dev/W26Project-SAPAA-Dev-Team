@@ -169,14 +169,19 @@ The main navigation is a tab bar with four tabs: Sites, Reports, Photos and You.
 | Reports | `/v2/reports` | Approved users. Admins also get Archived reports. | Current. "Whose reports" (Mine or All), search and unfinished drafts. Replaces the classic `/reports` and `/admin/reports/archived` pages. |
 | Report page | `/v2/reports/[id]` | Approved users | Current. Answers by section, with a Hidden tag on hidden answers and a link to the site. The owner and admins also get PDF export and Edit answers. |
 | Photos | `/v2/photos` | Approved users | Current. Search, a Site filter, a full-screen photo viewer and Add photos. Replaces the classic `/gallery` and `/admin/gallery` pages. Add photos uses the shared `UploadImages` component (Winter section 19.1). |
-| You (profile) | `/v2/me`, `/v2/me?person=[id]`, `/v2/me?edit=1` | Approved users | Current. Replaces the Sprint 2 `/profile` and `/people/[personId]` pages (section 2). Edit profile opens a sheet. The owner sees their activity point total and up to five recent contributions. |
+| You (profile) | `/v2/me`, `/v2/me?person=[id]`, `/v2/me?edit=1` | Approved users | Current. Replaces the Sprint 2 `/profile` and `/people/[personId]` pages (section 2). Edit profile opens a sheet. Sprint 4, in review (US 1.0.7, Project 2b): the owner also sees the membership card, the "Accept this year's terms" banner, **Edit my details** and a link to Members. See [5.2.5](#525-membership-card-and-edit-my-details-us-107-project-2b). The owner also sees their activity point total and up to five recent contributions (US 1.0.5). |
 | Settings | `/v2/me/settings` | Approved users | Current. Account (email, role, Edit profile), Help (Contact us, Terms and conditions), Admin tools (admins only) and Sign out. |
 | Admin tools in Settings | `/v2/me/settings` | Admins | Current. Links to Accounts and approvals, API tokens, Organization tools, Inspection form editor and Dashboard. The last two open the classic `/admin/form-editor` and `/admin/dashboard` pages and say "Opens classic view". |
 | Accounts and approvals | `/v2/admin/accounts` | Admins | Current. Replaces the classic `/admin/account-management` page. |
+| People | `/v2/admin/people` | Admins | Sprint 4, in review (US 1.0.7). Search people by name, email or member number, see possible duplicates, and open a person sheet with the member number, logins and history. From the sheet: merge another person into this one, move a login to a new person, give reports by typed email, and undo a change. Linked from Admin tools in Settings ("Member numbers, merge duplicates"). Project 2b adds New person, type and membership filters, Export roster CSV, and a tabbed person sheet. See [5.2.4](#524-people-page-us-107). |
+| Membership settings | `/v2/admin/membership` | Admins | Sprint 4, in review (US 1.0.7, membership administration). Tabs for Levels, Custom fields and Groups (Groups is hidden for 2026, see [5.2.4](#524-people-page-us-107)). Linked from Admin tools in Settings and from the People page header. See [5.2.4](#524-people-page-us-107). |
+| Members | `/v2/members` | Approved users | Sprint 4, in review (US 1.0.7, Project 2b). The members roster for the Alberta Societies Act: a searchable grid of member cards. Linked from **You**; it is not a tab. See [5.2.6](#526-members-roster-us-107-project-2b). |
 | API tokens | `/v2/admin/api-tokens` | Admins | Sprint 4 (US 6.0.2). New token form (name and expiry date), the token shown once, and the list of tokens with name, expiry, last used, status and Revoke. A Steward sees "Only admins manage API tokens". |
 | Admin bar on the sites list | `/v2/sites` | Admins | Current. Inactive sites, Archived sites and More admin tools (Upload site data, Recent exports). Replaces the classic `/admin/sites` and `/admin/sites/archived` pages. |
-| Organization tools | `/v2/org` | Admins | Sprint 4 POC. Links to Sites, Conditions, Work orders and Volunteer hours. |
+| Organization tools | `/v2/org` | Admins | Sprint 4 POC. Links to Sites, Conditions, Work orders, Volunteer hours and Certification types. |
 | Organization sites | `/v2/org/sites` | Admins | Sprint 4 POC (US 8.0.2). Choose an organization, add a site that is not in the provincial data, and see the organization's sites with "Boundary saved" or "No boundary yet". |
+| Certification types | `/v2/org/certification-types` | Admins with an organization membership | In progress (US 9.0.4). Add a name, description and issuer, or edit the description and issuer. The [schema](proposed-certification-schema.md) is a PoC migration that a human applies by hand, and the role picker is pending. |
+| Access terms editor | `/admin/access-terms` | Approved admins | In progress (US 5.0.8). Edit both terms. A save conflict or an unknown result asks for a reload. The [migration](proposed-access-terms-contract.md) must be applied with the code. |
 | Site conditions (review) | `/v2/org/conditions` | Admins | Sprint 4 POC (US 10.0.3, US 10.0.5). Filter by site, severity and status. Set the severity, mark a condition reviewed, and select conditions of one site for a work order. |
 | Work orders | `/v2/org/work-orders` | Admins | Sprint 4 POC (US 10.0.1, US 10.0.4, US 10.0.5). New work order form with an order type. A repair order has site, asset, what to do, where, target date, estimated hours, skills and conditions to link. A standing inspection order has site, what to do and where, and no end date. The list shows each order with its number, tasks, photos and pins; a standing order lists its inspection visits with their date and category. |
 | Volunteer work orders | `/v2/work-orders` | Approved users | Sprint 4 POC (US 11.0.3). Lists the open work orders. Each card has **Clock in**, or "Clocked in since 10:15" and **Clock out** with the time so far. A clock-out failure shows "The time was not saved." A link is in Settings and on the site page. |
@@ -188,6 +193,8 @@ The main navigation is a tab bar with four tabs: Sites, Reports, Photos and You.
 | Access request and status | `/access-request` | Signed-in, unapproved users | Classic. US 5.0.6 supplies the OAuth form. The shared status card also appears here for existing requests and rejected accounts. Approved accounts go to `/sites`. |
 
 PR #355 (in review) adds a Users tab for admins and the steward and report owner controls. See its section at the end of this document.
+
+The access-terms editor has two labelled text areas. It rejects empty values and keeps edits when a save is refused. When it cannot confirm a save, it asks the admin to reload before trying again. The OAuth access-request form shows the active terms; when the terms change during a request, it clears both checkboxes and shows the new terms. The email sign-up form (US 5.0.5) is not connected yet.
 
 ### 5.2 Heuristics in the v2 and Sprint 4 screens
 
@@ -284,6 +291,260 @@ Gallery link uses a solid green focus ring and stays in the keyboard reading ord
 | Recognition rather than recall | Each row in Manage → Data quality is a link to that report. A disabled report, or a report of an inactive site, opens with the admin-only `includeInactive` read. |
 | Keyboard | The new button and the report links are a `button` and a `Link`, reached with Tab and used with Enter or Space, with the existing focus ring. They use the existing link and button colours, so the contrast in 5.3 applies. |
 
+#### 5.2.4 People page (US 1.0.7)
+
+**Purpose.** An admin keeps one person record for each volunteer (Frank's F016). The design is in
+[Person Management](person-management.md). The steps are in the
+[Admin guide](user-guide/admin.md#people-and-member-numbers).
+
+**Layout.** The page uses the v2 page header with a back link to Settings. Under it are the search
+field ("Search by name, email or member number"), the **Possible duplicates** list (shown only
+when there is a pair), and the **Everyone** list with a **Show merged** switch. Each row shows the
+name, the member number and the logins. Selecting a row opens the person sheet:
+
+* A details list: Member number, Contact email, Reports, Activity points, Steward of, Skills, Focus
+  areas, and Merged from when other people were merged into this one.
+* **Logins**: each email with a Primary tag on the main login, Approved or Waiting for approval,
+  the role and the last sign-in. **Move to a new person** shows when the person has two or more
+  logins.
+* Two actions: **Merge another person into this one** and **Give reports by typed email**.
+* **History**: each change with the admin email, the date, the reason, and **Undo** when it can
+  be undone.
+
+A merged person opens read-only, with "Merged into" and the kept person.
+
+**Merge confirmation.** The merge is the riskiest action, so it asks for three things before
+**Merge** is enabled:
+
+1. The admin picks the other person in a search sheet ("Find the other person").
+2. The dialog "Merge X into Y?" lists what moves from X: logins (with each email), reports, steward
+   sites and activity points. It says that skills and focus areas are added, and that the contact
+   email moves only if Y has none. **Keep X instead** swaps the two.
+3. A **Reason** (required, up to 500 characters, with a counter) and **Type MERGE to confirm**.
+
+Since November 9 the merge dialog also has **Choose the details to keep** (see the Frank's answers
+additions below), and only a Super-User sees **Merge**.
+
+Moving a login asks for the new person's name and a reason. Giving reports asks the admin to
+**Check** the email first, shows how many reports match, then asks for a reason. The button says
+"Give 3 reports", so the number is visible on the button. Undo asks for a reason.
+
+**Member number on the profile.** The user's own profile (**You**) shows "SAPAA member number"
+and the number under the name. It is shown only to the owner. Admins see all numbers on the People
+page.
+
+| Heuristic | Where it shows |
+|---|---|
+| Visibility of system status | A toast confirms each change, for example "X merged into Y." and "Change undone." Loading shows skeleton rows with a label. The Check step shows "3 reports have this email and no account." in a `role="status"` before anything changes. |
+| Match with the real world | The words are "person", "login", "member number", "merge" and "move to a new person", not database terms. The help text says that a father and son can share a name. |
+| User control and freedom | Every change can be undone from History. Merged people are kept and can be shown with Show merged. Each sheet and dialog has Close and Cancel. |
+| Consistency and standards | The page reuses the v2 header, search field, card list, sheet, field and confirm dialog of the Accounts page. |
+| Error prevention | The app never merges on its own. A merge needs a reason and the typed word MERGE. The dialog shows what will move first. Move to a new person only shows when there are two or more logins. Give reports shows the count before the admin confirms. The server checks every rule again. |
+| Recognition rather than recall | Search accepts a name, an email or a member number. The merge dialog lists the emails that move. Duplicate pairs show why they were paired ("Same name", "Same contact email"). |
+| Recover from errors | A refused change shows the server message, for example "A later change to these people must be undone first." The entered reason stays. Load errors show "Try again". |
+| Help and documentation | The Possible duplicates list says that the app only suggests and that two people can share a name. Each action has a one-line hint. |
+
+**Project 2b additions (F016).** The requirements are in
+[Person Management](person-management.md#project-2b-requirements-f016).
+
+* **Page header.** **New person** and **Export roster CSV** buttons. Filters under the search:
+  type (Individual, Household, Organization), membership state, and **No login**.
+* **Rows.** Each row has a type icon with a text badge, and a membership state chip: Current, Due
+  soon, Overdue, Waived, Lifetime or No membership.
+* **New person sheet.** Type picker (three labelled radio cards), name, optional email and reason.
+  The help says "Use this for someone who will never sign in, for example a member who moved away
+  or died." When the name or email matches, a **Possible matches** list shows before **Create**,
+  with a link to open each match.
+* **Tabbed person sheet.**
+    * **Overview**: the member card (number, type, membership chip) and counts of reports
+      (including credited reports), steward sites, points and terms acceptances.
+    * **Profile**: names, pronouns, preferred login, an emails list and a phones list (each with
+      one Primary), address, a nearest leap year select, a biography with a 500-character
+      counter, photo upload and remove, and the emergency contact.
+    * **Membership**: type, **Membership expires** (was "next pay date") or **Waived**, and the
+      terms acceptances by year with **Record acceptance**.
+    * **Logins & access**: the logins with Approved or Waiting for approval and the role, and the
+      SIR role derived from them.
+    * **Branches**: Branched from, the branches, and **Branch a new Person** with a login picker.
+    * **History**: as before.
+* **Give reports by typed name** sits next to **Give reports by typed email** and has the same
+  Check, count and reason steps.
+
+| Heuristic | Where it shows (Project 2b) |
+|---|---|
+| Visibility of system status | Each row shows the membership state chip. The Overview tab counts what hangs on the person. A toast confirms each save, for example "Membership saved." |
+| Match with the real world | The words are "household", "organization", "branch", "next pay", "waived" and "terms", as in the client's requirements. |
+| User control and freedom | A branch can be undone from History. Each tab saves on its own, and Cancel drops the unsaved changes of that tab. |
+| Consistency and standards | The new sheets reuse the v2 sheet, field, chip and confirm dialog. Give reports by typed name looks like the email version. |
+| Error prevention | New person shows the possible matches before Create. The biography counter stops at 500. The leap year is a select, so a year that is not a leap year cannot be typed. Only one email and one phone can be Primary. The server checks every rule again. |
+| Recognition rather than recall | Type icons always have a text label. The login picker of Branch lists each email. |
+| Recover from errors | A refused save shows the server message next to the tab and keeps the typed values. |
+| Help and documentation | Each tab has a one-line hint. The admin steps are in the [Admin guide](user-guide/admin.md#people-and-member-numbers). |
+
+**Membership administration additions.** The steps are in the
+[Admin guide](user-guide/admin.md#membership-settings).
+
+* **Membership settings** (`/v2/admin/membership`). The v2 page header with a back link to
+  Settings and a **People** link, and three tabs:
+    * **Levels**: each level shows a colour swatch, the name, the renewal ("Renews every year",
+      "Never expires"), the grace days, the member count and tags (Needs approval, In the roster or
+      Not in the roster, Inactive). **Move up** and **Move down** buttons change the order. The level
+      sheet has a live preview chip, the name, a code made from the name (locked after Save), a
+      description, a colour picker, **Never expires**, renewal months, grace days, and the switches
+      **Needs approval**, **Shown in the members roster** and **Active**. Delete of a level in use
+      says how many people have it and asks to make it inactive instead.
+    * **Custom fields**: the fields are grouped by who sees them (Admin only, The person and
+      admins, Every member), with tags for the type, Required, Member can edit, applies-to and
+      Archived. The field sheet has a live preview of the input, the label, a key made from the
+      label, help text, the type of answer, options for a choice field, **Who sees it**,
+      **Required**, **Members can edit it** and **Applies to**. **Show archived fields** shows the
+      archived ones with **Restore**.
+    * **Groups**: each group shows the kind icon and name, the member count, and Hidden from
+      members or Archived. **Members** opens a sheet to find a person, add them with a role, change a
+      role or remove them. Hidden for 2026 (see below).
+* **People page.** The header has **Membership settings** next to **New person**. Above the list,
+  **Membership at a glance** has six tiles (Active members, Due soon, Overdue, Lapsed, New this
+  month, No terms this year), a **By level** bar with a legend, and **Renewal follow-up** with a
+  Due soon and Lapsed switch, the list and **Copy emails**. The filters add level and group, and
+  **Active (current, due soon, overdue, lifetime or waived)**, the same states that the **Active
+  members** tile counts. **Saved views** saves the filters under a name in this browser.
+  **Select** turns the rows into checkboxes and shows a sticky action bar: Set level, Renew, Add to
+  group, Remove from group, Record terms and **Export selected**. **Import CSV** opens a four-step sheet (Choose
+  a file, Match the columns, Check the rows, Import finished). In Check the rows, a row that
+  matches more than one person has no person chosen: **Update** shows a **Choose the person** list,
+  and **Import** stays off until each such row has a person ("Choose the person to update for row
+  N."). An email that another row of the file also has is a warning ("Same email as row N in this
+  file. Check that they are different people."), not an error, so the row can still be imported.
+  **Export all** exports every person.
+* **Person sheet.** A **Notes** tab (admin notes, pinned first). The Membership tab picks the
+  level from the admin-defined list, shows the level chip, **Member since** and **Level changed**,
+  and has **Renew**. The Profile tab ends with **More details**, the custom fields by type.
+  Overview lists the groups.
+* **You and the roster.** The membership card shows the level chip, the groups with roles and
+  Member since. Edit my details has **More details** with the member-editable fields. Roster cards
+  show the level, the groups and the roster fields; group chips above the grid filter it.
+* **Person label.** GPX tracks, site conditions, the priority "Scored by" line and History name
+  the Person as "Name · SAPAA-000123" instead of a login email. When the actor's login has no
+  person, History says "Someone without a person record" and never shows the login email.
+
+Level colours never carry text. A level chip has a colour dot and a tinted border, and the name
+is in canopy ink on the surface colour with a 12% tint of the level colour. Computed on November 8,
+2026, canopy on the six tints is 11.79:1 (forest) to 13.70:1 (honey), all Pass. The colour is only
+a second sign next to the name. The membership state chips still sit on surface, not on birch-2
+(section 5.3).
+
+| Heuristic | Where it shows (membership administration) |
+|---|---|
+| Visibility of system status | The dashboard tiles give the counts, and a pressed tile shows as pressed and filters the list. Select mode shows "N people selected". A toast confirms each save, for example "Note added." and "Details saved." The import shows "Step 2 of 4". |
+| Match with the real world | The words are "level", "renew", "grace period", "lapsed", "committee", "role" and "member since". A code and a key are made from the name, so an admin does not invent one. |
+| User control and freedom | Fields and groups are archived, not deleted, and can be restored. A bulk action and an import show what will happen before it runs, and each import row can be skipped. Every sheet has Close and Cancel. |
+| Consistency and standards | The new screens reuse the v2 header, tab bar, sheet, field, toggle, chip, empty state and error state. Settings tabs work like the person sheet tabs. |
+| Error prevention | A level in use cannot be deleted. The import checks every row and lists likely duplicates before anything is written, and refuses a file over 2 MB or 2000 rows. A choice field needs at least one option. Members can edit it is off until a field is visible to the person. The server checks every rule again. |
+| Recognition rather than recall | The import detects columns from their headers and tags them Detected. The level and field sheets show a live preview. Saved views keep a set of filters by name. |
+| Recover from errors | A bulk action lists each person that could not change, with the reason, and keeps the dialog open. A failed import lists the rows that failed. A refused clipboard says to copy the emails by hand. Load errors show "Try again". |
+| Help and documentation | Each tab and each switch has a one-line hint, for example "Days after the due date before it lapses." The admin steps are in the [Admin guide](user-guide/admin.md#membership-settings). |
+
+**Frank's answers additions (November 9, 2026).** The answers are in
+[Person Management](person-management.md#franks-answers-november-9-2026). The steps are in the
+[Admin guide](user-guide/admin.md#people-and-member-numbers).
+
+* **Merge: choose the details to keep.** After the admin picks the other person, the merge dialog
+  compares the two records ("Comparing the two records"). For each group of details where both
+  have a value and the values differ (name, pronouns, preferred sign-in, contact email, address,
+  biography, photo, emergency contact, membership, nearest leap year, type), a fieldset shows two
+  radio cards side by side: the kept record's value and the merged-in value. The kept record is
+  picked by default. **Keep all of X** and **Take all of Y** set every row at once. When nothing
+  differs, the dialog says so. **Merge** stays disabled until the comparison has loaded. A failed
+  comparison shows **Compare again**.
+* **Super-User.** The People list marks a Super-User with a badge. The **Logins & access** tab
+  shows the SIR-SAPAA role as Member, Administrator or Super-User, and a **Super-User** section with
+  **Make Super-User** or **Remove Super-User** and a reason. The section shows only to a
+  Super-User, or to any admin while there is no Super-User ("No one is a Super-User yet, so any
+  administrator can make the first one."). An admin who is not a Super-User sees "Only a
+  Super-User can merge people." instead of **Merge**, and no **Undo** on a merge in History.
+* **Membership expires.** The Membership tab says **Membership expires** with a date picker
+  ("Pick any date, for example a board-approved pro bono extension."), the **Waived** switch, and
+  an optional **Reason** once something changed. History lists "Changed the membership" with the
+  old and new values and no **Undo**. **Renew** names its date, for example "Renew to Dec 31,
+  2027", and a hint explains the calendar-year rule. A level that never expires has no Renew.
+* **Levels.** The level sheet has **When it ends**: **Calendar year** ("Every membership ends on
+  Dec 31."), **Every N months** or **Never expires**. The level list says "Ends every Dec 31". The
+  level picker on the Membership tab groups GoA staff and Invited guest under **GoA and Guest**.
+* **Pending.** A person on a level that needs approval shows a **Pending** chip. The dashboard has
+  a **Pending approval** tile, and the follow-up list has a **Pending** tab ("No one is waiting for
+  approval." when empty). The Membership tab shows a Pending panel with an optional **Note** and
+  **Approve membership**. A refusal, for example "Record this year's terms before approving.",
+  shows inline.
+* **Other option.** The field sheet has **Let people answer "Other"** for a single or multiple
+  choice field, and the live preview follows it. Where the field is filled in (person sheet, Edit
+  my details), **Other** is a checkbox or a choice with a text box (up to 80 characters). The roster
+  shows the answer in words.
+* **Roster contact.** The roster cards always show the email and phone, or "No email or phone on
+  file". The admin Profile tab and Edit my details have no sharing switch.
+* **Profile incomplete.** A row with a missing required detail has a **Profile incomplete** chip.
+  The filters have a **Profile incomplete** button, and the dashboard a tile. The person sheet
+  shows a **Profile incomplete** panel with "Missing: ..." and **Open Profile** and **Open
+  Membership**. On **You**, a banner says "Your profile is missing: ..." with **Edit my details**.
+* **Groups hidden for 2026.** While `GROUPS_ENABLED` is false, Membership settings has no Groups
+  tab, and People has no group filter, no group bulk actions and no groups on the person sheet.
+  **You** and the roster show no groups.
+* **Import.** The column targets add **Area or organization**, **Comment (saved as a private
+  note)** and **Membership year YYYY**. A column named like a year (2025, 2026) is detected as that
+  year. Each row of **Check the rows** lists its effects, for example the level, the expiry date
+  and the notes it adds.
+
+| Heuristic | Where it shows (Frank's answers) |
+|---|---|
+| Visibility of system status | The Pending and Profile incomplete chips and tiles give the count. Renew names its target date. The merge dialog says "Comparing the two records" while it loads. |
+| Match with the real world | "Membership expires", "Pending", "Approve membership", "Super-User" and "GoA and Guest" are the client's words. |
+| User control and freedom | Every merge choice can be undone with the merge. A Super-User can be removed. The membership can be set again by hand. |
+| Error prevention | The merge choices default to the kept record. Merge waits for the comparison. Approve explains that this year's terms come first. The server checks every rule again, including the Super-User check in the database. |
+| Recognition rather than recall | Both values show side by side in the merge. The Profile incomplete panel names each missing detail and links to its tab. |
+| Recover from errors | A refused approval, merge or Super-User change shows the server message inline and keeps the dialog open. A failed comparison has **Compare again**. |
+| Help and documentation | Each new switch and field has a one-line hint, for example "Adds an Other choice with a text box (up to 80 characters), saved as "Other: their text"." |
+
+#### 5.2.5 Membership card and Edit my details (US 1.0.7, Project 2b)
+
+**Purpose.** A member sees their membership and keeps their own details current. The steps are in
+[My details and the members roster](user-guide/my-details-and-members.md).
+
+**Layout.** On **You**, under the name, the owner sees a membership card: photo or initials, the
+member number, the type, the membership type and the state chip, and "Membership expires" with
+the date, or "Waived". A Pending membership says "Waiting for an admin to approve this membership."
+It has no QR code. When this year's terms are not accepted, a banner above the card says
+"Accept this year's terms" with an **Accept** button. When a required detail is missing, a banner
+says "Your profile is missing: ..." with **Edit my details**. **Edit my details** opens a sheet with
+pronouns, emails, phones, address, emergency contact, biography (with a 500-character counter) and
+photo. Until November 9 it also had the switch **Show my emails and phones to other members**; the
+switch is gone, and the phones hint says that approved members see emails and phones in the roster.
+The type and the membership are read-only, with the hint "Ask an admin to change this."
+
+| Heuristic | Where it shows |
+|---|---|
+| Visibility of system status | The state chip says the state in words. After **Accept**, the banner goes away and the year shows as accepted. |
+| User control and freedom | Remove photo is next to the photo. A member can fill in the missing details one at a time. |
+| Error prevention | The photo field accepts only JPEG, PNG and WebP up to 5 MB, and says so. The emergency contact and the address are never shown to other members, and the sheet says so. A required detail that is set cannot be cleared ("Email is required."). |
+| Recover from errors | A refused save shows the server message and keeps the typed values. |
+
+#### 5.2.6 Members roster (US 1.0.7, Project 2b)
+
+**Purpose.** The Alberta Societies Act lets every member inspect the list of members. Members also
+use it to meet other members and plan trips.
+
+**Layout.** `/v2/members` has the v2 page header, a search field ("Search members"; name, email, phone
+or interests) and a grid of member cards. Each card has the photo or initials, the name, the pronouns,
+the member number, the type and the membership type, the biography, and (since November 9) the
+emails and phones, or "No email or phone on file". The address and the emergency contact are never
+shown. A user who is not approved does not see the page.
+
+| Heuristic | Where it shows |
+|---|---|
+| Visibility of system status | The header says how many members match the search. Loading shows skeleton cards with a label. |
+| Match with the real world | "Members", "pronouns" and "household" are plain words. Initials stand in for a missing photo. |
+| Consistency and standards | The cards reuse the v2 card and chip. |
+| Recognition rather than recall | Search accepts a name, a member number, an email, a phone or a field value. |
+| Help and documentation | Edit my details says that approved members see your emails and phones in the roster, as the Societies Act asks. |
+
 ### 5.3 Contrast
 
 Ratios use the WCAG 2.x relative-luminance formula. They were computed on November 3, 2026 from the tokens in `webapp/app/v2/forest.css`. Text needs 4.5:1 and non-text parts need 3:1. The forest.css comment gives 5.5:1 for shale on birch; the formula gives 5.00:1. The five access-request rows were computed on November 6, 2026 from the classic palette in `webapp/app/access-request/AccessRequestClient.tsx`.
@@ -305,6 +566,9 @@ Ratios use the WCAG 2.x relative-luminance formula. They were computed on Novemb
 | lichen `#7F9A86` on surface `#FBFAF5` | Placeholders | 2.93 | **Fail** (4.5:1 for text) |
 | honey `#E9B44C` focus ring on surface or birch | Focus outline on light screens | 1.81 and 1.68 | **Fail** (3:1 for non-text) |
 | bark `#D9D5C7` on surface `#FBFAF5` | Input and card borders | 1.41 | **Fail** (3:1 for non-text) |
+| forest `#1B3A2A` on surface `#FBFAF5` | Shared v2 focus outline on light content | 11.92 | Pass |
+| honey `#E9B44C` on canopy `#122A1C` | Focus outline on `on-dark` surfaces (inspection finish screen, photo viewer) | 8.08 | Pass |
+| `#65796C` on white `#FFFFFF` | Access-term input borders | 4.66 | Pass |
 | canopy `#254431` on white `#FFFFFF` | Access-request headings and labels | 10.77 | Pass |
 | shale `#5B655D` on white `#FFFFFF` | Access-request hints and secondary text | 6.06 | Pass |
 | clay `#B91C1C` on blush `#FEE2E2` | Access-request error box and field errors | 5.30 | Pass |
@@ -316,6 +580,10 @@ Visit status and naturalness are not shown by colour alone: each has a text labe
 US 10.0.1 adds no colour pair. The order type select, the visit dates and the inline site error reuse the existing pairs: canopy on surface for text, shale on surface for secondary text, and clay-ink on surface for the error text.
 
 US 6.0.2 adds no colour pair. The status words use st-recent-ink (Active), st-due-ink (Expired and the one-time note) and clay-ink (Revoked and errors) on the sunken or surface background, as in the pairs above. The status is also a word, so colour is not the only sign. The token text uses canopy on birch-2.
+
+US 1.0.7 reuses the existing pairs: canopy and shale on surface on the People page, and sage and birch on forest for the member number on the profile (6.33 and 11.03, Pass). It adds one pair, computed on November 8, 2026: the "Waiting for approval" tag, canopy `#122A1C` on birch-2 `#EBE7DA`, is 12.36:1 (Pass). Merged rows keep full-contrast text on a birch-2 background and say "Merged into …", so the state does not depend on colour.
+
+US 1.0.7 Project 2b uses the visit-status ink colours for the membership state chips, computed on November 8, 2026: Current is st-recent-ink (6.08:1 on surface), Due soon is st-due-ink (5.24:1), Overdue is st-overdue-ink (5.19:1), and Waived, Lifetime and None are st-never-ink (6.33:1). All pass on surface `#FBFAF5`. On birch-2 `#EBE7DA`, st-due-ink is 4.43:1 and st-overdue-ink is 4.38:1, which **fail**, so the chips must sit on surface, not on birch-2. Each chip says its state in words, so colour is not the only sign. Type badges and member cards reuse canopy and shale on surface (14.63 and 5.40).
 
 US 11.0.3 adds no colour pair. The running state uses canopy on surface for its text and the existing forest for the clock icon. The words "Clocked in since" and the time carry the state, so colour is not the only sign. The failure alert uses clay-ink on surface, like the other error text. A data refresh changes the text and button label in place and uses the same colour pairs.
 
@@ -333,7 +601,7 @@ with a boundary. The **Add boundary** button for admins uses the same KML import
 
 ### 5.4 Use with a keyboard
 
-* **Focus ring.** v2 controls show a 2px honey outline with a 2px offset (`:focus-visible` in forest.css). Classic pages show a 2px `#356B43` outline (`webapp/app/globals.css`).
+* **Focus ring.** v2 controls show a 2px forest outline on light content and a honey outline on dark surfaces with a 2px offset (`:focus-visible` in forest.css). The dark surfaces are the photo heroes, the main navigation, the night theme, and each element with the `on-dark` class: the inspection finish screen and the photo viewer. Classic pages show a 2px `#356B43` outline (`webapp/app/globals.css`).
 * **Tab bar.** It is a `nav` with the label "Main". Each tab is a link.
 * **Sheets and dialogs.** They use the native `<dialog>` element with `showModal()`. Focus stays in the dialog, the page behind is inert, and Escape closes it. The Close button has the label "Close". The accounts sheet and the GPX dialog return focus to the control that opened them. The shared sheet body uses the available height up to 92% of the mobile viewport or 86% of the desktop viewport, then scrolls inside the dialog. Its header stays visible while a keyboard, wheel or touch user moves through a long Site list.
 * **Site page tabs.** Reports, By question and Photos use `role="tablist"`. Only the selected tab is in the Tab order. The Left and Right arrow keys move between tabs.
@@ -342,14 +610,21 @@ with a boundary. The **Add boundary** button for admins uses the same KML import
 * **Photo viewer.** Left and Right show the previous or next photo. The buttons have the labels "Previous photo", "Next photo" and "Close photo".
 * **POC forms.** All controls are native: select, text, number, date, checkbox and file inputs. Each has a visible label. The conditions list has one checkbox and one severity select for each condition, with labels that name the condition number. The work order form has an "Order type" select. A standing order hides the repair fields and lists its visits as plain text, so the list adds no focus stops. When the form refuses a field, focus moves to that field: site, what to do, target date, then hours.
 * **Volunteer work orders.** **Clock in** and **Clock out** are native buttons with visible labels. A card has one button, so the Tab order is one stop per open order. The running entry is plain text, not a control. When fresh data changes the button label, the button keeps keyboard focus. The clock-out failure uses `role="alert"`, and the focus stays on the button.
+* **Certification types.** Tab reaches the organization selector, form fields and buttons. Selecting Edit moves focus to the description. An empty or duplicate name moves focus to Name; its inline error clears when the name changes. The page uses the shared input and focus tokens. Each Edit button names its type. The page reports save and error results as text. A browser keyboard and screen-reader check is still needed.
 * **Volunteer hours.** Tab through **Start date**, **End date** and **Run report**. Use Enter or Space to run the report. Missing or reversed dates disable the button and show a text alert. Loading has a status role. Completed and running time are plain lists.
 * **API tokens.** Native text and date inputs with visible labels. The Tab order is name, expiry date, Create token, Copy (when a token shows), then one Revoke button for each active token. The new token is plain selectable text. A failed check moves focus to the first invalid field. Revoke opens a dialog with the focus on Cancel; Escape cancels it and focus returns to the page.
+* **Access terms.** Tab reaches both labelled text areas and the Save terms button. Errors name the term, use the existing red invalid border, and are linked to its field. An invalid submit focuses the first invalid term; editing clears that field error. Each term is limited to 20,000 characters. The page shows the editor's name or email and the time in Edmonton time. A browser keyboard and screen-reader check is still needed.
+* **Access-request form.** Native text, email, tel, select, textarea and checkbox inputs. Each has a visible label. The read-only email stays in the Tab order. After a failed submit, focus moves to the first invalid field. When terms change, the form clears both checks and shows the new terms. The sign-out button is reachable from the form and from the status card.
+
+* **People page (US 1.0.7).** Each person row is a native button. The search field has a visible label. The person sheet, the merge search and the confirm dialogs use the native `<dialog>`, so focus stays inside and Escape closes them. Icon buttons have labels that name the target, for example "Move a@example.com to a new person", "Review X and Y" and "Undo: Merged people, 2 logins". **Merge** stays disabled until a reason is typed and the word MERGE is typed exactly, and the dialog shows what moves before that. Each confirm dialog opens with focus on Cancel.
+* **People page, Project 2b.** **New person** and **Export roster CSV** are native buttons. The type picker of New person is a radio group, so the arrow keys move between the three types. The person sheet tabs use `role="tablist"`; only the selected tab is in the Tab order, and Left and Right move between tabs. In the emails and phones lists, Primary is a radio button for each row, and each Remove button names its row, for example "Remove a@example.com". The nearest leap year is a native select. The biography counter is announced with `aria-live="polite"`. The login picker of Branch is a list of checkboxes with the email as the label.
+* **Membership card and Edit my details.** **Accept** on the terms banner is a native button. The sheet is a native `<dialog>`. The photo input is a native file input with a visible label. There is no sharing switch (US 1.0.7 AT42).
+* **Members roster.** The search field has a visible label. The cards are plain content, not buttons, so the Tab order goes from the search to the contact links. Each email and phone is a `mailto:` or `tel:` link.
 * **Access-request form.** Native text, email, tel, textarea and checkbox inputs. Each has a visible label. The read-only email stays in the Tab order. After a failed submit, focus moves to the first invalid field. The sign-out button is reachable from the form and from the status card.
 * **Inspection submission.** After a successful save, the Sites tab announces **Report submitted.** in a polite live region and refreshes the site data. The message uses birch text on canopy. If the save fails, the form keeps the answers and announces the error in an alert with white text on dark red. The alerts require no keyboard action.
 
 ### 5.5 Known gaps in the v2 and Sprint 4 screens
 
-* The honey focus ring is 1.68:1 to 1.81:1 on light screens. It is below the 3:1 non-text limit.
 * Placeholders (2.93:1) and input borders (1.41:1) are below the limits. The input border changes to forest when it has focus.
 * Site boundary: the file input is visually hidden behind a styled label. A keyboard user can reach it, but the visible label shows no focus ring.
 * Report a condition: the pin error message has no alert role, and the latitude and longitude fields do not refer to it with `aria-describedby`.
@@ -2093,6 +2368,12 @@ These changes apply to the v2 web interface and its shared report/upload forms.
 See the V3 feedback section in [Traceability](traceability-matrix.md) for interaction tests.
 Cypress is excluded because repository rules prohibit production-writing tests. Browser phone
 emulation is a release check; it does not replace testing on a physical phone.
+
+US 9.0.4 review fix: certification fields use the shared invalid border instead of a fixed border override.
+The shared focus token is forest on light surfaces and honey on dark surfaces. The inspection finish
+screen and the photo viewer have the `on-dark` class, so their focus ring stays honey on canopy
+(8.08:1), not forest on canopy (about 1.2:1). The keyboard focus
+check for empty and duplicate names is automated; a real screen-reader check remains manual.
 
 ## Recent export recovery — issue #358, November 8, 2026
 

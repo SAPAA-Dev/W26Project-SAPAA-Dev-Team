@@ -55,7 +55,7 @@ export function Lightbox({
           if (e.key === 'ArrowRight') go(1);
           if (e.key === 'ArrowLeft') go(-1);
         }}
-        className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-[var(--canopy)] p-0 text-[var(--birch)] opacity-0 transition-discrete [transition-property:opacity,display,overlay] duration-[var(--dur-2-out)] ease-[var(--ease-out)] backdrop:bg-black open:opacity-100 open:duration-[var(--dur-3)] starting:open:opacity-0"
+        className="on-dark m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-[var(--canopy)] p-0 text-[var(--birch)] opacity-0 transition-discrete [transition-property:opacity,display,overlay] duration-[var(--dur-2-out)] ease-[var(--ease-out)] backdrop:bg-black open:opacity-100 open:duration-[var(--dur-3)] starting:open:opacity-0"
       >
         {p && (
           <div className="relative size-full">

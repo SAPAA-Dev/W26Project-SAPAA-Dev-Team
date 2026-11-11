@@ -54,6 +54,21 @@ function makeRequest(path: string, method = 'GET', headers: Record<string, strin
 const unapproved = { id: 'u1', app_metadata: { role: 'steward', authenticated: false } };
 const approved = { id: 'u2', app_metadata: { role: 'steward', authenticated: true } };
 
+describe('access terms route (5.0.8 AT9)', () => {
+  it.each([['signed-out', null], ['awaiting approval', unapproved], ['approved', approved]])(
+    'lets a user who is %s read the active terms', async (_label, user) => {
+      signedInAs(user);
+      expect(await middleware(makeRequest('/api/access-terms'))).toEqual({ type: 'next' });
+    }
+  );
+
+  it('does not expose other paths or methods for an unapproved user', async () => {
+    signedInAs(unapproved);
+    expect((await middleware(makeRequest('/api/access-terms/old'))).status).toBe(403);
+    expect((await middleware(makeRequest('/api/access-terms', 'POST'))).status).toBe(403);
+  });
+});
+
 describe('middleware approval gate (US 3.0.8, #5)', () => {
   it('redirects a signed-out user to /login (5.0.4 AT1)', async () => {
     signedInAs(null);

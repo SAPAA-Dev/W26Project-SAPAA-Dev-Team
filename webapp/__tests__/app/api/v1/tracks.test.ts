@@ -27,6 +27,8 @@ jest.mock('@/utils/supabase/queries', () => ({
   setSiteTypeBoundaryColor: jest.fn(),
 }));
 jest.mock('@/utils/gpx-track-actions', () => ({ saveGpxTrack: (...a: unknown[]) => mockSaveGpxTrack(...a) }));
+const mockPersonLabels = jest.fn();
+jest.mock('@/lib/personLabels', () => ({ getPersonLabels: (...a: unknown[]) => mockPersonLabels(...a) }));
 jest.mock('@/lib/api/v1/server/sites', () => ({ findSite: (...a: unknown[]) => mockFindSite(...a) }));
 
 import { HttpError, type Caller } from '@/lib/api/v1/server/auth';
@@ -54,6 +56,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   asRole('steward');
   mockFindSite.mockResolvedValue({ id: 7, namesite: 'Pembina' });
+  mockPersonLabels.mockResolvedValue(new Map());
 });
 
 describe('GPX track routes: who may use them (US 2.0.9)', () => {
@@ -99,6 +102,29 @@ describe('listSiteTracks', () => {
     });
     expect((await listSiteTracks(steward, 'Pembina')).map((t) => t.canDelete)).toEqual([true, false]);
     expect((await listSiteTracks(admin, 'Pembina')).map((t) => t.canDelete)).toEqual([true, true]);
+  });
+});
+
+describe('listSiteTracks: who uploaded (1.0.7 MA-connect)', () => {
+  const rows = [
+    { id: 1, original_file_name: 'a.gpx', track_point_count: 5, created_at: 't', user_id: 'u1' },
+    { id: 2, original_file_name: 'b.gpx', track_point_count: 9, created_at: 't', user_id: 'u2' },
+  ];
+
+  it('names the uploader as the person with the member number', async () => {
+    mockSelectList.mockResolvedValue({ data: rows, error: null });
+    mockPersonLabels.mockResolvedValue(new Map([['u1', { label: 'Frank Potter · SAPAA-000123' }]]));
+    const tracks = await listSiteTracks(steward, 'Pembina');
+    expect(mockPersonLabels).toHaveBeenCalledWith(['u1', 'u2']);
+    // u2 has no person: nothing is shown, not an id or an email.
+    expect(tracks.map((t) => t.uploadedBy)).toEqual(['Frank Potter · SAPAA-000123', null]);
+  });
+
+  it('shows no uploader when the people could not be read, and still lists the tracks', async () => {
+    mockSelectList.mockResolvedValue({ data: rows, error: null });
+    const tracks = await listSiteTracks(steward, 'Pembina');
+    expect(tracks).toHaveLength(2);
+    expect(tracks.every((t) => t.uploadedBy === null)).toBe(true);
   });
 });
 

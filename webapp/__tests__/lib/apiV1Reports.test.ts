@@ -191,9 +191,48 @@ describe('hidden naturalness in site statistics', () => {
 
 describe('profile counts', () => {
   it('counts only reports that still have a site, like the profile route', async () => {
-    fakeDb({ people: [], form_responses: [{ site_id: 5 }] });
+    fakeDb({ person_logins: [], form_responses: [{ site_id: 5 }] });
     await getMe(mine);
     expect(calls.form_responses).toContainEqual(['not', ['site_id', 'is', null]]);
+  });
+
+  const merged = {
+    people: {
+      id: 7,
+      display_name: 'Kept Person',
+      member_no: 'SAPAA-000007',
+      site_stewards: [{ site_id: 3 }, { site_id: 9 }],
+      person_logins: [{ auth_user_id: 'me' }, { auth_user_id: 'merged-login' }],
+    },
+  };
+
+  it('(1.0.7 AT8) a second login of a merged person sees the same person and counts both logins', async () => {
+    fakeDb({ person_logins: [merged], form_responses: [{ site_id: 5 }, { site_id: 5 }, { site_id: 6 }] });
+    const me = await getMe({ ...mine, userId: 'merged-login' });
+    expect(me.person).toEqual({ id: 7, name: 'Kept Person' });
+    expect(me.assignedSiteIds).toEqual([3, 9]);
+    expect(me.stats).toEqual({ reports: 3, sites: 2 });
+    expect(calls.person_logins).toContainEqual(['eq', ['auth_user_id', 'merged-login']]);
+    expect(calls.form_responses).toContainEqual(['in', ['user_id', ['me', 'merged-login']]]);
+  });
+
+  it('(1.0.7 F016g) adds the reports credited to the person to the reports of the logins', async () => {
+    const credited = { people: { ...merged.people, person_report_credits: [{ response_id: 41 }] } };
+    fakeDb({ person_logins: [credited], form_responses: [{ site_id: 5 }, { site_id: 8 }] });
+    const me = await getMe(mine);
+    // the mock answers both form_responses reads with the same two rows
+    expect(me.stats).toEqual({ reports: 4, sites: 2 });
+    expect(calls.form_responses).toContainEqual(['in', ['id', [41]]]);
+  });
+
+  it('(1.0.7 AT1) returns the permanent member number, and none for a login with no person', async () => {
+    fakeDb({ person_logins: [merged], form_responses: [] });
+    expect((await getMe(mine)).memberNo).toBe('SAPAA-000007');
+    fakeDb({ person_logins: [], form_responses: [] });
+    const alone = await getMe(mine);
+    expect(alone.memberNo).toBeNull();
+    expect(alone.person).toBeNull();
+    expect(calls.form_responses).toContainEqual(['in', ['user_id', ['me']]]);
   });
 });
 
@@ -214,20 +253,80 @@ describe('inspection history', () => {
     expect(page.items[2].siteInactive).toBe(true);
     expect(page).toMatchObject({ page: 1, pageSize: 10, total: 3 });
     expect(calls.form_responses).toContainEqual(['not', ['site_id', 'is', null]]);
-    expect(calls.form_responses).toContainEqual(['eq', ['user_id', 'me']]);
+    expect(calls.form_responses).toContainEqual(['in', ['user_id', ['me']]]);
   });
 
   it('reads another steward through people.id and rejects ids that are not numbers', async () => {
-    fakeDb({ people: [{ auth_user_id: 'them' }], form_responses: [] });
+    fakeDb({ people: [{ person_logins: [{ auth_user_id: 'them' }] }], form_responses: [] });
     await getInspectionHistory(mine, '12', '2');
-    expect(calls.form_responses).toContainEqual(['eq', ['user_id', 'them']]);
+    expect(calls.form_responses).toContainEqual(['in', ['user_id', ['them']]]);
     expect(calls.form_responses).toContainEqual(['range', [10, 19]]);
     await expect(getInspectionHistory(mine, 'x', null)).rejects.toMatchObject({ status: 404 });
   });
 
   it('returns an empty history for a person with no login', async () => {
-    fakeDb({ people: [{ auth_user_id: null }] });
+    fakeDb({ people: [{ person_logins: [] }] });
     expect(await getInspectionHistory(mine, '12', null)).toEqual({ items: [], page: 1, pageSize: 10, total: 0 });
+  });
+
+  it('(1.0.7 AT8) covers the reports of every login of the signed-in person', async () => {
+    fakeDb({
+      person_logins: [{ people: { person_logins: [{ auth_user_id: 'me' }, { auth_user_id: 'my-old-login' }] } }],
+      form_responses: [row(1, null, true), row(2, null, true)],
+    });
+    const page = await getInspectionHistory(mine, null, null);
+    expect(calls.form_responses).toContainEqual(['in', ['user_id', ['me', 'my-old-login']]]);
+    expect(page.total).toBe(2);
+  });
+
+  it('(1.0.7 R-F5) counts a report credited to a person with no login, without an empty user_id.in.()', async () => {
+    fakeDb({ people: [{ person_logins: [], person_report_credits: [{ response_id: 31 }] }], form_responses: [row(31, null, true)] });
+    const page = await getInspectionHistory(mine, '12', null);
+    expect(page.total).toBe(1);
+    expect(page.items.map((i) => i.id)).toEqual([31]);
+    expect(calls.form_responses).toContainEqual(['in', ['id', [31]]]);
+    expect(calls.form_responses.some(([m]) => m === 'or')).toBe(false);
+  });
+
+  it('(1.0.7 R-F5) puts credited reports in the same sort and count as the login reports, past page 1', async () => {
+    fakeDb({
+      person_logins: [{ people: { person_logins: [{ auth_user_id: 'me' }], person_report_credits: [{ response_id: 31 }] } }],
+      form_responses: [row(31, null, true)],
+    });
+    const page = await getInspectionHistory(mine, null, '2');
+    expect(calls.form_responses).toContainEqual(['or', ['user_id.in.(me),id.in.(31)']]);
+    expect(calls.form_responses).toContainEqual(['range', [10, 19]]);
+    expect(calls.form_responses).toContainEqual(['order', ['inspection_date', { ascending: false, nullsFirst: false }]]);
+    expect(page.items.map((i) => i.id)).toEqual([31]);
+    expect(page).toMatchObject({ page: 2, total: 1 });
+  });
+
+  it('(1.0.7 AT8) covers every login of a person read by people.id', async () => {
+    fakeDb({ people: [{ person_logins: [{ auth_user_id: 'a' }, { auth_user_id: 'b' }] }], form_responses: [] });
+    await getInspectionHistory(mine, '12', null);
+    expect(calls.form_responses).toContainEqual(['in', ['user_id', ['a', 'b']]]);
+  });
+});
+
+describe('report submitter', () => {
+  const tables = (logins: unknown[]) => ({
+    questions: questionsByPrefix,
+    form_responses: [reportRow(1, 'merged-login', [])],
+    answers: [],
+    person_logins: logins,
+  });
+
+  it('(1.0.7 AT2) shows the kept person for a report from a merged-in login', async () => {
+    fakeDb(tables([{ auth_user_id: 'merged-login', people: { id: 7, display_name: 'Kept Person' } }]));
+    const [report] = await listReports(mine);
+    expect(report.submittedBy).toEqual({ id: 7, name: 'Kept Person' });
+    expect(calls.person_logins).toContainEqual(['in', ['auth_user_id', ['merged-login']]]);
+  });
+
+  it('(1.0.7 AT2) shows no submitter for a login that is linked to no person', async () => {
+    fakeDb(tables([]));
+    const [report] = await listReports(mine);
+    expect(report.submittedBy).toBeNull();
   });
 });
 

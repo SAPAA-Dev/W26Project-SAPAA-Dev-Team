@@ -43,11 +43,12 @@ files and images. It reads the session with `supabase.auth.getUser()`.
 | Personal access token (US 6.0.2) | `GET /api/v1/*` with `Authorization: Bearer sapaa_pat_...` | Allowed with no cookie check. `route()` checks the token (see [REST API v1](#1a-rest-api-v1-apiv1)). |
 | Personal access token (US 6.0.2) | Any other method on `/api/v1/*` with that header | 403 `{"error": "A token can only read data."}`, with no Supabase call. |
 | Anyone | `GET /cli/sapaa.mjs` | Allowed. The command-line tool of US 6.0.3 is a public file. |
-| No session | Not `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/auth/*` or `/error` | Redirect to `/login`. An API call also gets the redirect, not JSON. |
+| Any caller | `GET /api/access-terms` | Allowed. It returns only the active terms and version. |
+| No session | Paths other than the public terms read, `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/auth/*` or `/error` | Redirect to `/login`. An API call also gets the redirect, not JSON. |
 | Signed in, not approved | `GET /sites` | Show account status on the same page. A pending or new account sees "Awaiting Admin Approval". A rejection replaces that message. **Check status** refreshes it. |
 | Signed in, not approved | `GET /access-request`, `POST /api/access-request` | Allowed. The OAuth form creates the caller's access request (US 5.0.6). |
 | Signed in, not approved | Any other `GET` page | Redirect to `/sites`. |
-| Signed in, not approved | `/api/*` or any non-`GET` request (this includes a server action `POST`) | 403 `{"error": "Your account is awaiting admin approval."}` |
+| Signed in, not approved | `/api/*` other than the public terms read, or any non-`GET` request (this includes a server action `POST`) | 403 `{"error": "Your account is awaiting admin approval."}` |
 | Signed in, approved | `GET /sites` | Redirect to `/v2/sites`, the current site list. |
 | Signed in, approved | Any other path | Allowed. The route or action makes its own check. |
 
@@ -77,7 +78,7 @@ row level security.
 |---|---|---|---|
 | `GET /api/profile` | Approved user | Service role | [Get a profile](#get-apiprofile) |
 | `PATCH /api/profile` | Signed-in user, own profile | Signed-in | [Edit your own profile](#patch-apiprofile) |
-| `POST /api/access-request` | Signed-in user, own request (approved or not) | Signed-in (RLS) | [Request access](#post-apiaccess-request) |
+| `POST /api/access-request` | Signed-in applicant, own request | Service role after the caller check | [Request access](#post-apiaccess-request) |
 | `GET /api/site-images` | Approved user; hidden photos only for owner/admin | Signed-in | [List report images](#get-apisite-images) |
 | `DELETE /api/site-images` | Admin | Signed-in | [Delete an image](#delete-apisite-images) |
 | `PATCH /api/site-images` | Approved user: report owner or admin for a report photo, uploader or admin for a homepage photo | Service role after the check | [Photo metadata](#v3-photo-metadata-and-historic-report-corrections) |
@@ -245,8 +246,10 @@ to protected pages.
 #### POST /api/access-request
 
 Creates the access request of the caller (US 5.0.6). It also answers when the caller already has a
-request, so a second submit does not make a duplicate. The route writes with the signed-in client,
-so row level security limits the row to `user_id = auth.uid()`. The service role is not used.
+request, so a second submit does not make a duplicate. The route verifies the signed-in user and
+calls `submit_access_request` with the service role. The database function checks the active terms
+version and saves the request in one transaction. The function is in
+`20261110020000_manage_access_terms.sql` (see the [access-terms contract](proposed-access-terms-contract.md)).
 
 **Request body:**
 
@@ -254,16 +257,18 @@ so row level security limits the row to `user_id = auth.uid()`. The service role
 |---|---|---|
 | `fullName` | Yes | 1 to 200 characters after trim. |
 | `phone` | No | At most 40 characters after trim. An empty value is stored as `null`. |
-| `reason` | Yes | 1 to 2000 characters after trim. |
-| `otherDetails` | No | At most 2000 characters after trim. An empty value is stored as `null`. |
+| `reason` | Yes | One of the five reasons in issue #306. |
+| `otherDetails` | For Other | At most 2000 characters after trim. An empty value is stored as `null`. |
 | `acceptedTermOne` | Yes | Must be `true`. |
 | `acceptedTermTwo` | Yes | Must be `true`. |
+| `termsVersion` | Yes | Positive integer version that the form showed. |
 
 The email is the address of the signed-in account. The body cannot set it. The route stores the
-version of the active `access_terms` row, so the request keeps the terms that the applicant
+version that the applicant saw. A changed version makes the route refuse the request; the form
+loads the new terms and clears both checkboxes. The request keeps the terms that the applicant
 accepted (US 5.0.8 AT4). The approval flag stays in `app_metadata` under admin control.
 
-**Example response:** `{"request": {"status": "pending", "createdAt": "2026-11-06T12:00:00Z"}}`
+**Example response:** `{"request": {"status": "pending", "createdAt": "2026-11-06T12:00:00Z"}, "alreadySubmitted": false}`
 with status 201. When a request already exists, the status is 200 and the body also has
 `"alreadySubmitted": true`.
 
@@ -273,13 +278,12 @@ with status 201. When a request already exists, the status is 200 and the body a
 |---|---|---|
 | 400 | `Invalid access request.` | The body is not a JSON object. |
 | 400 | The rule that failed, for example `Full name is required.`, `Reason for access is required.`, `Accept both terms to continue.` or `Phone must be 40 characters or fewer.` | A field breaks a rule above. |
-| 400 | `Your sign-in provider did not give an email address.` | The account has no email. |
+| 400 | `Your sign-in provider did not give a valid email address.` | The account has no valid email. |
 | 401 | `Sign in to request access.` | No signed-in user. |
 | 403 | `Your request was rejected. Contact SAPAA if you think this is a mistake.` | An admin rejected the account in **Edit account**. |
 | 409 | `Your account is already approved.` | The caller is approved and does not need a request. |
-| 500 | `Unable to read the access terms. Try again.` or `Unable to read your access request. Try again.` | The read failed. |
-| 500 | `Unable to save your access request. Try again.` | The insert failed. Nothing is saved. |
-| 503 | `Access requests are not available yet.` | No active `access_terms` row exists, or the access-request migration is not applied. |
+| 409 | `The terms changed. Review and accept the current terms.` and `code: "TERMS_CHANGED"` | The active version changed before the request was saved. |
+| 503 | `The request could not be confirmed. Try again.` | The function is not available or its result cannot be confirmed. |
 
 #### GET /api/site-images
 
@@ -551,6 +555,15 @@ are not API routes. The sequence is in [Software Design](software-design.md#sign
 `webapp/app/login/actions.ts` has the server actions `login(formData)` and `loginGithub()`. No
 page imports them.
 
+#### GET /api/access-terms
+
+This public, uncached read returns `{version, terms: [first, second]}` from the
+`get_active_access_terms` function. It does not return editor details or older versions. A missing,
+invalid or failed read returns 503 with `The access terms are not available.` The function is in
+`20261110020000_manage_access_terms.sql` (see the [access-terms contract](proposed-access-terms-contract.md)).
+The OAuth access-request page reads the same function before it shows the form. The email sign-up
+flow still needs its own access-request integration (US 5.0.5).
+
 #### GET /auth/callback
 
 The OAuth redirect target. It exchanges `code` for a session with the signed-in client.
@@ -679,8 +692,8 @@ The typed browser client is `webapp/lib/api/v1/client.ts`. The request and respo
 
 | Method and path | Caller | Request | Response | Errors (more than the common ones) |
 |---|---|---|---|---|
-| `GET /api/v1/me` (cached) | Approved user | None | `{userId, email, role: "admin" or "steward", approved: true, person: {id, name} or null, stats: {reports, sites}, assignedSiteIds}`. `stats` counts active, unarchived reports that still have a site. | None. |
-| `GET /api/v1/me/history?person=&page=` (cached) | Approved user | `person`: a `people.id` (optional; the default is the caller). `page`: 1 or more, at most 100,000. | `{items: [{id, siteId, siteSlug, siteName, siteArchived, siteInactive, date, canOpen}], page, pageSize: 10, total}`. Newest first. `canOpen` is false for a report on an archived or deactivated site. A person with no login gets an empty list. | 404 `Profile not found.` |
+| `GET /api/v1/me` (cached) | Approved user | None | `{userId, email, role: "admin" or "steward", approved: true, person: {id, name} or null, memberNo, stats: {reports, sites}, assignedSiteIds}`. `memberNo` is the person's permanent member number, for example `SAPAA-000123`, or `null` for a login with no person (US 1.0.7). `stats` counts active, unarchived reports that still have a site. | None. |
+| `GET /api/v1/me/history?person=&page=` (cached) | Approved user | `person`: a `people.id` (optional; the default is the caller). `page`: 1 or more, at most 100,000. | `{items: [{id, siteId, siteSlug, siteName, siteArchived, siteInactive, date, canOpen}], page, pageSize: 10, total}`. Newest first. `canOpen` is false for a report on an archived or deactivated site. The list has the reports of every login of the person and the reports credited to the person (`person_report_credits`), with the same sort and count as `GET /api/profile` (US 1.0.7). A person with no login and no credited reports gets an empty list. | 404 `Profile not found.` |
 | `GET /api/v1/form` (cached) | Approved user | None | The active questions by section: `[{id, title, description, questions: [{id, key, title, subtext, type, required, autofill, options: [{id, text}]}]}]`. | None. |
 | `GET /api/v1/reports` (cached) | Approved user | None | `Report[]` without answers: active, unarchived reports on visible sites, newest first. `Report` is `{id, inspectionNo, date, siteId, siteSlug, siteName, submittedBy: {id, name} or null, stewardName, naturalness: {score, label} or null, naturalnessHidden?, stewardNameHidden?, isOwn, isActive, answers?}`. | None. |
 | `POST /api/v1/reports` | Approved user (`addSiteInspectionReport`) | `{siteSlug, answers: {"<questionId>": text or [text]}, comments?: {"<questionId>": text}, hidden?: [questionId]}` | `{id, inspectionNo}`. It saves answers against an inactive report, then publishes the report. It rolls back the unfinished report if a save fails. | 400 `Invalid report.`, `siteSlug is required.`, `answers must be an object.`, `Unknown question: <id>`, `Image answers are not supported: <id>`, a text longer than 5000 characters, more than one answer for a question that is not `selectall`, an answer that is not an option, a date that is not `YYYY-MM-DD`, `Required: <questions>`, `The date of visit is required.`. 404 `Site not found.` |
@@ -701,7 +714,7 @@ The typed browser client is `webapp/lib/api/v1/client.ts`. The request and respo
 | `GET /api/v1/map/boundaries` (cached) | Approved user | None | A GeoJSON `FeatureCollection` with `canEditColors` (true for an admin). Each feature has `properties: {areaId, name, areaType, siteId, siteSlug, status, color, details}`. Uploaded organization boundaries retain their saved coordinate precision so small outlines stay visible on zoom. A caller who is not an admin does not get the area of a deactivated site. | None. |
 | `PUT /api/v1/map/boundaries/color` | Approved admin | `{scope: "site", areaId: number, color}` or `{scope: "type", areaType: text, color}` | `{ok: true}`. It calls `setSiteBoundaryColor` or `setSiteTypeBoundaryColor`. | 403 `Only admins can change boundary colors.`. 400 `Invalid colour change.`, `color is required.`, `areaId must be a number.`, `areaType must be text.`, `scope must be 'site' or 'type'.`, or the message of the server action. |
 | `GET /api/v1/map/tracks` (cached) | Approved user with role `steward` or `admin` | None | Every saved GPX track as a GeoJSON line (`getGpxTracksForMap`). A file that cannot be read is left out. | 403 `Only approved stewards and admins can use GPX tracks.` |
-| `GET /api/v1/sites/{slug}/tracks` | Role `steward` or `admin`. Admin: inactive too. Signed-in client. | None | `[{id, fileName, pointCount, createdAt, canDelete}]`, newest first. `canDelete` is true for the uploader and an admin. | 403 as above. 404 `Site not found.` |
+| `GET /api/v1/sites/{slug}/tracks` | Role `steward` or `admin`. Admin: inactive too. Signed-in client. | None | `[{id, fileName, pointCount, createdAt, uploadedBy, canDelete}]`, newest first. `uploadedBy` is "Display Name · SAPAA-000123" (1.0.7), or null when the login has no person. `canDelete` is true for the uploader and an admin. | 403 as above. 404 `Site not found.` |
 | `POST /api/v1/sites/{slug}/tracks/upload-url` | Role `steward` or `admin`. Admin: inactive too. | None | `{path, signedUrl}`: a one-use signed upload URL in the private bucket `gpx-tracks`, key `<userId>/<uuid>/track.gpx`. The browser sends the file (at most 50 MiB) straight to the bucket. | 403 as above. 404. 500 when the URL cannot be made. |
 | `POST /api/v1/sites/{slug}/tracks` | Role `steward` or `admin`. Admin: inactive too. | `{path, fileName}` from step 1 | `{id, pointCount}`. `saveGpxTrack` reads the staged file, checks the name, size and content, saves the `gpx_tracks` row, and removes a refused file. | 400 `Invalid track.`, `path is required.`, `fileName is required.`, or the `saveGpxTrack` message. 403, 404. |
 | `DELETE /api/v1/sites/{slug}/tracks/{trackId}` | Uploader or approved admin (RLS on `gpx_tracks` and the bucket). Signed-in client. | None | `{ok: true}`. It deletes the row, then the file. A failed file delete is only logged. | 400 `Invalid track id.`. 404 `Track not found, or you cannot delete it.` (also when RLS hides the row). |
@@ -709,7 +722,7 @@ The typed browser client is `webapp/lib/api/v1/client.ts`. The request and respo
 #### Data access: tokens and datasets (US 6.0.2, Sprint 4)
 
 The code is in `lib/api/v1/server/apiTokens.ts` and `lib/api/v1/server/data.ts`. The table is
-`api_tokens` (`20261107000000_create_api_tokens.sql`): RLS on, no policies, so only the service
+`api_tokens` (`20261107000100_create_api_tokens.sql`): RLS on, no policies, so only the service
 role reads it. A token is `sapaa_pat_` plus 32 random bytes (base64url). Only its SHA-256 hash is
 stored. The guide for the people who use a token is [Data Access Guide](user-guide/data-access.md).
 
@@ -733,18 +746,22 @@ sharing personal data.
 These routes came with #356 (US 8.0.2, 8.0.3, 8.0.6, 10.0.2, 10.0.3, 10.0.4 and 10.0.5). The tables
 are in `20261102000000_create_poc_sites_assets_conditions.sql`. US 11.0.3 adds
 `work_order_time_entries` in `20261106010000_create_work_order_time_entries.sql`. RLS is on and has
-no policies, so only the service role reads and writes them, after the caller check. The code has
-no separate organization role. An "organization admin" is an approved admin of the app.
+no policies, so only the service role reads and writes them, after the caller check. For the original
+routes, an organization admin is an approved app admin. The certification-type routes also require
+a matching organization-admin membership. Their schema is the [PoC migration](proposed-certification-schema.md) `20261110010000_create_certification_types.sql`.
 
 | Method and path | Caller | Request | Response | Errors (more than the common ones) |
 |---|---|---|---|---|
+| `GET /api/v1/org/certification-types` | Approved admin | None | Organizations the caller manages, each with its `types`: `{id, name, types: [{id, organizationId, name, description, issuer, expiryRequired}]}`. `expiryRequired` is `true` when a certificate of the type must have an expiry date. The response is not cached. All membership and type pages are read. | 403 for a non-admin. An admin with no membership gets an empty list. |
+| `POST /api/v1/org/certification-types` | Approved admin of the selected organization | `{organizationId, name, description, issuer, expiryRequired?}`. `expiryRequired` is an optional boolean; the default is `true`. Name is required and at most 200 characters; description is at most 4000 and issuer at most 200. Text is trimmed. Send strings for description and issuer, including `''` for an empty value. | The saved certification type. | 400 for invalid input, 403 without membership, 409 for a duplicate name in the organization, ignoring letter case. The server checks for the name before the insert, and maps a unique-index conflict to the same 409. |
+| `PATCH /api/v1/org/certification-types/{id}` | Approved admin of the selected organization | `{organizationId, description, issuer, expiryRequired?}`. Omit `expiryRequired` to keep the saved value. The type name does not change. | The saved certification type. | 400 for invalid input, 403 without membership, 404 when the type is not in that organization. |
 | `GET /api/v1/org/organizations` | Approved admin | None | `[{id, name}]` by name. | 403 `Only organization admins can do this.` |
 | `GET /api/v1/org/sites?organization=` | Approved admin | `organization`: an organization id (optional) | `[{id, slug, name, organizationId, hasBoundary}]` by name: the unarchived sites that have an organization, active and inactive. Government sites are not in the list. | 403 as above. 400 `organization must be a number.` |
 | `POST /api/v1/org/sites` | Approved admin | `{name, organizationId}`. `name` is 1 to 200 characters after trim. | The new site as above. It is active and has no county and no protected area (US 8.0.2). | 403 as above. 400 `Invalid site.`, `The name field is required.`, `The name field must be at most 200 characters.`, `The organizationId field must be an organization id.`, `That organization does not exist.`. 409 `A site named "<name>" already exists.` |
 | `PUT /api/v1/sites/{slug}/boundary` | Approved admin. Inactive sites too. | `{geometry}`: a GeoJSON `MultiPolygon` in WGS84 longitude and latitude. Each ring has at least 4 points. The v2 site page reads a `.geojson`, `.json` or `.kml` file in the browser (`lib/poc/boundaryFile.ts`) and sends the geometry. | `{protectedAreaId}`. It upserts a `protected_areas` row (`folder` `Organization uploads`, `fid` the site id, `area_type` `Organization site`), then links the site to it. A failure leaves the old boundary (US 8.0.3). | 403 as above. 400 `Invalid boundary.`, a geometry message (for example `The boundary must be a MultiPolygon.`), `Only a site that an organization added can take an uploaded boundary.`. 404. |
 | `GET /api/v1/sites/{slug}/assets` | Approved user. Admin: inactive too. | None | `[{id, parentId, kind, name, ownership, lockStatus, latitude, longitude, notes, createdAt}]`, oldest first (US 8.0.6). | 404. |
 | `POST /api/v1/sites/{slug}/assets` | Approved admin. Inactive sites too. | `{kind, name?, ownership?, lockStatus?, latitude?, longitude?, notes?, parentId?}`. `kind`: `gate`, `sign`, `shelter`, `outhouse`, `trail`, `building` or `other`. `ownership`: `owned` (default), `on_loan` or `on_site_not_owned`. `lockStatus`: `locked`, `unlocked`, `missing` or null. `name` at most 200 and `notes` at most 2000 characters. Send both coordinates or neither. `parentId` must be an asset of the same site. | The new asset. | 403 `Only admins can record site assets.`. 400 `Invalid asset.`, `Choose an asset type.`, the ownership or lock message, a length or coordinate message, `Give both latitude and longitude, or neither.`, `Invalid parent asset.`, `The parent must be an asset of this site.`. 404. |
-| `GET /api/v1/sites/{slug}/conditions` | Approved user. Admin: inactive too. | None | `SiteCondition[]`, newest `observedAt` first: `{id, siteId, siteSlug, siteName, assetId, category, description, severity, status, latitude, longitude, photoUrl, reporterName, observedAt, inspectionOrderId, workOrderId}`. `photoUrl` is a signed URL for one hour, or null. The reporter phone is not returned. | 404. |
+| `GET /api/v1/sites/{slug}/conditions` | Approved user. Admin: inactive too. | None | `SiteCondition[]`, newest `observedAt` first: `{id, siteId, siteSlug, siteName, assetId, category, description, severity, status, latitude, longitude, photoUrl, reporterName, reportedBy, observedAt, inspectionOrderId, workOrderId}`. `photoUrl` is a signed URL for one hour, or null. `reportedBy` is the reporting login as "Display Name · SAPAA-000123" (1.0.7), or null. The reporter phone is not returned. | 404. |
 | `POST /api/v1/sites/{slug}/conditions/photo-url` | Approved user. Admin: inactive too. | `{contentType}`: `image/jpeg`, `image/png`, `image/webp`, `image/heic` or `image/heif` | `{path, signedUrl}`: a one-use signed upload URL in the private bucket `site-condition-photos` (15 MiB), key `<userId>/<uuid>.<ext>`. | 400 `Invalid report.`, `Choose a JPEG, PNG, WebP or HEIC photo.`. 404. 500 when the URL cannot be made. |
 | `POST /api/v1/sites/{slug}/conditions` | Approved user. Admin: inactive too. | `{category, latitude, longitude, severity?, description?, reporterName?, reporterPhone?, assetId?, inspectionOrderId?, photoPath?}`. `category`: `fallen_tree`, `missing_sign`, `damaged_asset`, `flooding`, `trail_erosion`, `litter`, `suspicious_activity` or `other`. `severity`: `low`, `medium`, `high` or null. Text limits: description 2000, name 120, phone 40. `assetId` must be an asset of the site. `inspectionOrderId` must be a `standing` work order of the site. `photoPath` must be a key in the folder of the caller, and the file must exist. | The new condition with status `reported` (US 10.0.2). It does not make a work order. | 400 `Invalid report.`, `Choose what the problem is.`, `Drop a pin on the map, or enter a latitude and longitude.`, `Severity must be low, medium or high.`, a length message, `The asset is not valid.`, `That asset is not on this site.`, `That inspection order is not on this site.`, `The photo did not save. Try again.`. 404. |
 | `GET /api/v1/org/conditions?site=&severity=&status=` | Approved admin | All filters optional. `site` is a slug. | `SiteCondition[]` of every site, newest first. One page of at most 1000 rows (US 10.0.3). | 403 `Only an organization admin can do this.`. 400 for an unknown severity or status. 404 for an unknown site. |
@@ -774,6 +791,20 @@ returns its error object or an empty list, as before.
 | `requireApprovedTrackReader()` | `utils/supabase/queries.ts` (not exported) | Approved user with role `steward` or `admin`. Used by the GPX track reads. | Throws. |
 | `getCaller()` | `utils/site-priority-actions.ts` (not exported) | Approved user. Returns `{id, isAdmin}`. | Returns `null`. `saveSitePriorityScores` then returns `Only an Admin can change the scores.`. |
 | `requireCaller()` | `lib/api/v1/server/auth.ts` | Approved user, for every `/api/v1` route. See [REST API v1](#1a-rest-api-v1-apiv1). | Throws an `HttpError` (401 or 403). |
+
+`getAdminAccessTerms` and `saveAccessTerms` in `utils/access-terms-actions.ts` check for an
+approved admin before using the service role. The save calls the atomic
+`publish_access_terms` function with the version the editor read and the authenticated admin's
+ID. The API and editor use `version`, the integer version rather than a row ID. The action trims each term and refuses text longer than 20,000 characters. A term that the database refuses for length gets the same length message. The editor page shows the name or email of the editor (from `auth.admin.getUserById` after the admin check, or "Unknown administrator" when the lookup fails) and the publication time in Edmonton time. A successful save revalidates `/admin/access-terms`, so the page shows the new editor and time. A conflicting edit asks the admin to reload. A network error can leave the result unknown;
+the editor asks for a reload rather than claiming that the save failed.
+
+`submitAccessRequest` in `lib/accessRequestSubmission.ts` is a server-only helper for the pending
+access-request route. It checks the applicant's session, requires both terms and the version the
+form showed, and calls the `submit_access_request` transaction. The transaction also refuses an
+email that is not the email of the account. It returns
+`TERMS_CHANGED` when the active version differs. The route and OAuth form use it.
+It accepts only the five access reasons in issue #306 and requires details for Other. It needs a
+signed-in applicant; the email sign-up flow still needs its own integration.
 
 "No caller check" means that the action has no check of its own. Only the
 [middleware](#middleware) stands in front of it. GitHub issue #251 listed 13 read actions in

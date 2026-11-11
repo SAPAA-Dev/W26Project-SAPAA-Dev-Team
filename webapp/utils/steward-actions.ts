@@ -1,7 +1,7 @@
 'use server';
 
 import { createClient, createServerSupabase } from './supabase/server';
-import { requireApprovedAdmin } from './auth-checks';
+import { requireApprovedAdmin, requireApprovedCaller } from './auth-checks';
 
 export interface StewardOption {
   id: number;
@@ -40,6 +40,8 @@ export async function searchStewards(query: string): Promise<StewardOption[]> {
     .from('people')
     .select('id, display_name')
     .ilike('display_name', `%${escaped}%`)
+    // A merged person is read-only and cannot be given a site (1.0.7).
+    .is('merged_into', null)
     .order('display_name')
     .limit(10);
 
@@ -115,14 +117,23 @@ export async function getSitesForSteward(personId: number): Promise<StewardedSit
 }
 
 // 1.0.1 AT3: the person who submitted an inspection, so the site page can link to their profile.
+// 1.0.7: found through the login link, so a report from a merged-in login shows the kept person.
+// Users can read only their own person's links, so the read uses the service role after the
+// same approval check that row level security applies to people.
 export async function getPersonByAuthUserId(authUserId: string): Promise<StewardOption | null> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('people')
-    .select('id, display_name')
+  try {
+    await requireApprovedCaller();
+  } catch {
+    return null;
+  }
+  const { data, error } = await createServerSupabase()
+    .from('person_logins')
+    .select('people(id, display_name)')
     .eq('auth_user_id', authUserId)
-    .maybeSingle();
+    .maybeSingle()
+    .overrideTypes<{ people: EmbeddedPerson }, { merge: false }>();
 
   if (error) throw new Error(error.message);
-  return data ? { id: data.id, displayName: data.display_name } : null;
+  const person = data?.people;
+  return person ? { id: person.id, displayName: person.display_name } : null;
 }

@@ -285,7 +285,7 @@ export function SuccessScreen({
 
   return (
     <main
-      className="flex min-h-dvh flex-col bg-[var(--canopy)] text-[var(--birch)]"
+      className="on-dark flex min-h-dvh flex-col bg-[var(--canopy)] text-[var(--birch)]"
       style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'var(--safe-b)' }}
     >
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-6 py-10">

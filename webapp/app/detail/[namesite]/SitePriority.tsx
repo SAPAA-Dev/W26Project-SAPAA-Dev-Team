@@ -104,6 +104,12 @@ export default function SitePriority({ siteId, isAdmin }: { siteId: number; isAd
         </p>
       )}
 
+      {data?.savedBy && (
+        <p className="ml-7 text-sm" data-testid="site-priority-saved-by">
+          Scored by {data.savedBy}
+        </p>
+      )}
+
       {data?.needsReassessment && (
         <p className="ml-7 flex items-center gap-1 text-sm font-semibold text-[#FFE9A8]" data-testid="site-priority-reminder">
           <TriangleAlert className="w-4 h-4" />

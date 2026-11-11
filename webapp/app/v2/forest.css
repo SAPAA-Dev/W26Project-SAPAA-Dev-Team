@@ -45,6 +45,7 @@
   --line: var(--bark);
   --accent: var(--forest);
   --on-accent: var(--birch);
+  --focus-ring: var(--forest);
 
   --radius-s: 8px;
   --radius-m: 14px;
@@ -85,6 +86,7 @@
   --line: #2f4d3c;
   --accent: var(--honey);
   --on-accent: var(--canopy);
+  --focus-ring: var(--honey);
   --clay-ink: #e3a274;
   --st-recent-ink: #7fc796;
   --st-due-ink: var(--honey);
@@ -125,8 +127,13 @@
 
 /* :where keeps this at zero specificity so Tailwind rounded-* utilities still shape the ring. */
 :where(.v2) :focus-visible {
-  outline: 2px solid var(--honey);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* Dark surfaces (heroes, the main nav, the inspection finish screen, the photo viewer) keep the honey ring. */
+.v2 :is(.hero-timeline, nav[aria-label='Main'], .on-dark) {
+  --focus-ring: var(--honey);
 }
 .v2 button, .v2 a { touch-action: manipulation; cursor: pointer; }
 

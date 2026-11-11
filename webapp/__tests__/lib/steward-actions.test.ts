@@ -15,7 +15,7 @@ jest.mock("../../utils/supabase/server", () => ({
 // A chainable query builder whose final await resolves to `result`.
 function builder(result: unknown) {
   const b: Record<string, jest.Mock> & { then?: unknown } = {};
-  for (const m of ["select", "ilike", "order", "limit", "eq", "upsert", "maybeSingle", "overrideTypes"]) {
+  for (const m of ["select", "ilike", "is", "order", "limit", "eq", "upsert", "maybeSingle", "overrideTypes"]) {
     b[m] = jest.fn(() => b);
   }
   b.then = (resolve: (v: unknown) => unknown) => Promise.resolve(result).then(resolve);
@@ -127,6 +127,15 @@ describe("steward-actions", () => {
       expect(b.ilike).toHaveBeenCalledWith("display_name", "%ann%");
     });
 
+    it("(1.0.7 AT2) leaves out a person who was merged into another", async () => {
+      setup("admin");
+      const b = builder({ data: [], error: null });
+      userFrom.mockReturnValue(b);
+
+      await searchStewards("ann");
+      expect(b.is).toHaveBeenCalledWith("merged_into", null);
+    });
+
     it("matches %, _ and \\ as plain characters (3.0.2 AT1)", async () => {
       setup("admin");
       const b = builder({ data: [], error: null });
@@ -182,15 +191,24 @@ describe("steward-actions", () => {
   describe("getPersonByAuthUserId", () => {
     it("returns the person who submitted an inspection (1.0.1 AT3)", async () => {
       setup("steward");
-      userFrom.mockReturnValue(builder({ data: { id: 3, display_name: "Ann Lee" }, error: null }));
+      const b = builder({ data: { people: { id: 3, display_name: "Ann Lee" } }, error: null });
+      serviceFrom.mockReturnValue(b);
       expect(await getPersonByAuthUserId("user-uuid")).toEqual({ id: 3, displayName: "Ann Lee" });
-      expect(userFrom).toHaveBeenCalledWith("people");
+      // 1.0.7 AT2: through the login link, so a report from a merged-in login shows the kept person.
+      expect(serviceFrom).toHaveBeenCalledWith("person_logins");
+      expect(b.eq).toHaveBeenCalledWith("auth_user_id", "user-uuid");
     });
 
     it("returns null when the user has no person record", async () => {
       setup("steward");
-      userFrom.mockReturnValue(builder({ data: null, error: null }));
+      serviceFrom.mockReturnValue(builder({ data: null, error: null }));
       expect(await getPersonByAuthUserId("user-uuid")).toBeNull();
+    });
+
+    it("returns null and reads nothing for a caller who is not approved", async () => {
+      setup("steward", false);
+      expect(await getPersonByAuthUserId("user-uuid")).toBeNull();
+      expect(serviceFrom).not.toHaveBeenCalled();
     });
   });
 });

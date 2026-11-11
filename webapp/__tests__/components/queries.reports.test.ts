@@ -117,8 +117,8 @@ describe('getAllSiteReports', () => {
     const responsesQuery = chainableQuery({ data: reportRows, error: null });
     const peopleQuery = chainableQuery({
       data: [
-        { id: 42, auth_user_id: 'u1', display_name: 'Jamie Rivera' },
-        { id: 43, auth_user_id: 'u2', display_name: 'Robin Chen' },
+        { auth_user_id: 'u1', people: { id: 42, display_name: 'Jamie Rivera' } },
+        { auth_user_id: 'u2', people: { id: 43, display_name: 'Robin Chen' } },
       ],
       error: null,
     });
@@ -175,6 +175,8 @@ describe('getAllSiteReports', () => {
     expect(responsesQuery.order).toHaveBeenCalledWith('created_at', {
       ascending: false,
     });
+    // 1.0.7: the submitter is found through the login link, so a merged-in login shows the kept person.
+    expect(mockFrom).toHaveBeenCalledWith('person_logins');
     expect(peopleQuery.in).toHaveBeenCalledWith('auth_user_id', ['u1', 'u2']);
   });
 
@@ -205,7 +207,7 @@ describe('getAllSiteReports', () => {
     expect(reports).toHaveLength(1);
     expect(reports[0].submitterName).toBeNull();
     expect(mockFrom).toHaveBeenCalledTimes(1);
-    expect(mockFrom).not.toHaveBeenCalledWith('people');
+    expect(mockFrom).not.toHaveBeenCalledWith('person_logins');
   });
 
   it('reads past the 1000-row limit until a short page comes back', async () => {

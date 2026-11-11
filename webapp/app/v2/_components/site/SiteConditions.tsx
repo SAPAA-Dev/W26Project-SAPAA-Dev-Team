@@ -181,7 +181,7 @@ export default function SiteConditions({ slug }: { slug: string }) {
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{CATEGORY_LABEL[c.category]}</p>
                   <p className="text-sm text-[var(--ink-2)]">
-                    Reported{c.severity && ` · ${c.severity} severity`} · {when(c.observedAt)}
+                    Reported{c.reportedBy && ` by ${c.reportedBy}`}{c.severity && ` · ${c.severity} severity`} · {when(c.observedAt)}
                   </p>
                   {c.description && <p className="mt-0.5 text-sm break-words">{c.description}</p>}
                 </div>

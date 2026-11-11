@@ -3,6 +3,7 @@ import { gpxTracksToLineFeatureCollection } from '@/lib/map/gpxTrack';
 import { createClient, createServerSupabase } from '@/utils/supabase/server';
 import { getGpxTracksForMap } from '@/utils/supabase/queries';
 import { saveGpxTrack } from '@/utils/gpx-track-actions';
+import { getPersonLabels } from '@/lib/personLabels';
 import type { SiteTrack, TrackCollection, TrackUpload } from '../types';
 import { HttpError, type Caller } from './auth';
 import { findSite } from './sites';
@@ -41,11 +42,14 @@ export async function listSiteTracks(caller: Caller, slug: string): Promise<Site
     .eq('site_id', site.id)
     .order('created_at', { ascending: false });
   if (error) throw new Error(error.message);
+  // 1.0.7 MA-connect: the uploader as a person, not a login id.
+  const people = await getPersonLabels((data ?? []).map((row) => row.user_id));
   return (data ?? []).map((row) => ({
     id: row.id,
     fileName: row.original_file_name,
     pointCount: row.track_point_count,
     createdAt: row.created_at,
+    uploadedBy: people.get(row.user_id)?.label ?? null,
     // The delete policy: the uploader, or an admin.
     canDelete: caller.isAdmin || row.user_id === caller.userId,
   }));

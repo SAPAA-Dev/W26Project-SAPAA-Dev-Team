@@ -94,7 +94,11 @@ export async function listReports(
       return [nat, steward, list] as const;
     }),
     userIds.length
-      ? db().from('people').select('id, auth_user_id, display_name').in('auth_user_id', userIds)
+      ? // Through the login link, so a report from a merged-in login shows the kept person (1.0.7 AT2).
+        db()
+          .from('person_logins')
+          .select('auth_user_id, people(id, display_name)')
+          .in('auth_user_id', userIds)
       : Promise.resolve({ data: [], error: null }),
   ]);
   if (error) throw new Error(error.message);
@@ -117,9 +121,9 @@ export async function listReports(
     }
   }
   const personByUser = new Map(
-    (people ?? []).map((p: { id: number; auth_user_id: string; display_name: string }) => [
+    ((people ?? []) as unknown as Array<{ auth_user_id: string; people: { id: number; display_name: string } }>).map((p) => [
       p.auth_user_id,
-      { id: p.id, name: p.display_name },
+      { id: p.people.id, name: p.people.display_name },
     ])
   );
 

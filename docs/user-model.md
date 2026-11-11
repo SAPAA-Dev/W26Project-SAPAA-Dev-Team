@@ -9,6 +9,23 @@ checked against `sprint-4` at `7225deef` on November 3, 2026.
 This model is used by US 1.0.1 (profiles), US 1.0.2 (edit own profile) and US 3.0.2 (steward
 designation). US 1.0.5 calculates activity points from reports and direct photo uploads.
 
+**Change in review (US 1.0.7, November 8, 2026).** Frank's F016 asks for a person record that does
+not depend on email. The migration `20261108000000_person_identity.sql` (on
+`feat/person-management`, not applied yet) makes the person the identity: each person gets a
+permanent member number, a person can have several logins (`person_logins`), a merged person stays
+as a row that points at the person it was merged into (`merged_into`), and every merge, undo,
+detach and report assignment is written to `person_identity_log`. The full design, the options
+considered and the operations are in [Person Management](person-management.md). This page shows
+the model with that change.
+
+**Change in review (US 1.0.7 Project 2b, November 8, 2026).** The charter requirements
+[F016 - Student Proj 2b](assets/F016%20-%20Student%20Proj%202b.pdf) add a person type (individual,
+household or organization), branching, the Annex attributes, membership and a members roster. The
+migration `20261108000100_person_profile.sql` (not applied yet) adds columns to `people` and the
+tables `person_emails`, `person_phones`, `person_terms_acceptances` and `person_report_credits`.
+The field-by-field mapping is in
+[Person Management](person-management.md#project-2b-requirements-f016).
+
 ## State before Sprint 2
 
 This table shows the data before the user model was applied. The last column shows where each item
@@ -35,13 +52,24 @@ is now.
 
 ## Model
 
-`people` holds one row for each person with a login. `site_stewards` links one steward to each
-site. `socials` holds the optional contact details of a person. `auth_user_id` is nullable, so a
-person without a login can be added later without a schema change.
+`people` holds one row for each person. A person has one or more logins, linked in
+`person_logins` (US 1.0.7). `site_stewards` links one steward to each site. `socials` holds the
+optional contact details of a person. `auth_user_id` is nullable, so a person without a login can
+be added later without a schema change. Since US 1.0.7, `auth_user_id` is the **main login** of the
+person; the full list of logins is in `person_logins`.
+
+The policies find the person of the signed-in login with `current_person_id()`, so every login of a
+person reads and edits the same profile.
 
 | Table | Key | Columns | Who can read | Who can write |
 |---|---|---|---|---|
-| `people` | `id` (bigint identity) | `auth_user_id` (unique, nullable, references `auth.users`), `display_name` (1 to 29 characters after trim), `skills`, `focus_areas`, `activity_points`, `created_at`, `updated_at` | Approved users. A user who is not approved reads only their own row. | A user updates only their own row, and only `display_name`, `skills` and `focus_areas`. The sign-up trigger inserts rows. |
+| `people` | `id` (bigint identity) | `member_no` (US 1.0.7: generated from the id, for example `SAPAA-000123`, unique, never changes), `auth_user_id` (main login: unique, nullable, references `auth.users`), `display_name` (1 to 29 characters after trim), `skills`, `focus_areas`, `activity_points`, `merged_into` and `merged_at` (US 1.0.7: set together on a merged person), `created_at`, `updated_at` | Approved users. A user who is not approved reads only their own person (through any of its logins). Since `20261110000000`, a signed-in user can select only `id`, `auth_user_id`, `display_name`, `skills`, `focus_areas`, `activity_points`, `created_at`, `updated_at`, `member_no` and `merged_into`. | A user updates only their own person, only when it is not merged, and only `display_name`, `skills` and `focus_areas`. The sign-up trigger inserts rows. The merge and detach functions write the other columns with the service role. |
+| `person_logins` (US 1.0.7) | `auth_user_id` (references `auth.users`, so one login belongs to exactly one person) | `person_id` (references `people`), `linked_at`, `linked_by` | A signed-in user reads the logins of their own person. | No user policy. The sign-up trigger and the identity functions write it. Deleting a login deletes only its link; the person stays. |
+| `person_identity_log` (US 1.0.7) | `id` | `action` (`merge`, `undo`, `detach_login`, `assign_reports`, and in Project 2b `create`, `branch`), `person_id`, `other_person_id`, `undoes`, `moved` (JSON of exactly what moved), `reason`, `actor`, `created_at`, `undone_at`, `undone_by` | Only the service role. The admin People page reads it through a server action. | Only the identity functions, with the service role, after the server checks for an approved admin. |
+| `people`, Project 2b columns | `id` | `person_type` (`individual`, `household`, `organization`), `first_name`, `last_name`, `other_names`, `nickname`, `pronouns`, `preferred_login`, `address_*`, `nearest_leap_year`, `biography` (up to 500), `photo_path`, `emergency_*`, `membership_type`, `next_pay_due`, `next_pay_waived`, `share_contact` (not read since `20261109000000`), `branched_from` | Since `20261110000000`, only the server (service role) reads them, after it checks the owner or an approved admin. Other members see a shorter set through `member_roster()`, never the address or emergency contact. | The member changes their own details, and an admin changes all of them, through server actions with the service role. Only an admin changes `person_type` and the membership. |
+| `person_emails`, `person_phones` (Project 2b) | `id` | `person_id`, the email or number, `label` or `kind`, `is_primary` (one primary per person), `created_at` | The person themselves. Other members only through the roster, which shows the emails and phones of every member (US 1.0.7 AT42). | Server actions only (service role). |
+| `person_terms_acceptances` (Project 2b) | `id` | `person_id`, `year` (one per person and year), `accepted_at`, `recorded_by` | The person themselves. Admins through the People page. | Server actions only: the member accepts for themselves, an admin records. |
+| `person_report_credits` (Project 2b) | `response_id` (unique) | `person_id`, `log_id`, `created_at`. A report given to a Person with no login. | Only the service role. Report counts include it. | Only the report assignment functions. |
 | `site_stewards` | `site_id` (references `sites_pa`) | `steward_id` (references `people`), `assigned_by` (references `auth.users`), `assigned_at` | Approved users. | No user policy. Only the admin server action `assignSiteSteward` writes it, with the service-role client. |
 | `socials` | `person_id` (references `people`) | `email`, `phone`, `website`, `instagram`, `facebook`, `x`, `linkedin`, `updated_at`. All optional in the table. `PATCH /api/profile` requires `email` when it saves contact details (US 1.0.2 AT3). Links must start with `https://`. | Approved users. A user who is not approved reads only their own row. | A user inserts or updates only the row of their own person record. |
 
@@ -70,6 +98,11 @@ The source of truth is the migration files. This page does not copy the SQL.
 | `webapp/supabase/migrations/20261010000100_require_approval_for_people_reads.sql` | Replaces the read policies of `people`, `socials` and `site_stewards`. Approved users read all rows. A user who is not approved reads only their own `people` and `socials` rows, so that `PATCH /api/profile` can read the row back (#238). |
 | `webapp/supabase/migrations/20261011000000_revoke_public_execute_on_report_functions.sql` | Revokes execute on `get_distinct_inspected_site_count` and `get_max_inspection_number` from `public`, `anon` and `authenticated`, so that only the service role can call them. Before it, Postgres and Supabase gave execute to every role by default, so a request with the anon key could call them. Safe to run twice. |
 | `webapp/supabase/migrations/20261107000000_add_site_activity_points.sql` | Adds `sites_pa.sir_points` for US 1.0.5. Its default is 5. The database refuses negative values. |
+| `webapp/supabase/migrations/20261108000000_person_identity.sql` | US 1.0.7, in review, not applied. Adds `member_no`, `merged_into` and `merged_at` to `people`. Creates `person_logins` (with a link for every existing person) and `person_identity_log`, and `current_person_id()`. Replaces the read and update policies of `people` and `socials` so that every login of a person is the owner. Updates the sign-up trigger to add the first login link. Adds `merge_people`, `detach_login`, `assign_reports_by_email`, `count_reports_by_email` and `undo_identity_action`, which only the service role can execute. Run after `20261106030000`. Safe to run twice. See [Person Management](person-management.md#how-to-apply). |
+| `webapp/supabase/migrations/20261108000100_person_profile.sql` | US 1.0.7 Project 2b, in review. Adds the person type, the Annex columns and branching to `people`, the tables `person_emails`, `person_phones`, `person_terms_acceptances` and `person_report_credits`, and `member_roster()`. Run after `20261108000000`. Do not run it again after `20261108000200`. |
+| `webapp/supabase/migrations/20261108000200_membership_admin.sql` | US 1.0.7 membership administration, in review. Adds membership levels, custom person fields, groups, admin notes, the membership dashboard and a new `member_roster()`. Run after `20261108000100`. |
+| `webapp/supabase/migrations/20261109000000_person_frank_answers.sql` | US 1.0.7 Frank's answers, in review. Adds merge choices, Super-Users, the membership History, calendar-year levels, membership approval, Frank's custom fields, and a roster that always shows emails and phones. Run after `20261108000200`. |
+| `webapp/supabase/migrations/20261110000000_person_review_fixes.sql` | US 1.0.7 review fixes, in review. Limits the signed-in read of `people` to the public columns, adds `replace_person_contacts` and `set_person_membership` (service role only), clears the approval when a membership is removed or given again, and counts only open states as Active. Run after `20261109000000`. Safe to run twice. |
 
 The other tables are not part of this model. Their rules, for example `protected_areas`
 (`20261004010000`, `20261006010000`) and the read policies of the gallery tables
@@ -95,13 +128,14 @@ returns both counts in `stats`.
 | `inspectionCount` | The number of `form_responses` rows for the user that are active, not archived and still have a site (`is_active` is true, `archived_at` is null and `site_id` is not null). |
 | `distinctSiteCount` | The SQL function `get_distinct_inspected_site_count(p_user_id uuid)`. It counts the distinct `site_id` values of the same rows. Only `service_role` can execute it, and the route calls it with the service-role client (#78). |
 
-The inspection count is the same as this query:
+The inspection count is the same as this query. With US 1.0.7 it counts the reports of every login
+of the person, so a person with several logins sees all their reports:
 
 ```sql
 select count(*)
 from public.form_responses responses
-join public.people person on person.auth_user_id = responses.user_id
-where person.id = $1
+join public.person_logins login on login.auth_user_id = responses.user_id
+where login.person_id = $1
   and responses.is_active
   and responses.archived_at is null
   and responses.site_id is not null;
@@ -124,6 +158,10 @@ Done when `select count(*) from auth.users` equals
 `select count(*) from public.people where auth_user_id is not null`.
 No existing table is changed, so no data can be lost.
 
+The US 1.0.7 migration gives every existing person a login link from `people.auth_user_id`.
+Done when `select count(*) from public.person_logins` equals
+`select count(*) from public.people where auth_user_id is not null`.
+
 ## Decisions
 
 | # | Question | Decision | Source |
@@ -135,6 +173,10 @@ No existing table is changed, so no data can be lost.
 | 5 | How many stewards per site? | One. A new assignment replaces the old one (`site_id` is the primary key). | US 3.0.2 AT2 (#62). If the client wants more, change the key to `(site_id, steward_id)`. |
 | 6 | Table names? | No `W26_` prefix. | #73, done by #129. |
 | 7 | Can a profile use the current role? | It may display the role from `app_metadata`, but only as information; it must never authorize any action. `GET /api/profile` follows this rule. | Fixed by the move to `app_metadata` (GitHub #71, PR #144). |
+| 8 | What identifies a person? | The person id, shown as the member number (`SAPAA-000123`). Email is an attribute of a login, and a person can have several logins. Merges are done by an admin, are logged and can be undone; nothing is deleted. Approval and role stay on each login. | Frank's F016 and the November 6, 2026 meeting. US 1.0.7, in review. See [Person Management](person-management.md). |
+| 9 | Is a person always one human? | No. A Person is one individual, one household or one organization (`person_type`). A family member who needs their own membership or reports is branched to a new Person (`branched_from`). | Charter requirements F016 a and b. US 1.0.7 Project 2b, in review. |
+| 10 | Is the SIR-SAPAA role stored on the person? | Mostly no. It is derived from the logins: Administrator if any login is an approved admin, otherwise Member. Since November 9 the person can also carry `is_super_user`: with an approved admin login, the role is Super-User (Frank's "Uber-User"), who alone can merge people. | F016 e and the Annex. See [Frank's answers](person-management.md#franks-answers-november-9-2026). |
+| 11 | Who sees the members roster? | Approved members. Since November 9 the emails and phones of every member show. Never the address or emergency contact. Admins export the full roster as CSV. | Alberta Societies Act, F016, and [Frank's answers](person-management.md#franks-answers-november-9-2026) of November 9. Whether the address belongs in the roster is still open. |
 
 ## Roles and permissions as implemented
 

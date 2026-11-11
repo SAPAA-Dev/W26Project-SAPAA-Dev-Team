@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { ACCESS_REASONS, isAccessReason } from '@/lib/accessRequestReasons';
 import { useRouter } from 'next/navigation';
 import { useSignOut } from '@/hooks/useSignOut';
 import type { AccessRequestStatus } from '@/lib/accessRequestStatus';
@@ -28,6 +29,7 @@ type Draft = {
 type FieldErrors = {
   fullName?: string;
   reason?: string;
+  otherDetails?: string;
   terms?: string;
 };
 
@@ -40,7 +42,17 @@ function readDraft(userId: string): Partial<Draft> | null {
     const raw = window.localStorage.getItem(draftKeyFor(userId));
     if (!raw) return null;
     const value: unknown = JSON.parse(raw);
-    return value && typeof value === 'object' ? (value as Partial<Draft>) : null;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const draft = value as Partial<Draft>;
+    if (typeof draft.reason === 'string' && draft.reason.trim()) {
+      const reason = draft.reason.trim();
+      if (!isAccessReason(reason)) {
+        return { ...draft, reason: 'Other', otherDetails: [reason, draft.otherDetails]
+          .filter((text) => typeof text === 'string' && text.trim()).join('\n') };
+      }
+      return { ...draft, reason };
+    }
+    return draft;
   } catch {
     return null;
   }
@@ -80,6 +92,7 @@ export default function AccessRequestClient({
   const [otherDetails, setOtherDetails] = useState('');
   const [acceptedTermOne, setAcceptedTermOne] = useState(false);
   const [acceptedTermTwo, setAcceptedTermTwo] = useState(false);
+  const [activeTerms, setActiveTerms] = useState(terms);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -87,7 +100,8 @@ export default function AccessRequestClient({
   const request = existingRequest ?? submittedRequest;
 
   const fullNameRef = useRef<HTMLInputElement>(null);
-  const reasonRef = useRef<HTMLTextAreaElement>(null);
+  const reasonRef = useRef<HTMLSelectElement>(null);
+  const otherDetailsRef = useRef<HTMLTextAreaElement>(null);
   const termOneRef = useRef<HTMLInputElement>(null);
 
   // US 5.0.6 AT7: a person who leaves before submitting can come back and continue. The terms
@@ -114,7 +128,7 @@ export default function AccessRequestClient({
     return <AccessRequestStatusCard request={request} statusUnavailable={statusUnavailable} />;
   }
 
-  if (!terms) {
+  if (!activeTerms) {
     return (
       <Card>
         <div className="text-center">
@@ -122,6 +136,7 @@ export default function AccessRequestClient({
           <p className="text-[#5B655D] leading-relaxed mb-6">
             SAPAA has not published the access terms. Try again later.
           </p>
+          <a href="/access-request" className="mb-6 inline-block font-semibold text-[#254431] underline">Reload page</a>
           <button
             type="button"
             onClick={() => { void signOut(); }}
@@ -140,7 +155,9 @@ export default function AccessRequestClient({
   const validate = (): FieldErrors => {
     const errors: FieldErrors = {};
     if (!fullName.trim()) errors.fullName = 'Enter your full name.';
-    if (!reason.trim()) errors.reason = 'Enter a reason for access.';
+    if (!isAccessReason(reason)) errors.reason = 'Choose a reason for access.';
+    if (reason === 'Other' && !otherDetails.trim()) errors.otherDetails = 'Enter other details for your reason for access.';
+    if (otherDetails.length > 2000) errors.otherDetails = 'Other details must be 2000 characters or fewer.';
     if (!acceptedTermOne || !acceptedTermTwo) errors.terms = 'Accept both terms to continue.';
     return errors;
   };
@@ -154,6 +171,7 @@ export default function AccessRequestClient({
     if (Object.keys(errors).length > 0) {
       if (errors.fullName) fullNameRef.current?.focus();
       else if (errors.reason) reasonRef.current?.focus();
+      else if (errors.otherDetails) otherDetailsRef.current?.focus();
       else termOneRef.current?.focus();
       return;
     }
@@ -170,11 +188,29 @@ export default function AccessRequestClient({
           otherDetails,
           acceptedTermOne,
           acceptedTermTwo,
-          termsVersion: terms.version,
+          termsVersion: activeTerms.version,
         }),
       });
       const data: unknown = await response.json().catch(() => null);
       if (!response.ok) {
+        if (response.status === 409 && data && typeof data === 'object'
+          && 'code' in data && data.code === 'TERMS_CHANGED') {
+          setAcceptedTermOne(false);
+          setAcceptedTermTwo(false);
+          setActiveTerms(null);
+          const latestResponse = await fetch('/api/access-terms', { cache: 'no-store' });
+          const latest: unknown = await latestResponse.json().catch(() => null);
+          if (latestResponse.ok && latest && typeof latest === 'object' && 'version' in latest
+            && Number.isSafeInteger(latest.version) && (latest.version as number) > 0
+            && 'terms' in latest
+            && Array.isArray(latest.terms) && latest.terms.length === 2
+            && latest.terms.every((term) => typeof term === 'string' && term.trim())) {
+            setActiveTerms({ version: latest.version as number,
+              termOne: latest.terms[0], termTwo: latest.terms[1] });
+            setServerError('The terms changed. Review and accept the current terms.');
+          }
+          return;
+        }
         const message = data && typeof data === 'object' && 'error' in data
           ? String((data as { error: unknown }).error)
           : 'Unable to save your access request. Try again.';
@@ -283,17 +319,18 @@ export default function AccessRequestClient({
           <label htmlFor="reason" className="block text-sm font-semibold text-[#254431] mb-2">
             Reason for access <span className="font-normal text-[#5B655D]">(required)</span>
           </label>
-          <textarea
+          <select
             id="reason"
             ref={reasonRef}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
-            maxLength={2000}
-            rows={4}
             aria-invalid={!!fieldErrors.reason}
             aria-describedby={fieldErrors.reason ? 'reason-error' : undefined}
             className={fieldClass(!!fieldErrors.reason)}
-          />
+          >
+            <option value="">Choose a reason</option>
+            {ACCESS_REASONS.map((option) => <option key={option} value={option}>{option}</option>)}
+          </select>
           {fieldErrors.reason && (
             <p id="reason-error" className="mt-2 text-sm font-medium text-[#B91C1C]">
               {fieldErrors.reason}
@@ -303,16 +340,20 @@ export default function AccessRequestClient({
 
         <div>
           <label htmlFor="otherDetails" className="block text-sm font-semibold text-[#254431] mb-2">
-            Other details <span className="font-normal text-[#5B655D]">(optional)</span>
+            Other details <span className="font-normal text-[#5B655D]">{reason === 'Other' ? '(required)' : '(optional)'}</span>
           </label>
           <textarea
             id="otherDetails"
+            ref={otherDetailsRef}
             value={otherDetails}
             onChange={(event) => setOtherDetails(event.target.value)}
             maxLength={2000}
             rows={3}
-            className={fieldClass(false)}
+            aria-invalid={!!fieldErrors.otherDetails}
+            aria-describedby={fieldErrors.otherDetails ? 'other-details-error' : undefined}
+            className={fieldClass(!!fieldErrors.otherDetails)}
           />
+          {fieldErrors.otherDetails && <p id="other-details-error" className="mt-2 text-sm font-medium text-[#B91C1C]">{fieldErrors.otherDetails}</p>}
         </div>
 
         <fieldset className="space-y-3">
@@ -331,7 +372,7 @@ export default function AccessRequestClient({
               aria-describedby={fieldErrors.terms ? 'terms-error' : undefined}
               className="mt-1 h-5 w-5 flex-shrink-0 accent-[#356B43]"
             />
-            <span className="text-sm leading-relaxed text-[#1E2520]">{terms.termOne}</span>
+            <span className="text-sm leading-relaxed text-[#1E2520]">{activeTerms.termOne}</span>
           </label>
 
           <label htmlFor="termTwo" className="flex items-start gap-3 rounded-xl border-2 border-[#E4EBE4] p-4 cursor-pointer hover:border-[#86A98A]">
@@ -343,7 +384,7 @@ export default function AccessRequestClient({
               aria-invalid={!!fieldErrors.terms}
               className="mt-1 h-5 w-5 flex-shrink-0 accent-[#356B43]"
             />
-            <span className="text-sm leading-relaxed text-[#1E2520]">{terms.termTwo}</span>
+            <span className="text-sm leading-relaxed text-[#1E2520]">{activeTerms.termTwo}</span>
           </label>
 
           {fieldErrors.terms && (

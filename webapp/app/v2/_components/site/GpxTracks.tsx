@@ -166,6 +166,7 @@ export default function GpxTracks({ slug }: { slug: string }) {
                   <span className="block truncate font-semibold">{t.fileName}</span>
                   <span className="block text-sm text-[var(--ink-2)]">
                     {t.pointCount.toLocaleString('en-CA')} points · {formatDate(t.createdAt)}
+                    {t.uploadedBy && ` · ${t.uploadedBy}`}
                   </span>
                 </span>
                 {t.canDelete &&

@@ -15,6 +15,7 @@ import { HEADING } from '@/app/v2/_components/sites/ui';
 import { SEASON_GOAL, formatDate, initials, seasonVisits, siteHref } from '@/app/v2/_components/flows/format';
 import { ErrorState, SectionTitle, Toast, btn, card, heroTitle, raised, tabBarPadding, useToast } from '@/app/v2/_components/flows/ui';
 import { EditProfileSheet, type Profile } from './EditProfileSheet';
+import MyMembership from './MyMembership';
 
 interface ProfilePayload {
   profile: Profile;
@@ -88,6 +89,7 @@ function ProfileView({ person, editParameter }: { person: string | null; editPar
 
   const name = p?.displayName ?? (own ? me.data?.person?.name ?? me.data?.email ?? '' : '');
   const role = p?.role ?? (own && me.data ? (me.data.role === 'admin' ? 'Admin' : 'Steward') : null);
+  const memberNo = me.data?.memberNo;
 
   const mine = (r: Report) =>
     own ? r.isOwn : (pid !== undefined && r.submittedBy?.id === pid) || (!r.submittedBy && !!name && r.stewardName === name);
@@ -137,6 +139,11 @@ function ProfileView({ person, editParameter }: { person: string | null; editPar
               <h1 style={HEADING} className={`${heroTitle} break-words`}>
                 {name || <span className="inline-block h-8 w-48 animate-pulse rounded bg-white/20 align-middle" />}
               </h1>
+              {own && memberNo && (
+                <p className="mt-1 text-[15px] text-[var(--sage)]">
+                  SAPAA member number <span className="num font-semibold text-[var(--birch)]">{memberNo}</span>
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -205,6 +212,7 @@ function ProfileView({ person, editParameter }: { person: string | null; editPar
             )}
           </section>
         )}
+        {own && <MyMembership />}
 
         {own && profile.error && (
           <div className="mt-5">

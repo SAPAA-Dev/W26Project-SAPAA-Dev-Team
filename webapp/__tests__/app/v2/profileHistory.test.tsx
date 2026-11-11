@@ -23,6 +23,7 @@ jest.mock('next/navigation', () => ({
   usePathname: () => '/v2/me',
   useSearchParams: () => new URLSearchParams(mockPerson === null ? {} : { person: mockPerson }),
 }));
+jest.mock('@/app/v2/me/MyMembership', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/app/v2/me/EditProfileSheet', () => ({ EditProfileSheet: ({ open, onSaved, onClose }: { open: boolean; onSaved: (value: { displayName: string }, done: boolean) => void; onClose: () => void }) => open ? <div role="dialog"><button onClick={() => onSaved({ displayName: 'Saved Owner' }, true)}>Save profile</button><button onClick={() => onSaved({ displayName: 'Partial Owner' }, false)}>Partial save</button><button onClick={onClose}>Close editor</button></div> : null }));
 jest.mock('@/app/v2/_components/sites/PhotoHero', () => ({ __esModule: true, default: ({ children }: React.PropsWithChildren) => <div>{children}</div> }));
 jest.mock('@/app/v2/_components/flows/ui', () => {
