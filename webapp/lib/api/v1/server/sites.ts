@@ -1,4 +1,5 @@
 import { boundaryBounds, type GeoJsonMultiPolygon } from '@/lib/map/boundaries';
+import type { SiteAbout } from '@/lib/sapaa/siteAbout';
 import { SITE_PAGE_FIELDS } from '@/lib/sitePageFields';
 import { getSiteLinks } from '@/utils/supabase/queries';
 import { statusForDays, type SiteDetail, type SiteLink, type SiteSummary } from '../types';
@@ -20,6 +21,7 @@ interface SiteRow {
   protected_area_id: number | null;
   ab_counties: { county: string } | null;
   protected_areas: AreaRow | null;
+  about_area?: SiteAbout | null;
 }
 interface ReportRow {
   id: number;
@@ -92,7 +94,8 @@ export async function loadSites(
   const siteRows = fetchAll<SiteRow>((from, to) => {
     // Without geometry (the map's boundary read has its own copy) a summary has no center.
     const area = `protected_areas(id, area_type, hectares, area_ha${geometry ? ', geometry' : ''})`;
-    const q = visibleSites(`id, namesite, is_active, protected_area_id, ab_counties(county), ${area}`, includeInactive);
+    const aboutColumn = namesite === undefined ? '' : ', about_area';
+    const q = visibleSites(`id, namesite, is_active, protected_area_id, ab_counties(county), ${area}${aboutColumn}`, includeInactive);
     return (namesite !== undefined ? q.eq('namesite', namesite) : q).order('namesite').order('id').range(from, to);
   });
   const trend = new Map<number, { date: string; score: number }[]>();
@@ -101,7 +104,8 @@ export async function loadSites(
     namesite === undefined
       ? await Promise.all([siteRows, related(null)])
       : await siteRows.then(async (rows) => [rows, rows.length ? await related(rows.map((s) => s.id)) : [[], [], []]] as const);
-  if (sites.length === 0) return { sites: [] as SiteSummary[], areaBySite, trend };
+  const aboutArea = sites[0]?.about_area ?? null;
+  if (sites.length === 0) return { sites: [] as SiteSummary[], areaBySite, trend, aboutArea };
 
   // A hidden naturalness answer counts toward the average and trend only for an admin or the report's owner
   // (no caller: for nobody), the same rule as getFormResponsesBySite.
@@ -157,7 +161,7 @@ export async function loadSites(
     };
   });
 
-  return { sites: summaries, areaBySite, trend };
+  return { sites: summaries, areaBySite, trend, aboutArea };
 }
 
 const round5 = (n: number) => Math.round(n * 1e5) / 1e5;
@@ -167,13 +171,10 @@ export async function listSites(includeInactive = false, caller?: Caller): Promi
 }
 
 export async function getSiteDetail(slug: string, includeInactive = false, caller?: Caller): Promise<SiteDetail> {
-  // The links need only the site's id, so they load beside the summary instead of after it.
-  const [{ sites, trend }, shown] = await Promise.all([
-    loadSites(slug, includeInactive, { caller }),
-    findSite(slug, includeInactive).then((found) => getSiteLinks(found.id)),
-  ]);
+  const { sites, trend, aboutArea } = await loadSites(slug, includeInactive, { caller });
   const site = sites[0];
   if (!site) throw new HttpError(404, 'Site not found.');
+  const shown = await getSiteLinks(site.id);
 
   const label = (key: string) => SITE_PAGE_FIELDS.find((field) => field.key === key)?.label ?? key;
   const links: SiteLink[] = [
@@ -181,5 +182,10 @@ export async function getSiteDetail(slug: string, includeInactive = false, calle
     { key: 'inaturalist', label: label('inaturalist'), url: shown.iNaturalistUrl },
   ].filter((link): link is SiteLink => Boolean(link.url));
 
-  return { ...site, links, naturalnessTrend: trend.get(site.id) ?? [] };
+  return {
+    ...site,
+    links,
+    aboutArea,
+    naturalnessTrend: trend.get(site.id) ?? [],
+  };
 }

@@ -1,7 +1,9 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import SiteDetailScreen from '../../app/detail/[namesite]/page';
+import { invalidate } from '@/app/v2/_lib/useApi';
 import * as supabaseQueries from '@/utils/supabase/queries';
 
 // Mock dependencies
@@ -48,14 +50,14 @@ jest.mock('@/app/sites/page', () => ({
 }));
 
 const mockSite = {
-  id: '1',
+  id: 1,
   namesite: 'Aspen Grove Reserve',
   county: 'Mackenzie',
   inspectdate: '2024-06-15',
 };
 
 // Matches the real FormResponse shape returned by getFormResponsesBySite
-const mockInspections = [
+const mockInspections: supabaseQueries.FormResponse[] = [
   {
     id: 3207,
     user_id: 'user-123',
@@ -108,6 +110,10 @@ const mockInspections = [
   },
 ];
 
+function mockReportPage(items = mockInspections, linkedReport: (typeof mockInspections)[number] | null = null) {
+  jest.mocked(supabaseQueries.getSiteReportPage).mockResolvedValue({ items, linkedReport, page: 1, pageSize: 20, total: items.length });
+}
+
 describe('SiteDetailScreen', () => {
   const mockRouter = {
     push: jest.fn(),
@@ -124,7 +130,8 @@ describe('SiteDetailScreen', () => {
   const scrollIntoViewMock = jest.fn();
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
+    invalidate('site-reports:');
     Element.prototype.scrollIntoView = scrollIntoViewMock;
     (useRouter as jest.Mock).mockReturnValue(mockRouter);
     (useParams as jest.Mock).mockReturnValue(mockParams);
@@ -133,15 +140,39 @@ describe('SiteDetailScreen', () => {
     (supabaseQueries.getSiteLinks as jest.Mock).mockResolvedValue({ sapaaWebsiteUrl: null, iNaturalistUrl: null });
     (supabaseQueries.getSitePageFields as jest.Mock).mockResolvedValue([]);
     (supabaseQueries.getFormResponsesBySite as jest.Mock).mockResolvedValue(mockInspections);
+    mockReportPage();
+    jest.mocked(supabaseQueries.getSiteReportStats).mockResolvedValue({ average: 3, text: 'Good', reportCount: 3 });
     (supabaseQueries.getCurrentUserUid as jest.Mock).mockResolvedValue('user-123');
     // The gallery effect calls fetch on mount. Answer these calls so jsdom does not
     // try a real network request.
     global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ items: [] }) });
   });
 
+  it('(#373 AT1) opens the existing editor from the owner’s Edit report button', async () => {
+    const user = userEvent.setup();
+    render(<SiteDetailScreen />);
+    const reportToggle = await screen.findByRole('button', { name: /June 15, 2024/ });
+    const editButton = screen.getByRole('button', { name: 'Edit report' });
+    expect(editButton).toHaveAttribute('title', 'Edit report');
+
+    reportToggle.focus();
+    await user.tab();
+    expect(editButton).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(mockRouter.push).toHaveBeenCalledWith('/detail/Aspen%20Grove%20Reserve/edit-report/3207');
+  });
+
+  it('(#373 AT1) hides the editor action on another steward’s report', async () => {
+    render(<SiteDetailScreen />);
+    const reportToggle = await screen.findByRole('button', { name: /March 10, 2024/ });
+    const report = reportToggle.parentElement!;
+    expect(within(report).queryByRole('button', { name: 'Edit report' })).not.toBeInTheDocument();
+    expect(within(report).queryByTestId('edit-form-button')).not.toBeInTheDocument();
+  });
+
   describe('Loading and Error states', () => {
     it('should display loading spinner on initial load', () => {
-      (supabaseQueries.getFormResponsesBySite as jest.Mock).mockImplementation(
+      (supabaseQueries.getSiteByName as jest.Mock).mockImplementation(
         () => new Promise(() => {}) // Never resolves
       );
       render(<SiteDetailScreen />);
@@ -424,7 +455,7 @@ describe('SiteDetailScreen', () => {
     it('(2.0.8 AT3) shows the site’s past SIRs by inspection date', async () => {
       render(<SiteDetailScreen />);
       await waitFor(() => {
-        expect(screen.getByRole('heading', { name: 'Inspection Reports (3)' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Inspection Reports' })).toBeInTheDocument();
         const reports = screen.getAllByTestId('expand-inspection-button');
         expect(reports).toHaveLength(3);
         expect(reports[0]).toHaveTextContent('June 15, 2024');
@@ -434,9 +465,9 @@ describe('SiteDetailScreen', () => {
     });
 
     it('(2.0.8 AT3) shows zero reports when the site has no past SIRs', async () => {
-      (supabaseQueries.getFormResponsesBySite as jest.Mock).mockResolvedValue([]);
+      mockReportPage([]);
       render(<SiteDetailScreen />);
-      expect(await screen.findByRole('heading', { name: 'Inspection Reports (0)' })).toBeInTheDocument();
+      expect(await screen.findByText('No inspection reports recorded yet.')).toBeInTheDocument();
       expect(screen.queryByTestId('expand-inspection-button')).not.toBeInTheDocument();
     });
 
@@ -464,7 +495,7 @@ describe('SiteDetailScreen', () => {
         },
       ];
 
-      (supabaseQueries.getFormResponsesBySite as jest.Mock).mockResolvedValue(
+      mockReportPage(
         inspectionsSortedByInspectionDate
       );
 
@@ -552,7 +583,7 @@ describe('SiteDetailScreen', () => {
         expect(screen.getByText(/Inspection Reports/i)).toBeInTheDocument();
       });
 
-      const [dateButton] = screen.getAllByTestId('expand-inspection-button');
+      const [dateButton] = await screen.findAllByTestId('expand-inspection-button');
       expect(dateButton).toHaveTextContent('June');
 
       fireEvent.click(dateButton);
@@ -567,7 +598,7 @@ describe('SiteDetailScreen', () => {
     });
 
     it('1.0.3 AT3: shows the owner a hidden answer with an Answer Hidden badge', async () => {
-      (supabaseQueries.getFormResponsesBySite as jest.Mock).mockResolvedValue([{
+      mockReportPage([{
         ...mockInspections[0],
         naturalness_hidden: true,
         answers: [{ ...mockInspections[0].answers[0], is_hidden: true }],
@@ -663,7 +694,7 @@ describe('SiteDetailScreen', () => {
       const inspectionsWithoutNotes = [
         { ...mockInspections[0], answers: [] },
       ];
-      (supabaseQueries.getFormResponsesBySite as jest.Mock).mockResolvedValue(
+      mockReportPage(
         inspectionsWithoutNotes
       );
       render(<SiteDetailScreen />);
@@ -686,7 +717,7 @@ describe('SiteDetailScreen', () => {
       const inspectionsWithSpecialScore = [
         { ...mockInspections[0], naturalness_score: 'Cannot Answer' },
       ];
-      (supabaseQueries.getFormResponsesBySite as jest.Mock).mockResolvedValue(
+      mockReportPage(
         inspectionsWithSpecialScore
       );
       render(<SiteDetailScreen />);
@@ -699,7 +730,7 @@ describe('SiteDetailScreen', () => {
       const inspectionsWithoutScore = [
         { ...mockInspections[0], naturalness_score: null },
       ];
-      (supabaseQueries.getFormResponsesBySite as jest.Mock).mockResolvedValue(
+      mockReportPage(
         inspectionsWithoutScore
       );
       render(<SiteDetailScreen />);
@@ -720,9 +751,8 @@ describe('SiteDetailScreen', () => {
     it('should fetch inspections for the site', async () => {
       render(<SiteDetailScreen />);
       await waitFor(() => {
-        expect(supabaseQueries.getFormResponsesBySite).toHaveBeenCalledWith(
-          'Aspen Grove Reserve'
-        );
+        expect(supabaseQueries.getSiteReportPage).toHaveBeenCalledWith(1, '');
+        expect(supabaseQueries.getFormResponsesBySite).not.toHaveBeenCalled();
       });
     });
   });
@@ -752,6 +782,17 @@ describe('SiteDetailScreen', () => {
       expect(screen.queryByText('Site is in good condition')).not.toBeInTheDocument();
       expect(screen.queryByText('Minor erosion detected')).not.toBeInTheDocument();
       expect(scrollIntoViewMock).not.toHaveBeenCalled();
+    });
+
+    it('opens a linked report outside the first page (#374 AT3)', async () => {
+      (useSearchParams as jest.Mock).mockReturnValue(mockSearchParams({ report: '3208' }));
+      mockReportPage([mockInspections[0]], mockInspections[1]);
+
+      render(<SiteDetailScreen />);
+
+      expect(await screen.findByRole('region', { name: 'Linked report' })).toHaveTextContent('Minor erosion detected');
+      expect(supabaseQueries.getSiteReportPage).toHaveBeenCalledWith(1, 'report=3208');
+      expect(scrollIntoViewMock).toHaveBeenCalled();
     });
 
     it('ignores a ?report= param for a report that is not on this site', async () => {

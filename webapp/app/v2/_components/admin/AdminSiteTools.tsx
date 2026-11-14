@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -30,7 +30,7 @@ import {
 } from '@/utils/supabase/queries';
 import { assignSiteSteward, searchStewards, type StewardOption } from '@/utils/steward-actions';
 import { SITE_PAGE_FIELDS } from '@/lib/sitePageFields';
-import { useApi } from '@/app/v2/_lib/useApi';
+import { invalidate, useApi } from '@/app/v2/_lib/useApi';
 import { btn, ErrorState, inputCls, Sheet } from '@/app/v2/_components/flows/ui';
 import { formatDate } from '@/app/v2/_components/flows/format';
 import { Confirm, downloadFile, errMsg, ImpactList, MenuRow, MenuRule, plural, refreshSite, toast, Toggle, useIsAdmin } from './shared';
@@ -198,7 +198,7 @@ export default function AdminSiteTools({ slug, site }: { slug: string; site?: Si
               }
             }}
           />
-          <LinksSheet open={panel === 'links'} onClose={close} siteId={site.id} slug={slug} />
+          {panel === 'links' && <LinksSheet key={site.id} onClose={close} siteId={site.id} slug={slug} />}
           <StewardSheet open={panel === 'steward'} onClose={close} site={site} slug={slug} />
           <BoundaryColorSheet open={panel === 'color'} onClose={close} site={site} />
           <PdfSheet open={panel === 'pdf'} onClose={close} target={{ mode: 'site', siteName: site.name }} subject={site.name} />
@@ -327,111 +327,172 @@ function ArchiveSite({ open, onClose, site, onDone }: { open: boolean; onClose: 
 
 /* ---------- links and visibility (SitePageEditor) ---------- */
 
-function LinksSheet({ open, onClose, siteId, slug }: { open: boolean; onClose: () => void; siteId: number; slug: string }) {
-  const fields = useApi(open ? `admin:page-fields:${siteId}` : null, () => getSitePageFields(siteId));
-  return (
-    <Sheet open={open} onClose={onClose} title="Links and visibility" description="Hidden items stay saved. Admins always see the steward.">
-      {fields.error ? (
-        <ErrorState title="These settings didn’t load" error={fields.error} onRetry={fields.refetch} />
-      ) : !fields.data ? (
-        <div aria-busy="true" className="flex flex-col gap-3 py-2">
-          {[0, 1, 2].map((i) => (
-            <span key={i} className="h-24 animate-pulse rounded-[var(--radius-m)] bg-[var(--bg-sunken)]" />
-          ))}
-        </div>
-      ) : (
-        <LinksForm key={siteId} siteId={siteId} slug={slug} stored={fields.data} onDone={onClose} />
-      )}
-    </Sheet>
-  );
-}
-
-function LinksForm({ siteId, slug, stored, onDone }: { siteId: number; slug: string; stored: SitePageFieldValue[]; onDone: () => void }) {
-  // With no saved row the page shows the default link, so the form starts from it too.
-  const [drafts, setDrafts] = useState<SitePageFieldValue[]>(() =>
-    SITE_PAGE_FIELDS.map((d) => {
-      const s = stored.find((f) => f.fieldKey === d.key);
-      return {
-        fieldKey: d.key,
-        value: s ? (s.value ?? '') : (d.defaultValue ?? ''),
-        isVisible: s?.isVisible ?? true,
-      };
-    }),
-  );
+function LinksSheet({ onClose, siteId, slug }: { onClose: () => void; siteId: number; slug: string }) {
+  // The trailing colon stops prefix invalidation for site 7 from matching site 70.
+  const fieldsKey = `admin:page-fields:${siteId}:`;
+  const fields = useApi(fieldsKey, () => getSitePageFields(siteId));
+  const formId = useId();
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const keepEditingButton = useRef<HTMLButtonElement>(null);
+  const saving = useRef(false);
+  const [edits, setEdits] = useState<{ initial: SitePageFieldValue[]; drafts: SitePageFieldValue[] } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const change = (key: string, patch: Partial<SitePageFieldValue>) =>
-    setDrafts((cur) => cur.map((d) => (d.fieldKey === key ? { ...d, ...patch } : d)));
+
+  // With no saved row the page shows the default link, so the form starts from it too.
+  const initial = edits?.initial ?? SITE_PAGE_FIELDS.map((definition) => {
+    const saved = fields.data?.find((field) => field.fieldKey === definition.key);
+    return {
+      fieldKey: definition.key,
+      value: saved ? (saved.value ?? '') : (definition.defaultValue ?? ''),
+      isVisible: saved?.isVisible ?? true,
+    };
+  });
+  const drafts = edits?.drafts ?? initial;
+  const dirty = drafts.some((field, index) => (
+    field.value !== initial[index].value || field.isVisible !== initial[index].isVisible
+  ));
+  const loadError = edits ? null : fields.error;
+  const ready = !loadError && (edits !== null || fields.data !== undefined);
+
+  useEffect(() => {
+    if (confirming) keepEditingButton.current?.focus();
+  }, [confirming]);
+
+  const keepEditing = () => {
+    setConfirming(false);
+    requestAnimationFrame(() => cancelButton.current?.focus());
+  };
+
+  const requestClose = () => {
+    if (saving.current) return;
+    if (confirming) keepEditing();
+    else if (dirty) setConfirming(true);
+    else onClose();
+  };
+
+  const change = (key: string, patch: Partial<SitePageFieldValue>) => {
+    // Keep the values the admin started from even if a background read completes during the edit.
+    setEdits((current) => ({
+      initial: current?.initial ?? initial,
+      drafts: (current?.drafts ?? drafts).map((field) => field.fieldKey === key ? { ...field, ...patch } : field),
+    }));
+    setConfirming(false);
+  };
 
   const save = async () => {
+    if (saving.current || !ready || !dirty || confirming) return;
+    saving.current = true;
     setBusy(true);
     setError(null);
     try {
       const result = await updateSitePageFields(siteId, drafts);
       if (!result.ok) throw new Error(result.error);
+      invalidate(fieldsKey);
       toast('Site page saved.');
       refreshSite(slug);
-      onDone();
+      onClose();
     } catch (e) {
       setError(errMsg(e, 'The site page was not saved. Try again.'));
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   };
 
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save();
-      }}
-      className="flex flex-col gap-2"
+    <Sheet
+      open
+      onClose={requestClose}
+      closeOnBackdrop={false}
+      title="Links and visibility"
+      description="Hidden items stay saved. Admins always see the steward."
+      footer={ready && (confirming ? (
+        <div className="space-y-3">
+          <p role="alert" className="font-semibold">Discard unsaved changes?</p>
+          <div className="flex flex-wrap gap-3">
+            <button ref={keepEditingButton} type="button" onClick={keepEditing} className={`${btn.secondary} flex-1`}>
+              Keep editing
+            </button>
+            <button type="button" onClick={onClose} className={`${btn.secondary} flex-1 border-[var(--clay-ink)] text-[var(--clay-ink)]`}>
+              Discard changes
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-3">
+          <button ref={cancelButton} type="button" onClick={requestClose} disabled={busy} className={`${btn.secondary} flex-1`}>
+            Cancel
+          </button>
+          <button type="submit" form={formId} disabled={busy || !dirty} className={`${btn.primary} flex-1`}>
+            {busy && <Loader2 size={18} aria-hidden className="animate-spin" />}
+            {busy ? 'Saving site page…' : 'Save site page'}
+          </button>
+        </div>
+      ))}
     >
-      {SITE_PAGE_FIELDS.map((def) => {
-        const d = drafts.find((x) => x.fieldKey === def.key)!;
-        const id = `admin-field-${def.key}`;
-        return (
-          <fieldset key={def.key} className="border-b border-[var(--line)] pb-3 last:border-0">
-            <legend className="sr-only">{def.label}</legend>
-            <Toggle
-              label={def.label}
-              hint={d.isVisible ? 'Shown on the site page' : 'Hidden from stewards'}
-              checked={d.isVisible}
-              onChange={(v) => change(def.key, { isVisible: v })}
-              disabled={busy}
-            />
-            {def.kind === 'url' ? (
-              <>
-                <label htmlFor={id} className="sr-only">
-                  {def.label} link
-                </label>
-                <input
-                  id={id}
-                  type="url"
-                  inputMode="url"
-                  placeholder="https://"
-                  value={d.value ?? ''}
-                  onChange={(e) => change(def.key, { value: e.target.value })}
+      {loadError ? (
+        <ErrorState title="These settings didn’t load" error={loadError} onRetry={fields.refetch} />
+      ) : !ready ? (
+        <div aria-busy="true" className="flex flex-col gap-3 py-2">
+          {[0, 1, 2].map((index) => (
+            <span key={index} className="h-24 animate-pulse rounded-[var(--radius-m)] bg-[var(--bg-sunken)]" />
+          ))}
+        </div>
+      ) : (
+        <form
+          id={formId}
+          aria-busy={busy}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+          className="flex flex-col gap-2"
+        >
+          {SITE_PAGE_FIELDS.map((definition, index) => {
+            const draft = drafts[index];
+            const id = `admin-field-${definition.key}`;
+            return (
+              <fieldset key={definition.key} className="border-b border-[var(--line)] pb-3 last:border-0">
+                <legend className="sr-only">{definition.label}</legend>
+                <Toggle
+                  label={definition.label}
+                  hint={draft.isVisible ? 'Shown on the site page' : 'Hidden from stewards'}
+                  checked={draft.isVisible}
+                  onChange={(visible) => change(definition.key, { isVisible: visible })}
                   disabled={busy}
-                  className={`${inputCls} h-12`}
                 />
-              </>
-            ) : (
-              <p className="text-sm text-[var(--ink-2)]">Choose the person under Steward. This only shows or hides them.</p>
-            )}
-          </fieldset>
-        );
-      })}
-      {error && (
-        <p role="alert" className="text-[15px] font-semibold text-[var(--clay-ink)]">
-          {error}
-        </p>
+                {definition.kind === 'url' ? (
+                  <>
+                    <label htmlFor={id} className="sr-only">
+                      {definition.label} link
+                    </label>
+                    <input
+                      id={id}
+                      type="url"
+                      inputMode="url"
+                      placeholder="https://"
+                      value={draft.value ?? ''}
+                      onChange={(event) => change(definition.key, { value: event.target.value })}
+                      disabled={busy}
+                      className={`${inputCls} h-12`}
+                    />
+                  </>
+                ) : (
+                  <p className="text-sm text-[var(--ink-2)]">Choose the person under Steward. This only shows or hides them.</p>
+                )}
+              </fieldset>
+            );
+          })}
+          {error && (
+            <p role="alert" className="text-[15px] font-semibold text-[var(--clay-ink)]">
+              {error}
+            </p>
+          )}
+        </form>
       )}
-      <button type="submit" disabled={busy} className={`${btn.primary} mt-2 w-full`}>
-        {busy && <Loader2 size={18} aria-hidden className="animate-spin" />}
-        Save site page
-      </button>
-    </form>
+    </Sheet>
   );
 }
 

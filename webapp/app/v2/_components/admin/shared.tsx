@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ChevronRight, Loader2, type LucideIcon } from 'lucide-react';
 import { api } from '@/lib/api/v1/client';
@@ -73,6 +73,7 @@ export function MenuRow({
   icon: Icon,
   label,
   hint,
+  describeHint,
   onClick,
   href,
   danger,
@@ -82,12 +83,16 @@ export function MenuRow({
   icon: LucideIcon;
   label: string;
   hint?: string;
+  describeHint?: boolean;
   onClick?: () => void;
   href?: string;
   danger?: boolean;
   busy?: boolean;
   disabled?: boolean;
 }) {
+  const rowId = useId();
+  const labelId = describeHint ? `${rowId}-label` : undefined;
+  const hintId = describeHint && hint ? `${rowId}-hint` : undefined;
   const cls = `press flex min-h-14 w-full [--press-scale:.99] items-center gap-3 rounded-[var(--radius-m)] px-3 py-2.5 text-left hover:bg-[var(--bg-sunken)] active:bg-[var(--bg-sunken)] disabled:cursor-not-allowed disabled:opacity-45 ${
     danger ? 'text-[var(--clay-ink)]' : 'text-[var(--ink)]'
   }`;
@@ -101,18 +106,18 @@ export function MenuRow({
         {busy ? <Loader2 size={19} aria-hidden className="animate-spin" /> : <Icon size={19} aria-hidden />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[16px] leading-snug font-semibold">{label}</span>
-        {hint && <span className="block text-sm leading-snug text-[var(--ink-2)]">{hint}</span>}
+        <span id={labelId} className="block text-[16px] leading-snug font-semibold">{label}</span>
+        {hint && <span id={hintId} className="block text-sm leading-snug text-[var(--ink-2)]">{hint}</span>}
       </span>
       {(href || !danger) && <ChevronRight size={18} aria-hidden className="shrink-0 text-[var(--ink-2)]" />}
     </>
   );
   return href ? (
-    <a href={href} className={cls}>
+    <a href={href} className={cls} aria-labelledby={labelId} aria-describedby={hintId}>
       {inner}
     </a>
   ) : (
-    <button type="button" onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined} className={cls}>
+    <button type="button" onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined} className={cls} aria-labelledby={labelId} aria-describedby={hintId}>
       {inner}
     </button>
   );

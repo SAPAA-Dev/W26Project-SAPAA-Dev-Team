@@ -32,7 +32,7 @@ describe("site page fields (US 2.0.5)", () => {
     (createServerSupabase as jest.Mock).mockReturnValue({ from: mockFrom });
   });
 
-  it("updateSitePageFields rejects a steward and touches nothing (2.0.5 AT2)", async () => {
+  it("updateSitePageFields rejects a steward and touches nothing (2.0.5 AT2, F006b AT4)", async () => {
     mockCaller("steward");
 
     await expect(

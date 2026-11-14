@@ -190,6 +190,7 @@ export function InspectionReportCard({
   expanded,
   onToggle,
   missingDateLabel,
+  date = getInspectionDate(response),
   domId,
   expandTestId,
   inactive = false,
@@ -202,6 +203,7 @@ export function InspectionReportCard({
   expanded: boolean;
   onToggle: () => void;
   missingDateLabel: string;
+  date?: string | null;
   domId?: string;
   expandTestId?: string;
   inactive?: boolean;
@@ -230,7 +232,7 @@ export function InspectionReportCard({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base sm:text-lg font-bold text-[#254431] leading-snug">
-                  {formatDate(getInspectionDate(response), 'long', { missingLabel: missingDateLabel })}
+                  {formatDate(date, 'long', { missingLabel: missingDateLabel })}
                 </h3>
                 {summaryExtra}
                 {qualityScore !== undefined && qualityScore < 80 && (

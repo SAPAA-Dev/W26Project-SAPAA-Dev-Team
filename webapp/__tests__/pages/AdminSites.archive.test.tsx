@@ -105,6 +105,10 @@ const impact: SiteDeleteImpact = {
   siteStewardCount: 1,
   gpxTrackCount: 0,
   sitePageFieldCount: 0,
+  siteAssetCount: 0,
+  workOrderCount: 0,
+  siteConditionCount: 0,
+  workOrderTimeEntryCount: 0,
 };
 
 const archiveResult: SiteArchiveResult = {

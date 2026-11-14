@@ -692,21 +692,24 @@ describe('AdminSiteDetails', () => {
     });
   });
 
-  describe('Edit Answers Modal', () => {
-    it('should open edit modal when Edit Answers is clicked', async () => {
+  describe('Report editor', () => {
+    it('(#373 AT1) opens the existing inline editor from the admin’s Edit report button', async () => {
       const user = userEvent.setup();
       render(<AdminSiteDetails />);
 
-      await waitFor(() => {
-        expect(screen.getByText(/Inspection Reports/)).toBeInTheDocument();
-      });
+      const reportToggle = await screen.findByRole('button', { name: /June 15, 2024/ });
+      const editButton = screen.getByTestId('edit-button-101');
+      expect(editButton).toHaveAccessibleName('Edit report');
+      expect(editButton).toHaveTextContent(/^Edit report$/);
+      expect(editButton).toHaveAttribute('title', 'Edit report');
 
-      await user.click(screen.getByTestId('edit-button-101'));
+      reportToggle.focus();
+      await user.tab();
+      expect(editButton).toHaveFocus();
+      await user.keyboard(' ');
 
-      // Modal should open with the edit form
-      await waitFor(() => {
-        expect(screen.getByText(/Edit Report:/)).toBeInTheDocument();
-      });
+      expect(screen.getByRole('heading', { name: 'Edit Report: June 15, 2024' })).toBeInTheDocument();
+      expect(mockPush).not.toHaveBeenCalled();
     });
 
     it('should display answer fields in the edit modal', async () => {

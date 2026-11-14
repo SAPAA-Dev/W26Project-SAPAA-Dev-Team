@@ -118,8 +118,9 @@ function filterResponsesByOptions(
 ) {
   let filtered = [...responses];
 
-  if (options.selectedResponseIds && options.selectedResponseIds.length > 0) {
-    filtered = filtered.filter((r) => options.selectedResponseIds!.includes(r.id));
+  if (options.selectedResponseIds !== undefined) {
+    const selected = new Set(options.selectedResponseIds);
+    filtered = filtered.filter((report) => selected.has(report.id));
   }
 
   filtered = filtered.filter((r) => inDateRange(r, options.dateFrom, options.dateTo));
@@ -184,6 +185,7 @@ async function fetchMultiSiteData(siteNames: string[], options: PdfOptions): Pro
 
   if (options.includeImages) {
     const allResponseIds = sites.flatMap(s => s.responses.map(r => r.id));
+    if (allResponseIds.length === 0) return sites;
     const attachmentRows = await getAttachmentsForResponseIds(allResponseIds);
 
     const byResponse = new Map<number, typeof attachmentRows>();
@@ -269,7 +271,7 @@ async function fetchSingleResponse(responseId: number, options: PdfOptions): Pro
   const responses = filterResponsesByOptions(singleOnly, options, keyMap);
 
   let attachmentsByResponse: Map<number, PdfAttachment[]> | undefined;
-  if (options.includeImages) {
+  if (options.includeImages && responses.length > 0) {
     attachmentsByResponse = new Map();
     const rows = await getAttachmentsByResponseId(responseId);
     // A single SIR export includes every photo; the per-inspection cap is for bulk exports.
@@ -301,8 +303,15 @@ export async function fetchReportData(request: PdfRequest): Promise<PdfReportDat
     }
   }
 
+  const includedSites = sites.filter((site) => site.responses.length > 0);
+  // F006 refuses unavailable explicit selections for one site. F004 shows an empty result for bulk exports.
+  if (options.selectedResponseIds?.length === 0 ||
+    (request.mode !== 'multi-site' && options.selectedResponseIds !== undefined && includedSites.length === 0)) {
+    throw new Error('None of the selected inspections are available for export.');
+  }
+
   return {
-    sites,
+    sites: includedSites,
     generatedAt: new Date().toISOString(),
     options,
   };

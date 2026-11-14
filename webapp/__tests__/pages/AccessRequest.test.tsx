@@ -113,7 +113,6 @@ describe('Access-request page (US 5.0.6)', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         fullName: 'Jamie Rivera',
-        phone: '',
         reason: 'Current SAPAA Member',
         otherDetails: '',
         acceptedTermOne: true,
@@ -123,16 +122,29 @@ describe('Access-request page (US 5.0.6)', () => {
     }));
   });
 
-  it('(5.0.6 AT5) marks phone and other details as optional', () => {
+  it('(5.0.5 AT1) does not show or require a phone number', () => {
     renderPage();
 
-    expect(screen.getByLabelText(/Phone/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Phone/)).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Other details/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Phone/).closest('div')).toHaveTextContent('(optional)');
     expect(screen.getByLabelText(/Other details/).closest('div')).toHaveTextContent('(optional)');
   });
 
-  it('(5.0.6 AT7) restores the draft when the applicant comes back', async () => {
+  it('(5.0.5 AT12) tells the applicant to add contact details to the profile after approval', () => {
+    renderPage();
+
+    expect(screen.getByText(
+      'Once you are approved, edit your profile to tell us more about you such as your phone number, emergency contacts, and social media links.'
+    )).toBeVisible();
+  });
+
+  it('(5.0.5 AT12 failure) leaves the profile guidance off the status card for an existing request', () => {
+    renderPage({ existingRequest: { status: 'pending', createdAt: '2026-11-06T12:00:00.000Z' } });
+
+    expect(screen.queryByText(/Once you are approved, edit your profile/)).not.toBeInTheDocument();
+  });
+
+  it('(5.0.6 AT7) restores the draft when the applicant comes back and ignores an old phone value', async () => {
     window.localStorage.setItem(
       `sapaa-access-request-draft:${baseProps.userId}`,
       JSON.stringify({ fullName: 'Jamie Rivera', phone: '780-555-0100', reason: 'Current SAPAA Member', otherDetails: 'Saved details' })
@@ -141,8 +153,9 @@ describe('Access-request page (US 5.0.6)', () => {
     renderPage();
 
     expect(await screen.findByDisplayValue('Current SAPAA Member')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('780-555-0100')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Saved details')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('780-555-0100')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Phone/)).not.toBeInTheDocument();
   });
 
   it('(5.0.6 AT7) preserves a legacy free-text reason under Other without restoring consent', async () => {

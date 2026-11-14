@@ -1118,9 +1118,21 @@ milestone. The owners were set on November 6, 2026.
 | Inline hex colours instead of `globals.css`. | [#380](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/380) | Alissa |
 | The story points are lopsided (Chris 26, Saumya 21, Abhinav 10, Aaron 5, Jayden 4, Alissa 2, Zanab 0). | [Sprint 4 plan](#sprint-4-plan-november-6-2026) | Team. In Sprint 4, the others have 9 to 16 points each. Saumya had 0 on November 6 and took 13 (US 6.0.2 and US 6.0.3) on November 7. |
 
+**#374 (H7), in review.** The classic and v2 report lists use pages of 20 reports.
+Tasks include the scoped server read and count, URL controls for filters and sort, and tests for
+both site lists and both all-reports lists. The Cypress spec is ready for a human to run against
+the local seed. See the [acceptance checks](traceability-matrix.md#report-list-pagination-374).
+
 The refactor issues #377 to #380 change shared files that the story PRs also change. They start
 after the story PRs merge on November 13. If one is not merged by the code freeze, it moves to
 Sprint 5.
+
+#373 is implemented on `fix/report-edit-label`. The classic and V2 report editor actions use
+**Edit report** for the visible label and accessible name. The tests cover editor entry for the
+owner and an admin, and check that another steward has no edit action. Jest passed. The
+[test mapping](traceability-matrix.md#sprint-4-dev-tasks) records the Cypress cases that await
+a human run. The [UI design](ui-design.md#report-edit-action-373) records the H4, keyboard and
+contrast checks. Review is pending.
 
 #377 is done on `refactor/share-site-detail-components`: the steward and admin site pages now use
 the shared components in `webapp/components/site-detail/`. The pages stay in place, because the
@@ -1190,6 +1202,33 @@ The go-live tasks #357 to #367 and #335 are not user stories. They come after th
 Aaron #362 and #364; Abhinav #363. The audit issue #427 (access-request email) is Abhinav's. The GitHub assignees and milestones
 were changed to match this table on November 6.
 
+**Issue #359 (F006): implementation ready for review.** Jayden owns the report dialog layout,
+inspection selection, county edits, and About this area editing. Frank confirmed that Admins can
+maintain the description, highlights, and source details and enter them when they add a site. The
+editor starts with the content on the site page. Saving a blank description removes it from the
+page. The PDF job fails if none of the selected inspections match the export filters.
+The migration names the `sites_pa_about_area_object_check` constraint.
+County-only edits and blank new sites preserve the bundled content or default SAPAA card.
+The production migration must run before Sprint 4 merges to `main` and deploys. Acceptance
+remains open for migration review, the human retest, and the recorded result.
+Review any correction to the Riverlot 56 county record as a separate data task.
+
+**Issue #477 (F006b): implementation ready for review in PR #471.** Chrome reproduced draft
+loss with mock data by editing a URL in **Links and visibility** and clicking the backdrop.
+The same steps now keep the draft. The form confirms discard and keeps values available after
+a save error. Frank's original click target and browser still need confirmation during the
+client retest.
+
+**Issue #412 (US 2.0.5): implementation ready for review in PR #471.** The form loads the
+saved settings when the admin opens it again after a save. Jest reproduces the old visibility
+setting before the fix and checks that a second save keeps the saved visibility. The local
+Cypress check is ready for a human retest.
+
+**Issue #419. Deactivated report photos in `GET /api/site-images`.** The fix is on
+`fix/hide-deactivated-report-photos` and awaits review. The route checks the report status and
+caller before it signs each photo. The Jest tests reproduce the bug and verify access for the
+report owner and approved admins. See the [traceability matrix](traceability-matrix.md#sprint-4-dev-tasks).
+
 **Issue #358, November 8, 2026: implemented on `fix/pdf-exports-358`; acceptance remains open.**
 Jayden owns the fix for US 7.0.6 and the shared US 3.0.3 job path. Tasks: return both `after()`
 promises; check PDF state writes; recover abandoned jobs through owner-scoped list and status
@@ -1217,6 +1256,31 @@ production retest remain open. Do not close #358 from the local tests alone.
 Local checks on Node 22.23.4: TypeScript, ESLint for changed files and MkDocs pass. The full
 Jest run after the #444 review fixes has 2326 passes, 40 skips and the three failures above. The two unchanged failing test
 files also fail when run alone. No production data was read or changed during these checks.
+
+**F004 follow-up, November 11, 2026.** Client acceptance remains open for #472 and #473.
+The branch `fix/f004-pdf-export-follow-up` starts from PR #471 to include its inspection
+selection fixes.
+
+| Task | Status | Evidence |
+|---|---|---|
+| #472 Filter sites by matching inspections and render a clear zero-match PDF | Implemented | Date and selection fixtures, rendered PDF counts and names, one-page empty result with either cover setting |
+| #473 Open completed PDFs in a separate tab and preserve selection | Implemented | Link and dialog tests, job ownership and storage error tests, browser spec for a human run |
+| #480 Resolve review feedback | Implemented | Integrate #471, distinguish bulk and single-site empty results, hide stale links, guide Stewards, verify storage errors, and remove the repeated site read |
+| F004 client retest | Open | Repeat Frank's August 1, 2025 through December 31, 2026 export, check the empty result, and close the PDF tab to verify the app state |
+
+**Issues #363 and #369, November 11, 2026: implemented on `fix/gallery-scope-and-v2-edit-return`.**
+Abhinav owns both. #369 limits both user gallery routes to the caller's own uploads; an Admin
+sees all. #363 returns a report edit that started on a v2 page to `/v2/reports/[id]` after a save
+or a cancel, so the classic site page and its tutorial do not open. There is no schema change.
+
+| Task | Status | Evidence |
+|---|---|---|
+| Limit `/api/user-gallery/sir-upload` to the caller's reports | Implemented; Jest pass | `webapp/__tests__/app/api/user-gallery-sir-upload.test.ts` |
+| Limit `/api/user-gallery/homepage-upload` and require approval | Implemented; Jest pass | `webapp/__tests__/app/api/user-gallery-homepage-upload.test.ts` |
+| Return the classic editor to the v2 report page after a save or cancel | Implemented; Jest pass | `webapp/__tests__/lib/reportEditReturnPath.test.ts`, `webapp/__tests__/app/v2/editReportReturn.test.tsx`, `webapp/__tests__/pages/UserEditSiteInspectionForm.test.tsx` |
+| Keep the v2 origin path and the admin `includeInactive=1` flag through the editor | Implemented; Jest pass | `webapp/__tests__/lib/reportEditReturnPath.test.ts`, `webapp/__tests__/pages/UserEditSiteInspectionForm.test.tsx` |
+| Return 401, not a login redirect, to a signed-out gallery caller | Implemented; Jest pass | `webapp/__tests__/middleware.test.ts` |
+| Update the backlog and traceability records | Updated | `docs/issues.md`, `docs/traceability-matrix.md` |
 
 **Dates.**
 
@@ -1327,7 +1391,7 @@ and its teams are a draft. On November 4, 2026, each PoC story got a GitHub issu
 | [US 10.0.3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/397) - Review site conditions | 3 | Zanab | Merged into `sprint-4` (PR #356) |
 | [US 10.0.4](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/398) - Create a work order | 3 | Zanab | Merged into `sprint-4` (PR #356) |
 | [US 10.0.5](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/399) - Combine nearby conditions into one work order | 5 | Saumya | Merged into `sprint-4` (PR #356) |
-| [US 11.0.1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/400) - Schedule a work party | 5 | Jayden | Not started |
+| [US 11.0.1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/400) - Schedule a work party | 5 | Jayden | In review in [PR #484](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/484). PoC migration rollout pending. |
 | [US 11.0.2](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/401) - Sign up only for roles I am certified for | 5 | Chris | Draft PR #408: typed eligibility helper and review fixes; sign-up, approval and capacity integration pending |
 | [US 11.0.3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/402) - Clock in and out on a work order | 5 | Abhinav | In review in PR #429; AT2 partial |
 | [US 11.0.4](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/403) - Close a work order with an after photo | 5 | Jayden | Not started |
@@ -1343,7 +1407,15 @@ and its teams are a draft. On November 4, 2026, each PoC story got a GitHub issu
 
 **US 9.0.4 review fixes:** shared admin guard, all type and membership pages, shared focus tokens, inline duplicate errors, and membership audit fields are addressed. SQL application is separate from merge.
 
-**US 9.0.4 tasks:** Review the [proposed certification schema](proposed-certification-schema.md), assign organization admins in the PoC database, and connect the types to the role picker of US 11.0.1.
+**US 9.0.4 tasks:** Assign organization admins and configure certificate types in the PoC database.
+US 11.0.1 uses the types from the work order's organization in the role picker.
+
+| US 11.0.1 task | Status |
+|---|---|
+| Schedule from the admin work order and show the party to approved volunteers. | Implemented on the feature branch. |
+| Validate Edmonton time, First Aider spots, organization membership and certificate types. | API and component tests cover AT1 to AT3. |
+| Store the Edmonton start date and keep work order pages usable before the work party schema is installed. | Implemented. API and local database tests cover the review changes. |
+| Apply the [work party migration](proposed-work-party-schema.md), then verify the flow in the PoC browser. | Pending. The Cypress project lacks the work party schema. |
 
 **US 11.0.2 review fixes:** Tests name the eligibility helper and do not claim full AT coverage.
 `checkRoleCertifications` returns an explicit ineligible result for an invalid work-party date,
@@ -1391,6 +1463,10 @@ test for each AT (2189 Jest tests passed and 36 skipped). Known gaps:
 |#368, #370 to #380|Sprint 3 TA feedback (see [Sprint 3 TA feedback and revisions](#sprint-3-ta-feedback-and-revisions))|-|Aaron, Alissa, Jayden, Abhinav, Zanab|Open|
 |#409 to #426|Fixes from the November 6 system audit of `sprint-4` (17 checked findings; #426 lists the unchecked ones). The root cause of #358 is in a comment on #358.|-|Aaron, Alissa, Jayden, Abhinav, Zanab (#415 needs a repository admin)|Open|
 |[#414](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/414)|Use the workflow base URL in CI Cypress specs and check for fixed local origins in Jest|-|Aaron|Implemented. Review pending.|
+|[#476](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/476)|F012: render the saved naturalness score in Reports > All for the Burtonsville Island NA and Sheep Creek NA reports|-|Abhinav|Implemented on `fix/f012-naturalness-in-all-summary`; Jest tests pass. The review fixes for malformed scores, duplicate answers and worded answers with leading text are in. Client retest is pending.|
+
+|[#474](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/474)|F005: remove the phone field from registration, show Frank's profile guidance, and save the submitted name to the linked person|-|Abhinav|Implemented on `fix/f005-f010-registration-and-person-link`; Jest tests pass. The database test passes on a local database (reviewer run), including the duplicate-submit case. The name migration is applied with the release and is step 45 of the production runbook.|
+|[#475](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/475)|F010: open the person profile linked to an account from account management|-|Abhinav|Implemented and tested on `fix/f005-f010-registration-and-person-link`. Client retest is pending.|
 
 **US 11.0.3 review fixes (PR #429).**
 
@@ -1403,6 +1479,17 @@ test for each AT (2189 Jest tests passed and 36 skipped). Known gaps:
 The seven issues #329 to #335 were written on October 26 from the Sprint 3 review. Assignees marked "To confirm" are set at Sprint 4 planning (October 28). On November 3, 2026, all eight issues are open, and #331 to #335 have no assignee on GitHub. No minutes of the October 28 planning are in [Meeting Minutes](meeting-minutes.md).
 
 **Sprint 3 follow-up in Sprint 4.** Issue #329 adds tests for the map with and without site boundaries. Issue #331 checks the popup destination and the site page's report list. Issue #332 adds coverage for US 1.0.3 AT1 across both profile history pages and for US 4.0.4 AT4 across the report views and exports. These follow-ups add no story points.
+
+**US 2.0.4 follow-up ([#418](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/418), [PR #479](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/479)).** In review.
+
+| Task | Status |
+|---|---|
+| Add counts for proof-of-concept records, including work order time entries | Implemented and tested |
+| Show all counts and block confirmation when a count is missing in both delete dialogs | Implemented and tested |
+| Ignore responses from closed dialogs and label the keyboard scroll region in the classic dialog | Implemented and tested |
+| Verify that dependent records are removed, inspection records stay, and a failed delete rolls back | Tested in local PostgreSQL |
+| Update the admin guide, design, migration instructions, and traceability matrix | Updated |
+| Review the schema change and apply the migration before deploying the dialogs | Pending Green review and release |
 
 **Proposed story, not yet pointed.** On October 23 Frank asked for a new story (action 1 of [Meeting #11](meeting-minutes.md)): show only the last 5 GPX files of a site by default, with older ones on request, and tie each GPX upload to a site visit. It has no number, points or priority yet, and it is not in the totals above. It changes US 2.0.9 and US 2.0.1. Frank and the Sprint 4 Product Owner (Zanab) decide the points and the priority when Sprint 4 is planned.
 

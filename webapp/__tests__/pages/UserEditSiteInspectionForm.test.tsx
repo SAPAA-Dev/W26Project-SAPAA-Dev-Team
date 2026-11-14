@@ -5,12 +5,14 @@ import { invalidate, useApi } from '@/app/v2/_lib/useApi';
 import * as queries from '@/utils/supabase/queries';
 
 const mockPush = jest.fn();
+let mockSearch = new URLSearchParams();
 
 // - Navigation
 jest.mock('@/components/HeaderDropdown', () => () => null);
 jest.mock('next/navigation', () => ({
   useParams: jest.fn(() => ({ namesite: 'Test%20Site', responseId: '42' })),
   useRouter: jest.fn(() => ({ push: mockPush, back: jest.fn() })),
+  useSearchParams: jest.fn(() => mockSearch),
 }));
 
 // - Next Image
@@ -596,6 +598,7 @@ const mockResponses: Awaited<ReturnType<typeof queries.getFormResponseById>> = {
 
 beforeEach(() => {
   mockRole = 'steward';
+  mockSearch = new URLSearchParams();
   // Default mock returns - override per test as needed
   (queries.getQuestionsOnline as jest.Mock).mockResolvedValue([]);
   (queries.getFormResponseById as jest.Mock).mockResolvedValue({});
@@ -863,6 +866,64 @@ describe('W26 US 1.0.22 – (User) Edit My Site Inspections Form', () => {
         const after = renderHook(useVisitDates);
         await waitFor(() => expect(after.result.current).toEqual(Array(7).fill('2026-09-15')));
         expect(readVisitDate).toHaveBeenCalledTimes(14);
+    });
+
+    it('(#363 AC1) a save that started on the v2 report page returns to /v2/reports/42', async () => {
+        mockSearch = new URLSearchParams('from=v2');
+        (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
+        (queries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
+
+        render(<EditReportPage />);
+        await waitFor(() => expect(screen.getByText('Edit Inspection Report')).toBeInTheDocument());
+
+        fireEvent.click(await screen.findByRole('button', { name: /Close/i }));
+        const saveButton = screen.getByRole('button', { name: /Save Changes/i });
+        await waitFor(() => expect(saveButton).toBeEnabled());
+        fireEvent.click(saveButton);
+
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/v2/reports/42'));
+    });
+
+    it('(#363 AC2) Cancel from the v2 report page returns to /v2/reports/42', async () => {
+        mockSearch = new URLSearchParams('from=v2');
+        (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
+        (queries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
+
+        render(<EditReportPage />);
+        await waitFor(() => expect(screen.getByText('Edit Inspection Report')).toBeInTheDocument());
+
+        fireEvent.click(screen.getByTestId('back-button'));
+
+        expect(mockPush).toHaveBeenCalledWith('/v2/reports/42');
+    });
+
+    it('(#363 AC1) a save from a disabled report keeps the includeInactive flag', async () => {
+        mockSearch = new URLSearchParams({ from: 'v2', returnTo: '/v2/reports/42?includeInactive=1' });
+        (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
+        (queries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
+
+        render(<EditReportPage />);
+        await waitFor(() => expect(screen.getByText('Edit Inspection Report')).toBeInTheDocument());
+
+        fireEvent.click(await screen.findByRole('button', { name: /Close/i }));
+        const saveButton = screen.getByRole('button', { name: /Save Changes/i });
+        await waitFor(() => expect(saveButton).toBeEnabled());
+        fireEvent.click(saveButton);
+
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/v2/reports/42?includeInactive=1'));
+    });
+
+    it('(#363 AC2) Cancel from the v2 site timeline returns to the site page', async () => {
+        mockSearch = new URLSearchParams({ from: 'v2', returnTo: '/v2/sites/Test%20Site' });
+        (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
+        (queries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
+
+        render(<EditReportPage />);
+        await waitFor(() => expect(screen.getByText('Edit Inspection Report')).toBeInTheDocument());
+
+        fireEvent.click(screen.getByTestId('back-button'));
+
+        expect(mockPush).toHaveBeenCalledWith('/v2/sites/Test%20Site');
     });
 
     it("keeps an answer hidden when its owner edits the report (4.0.4 AT4)", async () => {

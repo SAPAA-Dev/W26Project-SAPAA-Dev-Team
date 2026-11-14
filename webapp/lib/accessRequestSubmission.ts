@@ -46,13 +46,11 @@ export async function submitAccessRequest(value: unknown): Promise<AccessRequest
   const input = value as Record<string, unknown>;
 
   let fullName: string;
-  let phone: string | null;
   let reason: string;
   let otherDetails: string | null;
   let termsVersion: number;
   try {
     fullName = text(input.fullName, 'Full name', 200, true)!;
-    phone = text(input.phone, 'Phone', 40, false);
     reason = text(input.reason, 'Reason for access', 2000, true)!;
     otherDetails = text(input.otherDetails, 'Other details', 2000, false);
     if (!isAccessReason(reason)) {
@@ -78,7 +76,9 @@ export async function submitAccessRequest(value: unknown): Promise<AccessRequest
       applicant_user_id: user.id,
       applicant_email: email,
       applicant_full_name: fullName,
-      applicant_phone: phone,
+      // F005 (#474): registration no longer asks for a phone number. The profile collects it
+      // after approval. A draft or client that still sends a phone has that value dropped.
+      applicant_phone: null,
       applicant_reason: reason,
       applicant_other_details: otherDetails,
     });

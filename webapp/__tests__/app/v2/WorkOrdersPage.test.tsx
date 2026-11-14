@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import WorkOrdersPage from '@/app/v2/org/work-orders/page';
 import { ApiError, api } from '@/lib/api/v1/client';
-import type { WorkOrder } from '@/lib/api/v1/types';
+import type { WorkOrder, WorkParty } from '@/lib/api/v1/types';
 
 let mockParams = new URLSearchParams();
 jest.mock('next/navigation', () => ({ usePathname: () => '/v2/org/work-orders', useSearchParams: () => mockParams }));
@@ -23,7 +23,10 @@ jest.mock('@/lib/api/v1/client', () => ({
       super(message);
     }
   },
-  api: { sites: jest.fn(), siteAssets: jest.fn(), conditions: jest.fn(), workOrders: jest.fn(), createWorkOrder: jest.fn() },
+  api: {
+    sites: jest.fn(), siteAssets: jest.fn(), conditions: jest.fn(),
+    workOrders: jest.fn(), createWorkOrder: jest.fn(), organizationWorkParties: jest.fn(),
+  },
 }));
 
 const order = (over: Partial<WorkOrder> = {}): WorkOrder => ({
@@ -57,6 +60,30 @@ beforeEach(() => {
     { ...openCondition, id: 13, workOrderId: 2 },
   ]);
   (api.workOrders as jest.Mock).mockResolvedValue([order()]);
+  (api.organizationWorkParties as jest.Mock).mockResolvedValue({ schedulableOrderIds: [], parties: [] });
+});
+
+it('(11.0.1 AT1) links a schedulable order to its form and shows the saved party on return', async () => {
+  const party: WorkParty = {
+    id: 23, workOrderId: 5, startsAt: '2026-11-28T15:00:00Z', endsAt: '2026-11-28T18:00:00Z',
+    meetingPoint: 'West trailhead', hazardBriefing: 'Watch for loose branches.',
+    roles: [{ role: 'first_aider', openSpots: 1, certificates: [{ id: 1, name: 'Standard First Aid' }] }],
+  };
+  mockParams = new URLSearchParams({ scheduled: '23' });
+  (api.organizationWorkParties as jest.Mock).mockResolvedValue({ schedulableOrderIds: [5], parties: [party] });
+  render(<WorkOrdersPage />);
+  const link = await screen.findByRole('link', { name: 'Schedule a work party' });
+  expect(link).toHaveAttribute('href', '/v2/org/work-orders/5/schedule');
+  const notice = screen.getByText('Work party scheduled.');
+  expect(notice).toHaveFocus();
+  expect(screen.getByText('West trailhead').closest('details')).toHaveAttribute('open');
+  expect(screen.getByText('Watch for loose branches.')).toBeVisible();
+});
+
+it('(11.0.1 AT1) keeps the schedule action off orders outside the admin membership', async () => {
+  render(<WorkOrdersPage />);
+  expect(await screen.findByText('Replace the gate sign')).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'Schedule a work party' })).not.toBeInTheDocument();
 });
 
 async function fill(over: { date?: string } = {}) {

@@ -52,6 +52,34 @@ it('saves rejection from the switch under Approved (5.0.9 AT2)', async () => {
   await waitFor(() => expect(updateUser).toHaveBeenCalledWith({ ...applicant, accessRejected: true }));
 });
 
+it('(F010 #475) opens the person profile linked to the account', () => {
+  mockUsers = [{ ...applicant, authenticated: true, personId: 42 }];
+  render(<AccountsView />);
+  fireEvent.click(screen.getByRole('button', { name: /applicant@example.test/ }));
+
+  expect(screen.getByRole('link', { name: 'Open person profile' })).toHaveAttribute('href', '/v2/me?person=42');
+  expect(screen.getByText('Shows the current saved profile of the person linked to this account.')).toBeVisible();
+});
+
+it('(F010 #475 failure) says when the account has no linked person', () => {
+  mockUsers = [{ ...applicant, authenticated: true }];
+  render(<AccountsView />);
+  fireEvent.click(screen.getByRole('button', { name: /applicant@example.test/ }));
+
+  expect(screen.getByText('This account has no linked person.')).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'Open person profile' })).not.toBeInTheDocument();
+});
+
+it('(F010 #475 failure) says when the person link could not be read', () => {
+  mockUsers = [{ ...applicant, authenticated: true, personLinkUnavailable: true }];
+  render(<AccountsView />);
+  fireEvent.click(screen.getByRole('button', { name: /applicant@example.test/ }));
+
+  expect(screen.getByText('Could not load the person link.')).toBeVisible();
+  expect(screen.queryByText('This account has no linked person.')).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Open person profile' })).not.toBeInTheDocument();
+});
+
 it('clears the Rejected switch when the admin selects Approved (5.0.9 AT3)', async () => {
   mockUsers = [{ ...applicant, accessRejected: true }];
   render(<AccountsView />);

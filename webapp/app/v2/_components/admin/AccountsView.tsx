@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRef, useState } from 'react';
-import { ArrowLeft, ChevronRight, Loader2, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { ArrowLeft, ChevronRight, IdCard, Loader2, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import { api } from '@/lib/api/v1/client';
 import { addUser, deleteUser, getAllUsers, updateUser, type User } from '@/utils/admin-actions';
 import { invalidate, useApi } from '@/app/v2/_lib/useApi';
@@ -299,6 +299,34 @@ function AccountSheet({
               className={`${inputCls} h-12`}
             />
           </Field>
+
+          {user && (
+            <div>
+              <p className="mb-1.5 text-[15px] font-semibold">Person profile</p>
+              {user.personId !== undefined ? (
+                <>
+                  <Link
+                    href={`/v2/me?person=${user.personId}`}
+                    className={`${btn.secondary} inline-flex min-h-11 items-center gap-2 px-4 text-[15px]`}
+                  >
+                    <IdCard size={16} aria-hidden />
+                    Open person profile
+                  </Link>
+                  <p className="mt-1.5 text-sm text-[var(--ink-2)]">
+                    Shows the current saved profile of the person linked to this account.
+                  </p>
+                </>
+              ) : user.personLinkUnavailable ? (
+                <p className="text-sm font-semibold text-[var(--clay-ink)]">
+                  Could not load the person link.
+                </p>
+              ) : (
+                <p className="text-sm font-semibold text-[var(--clay-ink)]">
+                  This account has no linked person.
+                </p>
+              )}
+            </div>
+          )}
 
           <div>
             <p id="acct-role" className="mb-1.5 text-[15px] font-semibold">

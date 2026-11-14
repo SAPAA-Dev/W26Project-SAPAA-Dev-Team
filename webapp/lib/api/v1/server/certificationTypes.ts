@@ -65,7 +65,7 @@ async function requireNewName(organizationId: number, name: string): Promise<voi
   }
 }
 
-async function requireOrganizationAdmin(caller: Caller, organizationId: number): Promise<void> {
+export async function requireOrganizationAdmin(caller: Caller, organizationId: number): Promise<void> {
   requireAdmin(caller);
   const { data, error } = await db()
     .from('organization_admins')

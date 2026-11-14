@@ -251,7 +251,7 @@ describe('fetchReportData', () => {
 
   // ── Selected response IDs ──
 
-  it('filters by selectedResponseIds', async () => {
+  it('(F006 AT2) filters by selectedResponseIds', async () => {
     const request: PdfRequest = {
       mode: 'site',
       siteName: 'Elk Island',
@@ -264,6 +264,18 @@ describe('fetchReportData', () => {
     expect(ids).toContain(10);
     expect(ids).toContain(30);
     expect(ids).not.toContain(20);
+  });
+
+  it.each([
+    { description: 'a previously queued empty selection', options: { selectedResponseIds: [] } },
+    { description: 'a selection with an unknown ID', options: { selectedResponseIds: [999999] } },
+    { description: 'a selection outside the date range', options: { selectedResponseIds: [10], dateFrom: '2025-01-01' } },
+  ])('(F006 AT2) rejects $description', async ({ options }) => {
+    await expect(fetchReportData({
+      mode: 'site',
+      siteName: 'Elk Island',
+      options: { ...DEFAULT_OPTIONS, ...options },
+    })).rejects.toThrow('None of the selected inspections are available for export.');
   });
 
   // ── Section filtering ──
@@ -413,8 +425,39 @@ describe('fetchReportData', () => {
   });
 
   // ── Multi-site mode ──
+
+  it('(F004 #472 AT1, AT2, AT3) keeps only matching sites and photos for the requested date range', async () => {
+    mockGetSitesByNames.mockResolvedValue([
+      { id: 1, namesite: 'Matching site', ab_county: null, ab_counties: null },
+      { id: 2, namesite: 'Older site', ab_county: null, ab_counties: null },
+      { id: 3, namesite: 'Empty site', ab_county: null, ab_counties: null },
+    ]);
+    mockGetFormResponsesForSiteIds.mockResolvedValue(new Map([
+      [1, [
+        { ...mockResponses[0], id: 101, inspection_date: '2025-08-01' },
+        { ...mockResponses[0], id: 102, inspection_date: '2026-12-31' },
+        { ...mockResponses[0], id: 103, inspection_date: '2027-01-01' },
+      ]],
+      [2, [{ ...mockResponses[0], id: 201, inspection_date: '2025-07-31' }]],
+    ]));
+    const request: PdfRequest = {
+      mode: 'multi-site',
+      siteNames: ['Matching site', 'Older site', 'Empty site'],
+      options: { ...DEFAULT_OPTIONS, includeImages: true, dateFrom: '2025-08-01', dateTo: '2026-12-31' },
+    };
+
+    const result = await fetchReportData(request);
+    expect(result.sites.map((site) => site.siteName)).toEqual(['Matching site']);
+    expect(result.sites[0].responses.map((response) => response.id)).toEqual([102, 101]);
+    expect(mockGetAttachmentsForResponseIds).toHaveBeenCalledWith([102, 101]);
+
+    mockGetAttachmentsForResponseIds.mockClear();
+    const empty = await fetchReportData({ ...request, options: { ...request.options, selectedResponseIds: [201] } });
+    expect(empty.sites).toEqual([]);
+    expect(mockGetAttachmentsForResponseIds).not.toHaveBeenCalled();
+  });
   
-  it('fetches multiple sites for multi-site mode', async () => {
+  it('(F006 AT2) exports the matching inspections even if another site has no matches', async () => {
     mockGetSitesByNames.mockResolvedValue([
       { id: 1, namesite: 'Site A', ab_county: null, ab_counties: { county: 'County 1' } },
       { id: 2, namesite: 'Site B', ab_county: null, ab_counties: { county: 'County 2' } },
@@ -428,16 +471,15 @@ describe('fetchReportData', () => {
     const request: PdfRequest = {
       mode: 'multi-site',
       siteNames: ['Site A', 'Site B'],
-      options: DEFAULT_OPTIONS,
+      options: { ...DEFAULT_OPTIONS, selectedResponseIds: [20] },
     };
 
     const result = await fetchReportData(request);
 
-    expect(result.sites).toHaveLength(2);
-    expect(result.sites[0].siteName).toBe('Site A');
-    expect(result.sites[0].county).toBe('County 1');
-    expect(result.sites[1].siteName).toBe('Site B');
-    expect(result.sites[1].county).toBe('County 2');
+    expect(result.sites).toHaveLength(1);
+    expect(result.sites[0].siteName).toBe('Site B');
+    expect(result.sites[0].county).toBe('County 2');
+    expect(result.sites[0].responses.map((response) => response.id)).toEqual([20]);
   });
 
   // ── More than 50 reports (US 7.0.6) ──

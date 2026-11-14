@@ -19,16 +19,34 @@ export async function fetchAll<T>(page: (from: number, to: number) => Page): Pro
   }
 }
 
-const SCORES: Record<string, number> = { excellent: 4, good: 3, fair: 2, poor: 1 };
+const SCORES: Record<string, number> = { excellent: 4, great: 4, good: 3, fair: 2, poor: 1 };
 
 const LABELS = ['', 'Poor', 'Fair', 'Good', 'Excellent'];
 
-/** Maps a naturalness answer ("Excellent", "Good", ..., or a bare 1-4 from older reports) to its 1-4 score. */
+// Stored answers use the bare score, a word, or both joined by "=", "-", "–", "—" or ":".
+// A number needs a separator, and it must agree with the word: "4 = Great" is valid, "4Great" and
+// "2 = Great" are not. A worded answer may carry a note or leading text, as in "Good - some
+// disturbance" and "Very good"; that fallback is below, and it never applies to a leading number.
+const LABELLED_SCORE = /^(?:([1-4])\s*[=\-–—:]\s*)?(excellent|great|good|fair|poor)\b/i;
+const WORD_IN_TEXT = /\b(excellent|great|good|fair|poor)\b/i;
+
+/** Maps a naturalness answer ("Excellent", "Great", "4 = Great", or a bare 1-4 from older reports) to its 1-4 score. */
 export function naturalnessOf(value: string | null | undefined): { score: number; label: string } | null {
   const label = value?.trim();
-  if (label && /^[1-4]$/.test(label)) return { score: Number(label), label: LABELS[Number(label)] }; // F012
-  const match = label?.toLowerCase().match(/excellent|good|fair|poor/);
-  return label && match ? { score: SCORES[match[0]], label } : null;
+  if (!label) return null;
+  if (/^[1-4]$/.test(label)) return { score: Number(label), label: LABELS[Number(label)] };
+  const match = LABELLED_SCORE.exec(label);
+  if (match) {
+    const wordScore = SCORES[match[2].toLowerCase()];
+    const score = match[1] ? Number(match[1]) : wordScore;
+    if (score !== wordScore) return null;
+    return { score, label };
+  }
+  // A value that starts with a number must use the strict form above, so "0 = Poor" and "4Great"
+  // stay invalid. Other text may carry the scale word later, as in "Very good".
+  if (/^\d/.test(label)) return null;
+  const word = WORD_IN_TEXT.exec(label);
+  return word ? { score: SCORES[word[1].toLowerCase()], label } : null;
 }
 
 // Question ids are form schema and change only when an admin edits the form; every read used to

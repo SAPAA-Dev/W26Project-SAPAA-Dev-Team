@@ -364,9 +364,9 @@ This endpoint generates temporary **signed URLs** that allow images to be secure
 
 #### Access Level
 
-Authenticated users only.
-
-The server verifies that the requester is logged in before returning any image metadata.
+A signed-in, approved user can request photos. Only the report owner or an approved admin can
+receive hidden photos or photos from deactivated reports. The response excludes photos from
+archived reports.
 
 #### Query Parameters
 

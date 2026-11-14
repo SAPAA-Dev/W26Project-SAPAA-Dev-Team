@@ -187,6 +187,14 @@ describe('hidden naturalness in site statistics', () => {
     expect((await loadSites('Beaver Hills', false, { caller: admin })).sites[0].avgNaturalness).toBe(4);
     expect((await loadSites('Beaver Hills', false, { caller: { ...mine, userId: 'other' } })).sites[0].avgNaturalness).toBe(4);
   });
+
+  it('(F012 AT2) counts a worded score with leading text in the site average', async () => {
+    fakeDb({
+      ...tables,
+      answers: [{ response_id: 1, obs_value: 'Very good', is_hidden: false }],
+    });
+    expect((await loadSites('Beaver Hills', false, { caller: mine })).sites[0].avgNaturalness).toBe(3);
+  });
 });
 
 describe('profile counts', () => {
@@ -327,6 +335,137 @@ describe('report submitter', () => {
     fakeDb(tables([]));
     const [report] = await listReports(mine);
     expect(report.submittedBy).toBeNull();
+  });
+});
+
+describe('naturalness in the report list (F012, #476)', () => {
+  const clientReports = [
+    { ...reportRow(23, 'other', []), inspection_no: '2026-023', sites_pa: { id: 5, namesite: 'Burtonsville Island NA' } },
+    { ...reportRow(24, 'other', []), inspection_no: '2026-024', sites_pa: { id: 6, namesite: 'Sheep Creek NA' } },
+  ];
+  const bulkAnswer = (response_id: number, obs_value: string | null) => ({
+    response_id,
+    question_id: 31,
+    obs_value,
+    obs_comm: null,
+    is_hidden: false,
+  });
+
+  it('(F012 AT1) shows score 4 for the Burtonsville Island and Sheep Creek reports from the client email', async () => {
+    fakeDb({
+      questions: questionsByPrefix,
+      form_responses: clientReports,
+      answers: [bulkAnswer(23, '4 = Great'), bulkAnswer(24, 'Great')],
+    });
+    const list = await listReports(mine);
+    expect(list.find((report) => report.id === 23)!.naturalness).toEqual({ score: 4, label: '4 = Great' });
+    expect(list.find((report) => report.id === 24)!.naturalness).toEqual({ score: 4, label: 'Great' });
+  });
+
+  it('(F012 AT3) gives the empty state for a missing, invalid or out-of-range score', async () => {
+    fakeDb({
+      questions: questionsByPrefix,
+      form_responses: [23, 24, 25, 26].map((id) => reportRow(id, 'other', [])),
+      answers: [bulkAnswer(23, '0 = Poor'), bulkAnswer(24, 'n/a'), bulkAnswer(25, '44')],
+    });
+    const list = await listReports(mine);
+    expect(list.map((report) => report.naturalness)).toEqual([null, null, null, null]);
+  });
+
+  it('(F012 AT3) gives the empty state for a malformed or contradictory combined score', async () => {
+    fakeDb({
+      questions: questionsByPrefix,
+      form_responses: [23, 24].map((id) => reportRow(id, 'other', [])),
+      answers: [bulkAnswer(23, '4Great'), bulkAnswer(24, '2 = Great')],
+    });
+    const list = await listReports(mine);
+    expect(list.map((report) => report.naturalness)).toEqual([null, null]);
+  });
+
+  it('(F012 AT4) keeps each score when the answer read returns more than one page', async () => {
+    const filler = Array.from({ length: 1000 }, (_, index) => bulkAnswer(9000 + index, 'Good'));
+    let answerPages = 0;
+    const answerPage: Rows = (log) => {
+      answerPages++;
+      const range = log.filter(([method]) => method === 'range').at(-1)?.[1] as unknown as [number, number] | undefined;
+      const [from, to] = range ?? [0, 1000];
+      return [...filler, bulkAnswer(23, '4 = Great'), bulkAnswer(24, 'Great')].slice(from, to + 1);
+    };
+    fakeDb({ questions: questionsByPrefix, form_responses: clientReports, answers: answerPage });
+
+    const list = await listReports(mine);
+    expect(list.find((report) => report.id === 23)!.naturalness?.score).toBe(4);
+    expect(list.find((report) => report.id === 24)!.naturalness?.score).toBe(4);
+    expect(answerPages).toBe(2);
+  });
+
+  it('(F012 AT4) keeps a valid score when a duplicate naturalness row is invalid', async () => {
+    fakeDb({
+      questions: questionsByPrefix,
+      form_responses: [reportRow(23, 'other', [])],
+      answers: [bulkAnswer(23, '4 = Great'), bulkAnswer(23, '')],
+    });
+    const [report] = await listReports(mine);
+    expect(report.naturalness).toEqual({ score: 4, label: '4 = Great' });
+  });
+
+  it('(F012 AT2) selects the same duplicate naturalness answer in the list and the detail', async () => {
+    const duplicates = [
+      { ...answer(31, '4 = Great', false), id: 10 },
+      { ...answer(31, 'Good', false), id: 11 },
+    ];
+
+    // The detail receives the rows in the opposite order. Answer id order picks the same row.
+    fakeDb({
+      questions: questionsByPrefix,
+      form_responses: [reportRow(23, 'other', [...duplicates].reverse())],
+      answers: [],
+    });
+    const detail = await getReport(mine, '23');
+    expect(detail.naturalness).toEqual({ score: 3, label: 'Good' });
+    expect(calls.form_responses).toContainEqual(['order', ['id', { referencedTable: 'answers' }]]);
+
+    fakeDb({
+      questions: questionsByPrefix,
+      form_responses: clientReports,
+      answers: duplicates.map((row) => ({
+        id: row.id,
+        response_id: 23,
+        question_id: 31,
+        obs_value: row.obs_value,
+        obs_comm: null,
+        is_hidden: false,
+      })),
+    });
+    const list = await listReports(mine);
+    expect(list.find((report) => report.id === 23)!.naturalness).toEqual({ score: 3, label: 'Good' });
+    expect(calls.answers).toContainEqual(['order', ['id']]);
+  });
+
+  it.each([
+    [
+      'an empty hidden duplicate before the score',
+      [
+        { ...answer(31, null, true), id: 10 },
+        { ...answer(31, '4 = Great', false), id: 11 },
+      ],
+    ],
+    [
+      'an empty hidden duplicate after the score',
+      [
+        { ...answer(31, '4 = Great', false), id: 10 },
+        { ...answer(31, null, true), id: 11 },
+      ],
+    ],
+  ])('(F012 AT4) takes the hidden flag from the row that supplies the score, with %s', async (_name, rows) => {
+    fakeDb({
+      questions: questionsByPrefix,
+      form_responses: [reportRow(23, 'other', rows)],
+      answers: [],
+    });
+    const [report] = await listReports(admin, { withAnswers: true });
+    expect(report.naturalness).toEqual({ score: 4, label: '4 = Great' });
+    expect(report.naturalnessHidden).toBeUndefined();
   });
 });
 

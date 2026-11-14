@@ -17,7 +17,7 @@ An admin can do all the steward tasks too. For those tasks, see the steward guid
 | Tab bar | **Sites**, **Reports**, **Photos**, **You** | Also **Users** |
 | Sites list | Search, filters, list and map | Also the admin bar: **Add site**, **Inactive**, **Archived**, **PDF of N**, **Upload KML/KMZ** and **More admin tools** (...) |
 | Site page | **Start inspection**, photos, map | Also **Assign steward** (or **Change steward**), **Manage**, and **Score site** for the to-visit priority |
-| Report page | **Edit answers** and **Export PDF** for own reports | Also **Manage** for all reports |
+| Report page | **Edit report** and **Export PDF** for own reports | Also **Manage** for all reports |
 | Reports tab | Reports | Also **Archived** |
 | Photo viewer | **Edit photo details** for own photos | Also **Delete photo** for all photos |
 | Settings | Account and help | Also **Admin tools** |
@@ -67,6 +67,18 @@ The app shows "... approved. They can sign in now." The account moves to **Appro
 3. Select **Save account**. The person can still sign in and use **Check status** to see the decision.
 
 To change the decision, find the person under **People**, turn on **Approved**, and save.
+
+### Open the person profile of an account
+
+1. On the **Accounts** page, select the account to open **Edit account**.
+2. In **Person profile**, select **Open person profile**.
+
+The profile opens at its current saved values. The link opens the person that the login belongs
+to, so an account does not show another person. If the account has no linked person, the sheet
+says "This account has no linked person." and shows no link.
+
+The account approval and the membership status stay separate. The profile link only opens the
+person record; it does not change the account decision.
 
 ### Change the role of an account
 
@@ -659,11 +671,13 @@ To change the members, select **Members** on the group:
 
 1. On the **Sites** tab, select **Add site**.
 2. Type the **Site name**. The app suggests names from the SAPAA map. If a site with the same name exists, the app shows a warning.
-3. Optional: In **County**, type part of the name and select the county.
+3. Optional: Select a **County**.
 4. Optional: In **Protected area**, search by name, FID or type. This links the site to its boundary on the map.
-5. Select **Add site**.
+5. Optional: Under **About this area**, enter a description, add highlights, and enter the source name, link, and date it was checked.
+6. Select **Add site**.
 
-A new site is active and has no steward. The app opens the new site page.
+A new site is active and has no steward. The app opens the new site page. If you leave
+**About this area** blank, the page shows the bundled content or the default SAPAA card.
 
 ![Add a site sheet with Site name Docs Test Site, County Strathcona and an empty Protected area field.](../images/user-guide/admin/07-add-site.png)
 
@@ -674,7 +688,7 @@ A new site is active and has no steward. The app opens the new site page.
 
 The **Manage site** menu has these items:
 
-* **Edit site**: name, county, protected area and active.
+* **Edit site**: name, county, protected area, About this area, and active status.
 * **Links and visibility**: what stewards see on the site page.
 * **Steward**: the steward of the site.
 * **Boundary colour**: the colour of the area outline on the map.
@@ -687,8 +701,11 @@ The **Manage site** menu has these items:
 ### Edit a site
 
 1. Select **Manage**, then **Edit site**.
-2. Change the **Site name**, **County** or **Protected area**.
-3. Select **Save site**.
+2. Change the **Site name**, **County**, **Protected area**, or **Active** setting.
+3. Under **About this area**, edit the description, highlights, or source details. The first edit starts with the information already shown on the site page.
+4. Select **Save site**. The form saves **About this area** when its content changes. To remove the description from the site page, clear **Description** and save.
+
+If the save fails, the form shows an error and keeps your entries so you can correct them or try again.
 
 > **Note:** The site name is also the web address of the site page. Links to the old name stop working.
 
@@ -709,7 +726,12 @@ The app shows "... is now the steward." A site has one steward. A new steward re
 3. Change a link address if necessary.
 4. Select **Save site page**.
 
-Hidden items stay saved. Admins always see the steward.
+Hidden items stay saved. Admins always see the steward. Open **Links and visibility** again
+to see the saved links and visibility settings.
+
+Clicking outside **Links and visibility** leaves the form open. If you select **Cancel** or
+**Close**, or press Escape after making changes, choose **Keep editing** or **Discard changes**.
+If a save fails, the form shows an error and keeps your entries for another try.
 
 ![Links and visibility sheet with toggles for SAPAA website, iNaturalist and Designated steward, and a Save site page button.](../images/user-guide/admin/10-links-visibility.png)
 
@@ -785,7 +807,7 @@ You can delete only an archived site.
 
 1. On the **Sites** tab, select **Archived**.
 2. Select **Delete for good** under the site.
-3. Read the counts. Only the site record goes. Its reports, answers and photos stay in the database, with no site. Map boundaries do not change.
+3. Read **Records to delete** and **Records to keep**. The site, steward assignments, page fields and GPX track records are deleted. The proof of concept also deletes any site assets, work orders, reported conditions and work order time entries. Inspection records stay in the database without the site link. Map boundaries stay on the map.
 4. Select **Delete for good** to confirm, or **Cancel**.
 
 > **Warning:** You cannot undo this action.
@@ -799,13 +821,13 @@ You can delete only an archived site.
 
 The menu has these items:
 
-* **Edit answers**: correct typing errors and wrong answers.
+* **Edit report** to correct typing errors and wrong answers.
 * **Change report owner**: give the report to an approved account.
 * **Disable report** (or **Enable report**): hide the report from stewards and from the site statistics.
 * **Export PDF**: a PDF of this report only.
 * **Archive report**.
 
-![Report 2026-512 menu with Edit answers, Change report owner, Disable report, Export PDF and Archive report.](../images/user-guide/admin/19-report-manage-menu.png)
+![Report 2026-512 menu with controls to edit, change the owner, disable, export or archive the report.](../images/user-guide/admin/19-report-manage-menu.png)
 
 ### Give a report to another steward
 
@@ -858,10 +880,15 @@ The answers and dates do not change.
     * Report: select **Manage**, then **Export PDF**.
     * Site: select **Manage**, then **Export PDF**.
 2. In **Quick options**, select the parts to include: **Score Summary**, **Cover Page**, **Include Images** and **Empty Answers**.
-3. Optional: Select **Advanced Options**. Set the **Sort Order** and the **Page Size**. In **Sections** and the question list, clear the sections and questions that you do not want in the PDF.
-4. Select **Export PDF**.
+3. For a site export, use **Select Inspections** to choose the reports. Select **Deselect all** to start with an empty selection, then select at least one inspection to enable export.
+4. Optional: Select **Advanced Options**. Set the **Sort Order** and the **Page Size**. In **Sections** and the question list, clear the sections and questions that you do not want in the PDF.
+5. Scroll to **Export PDF** and select it.
 
-The app makes the PDF in the background. Get the file from **Recent exports** (see below).
+The app makes the PDF in the background. When the dialog says **Your PDF is ready**, select
+**Open PDF (opens in a new tab)**. You can also close the dialog and open the file later from
+**Recent exports**.
+
+If you change the export settings, select **Export PDF** again to make a PDF with those settings.
 
 ![Export PDF Report dialog for a single inspection with Quick options and the open Advanced Options: Sort order, Page size and Sections.](../images/user-guide/admin/25-export-pdf-advanced.png)
 
@@ -872,6 +899,9 @@ The app makes the PDF in the background. Get the file from **Recent exports** (s
 3. In **Select sites**, select or clear sites. Use **Select all** and **Deselect all** if necessary.
 4. Select the options, then select **Export PDF**.
 
+The PDF includes sites with inspections that match the selection and date range. If none match,
+the PDF has one page that explains the empty result.
+
 > **Note:** A PDF of many sites can take a long time to make.
 
 ![Export PDF Report dialog for 39 of 39 sites, with Quick options and the Select sites list.](../images/user-guide/admin/26-bulk-pdf-dialog.png)
@@ -880,10 +910,10 @@ The app makes the PDF in the background. Get the file from **Recent exports** (s
 
 1. On the **Sites** tab, select **More admin tools** (...).
 2. Select **Recent exports**. The sheet shows your last 20 PDF exports.
-3. Wait until the export shows **Download**. While the app makes the file, it shows **Making**.
-4. Select **Download**.
-
-![Recent exports sheet with two One report exports and a Download button for each.](../images/user-guide/admin/27-recent-exports.png)
+3. Wait until the export shows **Open PDF (opens in a new tab)**. While the app makes the file, it shows **Making**.
+4. Select the link. Close the PDF tab to return to the app and its current selection.
+5. If the PDF tab reports a file error, follow the instructions in that tab. Open the link again
+   from the app to get a fresh signed URL.
 
 ### Export one report as a steward does
 
@@ -891,7 +921,7 @@ A steward can export a PDF of a report that they submitted. An admin can do this
 
 1. Open the report.
 2. Select **Export PDF** under **View site page**.
-3. Wait. The button shows **Preparing...**, then **Downloaded**. The browser saves the file.
+3. Wait until **Your PDF is ready** appears, then select **Open PDF (opens in a new tab)**.
 
 ![Report page. The Export PDF button shows Preparing... while the app makes the file.](../images/user-guide/admin/28-report-export-preparing.png)
 

@@ -861,7 +861,8 @@ export async function bulkAction(action: BulkAction): Promise<PersonActionResult
     const each = async (run: (id: number) => Promise<{ success: true } | { success: false; error: string }>) => {
       let done = 0;
       for (const id of ok) {
-        const result = await run(id);
+        // 1.0.7 AT29: a database error for one person is that person's failure; the others still run.
+        const result = await attempt('bulkAction', () => run(id));
         if (result.success) done++;
         else failed.push({ personId: id, error: result.error });
       }

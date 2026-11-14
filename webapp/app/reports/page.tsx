@@ -1,13 +1,15 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import { Suspense } from 'react';
 import { formatDate } from '@/lib/dates';
 import Link from 'next/link';
 import Image from 'next/image';
-import { AlertCircle, Archive, ClipboardList, Search } from 'lucide-react';
+import { Archive, ClipboardList, Search } from 'lucide-react';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import UserNavBar from '@/components/HeaderDropdown';
-import { getAllSiteReports, SiteReportSummary } from '@/utils/supabase/queries';
+import { getAllSiteReportsPage, type SiteReportSummary } from '@/utils/supabase/queries';
+import { REPORT_FILTER_LENGTH } from '@/lib/reportList';
+import { ReportListFilters, ReportPageNav, useReportList, useReportPage } from '@/components/site-detail/ReportListControls';
 
 function SiteName({ report }: { report: SiteReportSummary }) {
   // Archived sites are hidden from the app and a deactivated site's page shows an error,
@@ -49,65 +51,16 @@ function SiteName({ report }: { report: SiteReportSummary }) {
 }
 
 export default function ReportsPage() {
-  const [reports, setReports] = useState<SiteReportSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
+  return (
+    <Suspense fallback={<p role="status">Loading inspection reports…</p>}>
+      <Reports />
+    </Suspense>
+  );
+}
 
-  const load = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setReports(await getAllSiteReports());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load inspection reports');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    queueMicrotask(() => { void load(); });
-  }, []);
-
-  const filteredReports = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return reports;
-    return reports.filter((report) =>
-      (report.siteName?.toLowerCase().includes(query)) ||
-      (report.inspectionNo?.toLowerCase().includes(query)) ||
-      (report.submitterName?.toLowerCase().includes(query))
-    );
-  }, [reports, search]);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA] flex flex-col items-center justify-center gap-4">
-        <div className="w-16 h-16 border-4 border-[#E4EBE4] border-t-[#356B43] rounded-full animate-spin"></div>
-        <p className="text-[#5B655D] font-medium">Loading inspection reports...</p>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA] flex items-center justify-center p-6">
-        <div className="bg-white rounded-2xl shadow-lg p-8 max-w-md w-full text-center">
-          <div className="w-16 h-16 bg-[#FEE2E2] rounded-full flex items-center justify-center mx-auto mb-4">
-            <AlertCircle className="w-8 h-8 text-[#B91C1C]" />
-          </div>
-          <h2 className="text-2xl font-bold text-[#254431] mb-2">Unable to Load Reports</h2>
-          <p className="text-[#5B655D] mb-6">{error}</p>
-          <button
-            onClick={() => void load()}
-            className="bg-gradient-to-r from-[#356B43] to-[#254431] text-white font-semibold px-6 py-3 rounded-xl hover:shadow-lg transition-all"
-          >
-            Try Again
-          </button>
-        </div>
-      </div>
-    );
-  }
+function Reports() {
+  const list = useReportList('all');
+  const reports = useReportPage('reports:classic:', list.request, getAllSiteReportsPage);
 
   return (
     <ProtectedRoute>
@@ -126,7 +79,7 @@ export default function ReportsPage() {
               <div>
                 <h1 className="text-3xl font-bold mt-3">Inspection Reports</h1>
                 <p className="text-[#E4EBE4] text-base mt-0.5">
-                  All active reports, newest first
+                  Active inspection reports
                 </p>
               </div>
             </div>
@@ -136,40 +89,47 @@ export default function ReportsPage() {
         </div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-6 mt-2">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#5B655D]" />
-              <input
-                type="text"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search by site, report number, or steward"
-                data-testid="reports-search"
-                className="w-full pl-12 pr-4 py-3 bg-white border-2 border-[#E4EBE4] rounded-xl text-[#1E2520] placeholder:text-[#5B655D] focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-transparent transition-all shadow-sm"
-              />
-            </div>
-            <p className="text-sm text-[#5B655D]">
-              {filteredReports.length} {filteredReports.length === 1 ? 'report' : 'reports'}
-            </p>
+          <div className="mb-4 relative max-w-md">
+            <Search aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#5B655D]" />
+            <input
+              type="search"
+              value={list.text('q')}
+              maxLength={REPORT_FILTER_LENGTH}
+              onChange={(event) => list.set('q', event.target.value)}
+              aria-label="Search reports"
+              placeholder="Search by site, report number, or steward"
+              data-testid="reports-search"
+              className="w-full pl-12 pr-4 py-3 bg-white border-2 border-[#E4EBE4] rounded-xl text-[#1E2520] placeholder:text-[#5B655D] focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-transparent shadow-sm"
+            />
           </div>
+          <ReportListFilters list={list} site />
+          <ReportPageNav data={reports.error ? undefined : reports.data} updating={reports.updating} onPage={(page) => list.set('page', String(page))} />
 
-          {filteredReports.length === 0 ? (
+          {reports.error ? (
+            <div role="alert" className="mt-6 rounded-2xl bg-white p-6 text-[#254431]">
+              <h2 className="font-bold">Unable to Load Reports</h2>
+              <p className="mt-2">{reports.error.message}</p>
+              <button type="button" onClick={reports.refetch} className="mt-2 min-h-11 font-semibold underline">Try Again</button>
+            </div>
+          ) : !reports.data ? (
+            <p role="status" className="py-6 text-[#254431]">Loading inspection reports…</p>
+          ) : reports.data.items.length === 0 ? (
             <div className="mt-6 bg-white rounded-2xl shadow-sm p-10 text-center">
               <ClipboardList className="w-10 h-10 text-[#5B655D] mx-auto mb-4" />
               <p className="text-[#5B655D]">
-                {search.trim() ? 'No reports match your search.' : 'No inspection reports recorded yet.'}
+                {list.filtered ? 'No reports match your filters.' : 'No inspection reports recorded yet.'}
               </p>
             </div>
           ) : (
             <ul className="mt-6 bg-white rounded-2xl shadow-sm divide-y divide-[#E4EBE4]" data-testid="reports-list">
-              {filteredReports.map((report) => (
+              {reports.data.items.map((report) => (
                 <li key={report.id} data-testid={`report-row-${report.id}`} className="flex flex-col gap-1 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                   <div>
                     <p className="font-semibold text-[#254431]">
                       <SiteName report={report} />
                     </p>
                     <p className="mt-1 text-sm text-[#5B655D]">
-                      {report.inspectionNo ?? `Report #${report.id}`} · {formatDate(report.inspectionDate ?? report.createdAt, 'medium', { missingLabel: 'Date not recorded' })}
+                      {report.inspectionNo ?? `Report #${report.id}`} · {formatDate(report.inspectionDate ?? report.createdAt?.slice(0, 10), 'medium', { missingLabel: 'Date not recorded' })}
                     </p>
                   </div>
                   <p className="text-sm text-[#5B655D]" data-testid={`report-submitter-${report.id}`}>

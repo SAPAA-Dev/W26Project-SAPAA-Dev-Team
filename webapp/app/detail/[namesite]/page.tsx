@@ -4,6 +4,8 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   getFormResponsesBySite,
+  getSiteReportPage,
+  getSiteReportStats,
   getSiteByName,
   getSiteLinks,
   getSitePageFields,
@@ -28,7 +30,6 @@ import SitePageEditor from "./SitePageEditor";
 import SirPdfExportButton from "@/components/SirPdfExportButton";
 import GpxTrackUpload, { canUploadGpxTracks } from "@/components/GpxTrackUpload";
 import {
-  computeAverageNaturalness,
   fetchSiteGallery,
   formatAgeBadge,
   type GalleryItem,
@@ -42,6 +43,10 @@ import {
   SiteViewToggle,
 } from "@/components/site-detail/SiteDetailCards";
 import { QuestionComparisonView, SiteImageGallery } from "@/components/site-detail/ReportViews";
+
+import { ReportListFilters, ReportPageNav, useReportList, useReportPage } from "@/components/site-detail/ReportListControls";
+import { useApi } from "@/app/v2/_lib/useApi";
+import { positiveReportNumber } from "@/lib/reportList";
 
 const TutorialOverlay = dynamic(() => import('@/components/TutorialOverlay'), { ssr: false });
 
@@ -77,9 +82,8 @@ export default function SiteDetailScreen() {
   const router = useRouter();
   const namesite = decodeURIComponent(params.namesite);
   // ?report=<id> (from the all-reports page) marks a report to expand and scroll to.
-  const reportParam = useSearchParams().get('report');
+  const targetId = positiveReportNumber(useSearchParams().get('report'));
 
-  const [inspections, setInspections] = useState<FormResponse[]>([]);
   const [site, setSite] = useState<SiteSummary | null>(null);
   const [siteLinks, setSiteLinks] = useState<SiteLinksData | null>(null);
   const [pageFields, setPageFields] = useState<SitePageFieldValue[]>([]);
@@ -140,17 +144,9 @@ export default function SiteDetailScreen() {
         if (siteData[0].is_active === false) {
           throw new Error('This site is not active');
         }
-        const details = await getFormResponsesBySite(siteData[0].namesite);
-
         setSite(siteData[0]);
-        setInspections(details);
         setCurrentUserId(uid ?? null);
 
-        const targetId = reportParam && /^\d+$/.test(reportParam) ? Number(reportParam) : null;
-        if (targetId !== null && details.some((detail) => detail.id === targetId)) {
-          setExpandedInspections((prev) => new Set(prev).add(targetId));
-          scrollTargetRef.current = targetId;
-        }
         try {
           const { createClient } = await import('@/utils/supabase/client');
           const supabase = createClient();
@@ -165,14 +161,27 @@ export default function SiteDetailScreen() {
       }
     };
     load();
-  }, [namesite, reportParam]);
+  }, [namesite]);
+
+  const controls = useReportList('site');
+  const stats = useApi(site ? `site-reports:${site.namesite}:classic-stats` : null, () => getSiteReportStats(site!.id));
+  const reports = useReportPage(
+    site && viewMode === 'by-date' ? `site-reports:${site.namesite}:classic-page:` : null,
+    controls.request,
+    (request) => getSiteReportPage(site!.id, request),
+  );
+  const comparison = useApi(
+    site && viewMode === 'by-question' ? `site-reports:${site.namesite}:classic-questions` : null,
+    () => getFormResponsesBySite(site!.namesite),
+  );
 
   useEffect(() => {
-    const targetId = scrollTargetRef.current;
-    if (targetId === null || inspections.length === 0) return;
-    scrollTargetRef.current = null;
-    document.getElementById(`report-${targetId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [inspections]);
+    if (targetId === null || scrollTargetRef.current === targetId || !reports.data) return;
+    const target = document.getElementById(`report-${targetId}`);
+    if (!target) return;
+    scrollTargetRef.current = targetId;
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [reports.data, targetId]);
 
   useEffect(() => {
     if (!site?.id) return;
@@ -209,7 +218,7 @@ export default function SiteDetailScreen() {
     };
   }, [site?.id]);
 
-  const { average, text: avgText } = computeAverageNaturalness(inspections);
+  const average = stats.data?.average ?? null;
 
   const toggleInspection = (id: number) => {
     setExpandedInspections(prev => {
@@ -270,6 +279,44 @@ export default function SiteDetailScreen() {
   const isAdmin = currentUser?.role === "admin";
   // Admins still see a hidden steward so they can manage the assignment.
   const stewardHidden = pageFields.some((field) => field.fieldKey === "designated_steward" && !field.isVisible);
+
+  const renderReport = (response: FormResponse) => {
+    const isExpanded = expandedInspections.has(response.id) !== (response.id === targetId);
+    const isOwner = currentUserId !== null && response.user_id === currentUserId;
+
+    return (
+      <InspectionReportCard
+        key={response.id}
+        response={response}
+        expanded={isExpanded}
+        onToggle={() => toggleInspection(response.id)}
+        missingDateLabel="N/A"
+        date={response.inspection_date ?? response.created_at?.slice(0, 10)}
+        domId={`report-${response.id}`}
+        expandTestId="expand-inspection-button"
+        actions={
+          <>
+            {isOwner && (
+              <button
+                onClick={() => router.push(`/detail/${params.namesite}/edit-report/${response.id}`)}
+                className="w-full sm:w-auto flex items-center justify-center gap-1.5 mx-4 px-4 py-2 rounded-xl text-sm font-semibold bg-[#F7F2EA] hover:bg-[#E4EBE4] text-[#254431] transition-all"
+                title="Edit report"
+                data-testid="edit-form-button"
+              >
+                <Pencil className="w-4 h-4" />
+                Edit report
+              </button>
+            )}
+            {(isOwner || currentUser?.role === 'admin') && (
+              <SirPdfExportButton responseId={response.id} />
+            )}
+          </>
+        }
+      >
+        <ReportDetails response={response} showSubmittedBy hideEmptyAnswers />
+      </InspectionReportCard>
+    );
+  };
 
   return (
     <ProtectedRoute>
@@ -358,13 +405,21 @@ export default function SiteDetailScreen() {
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
 
-        <SiteStatsCards
-          id="tutorial-detail-stats"
-          className="grid md:grid-cols-3 gap-4"
-          reportCount={inspections.length}
-          average={average}
-          condition={avgText}
-        />
+        {stats.error ? (
+          <p role="alert" className="text-[#254431]">Report totals did not load.{' '}
+            <button type="button" onClick={stats.refetch} className="min-h-11 font-semibold underline">Try again</button>
+          </p>
+        ) : stats.data ? (
+          <SiteStatsCards
+            id="tutorial-detail-stats"
+            className="grid md:grid-cols-3 gap-4"
+            reportCount={stats.data.reportCount}
+            average={average}
+            condition={stats.data.text}
+          />
+        ) : (
+          <p role="status" className="text-[#254431]">Loading report totals…</p>
+        )}
 
         {average !== null && (
           <NaturalnessScoreCard
@@ -406,53 +461,46 @@ export default function SiteDetailScreen() {
           <div className="space-y-4">
             <h2 className="text-lg sm:text-xl font-bold text-[#254431] flex items-center gap-2">
               <FileText className="w-6 h-6 text-[#356B43]" />
-              Inspection Reports ({inspections.length})
+              Inspection Reports
             </h2>
 
-            {inspections.map((response) => {
-              const isExpanded = expandedInspections.has(response.id);
-              const isOwner = currentUserId !== null && response.user_id === currentUserId;
-
-              return (
-                <InspectionReportCard
-                  key={response.id}
-                  response={response}
-                  expanded={isExpanded}
-                  onToggle={() => toggleInspection(response.id)}
-                  missingDateLabel="N/A"
-                  domId={`report-${response.id}`}
-                  expandTestId="expand-inspection-button"
-                  actions={
-                    <>
-                      {isOwner && (
-                        <button
-                          onClick={() => router.push(`/detail/${params.namesite}/edit-report/${response.id}`)}
-                          className="w-full sm:w-auto flex items-center justify-center gap-1.5 mx-4 px-4 py-2 rounded-xl text-sm font-semibold bg-[#F7F2EA] hover:bg-[#E4EBE4] text-[#254431] transition-all"
-                          title="Edit this report"
-                          data-testid="edit-form-button"
-                        >
-                          <Pencil className="w-4 h-4" />
-                          Edit
-                        </button>
-                      )}
-                      {(isOwner || currentUser?.role === 'admin') && (
-                        <SirPdfExportButton responseId={response.id} />
-                      )}
-                    </>
-                  }
-                >
-                  <ReportDetails response={response} showSubmittedBy hideEmptyAnswers />
-                </InspectionReportCard>
-              );
-            })}
+            <ReportListFilters list={controls} />
+            <ReportPageNav data={reports.error ? undefined : reports.data} updating={reports.updating} onPage={(page) => controls.set('page', String(page))} />
+            {reports.error ? (
+              <p role="alert" className="text-[#254431]">Reports did not load.{' '}
+                <button type="button" onClick={reports.refetch} className="min-h-11 font-semibold underline">Try again</button>
+              </p>
+            ) : !reports.data ? (
+              <p role="status" className="text-[#254431]">Loading inspection reports…</p>
+            ) : (
+              <>
+                {reports.data.linkedReport && (
+                  <section aria-label="Linked report">
+                    <h3 className="mb-2 font-semibold text-[#254431]">Linked report</h3>
+                    {renderReport(reports.data.linkedReport)}
+                  </section>
+                )}
+                {reports.data.items.length ? reports.data.items.map(renderReport) : (
+                  <p className="text-[#254431]">{controls.filtered ? 'No reports match your filters.' : 'No inspection reports recorded yet.'}</p>
+                )}
+              </>
+            )}
           </div>
         )}
         {viewMode === 'by-question' && (
-          <QuestionComparisonView
-            inspections={inspections}
-            expandedQuestions={expandedQuestions}
-            onToggleQuestion={toggleQuestion}
-          />
+          comparison.error ? (
+            <p role="alert" className="text-[#254431]">Report answers did not load.{' '}
+              <button type="button" onClick={comparison.refetch} className="min-h-11 font-semibold underline">Try again</button>
+            </p>
+          ) : !comparison.data ? (
+            <p role="status" className="text-[#254431]">Loading report answers…</p>
+          ) : (
+            <QuestionComparisonView
+              inspections={comparison.data}
+              expandedQuestions={expandedQuestions}
+              onToggleQuestion={toggleQuestion}
+            />
+          )
         )}
 
         {viewMode === 'image-gallery' && (

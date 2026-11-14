@@ -112,6 +112,8 @@ One Supabase database holds three groups of tables:
   `20261106010000_create_work_order_time_entries.sql` for the time entries). RLS is on with no
   policies, so only the server reads and writes them, after the caller check.
   `organization_admins` and `certification_types` are in `20261110010000_create_certification_types.sql` ([notes](proposed-certification-schema.md)).
+  The [work party migration](proposed-work-party-schema.md) links each party to a work order,
+  each role to a party, and each required certificate type to a role.
 - **Access-request tables (US 5.0.6).** `access_terms` holds one row for each version of the two
   terms. `access_requests` holds one row for each applicant, with the accepted terms version and
   the pending, approved or rejected status
@@ -171,6 +173,13 @@ The proof of concept follows the client's v4.0 document (`docs/poc-backlog-polis
 - An organization admin makes a standing trail-inspection order with no target date (US 10.0.1).
   A volunteer logs a condition under it through the inspection order number. The order lists
   those visits through `site_conditions.inspection_order_id`.
+- An admin who manages the site's organization schedules a work party on an open repair order
+  (US 11.0.1). The API checks the order and writes the party, roles and required certificates in
+  one transaction. The database stores the Edmonton start date and checks that one order has
+  only one party on each date. The volunteer work order page reads parties separately from
+  the clock data. If the work party table is absent, the party lists return empty results.
+  An approved user can see the details and open spots while the order is open, the site is
+  active and unarchived, and the party has not ended.
 - A volunteer clocks in and out of an open work order and sees the running clock (US 11.0.3). The
   API records the server time in `work_order_time_entries` once for the caller, whatever roles the
   caller holds. A partial unique index on `(work_order_id, user_id) where clocked_out_at is null`
@@ -187,9 +196,8 @@ The proof of concept follows the client's v4.0 document (`docs/poc-backlog-polis
   The PoC report has no maximum range or index on `clocked_in_at`. Wide ranges can require a scan
   of the time entries and more pages.
 
-The original PoC routes treat an approved app admin as an organization admin. The new certification
-type routes also check membership in the proposed `organization_admins` table. The other PoC routes
-do not yet use that membership. See
+The original PoC routes treat an approved app admin as an organization admin. The certification
+type and admin work party routes also check membership in `organization_admins`. See
 [User Model: Roles and permissions as implemented](user-model.md#roles-and-permissions-as-implemented).
 
 ### Deployment
@@ -226,7 +234,7 @@ The [UML class diagram](#uml-class-diagram) lists the exported server actions th
 
 ### Delete: archive by default and an admin hard delete
 
-Deleting a site (US 2.0.4) archives it. `archiveSite` sets `sites_pa.archived_at`. The site then disappears from every list, and an admin can bring it back with `restoreSite`. Its reports, answers, images and steward assignment are not changed. An admin can also delete an archived site for good with `permanentlyDeleteSite`. That removes the `sites_pa` row. The reports, attachments and homepage images stay in the database with no site. The steward assignment and the site's links (`site_page_fields` rows) go with the row, because of `ON DELETE CASCADE`. The server action and RPC details are in [API Documentation](api-documentation.md#delete-behavior).
+Deleting a site (US 2.0.4) archives it. `archiveSite` sets `sites_pa.archived_at`. An admin can bring the site back with `restoreSite`. Its linked records stay. An admin can also delete an archived site for good with `permanentlyDeleteSite`. Reports, attachments and homepage images stay in the database with no site. Answers stay linked to their reports. The database deletes the site, steward assignments, page fields and GPX track rows. In the PoC project, the cascade also removes site assets, work orders, reported conditions and work order time entries. Both delete dialogs show the counts before confirmation. The server action and RPC details are in [API Documentation](api-documentation.md#delete-behavior).
 
 The two levels come from two pieces of advice:
 

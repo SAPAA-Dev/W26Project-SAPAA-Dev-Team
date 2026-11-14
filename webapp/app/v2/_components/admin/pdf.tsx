@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Download, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { btn, EmptyState, Sheet } from '@/app/v2/_components/flows/ui';
 import { formatDate } from '@/app/v2/_components/flows/format';
-import { plural, toast } from './shared';
+import { plural } from './shared';
 import PdfExportModal from '@/components/PdfExportModal';
+import PdfOpenLink from '@/components/PdfOpenLink';
 import { getFormResponsesBySiteAdmin } from '@/utils/supabase/queries';
 import { useApi } from '@/app/v2/_lib/useApi';
 
@@ -69,17 +70,6 @@ export function ExportsSheet({ open, onClose }: { open: boolean; onClose: () => 
     };
   }, [open]);
 
-  const download = async (jobId: string) => {
-    try {
-      const res = await fetch(`/api/pdf/status/${jobId}`);
-      const { downloadUrl } = await res.json();
-      if (!downloadUrl) throw new Error();
-      window.open(downloadUrl, '_blank', 'noopener');
-    } catch {
-      toast('That file is not available. Export it again.', 'error');
-    }
-  };
-
   return (
     <Sheet
       open={open}
@@ -114,10 +104,7 @@ export function ExportsSheet({ open, onClose }: { open: boolean; onClose: () => 
                 </span>
               </span>
               {j.status === 'complete' ? (
-                <button type="button" onClick={() => download(j.id)} className={`${btn.secondary} min-h-11 px-4 text-[15px]`}>
-                  <Download size={17} aria-hidden />
-                  Download
-                </button>
+                <PdfOpenLink jobId={j.id} className={`${btn.secondary} min-h-11 max-w-[60%] px-4 text-sm`} />
               ) : j.status === 'failed' ? (
                 <span className="max-w-[60%] text-sm text-[var(--clay-ink)]">
                   <span className="block font-semibold">Failed</span>

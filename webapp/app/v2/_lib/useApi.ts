@@ -28,11 +28,12 @@ function read<T>(key: string, fetcher: () => Promise<T>) {
   return pending;
 }
 
-export function useApi<T>(key: string | null, fetcher: () => Promise<T>) {
+export function useApi<T>(key: string | null, fetcher: () => Promise<T>, keepPreviousWithin?: string) {
   const [entry, setEntry] = useState(() => ({ key, data: key ? cache.get(key)?.data as T | undefined : undefined }));
   const [failure, setFailure] = useState<{ key: string | null; error: Error | null }>({ key, error: null });
   const data = entry.key === key ? entry.data : key ? cache.get(key)?.data as T | undefined : undefined;
   const error = failure.key === key ? failure.error : null;
+  const previous = keepPreviousWithin && entry.key?.startsWith(keepPreviousWithin) ? entry.data : undefined;
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -64,7 +65,12 @@ export function useApi<T>(key: string | null, fetcher: () => Promise<T>) {
     return () => { live.delete(revalidate); };
   }, [key]);
 
-  return { data, error, loading: !data && !error, refetch: () => { if (key) invalidate(key); } };
+  return {
+    data: data === undefined ? previous : data,
+    error,
+    loading: !data && !error,
+    refetch: () => { if (key) invalidate(key); },
+  };
 }
 
 export function invalidate(prefix: string) {

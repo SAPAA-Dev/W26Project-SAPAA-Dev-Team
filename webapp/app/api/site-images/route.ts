@@ -15,6 +15,7 @@ type ImageTable = (typeof IMAGE_TABLES)[number];
 
 type ReportVisibility = {
   user_id: string | null;
+  is_active: boolean;
   answers?: Array<{ question_id: number; is_hidden: boolean | null }> | null;
 };
 
@@ -50,7 +51,7 @@ export async function GET(request: Request) {
     let query = admin
       .from("attachments")
       .select(
-        "id, response_id, question_id, storage_key, filename, content_type, file_size_bytes, caption, identifier, site_id, form_responses!inner(archived_at, user_id, answers(question_id, is_hidden))"
+        "id, response_id, question_id, storage_key, filename, content_type, file_size_bytes, caption, identifier, site_id, form_responses!inner(archived_at, is_active, user_id, answers(question_id, is_hidden))"
       )
       .is("form_responses.archived_at", null);
 
@@ -71,11 +72,12 @@ export async function GET(request: Request) {
     // A row whose key is outside the image folders is never signed.
     const visibleAttachments = attachments.filter((row) => {
       const report = getReportVisibility(row.form_responses);
+      const isDeactivated = report?.is_active === false;
       const isHidden = report?.answers?.some(
         (answer) => answer.question_id === row.question_id && answer.is_hidden === true
       ) ?? false;
-      const canReadHidden = user.app_metadata?.role === "admin" || report?.user_id === user.id;
-      return !isHidden || canReadHidden;
+      const isAdminOrOwner = user.app_metadata?.role === "admin" || report?.user_id === user.id;
+      return isAdminOrOwner || (!isDeactivated && !isHidden);
     });
 
     const items = await Promise.all(

@@ -274,13 +274,29 @@ that one work order covers one site.
 **If the target date is in the past**, the app does not save the work order. It shows
 "The target date is in the past."
 
+## Schedule a work party
+
+1. Open **Organization tools**, then **Work orders**. Find an open repair order for an organization
+   you manage and select **Schedule a work party**.
+2. Enter the start and end in Edmonton time. Enter a meeting point and hazard briefing.
+3. Set the number of First Aider spots and select a First Aid certificate type from the organization.
+   Add other roles as needed. For each role, set its spots and select the required certificate types.
+4. Select **Schedule work party**. The app returns to the work order and shows the new party.
+
+You can schedule more parties for the same order on different Edmonton dates. If the end is at or
+before the start, correct the End field and save again. The app keeps the other values.
+
+To see a party as a volunteer, select **Work orders and work parties** in Settings or on the site
+page. Open a party under its work order to see the schedule, meeting point, hazard briefing,
+certificate requirements and open spots.
+
 ## Clock in and out
 
 Proof of concept (Sprint 4), US 11.0.3. Any approved account can record its hours on an open work
 order at an active site. Archived and inactive sites are not in the work order list, and a
 new clock-in on those sites is refused. The app keeps the server time, so you do not type a time.
 
-1. Open **Settings**, then select **Clock in and out**. On a site page, **Clock in and out** shows
+1. Open **Settings**, then select **Work orders and work parties**. On a site page, the same link shows
    that site's open work orders.
 2. Find the work order and select **Clock in**. The card shows "Clocked in since 10:15" and the time
    so far.
@@ -291,8 +307,7 @@ new clock-in on those sites is refused. The app keeps the server time, so you do
 not start a second one. **If the clock-out does not save**, the card says "The time was not saved."
 and the running clock stays.
 
-**Known gap.** The work party (US 11.0.1) and the role sign-up (US 11.0.2) are later stories. This
-screen clocks you onto the work order, not onto a role.
+The clock records time for the work order. Role sign-up is tracked in US 11.0.2.
 
 ## See volunteer hours
 

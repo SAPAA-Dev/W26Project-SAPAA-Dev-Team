@@ -319,6 +319,23 @@ describe('POST /api/pdf', () => {
     );
   });
 
+  it('(F006 AT2) accepts an explicit report selection and passes it to the job', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'admin-1', app_metadata: { role: 'admin', authenticated: true } } } });
+    const res = await POST(makeRequest({ mode: 'site', siteName: 'Elk Island', options: { selectedResponseIds: [13] } }));
+    expect(res.status).toBe(202);
+    expect(mockJobInsert).toHaveBeenCalledWith(expect.objectContaining({
+      request_payload: expect.objectContaining({ options: expect.objectContaining({ selectedResponseIds: [13] }) }),
+    }));
+  });
+
+  it.each([[[]], [[0]], [['13']], [null]])('(F006 AT2) refuses a bad report selection %j before queuing', async (selectedResponseIds) => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'admin-1', app_metadata: { role: 'admin', authenticated: true } } } });
+    const res = await POST(makeRequest({ mode: 'site', siteName: 'Elk Island', options: { selectedResponseIds } }));
+    expect(res.status).toBe(400);
+    expect(mockJobInsert).not.toHaveBeenCalled();
+    expect(processPdfJob).not.toHaveBeenCalled();
+  });
+
   it('US 7.0.6 AT3: refuses a steward bulk export of more than 50 reports and creates no job', async () => {
     mockGetUser.mockResolvedValue({ data: { user: stewardUser }, error: null });
     const siteNames = Array.from({ length: 60 }, (_, i) => `Site ${i}`);

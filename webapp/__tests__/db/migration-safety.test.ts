@@ -226,18 +226,205 @@ describeDb('site activity points', () => {
 });
 
 describeDb('site delete impact', () => {
-  it('reports the GPX track and page field counts', () => {
+  const impactMigration = migration('20261111010000_count_poc_site_delete_impact.sql');
+  const probeUser = '41800000-0000-4000-8000-000000000001';
+  const setup = `
+    ${impactMigration}
+    insert into public.sites_pa (namesite, archived_at)
+    values ('Migration safety probe', now()), ('Other site delete probe', now());
+    insert into auth.users (id, email) values ('${probeUser}', 'site-delete-probe@example.test');
+    insert into public.form_sections (title) values ('Site delete probe');
+    insert into public.questions (section_id, "question key", form_question)
+    select id, 'SITE_DELETE_PROBE', 'Site delete probe'
+    from public.form_sections where title = 'Site delete probe';
+    insert into public.form_responses (site_id, inspection_no)
+    values (${probeSiteId}, 'SITE-DELETE-PROBE');
+    insert into public.answers (response_id, question_id)
+    select responses.id, questions.id from public.form_responses responses
+    cross join public.questions questions
+    where responses.inspection_no = 'SITE-DELETE-PROBE' and questions."question key" = 'SITE_DELETE_PROBE';
+    insert into public.attachments (site_id, response_id, storage_key)
+    select site_id, id, 'site-delete-probe/attachment' from public.form_responses
+    where inspection_no = 'SITE-DELETE-PROBE';
+    insert into public.homepage_image_uploads (site_id, storage_key)
+    values (${probeSiteId}, 'site-delete-probe/homepage');
+    insert into public.site_stewards (site_id, steward_id)
+    select ${probeSiteId}, id from public.people where auth_user_id = '${probeUser}';
+    insert into public.gpx_tracks (site_id, user_id, storage_path, original_file_name, track_point_count)
+    values (${probeSiteId}, '${probeUser}', 'site-delete-probe/track.gpx', 'track.gpx', 2);
+    insert into public.site_page_fields (site_id, field_key) values (${probeSiteId}, 'inaturalist');
+    insert into public.site_assets (site_id, kind, name)
+    select id, 'gate', 'Site delete probe gate' from public.sites_pa
+    where namesite in ('Migration safety probe', 'Other site delete probe');
+    insert into public.site_assets (site_id, parent_asset_id, kind)
+    select site_id, id, 'sign' from public.site_assets where name = 'Site delete probe gate';
+    insert into public.work_orders (site_id, title)
+    select id, 'Site delete probe order' from public.sites_pa
+    where namesite in ('Migration safety probe', 'Other site delete probe');
+    insert into public.site_conditions (site_id, work_order_id, category, latitude, longitude)
+    select site_id, id, 'other', 53, -113 from public.work_orders where title = 'Site delete probe order';
+    insert into public.work_order_time_entries (work_order_id, user_id)
+    select id, '${probeUser}' from public.work_orders where title = 'Site delete probe order';`;
+  const counts = {
+    siteName: 'Migration safety probe',
+    inspectionCount: 1,
+    answerCount: 1,
+    attachmentCount: 1,
+    homepageImageCount: 1,
+    siteStewardCount: 1,
+    gpxTrackCount: 1,
+    sitePageFieldCount: 1,
+    siteAssetCount: 2,
+    workOrderCount: 1,
+    siteConditionCount: 1,
+    workOrderTimeEntryCount: 1,
+  };
+
+  it('returns zero for optional tables that are absent (2.0.4 AT2)', () => {
     const { ok, err, out } = runSql(`${probeSite}
-      ${migration('20261025000000_fix_site_delete_impact.sql')}
+      alter table if exists public.site_assets rename to site_assets_test_hidden;
+      alter table if exists public.work_orders rename to work_orders_test_hidden;
+      alter table if exists public.site_conditions rename to site_conditions_test_hidden;
+      alter table if exists public.work_order_time_entries rename to work_order_time_entries_test_hidden;
+      ${impactMigration}
+      set local role service_role;
       select public.get_site_delete_impact(${probeSiteId});`);
     expect(err).not.toContain('ERROR');
     expect(ok).toBe(true);
-    const impact = JSON.parse(out.split('\n').find((line) => line.startsWith('{')) ?? '{}');
-    expect(impact).toMatchObject({
+    expect(JSON.parse(out.trim())).toMatchObject({
       siteName: 'Migration safety probe',
       gpxTrackCount: 0,
       sitePageFieldCount: 0,
+      siteAssetCount: 0,
+      workOrderCount: 0,
+      siteConditionCount: 0,
+      workOrderTimeEntryCount: 0,
     });
+  });
+
+  it('counts affected records for only the selected site (2.0.4 AT2)', () => {
+    const { ok, err, out } = runSql(`${setup}
+      set local role service_role;
+      select public.get_site_delete_impact(${probeSiteId});`);
+    expect(err).not.toContain('ERROR');
+    expect(ok).toBe(true);
+    expect(JSON.parse(out.trim())).toMatchObject(counts);
+  });
+
+  it('keeps the impact private from direct browser calls (2.0.4 AT2 failure)', () => {
+    const { ok, err } = runSql(`${impactMigration}
+      set local role authenticated;
+      select public.get_site_delete_impact(1);`);
+    expect(ok).toBe(false);
+    expect(err).toContain('permission denied for function get_site_delete_impact');
+  });
+
+  it('deletes the counted dependents and preserves the inspection records (2.0.4 AT3)', () => {
+    const { ok, err, out } = runSql(`${setup}
+      set local role service_role;
+      -- Save row IDs to detect records that survive with a cleared foreign key.
+      select sites.id as target_site_id,
+        array(select id from public.site_assets where site_id = sites.id) as target_asset_ids,
+        array(select id from public.work_orders where site_id = sites.id) as target_order_ids,
+        array(select id from public.site_conditions where site_id = sites.id) as target_condition_ids,
+        array(
+          select entries.id from public.work_order_time_entries entries
+          join public.work_orders orders on orders.id = entries.work_order_id
+          where orders.site_id = sites.id
+        ) as target_time_entry_ids
+      from public.sites_pa sites where sites.id = ${probeSiteId}
+      \\gset
+      select public.permanently_delete_site(:'target_site_id'::bigint);
+      select jsonb_build_object(
+        'siteRemoved', not exists (select 1 from public.sites_pa where namesite = 'Migration safety probe'),
+        'reportKept', exists (select 1 from public.form_responses where inspection_no = 'SITE-DELETE-PROBE' and site_id is null),
+        'answerAndAttachmentKept', exists (
+          select 1 from public.form_responses responses
+          join public.answers answers on answers.response_id = responses.id
+          join public.attachments attachments on attachments.response_id = responses.id
+          where responses.inspection_no = 'SITE-DELETE-PROBE' and attachments.site_id is null
+        ),
+        'homepageImageKept', exists (
+          select 1 from public.homepage_image_uploads where storage_key = 'site-delete-probe/homepage' and site_id is null
+        ),
+        'trackRemoved', not exists (select 1 from public.gpx_tracks where storage_path = 'site-delete-probe/track.gpx'),
+        'stewardAssignmentRemoved', not exists (
+          select 1 from public.site_stewards where site_id = :'target_site_id'::bigint
+        ),
+        'pageFieldsRemoved', not exists (
+          select 1 from public.site_page_fields where site_id = :'target_site_id'::bigint
+        ),
+        'assetsRemoved', not exists (
+          select 1 from public.site_assets where id = any(:'target_asset_ids'::bigint[])
+        ),
+        'ordersRemoved', not exists (
+          select 1 from public.work_orders where id = any(:'target_order_ids'::bigint[])
+        ),
+        'conditionsRemoved', not exists (
+          select 1 from public.site_conditions where id = any(:'target_condition_ids'::bigint[])
+        ),
+        'timeEntriesRemoved', not exists (
+          select 1 from public.work_order_time_entries where id = any(:'target_time_entry_ids'::bigint[])
+        ),
+        'otherSiteImpact', public.get_site_delete_impact((select id from public.sites_pa where namesite = 'Other site delete probe'))
+      );`);
+    expect(err).not.toContain('ERROR');
+    expect(ok).toBe(true);
+    const [deleted, remaining] = out.trim().split('\n').map((row) => JSON.parse(row));
+    expect(deleted).toMatchObject(counts);
+    expect(remaining).toMatchObject({
+      siteRemoved: true,
+      reportKept: true,
+      answerAndAttachmentKept: true,
+      homepageImageKept: true,
+      trackRemoved: true,
+      stewardAssignmentRemoved: true,
+      pageFieldsRemoved: true,
+      assetsRemoved: true,
+      ordersRemoved: true,
+      conditionsRemoved: true,
+      timeEntriesRemoved: true,
+      otherSiteImpact: {
+        siteAssetCount: 2,
+        workOrderCount: 1,
+        siteConditionCount: 1,
+        workOrderTimeEntryCount: 1,
+      },
+    });
+  });
+
+  it('refuses to delete a site before it is archived (2.0.4 AT3 failure)', () => {
+    const { ok, err } = runSql(`${probeSite}
+      set local role service_role;
+      select public.permanently_delete_site(${probeSiteId});`);
+    expect(ok).toBe(false);
+    expect(err).toContain('must be archived before it can be permanently deleted');
+  });
+
+  it('rolls back the detachments when the site delete fails (2.0.4 AT4)', () => {
+    const { ok, err, out } = runSql(`${setup}
+      create function pg_temp.reject_site_delete() returns trigger language plpgsql as $$
+      begin
+        raise check_violation using message = 'Forced site delete failure';
+      end;
+      $$;
+      create trigger reject_site_delete before delete on public.sites_pa
+      for each row execute function pg_temp.reject_site_delete();
+      do $$
+      begin
+        perform public.permanently_delete_site(${probeSiteId});
+        raise exception 'Expected the site delete to fail';
+      exception when check_violation then
+        if sqlerrm <> 'Forced site delete failure' then raise; end if;
+      end;
+      $$;
+      select public.get_site_delete_impact(${probeSiteId});
+      select exists (select 1 from public.attachments where storage_key = 'site-delete-probe/attachment' and site_id = ${probeSiteId});`);
+    expect(err).not.toContain('ERROR');
+    expect(ok).toBe(true);
+    const [impact, attachmentLinked] = out.trim().split('\n');
+    expect(JSON.parse(impact)).toMatchObject(counts);
+    expect(attachmentLinked).toBe('t');
   });
 });
 

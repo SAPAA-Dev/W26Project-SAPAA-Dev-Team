@@ -351,13 +351,22 @@ describe('(1.0.7 FA-5) pending until approved; approving needs this year\'s term
     expect(free.membership.state).toBe('current');
   });
 
-  it('approves: sets approved_at and approved_by and logs a membership entry', async () => {
+  it('(1.0.7 AT40) approves and logs the History entry in one database call', async () => {
     tables.people = peopleTable([{ id: 1, merged_into: null, membership_type: 'paid_annual', next_pay_due: '2026-12-31', next_pay_waived: false, membership_approved_at: null, membership_levels: { requires_approval: true }, person_terms_acceptances: terms }]);
     expect(await approveMembership(1, 'Board minutes Nov 9')).toEqual({ success: true });
-    expect(lastUpdate('people')).toEqual({ membership_approved_at: expect.any(String), membership_approved_by: ADMIN_ID });
-    expect(inserted('person_identity_log')).toEqual([expect.objectContaining({
-      action: 'membership', person_id: 1, reason: 'Board minutes Nov 9', moved: expect.objectContaining({ approved: true }),
-    })]);
+    expect(rpc).toHaveBeenCalledWith('approve_person_membership', { p_person: 1, p_reason: 'Board minutes Nov 9', p_actor: ADMIN_ID });
+    expect(made('people').filter(([m]) => m === 'update')).toEqual([]);
+    expect(inserted('person_identity_log')).toEqual([]);
+  });
+
+  it('(1.0.7 AT40) reports a failed approval and writes nothing of its own when the transaction fails', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    tables.people = peopleTable([{ id: 1, merged_into: null, membership_type: 'paid_annual', next_pay_due: '2026-12-31', next_pay_waived: false, membership_approved_at: null, membership_levels: { requires_approval: true }, person_terms_acceptances: terms }]);
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'log insert failed' } });
+    const result = await approveMembership(1);
+    expect(result.success).toBe(false);
+    expect(made('people').filter(([m]) => m === 'update')).toEqual([]);
+    expect(inserted('person_identity_log')).toEqual([]);
   });
 
   it.each([

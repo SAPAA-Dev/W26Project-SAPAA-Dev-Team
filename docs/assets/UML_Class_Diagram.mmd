@@ -53,9 +53,9 @@ classDiagram
             +getCounties() County[]
             +getProtectedAreaChoices() ProtectedAreaChoice[]
             +getProtectedAreaBoundaries() BoundaryFeatureCollection
-            +updateSite(id, namesite, ab_county, protectedAreaId) SiteActionResult [CHANGE 2.0.3]
+            +updateSite(id, namesite, ab_county, protectedAreaId, details) SiteActionResult [CHANGE 2.0.3]
             +toggleSiteActive(id, is_active) void [CHANGE 2.0.3]
-            +createSite(namesite, ab_county, protectedAreaId) SiteActionResult
+            +createSite(namesite, ab_county, protectedAreaId, aboutArea) SiteActionResult
             +findSitesWithName(namesite) string[]
             +getSiteSuggestions() SiteSuggestion[]
             +getSiteLinks(siteId) SiteLinks
@@ -163,7 +163,7 @@ classDiagram
         }
         class PdfStatusRoute {
             <<route /api/pdf/status/[jobId]>>
-            +GET(jobId) status, downloadUrl [CHANGE 7.0.1, 7.0.6]
+            +GET(jobId, open) status, downloadUrl [CHANGE 7.0.1, 7.0.6]
         }
         class PdfJobProcessor {
             <<webapp/lib/pdf/processPdfJob.ts>>
@@ -210,6 +210,7 @@ classDiagram
         class ApiV1Reports {
             <<webapp/lib/api/v1/server/reports.ts>>
             +listReports(caller, filter) Report[]
+            +listReportsPage(caller, params, site) items, page, pageSize, total
             +getReport(caller, idParam, includeInactive) Report
             +createReport(body) id, inspectionNo
             +updateReport(idParam, body) id

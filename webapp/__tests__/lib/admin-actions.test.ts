@@ -5,9 +5,11 @@ const mockDeleteUser = jest.fn();
 const mockGetUserById = jest.fn();
 const mockCreateClient = jest.fn();
 const mockCreateServerSupabase = jest.fn();
+const mockPersonLogins = jest.fn();
 
 jest.mock("../../utils/supabase/admin", () => ({
   supabaseAdmin: {
+    from: (...args: unknown[]) => mockPersonLogins(...args),
     auth: {
       admin: {
         listUsers: (...args: unknown[]) => mockListUsers(...args),
@@ -33,6 +35,22 @@ import {
   deleteUser,
 } from "../../utils/admin-actions";
 
+// The real repository reads person_logins in pages of 1000 rows.
+const PERSON_LINK_PAGE = 1000;
+
+function personLinks(data: { auth_user_id: string; person_id: number }[], error: unknown = null) {
+  mockPersonLogins.mockImplementation(() => ({
+    select: jest.fn(() => ({
+      order: jest.fn(() => ({
+        range: jest.fn(async (from: number, to: number) => ({
+          data: data.slice(from, to + 1),
+          error,
+        })),
+      })),
+    })),
+  }));
+}
+
 function mockCaller(role: string | null, authenticated = true) {
   const user =
     role === null
@@ -46,7 +64,10 @@ function mockCaller(role: string | null, authenticated = true) {
 }
 
 describe("admin-actions", () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    personLinks([]);
+  });
 
   describe('report ownership (GL-11 AT1)', () => {
     const targetId = '11111111-1111-4111-8111-111111111111';
@@ -123,6 +144,85 @@ describe("admin-actions", () => {
       expect(await getAllUsers()).toEqual([
         { id: "u1", email: "a@b.com", role: "admin", authenticated: true },
       ]);
+    });
+
+    it('(F010 #475) gives each account the person linked to its own login', async () => {
+      mockCaller('admin');
+      mockListUsers.mockResolvedValue({
+        data: {
+          users: [
+            { id: 'u1', email: 'one@b.com', app_metadata: { role: 'steward', authenticated: true } },
+            { id: 'u2', email: 'two@b.com', app_metadata: { role: 'steward', authenticated: true } },
+          ],
+        },
+        error: null,
+      });
+      personLinks([
+        { auth_user_id: 'u1', person_id: 11 },
+        { auth_user_id: 'u2', person_id: 22 },
+      ]);
+
+      expect(await getAllUsers()).toEqual([
+        { id: 'u1', email: 'one@b.com', role: 'steward', authenticated: true, personId: 11 },
+        { id: 'u2', email: 'two@b.com', role: 'steward', authenticated: true, personId: 22 },
+      ]);
+    });
+
+    it('(F010 #475) finds a person link on a later page of logins', async () => {
+      mockCaller('admin');
+      mockListUsers.mockResolvedValue({
+        data: {
+          users: [
+            { id: 'u1', email: 'one@b.com', app_metadata: { role: 'steward', authenticated: true } },
+            { id: 'u2', email: 'two@b.com', app_metadata: { role: 'steward', authenticated: true } },
+          ],
+        },
+        error: null,
+      });
+      const pageOne = Array.from({ length: PERSON_LINK_PAGE }, (_, index) => ({
+        auth_user_id: `filler-${index}`,
+        person_id: index + 1,
+      }));
+      personLinks([...pageOne, { auth_user_id: 'u2', person_id: 1001 }]);
+
+      const users = await getAllUsers();
+      expect(users[0].personId).toBeUndefined();
+      expect(users[1].personId).toBe(1001);
+    });
+
+    it('(F010 #475 failure) gives no person to an account whose login has no link', async () => {
+      mockCaller('admin');
+      mockListUsers.mockResolvedValue({
+        data: {
+          users: [
+            { id: 'u1', email: 'one@b.com', app_metadata: { role: 'steward', authenticated: true } },
+            { id: 'u2', email: 'two@b.com', app_metadata: { role: 'steward', authenticated: true } },
+          ],
+        },
+        error: null,
+      });
+      personLinks([{ auth_user_id: 'u1', person_id: 11 }]);
+
+      const users = await getAllUsers();
+      expect(users[0].personId).toBe(11);
+      expect(users[1].personId).toBeUndefined();
+    });
+
+    it('(F010 #475 failure) still lists accounts when the person links cannot be read', async () => {
+      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      mockCaller('admin');
+      mockListUsers.mockResolvedValue({
+        data: {
+          users: [{ id: 'u1', email: 'one@b.com', app_metadata: { role: 'admin', authenticated: true } }],
+        },
+        error: null,
+      });
+      personLinks([], { message: 'person_logins is missing' });
+
+      expect(await getAllUsers()).toEqual([
+        { id: 'u1', email: 'one@b.com', role: 'admin', authenticated: true, personLinkUnavailable: true },
+      ]);
+      errorSpy.mockRestore();
     });
 
     // Admin route auth checks (Sprint 2 dev task): the accounts page must list every user.

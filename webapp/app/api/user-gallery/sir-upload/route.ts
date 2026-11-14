@@ -34,28 +34,37 @@ export async function GET() {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-  const admin = createServerSupabase();
-  // Archived and deactivated reports keep their images for restore, but user galleries must hide them.
-  const { data: attachments, error: attachmentsError } = await admin
-    .from("attachments")
-    .select(`
-      id,
-      response_id,
-      question_id,
-      caption,
-      identifier,
-      date,
-      storage_key,
-      content_type,
-      file_size_bytes,
-      filename,
-      site_id,
-      form_responses!inner (archived_at, is_active, user_id, answers(question_id, is_hidden))
-    `)
-    .is("form_responses.archived_at", null)
-    .eq("form_responses.is_active", true)
-    .in("content_type", ALLOWED_IMAGE_TYPES)
-    .order("id", { ascending: false });
+    const isAdmin = user.app_metadata?.role === "admin";
+    const admin = createServerSupabase();
+    // Archived and deactivated reports keep their images for restore, but user galleries must hide them.
+    // The route reads with the service role, so an Admin sees every report and a steward sees only
+    // the reports that they submitted (issue #369).
+    let attachmentsQuery = admin
+      .from("attachments")
+      .select(`
+        id,
+        response_id,
+        question_id,
+        caption,
+        identifier,
+        date,
+        storage_key,
+        content_type,
+        file_size_bytes,
+        filename,
+        site_id,
+        form_responses!inner (archived_at, is_active, user_id, answers(question_id, is_hidden))
+      `)
+      .is("form_responses.archived_at", null)
+      .eq("form_responses.is_active", true);
+
+    if (!isAdmin) {
+      attachmentsQuery = attachmentsQuery.eq("form_responses.user_id", user.id);
+    }
+
+    const { data: attachments, error: attachmentsError } = await attachmentsQuery
+      .in("content_type", ALLOWED_IMAGE_TYPES)
+      .order("id", { ascending: false });
 
     if (attachmentsError) {
       console.error("Error fetching attachments:", attachmentsError);
@@ -92,7 +101,7 @@ export async function GET() {
       const isHidden = report?.answers?.some(
         (answer) => answer.question_id === attachment.question_id && answer.is_hidden === true
       ) ?? false;
-      const canReadHidden = user.app_metadata?.role === "admin" || report?.user_id === user.id;
+      const canReadHidden = isAdmin || report?.user_id === user.id;
       return isHidden && !canReadHidden ? [] : [{ attachment, isHidden }];
     });
 

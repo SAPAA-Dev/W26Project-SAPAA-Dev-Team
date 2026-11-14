@@ -25,20 +25,21 @@ describe("Supabase site functions", () => {
     });
   });
 
-  describe("getSitesOnline", () => {
-    // Every filter of the sites query returns the query, which resolves to the result.
-    function sitesQuery(result: unknown, is = jest.fn().mockReturnThis()) {
-      return {
-        select: jest.fn().mockReturnThis(),
-        or: jest.fn().mockReturnThis(),
-        is,
-        not: jest.fn().mockReturnThis(),
-        order: jest.fn().mockReturnThis(),
-        limit: jest.fn().mockReturnThis(),
-        then: (resolve: (value: unknown) => unknown) => resolve(result),
-      };
-    }
+  // Every filter of the sites query returns the query, which resolves to the result.
+  function sitesQuery(result: unknown, is = jest.fn().mockReturnThis()) {
+    return {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      or: jest.fn().mockReturnThis(),
+      is,
+      not: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      then: (resolve: (value: unknown) => unknown) => resolve(result),
+    };
+  }
 
+  describe("getSitesOnline", () => {
     it("returns mapped sites on success", async () => {
       const mockData = [
         {
@@ -89,30 +90,23 @@ describe("Supabase site functions", () => {
           ab_county: 10,
           is_active: true,
           ab_counties: { county: "County1" },
-          form_responses: [{ created_at: "2025-11-30" }],
+          latest_undated: [{ created_at: "2025-11-30" }],
         },
       ];
 
       const mockIs = jest.fn().mockReturnThis();
-      mockFrom.mockReturnValueOnce({
-        select: jest.fn().mockReturnThis(),
-        eq: jest.fn().mockReturnThis(),
-        is: mockIs,
-        limit: jest.fn().mockResolvedValue({ data: mockData, error: null }),
-      });
+      const query = sitesQuery({ data: mockData, error: null }, mockIs);
+      mockFrom.mockReturnValueOnce(query);
 
       const result = await queries.getSiteByName("Alpha");
       expect(mockIs).toHaveBeenCalledWith("archived_at", null);
+      expect(query.limit).toHaveBeenCalledWith(1, { referencedTable: 'latest_dated' });
+      expect(query.limit).toHaveBeenCalledWith(1, { referencedTable: 'latest_undated' });
       expect(result).toEqual([{ id: 1, namesite: "Alpha", county: "County1", ab_county: 10, inspectdate: "2025-11-30", is_active: true, archived_at: null }]);
     });
 
     it("throws error if Supabase fails", async () => {
-      mockFrom.mockReturnValueOnce({
-        select: jest.fn().mockReturnThis(),
-        eq: jest.fn().mockReturnThis(),
-        is: jest.fn().mockReturnThis(),
-        limit: jest.fn().mockResolvedValue({ data: null, error: { message: "Error" } }),
-      });
+      mockFrom.mockReturnValueOnce(sitesQuery({ data: null, error: { message: "Error" } }));
 
       await expect(queries.getSiteByName("Alpha")).rejects.toThrow("Error");
     });

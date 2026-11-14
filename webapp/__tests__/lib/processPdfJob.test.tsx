@@ -83,7 +83,7 @@ describe('processPdfJob', () => {
     expect(new Set(mockFrom.mock.calls.map(([table]) => table))).toEqual(new Set(['S26_pdf_jobs']));
   });
 
-  it('throws and marks the job failed if fetchReportData throws', async () => {
+  it('(F006 AT2) marks the job failed before rendering if the report data cannot be loaded', async () => {
     (fetchReportData as jest.Mock).mockRejectedValue(new Error('DB error'));
 
     await expect(processPdfJob('job-123')).rejects.toThrow('DB error');
@@ -91,6 +91,8 @@ describe('processPdfJob', () => {
     expect(mockUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'failed', error: 'The export failed while reading the reports. Try again.' })
     );
+    expect(renderToBuffer).not.toHaveBeenCalled();
+    expect(mockS3Send).not.toHaveBeenCalled();
   });
 
   it('throws and marks the job failed if S3 upload fails', async () => {

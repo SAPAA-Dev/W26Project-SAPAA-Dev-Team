@@ -17,6 +17,8 @@ import { db, fetchAll, naturalnessOf, personalQuestionIds, questionIds, reportDa
 import { findSite } from './sites';
 import { canReadHidden, visibleAnswers } from './visibility';
 import { edmontonToday, isIsoDate } from '@/lib/dates';
+import { readReportList } from '@/lib/reportList';
+import { readReportPage, visibleReportRows } from './reportList';
 
 interface ReportRow {
   id: number;
@@ -32,7 +34,7 @@ interface ReportRow {
 
 const BASE = 'id, site_id, user_id, is_active, inspection_no, inspection_date, created_at, sites_pa!inner(id, namesite)';
 const ANSWERS =
-  'answers(question_id, obs_value, obs_comm, is_hidden, questions(id, form_question, section_id, form_sections!questions_section_id_fkey(id, title)))';
+  'answers(id, question_id, obs_value, obs_comm, is_hidden, questions(id, form_question, section_id, form_sections!questions_section_id_fkey(id, title)))';
 const NO_FILTER = { naturalnessId: -1, naturalnessDetailsId: -1, stewardId: -1 };
 
 /**
@@ -49,47 +51,70 @@ export async function listReports(
   const questionSets = Promise.all([questionIds('Q31'), questionIds('Q13')]).then((all) => all.map((ids) => new Set(ids)));
   questionSets.catch(() => {}); // awaited below; an empty result returns before that
   const rows = await fetchAll<ReportRow>((from, to) => {
-    let q = db()
-      .from('form_responses')
-      .select(filter.withAnswers ? `${BASE}, ${ANSWERS}` : BASE)
-      .is('archived_at', null)
-      .is('sites_pa.archived_at', null);
-    if (!filter.includeInactive) {
-      q = q.eq('is_active', true).or('is_active.eq.true,is_active.is.null', { referencedTable: 'sites_pa' });
-    }
-    if (filter.siteId !== undefined) q = q.eq('site_id', filter.siteId);
-    if (filter.siteSlug !== undefined) q = q.eq('sites_pa.namesite', filter.siteSlug);
-    if (filter.reportId !== undefined) q = q.eq('id', filter.reportId);
+    const q = visibleReportRows(filter.withAnswers ? `${BASE}, ${ANSWERS}` : BASE, {
+      view: 'v2', siteSlug: filter.siteSlug, includeInactive: filter.includeInactive,
+    });
+    if (filter.siteId !== undefined) q.eq('site_id', filter.siteId);
+    if (filter.reportId !== undefined) q.eq('id', filter.reportId);
+    // The list and the detail must choose the same duplicate naturalness answer.
+    if (filter.withAnswers) q.order('id', { referencedTable: 'answers' });
     return q
       .order('inspection_date', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .range(from, to);
   });
+  return formatReports(caller, rows, questionSets, filter.withAnswers);
+}
+
+export async function listReportsPage(
+  caller: Caller,
+  params: URLSearchParams,
+  site?: { slug: string; includeInactive: boolean },
+) {
+  if (caller.token) throw new HttpError(403, 'Sign in to use the report list filters.');
+  const filter = readReportList(params, site ? 'site' : 'yours');
+  const stewardIds = filter.steward || filter.q ? await questionIds('Q13') : [];
+  const page = await readReportPage<ReportRow>(caller, {
+    view: 'v2', siteSlug: site?.slug, includeInactive: site?.includeInactive && caller.isAdmin,
+  }, BASE, filter, stewardIds);
+  if (!page.items.length) return { ...page, items: [] };
+  const questionSets = Promise.all([questionIds('Q31'), questionIds('Q13')]).then((all) => all.map((ids) => new Set(ids)));
+  return { ...page, items: await formatReports(caller, page.items, questionSets, false, true) };
+}
+
+async function formatReports(
+  caller: Caller,
+  rows: ReportRow[],
+  questionSets: Promise<Set<number>[]>,
+  withAnswers = false,
+  bounded = false,
+): Promise<Report[]> {
   if (rows.length === 0) return [];
   // A token gets no answer that identifies a person (PERSONAL_QUESTIONS in db.ts).
-  const tokenHidden = caller.token && filter.withAnswers ? new Set(await personalQuestionIds()) : null;
+  const tokenHidden = caller.token && withAnswers ? new Set(await personalQuestionIds()) : null;
 
   const userIds = [...new Set(rows.map((row) => row.user_id).filter((id): id is string => Boolean(id)))];
   const [[natIds, stewardIds, answers], { data: people, error }] = await Promise.all([
     // Naturalness label and typed steward name per report, from the embedded answers or one bulk read.
     questionSets.then(async ([nat, steward]) => {
-      const list = filter.withAnswers
+      const list = withAnswers
         ? rows.flatMap((row) => (row.answers ?? []).map((a) => ({ ...a, response_id: row.id })))
         : await fetchAll<{
+            id: number;
             response_id: number;
             question_id: number;
             obs_value: string | null;
             obs_comm: string | null;
             is_hidden?: boolean | null;
           }>(
-            (from, to) =>
-              db()
-                .from('answers')
-                .select('response_id, question_id, obs_value, obs_comm, is_hidden')
-                .in('question_id', [...nat, ...steward])
-                .order('id')
-                .range(from, to)
+            (from, to) => {
+              const query = db().from('answers')
+                .select('id, response_id, question_id, obs_value, obs_comm, is_hidden')
+                .in('question_id', [...nat, ...steward]);
+              if (bounded) query.in('response_id', rows.map(({ id }) => id));
+              return query.order('id').range(from, to);
+            }
           );
       return [nat, steward, list] as const;
     }),
@@ -108,12 +133,21 @@ export async function listReports(
   const natHidden = new Set<number>();
   const stewardHidden = new Set<number>();
   const ownerOf = new Map(rows.map((row) => [row.id, row.user_id]));
-  for (const a of answers) {
+  // Both reads order answers by id. Sort here too, so the chosen duplicate does not depend on the
+  // response order that the database or the mock returns.
+  const orderedAnswers = [...answers].sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
+  for (const a of orderedAnswers) {
     // A hidden answer reaches only an admin or the report's owner, as in getFormResponsesBySite.
     if (a.is_hidden === true && !canReadHidden(caller, ownerOf.get(a.response_id))) continue;
     if (natIds.has(a.question_id)) {
-      natByReport.set(a.response_id, a.obs_value);
-      if (a.is_hidden === true) natHidden.add(a.response_id);
+      // A retried save can leave two naturalness rows (see 20261025000020); an empty duplicate
+      // must not overwrite a valid score. The visibility flag follows the row that supplies the
+      // score, not a different duplicate.
+      if (naturalnessOf(a.obs_value) || !natByReport.has(a.response_id)) {
+        natByReport.set(a.response_id, a.obs_value);
+        if (a.is_hidden === true) natHidden.add(a.response_id);
+        else natHidden.delete(a.response_id);
+      }
     }
     if (stewardIds.has(a.question_id)) {
       stewardByReport.set(a.response_id, a.obs_comm ?? a.obs_value);
@@ -142,7 +176,7 @@ export async function listReports(
     // A token (US 6.0.2) gets no personal data: not whose report it is, and no personal answer.
     isOwn: !caller.token && row.user_id === caller.userId,
     isActive: row.is_active !== false,
-    ...(filter.withAnswers && {
+    ...(withAnswers && {
       answers: reduceAnswers(
         visibleAnswers(row.answers ?? [], caller, row.user_id).filter((a) => !tokenHidden?.has(a.question_id)),
         NO_FILTER

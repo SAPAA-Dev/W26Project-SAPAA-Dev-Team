@@ -5,9 +5,11 @@ import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Clock } from 'lucide-react';
 import { api } from '@/lib/api/v1/client';
-import type { ClockedWorkOrder, WorkOrderClockEntry } from '@/lib/api/v1/types';
+import type { ClockedWorkOrder, WorkOrderClockEntry, WorkParty } from '@/lib/api/v1/types';
+import { groupWorkParties } from '@/lib/poc/workParties';
 import { invalidate, useApi } from '@/app/v2/_lib/useApi';
 import { formatDate } from '@/app/v2/_components/flows/format';
+import WorkPartyDetails from '@/app/v2/_components/flows/WorkPartyDetails';
 import {
   EmptyState,
   ErrorState,
@@ -50,6 +52,8 @@ export default function WorkOrdersPage() {
   const params = useSearchParams();
   const site = params.get('site');
   const shown = orders.data?.filter((order) => !site || order.siteSlug === site);
+  const workParties = useApi(shown?.some((order) => order.kind === 'repair') ? 'work-parties:volunteer' : null, api.volunteerWorkParties);
+  const partiesByOrder = groupWorkParties(workParties.data);
 
   return (
     <>
@@ -69,6 +73,9 @@ export default function WorkOrdersPage() {
               </Link>
             </p>
           )}
+          {workParties.error && (
+            <ErrorState title="Work parties did not load" error={workParties.error} onRetry={workParties.refetch} />
+          )}
           <div className="mt-3">
             {orders.error ? (
               <ErrorState title="Work orders did not load" error={orders.error} onRetry={orders.refetch} />
@@ -85,7 +92,7 @@ export default function WorkOrdersPage() {
               />
             ) : (
               <ul className="space-y-3">
-                {shown?.map((order) => <OrderClock key={order.id} order={order} />)}
+                {shown?.map((order) => <OrderClock key={order.id} order={order} parties={partiesByOrder.get(order.id) ?? []} />)}
               </ul>
             )}
           </div>
@@ -95,7 +102,7 @@ export default function WorkOrdersPage() {
   );
 }
 
-function OrderClock({ order }: { order: ClockedWorkOrder }) {
+function OrderClock({ order, parties }: { order: ClockedWorkOrder; parties: WorkParty[] }) {
   const [clockUpdate, setClockUpdate] = useState<{
     source: ClockedWorkOrder;
     runningEntry: WorkOrderClockEntry | null;
@@ -153,6 +160,12 @@ function OrderClock({ order }: { order: ClockedWorkOrder }) {
         {order.targetDate && <> · Target {formatDate(order.targetDate)}</>}
       </p>
       {order.locationNote && <p className="text-sm text-[var(--ink-2)]">{order.locationNote}</p>}
+      {parties.length > 0 && (
+        <section aria-label={`Work parties for work order ${order.id}`} className="mt-3 space-y-2 border-t border-[var(--line)] pt-3">
+          <h3 className="text-sm font-bold">Work parties</h3>
+          {parties.map((party) => <WorkPartyDetails key={party.id} party={party} />)}
+        </section>
+      )}
 
       {running ? (
         <p className="mt-3 flex items-center gap-2 text-sm">

@@ -13,11 +13,22 @@ export async function GET() {
     if (authError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    if (user.app_metadata?.authenticated !== true) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
-    const { data: uploads, error } = await supabase
+    const isAdmin = user.app_metadata?.role === "admin";
+
+    let uploadsQuery = supabase
       .from("homepage_image_uploads")
-      .select("id, site_id, user_id, date, photographer, identifier, caption, storage_key, filename, content_type, file_size_bytes")
-      .order("date", { ascending: false });
+      .select("id, site_id, user_id, date, photographer, identifier, caption, storage_key, filename, content_type, file_size_bytes");
+
+    // The gallery is personal: an Admin sees every upload, a steward only their own (issue #369).
+    if (!isAdmin) {
+      uploadsQuery = uploadsQuery.eq("user_id", user.id);
+    }
+
+    const { data: uploads, error } = await uploadsQuery.order("date", { ascending: false });
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 

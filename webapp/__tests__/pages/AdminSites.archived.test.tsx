@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { useRouter } from 'next/navigation';
 import ArchivedSitesPage from '../../app/admin/sites/archived/page';
@@ -76,8 +77,12 @@ const impact: SiteDeleteImpact = {
   attachmentCount: 2,
   homepageImageCount: 4,
   siteStewardCount: 1,
-  gpxTrackCount: 0,
-  sitePageFieldCount: 0,
+  gpxTrackCount: 2,
+  sitePageFieldCount: 3,
+  siteAssetCount: 4,
+  workOrderCount: 5,
+  siteConditionCount: 6,
+  workOrderTimeEntryCount: 7,
 };
 
 const restoreResult: SiteRestoreResult = {
@@ -100,8 +105,8 @@ async function renderLoadedPage() {
   await screen.findByText('Duck Lake');
 }
 
-async function openPermanentDeleteDialog() {
-  fireEvent.click(screen.getByTestId('permanent-delete-site-button-27'));
+async function openPermanentDeleteDialog(siteId = 27) {
+  fireEvent.click(screen.getByTestId('permanent-delete-site-button-' + siteId));
   await screen.findByRole('dialog', { name: 'Permanently Delete Site' });
 }
 
@@ -165,8 +170,10 @@ describe('Admin archived sites page (US 2.0.4)', () => {
     await openPermanentDeleteDialog();
 
     expect(supabaseQueries.getSiteDeleteImpact).toHaveBeenCalledWith(27);
-    expect(await screen.findByText('3 inspection reports')).toBeInTheDocument();
-    expect(screen.getByText('6 images')).toBeInTheDocument();
+    const kept = within(await screen.findByRole('region', { name: 'Records to keep' }));
+    expect(kept.getByText('Inspection reports')).toBeInTheDocument();
+    expect(kept.getByText('Report attachments and homepage images')).toBeInTheDocument();
+    expect(kept.getAllByRole('definition').map((count) => count.textContent)).toEqual(['3', '5', '6']);
     expect(screen.getByTestId('confirm-permanent-delete-site')).toBeEnabled();
 
     fireEvent.click(screen.getByTestId('confirm-permanent-delete-site'));
@@ -201,10 +208,83 @@ describe('Admin archived sites page (US 2.0.4)', () => {
     });
   });
 
+  it('lists the records that will be deleted and the records that will stay (2.0.4 AT2)', async () => {
+    await renderLoadedPage();
+    await openPermanentDeleteDialog();
+
+    const connectedRecords = screen.getByRole('region', { name: 'Connected records' });
+    connectedRecords.focus();
+    expect(connectedRecords).toHaveFocus();
+    const deleted = within(await within(connectedRecords).findByRole('region', { name: 'Records to delete' }));
+    expect(deleted.getAllByRole('term').map((label) => label.textContent)).toEqual([
+      'Steward assignments', 'GPX tracks', 'Page fields', 'Site assets', 'Work orders',
+      'Reported conditions', 'Work order time entries',
+    ]);
+    expect(deleted.getAllByRole('definition').map((count) => count.textContent)).toEqual([
+      '1', '2', '3', '4', '5', '6', '7',
+    ]);
+    expect(screen.getByRole('heading', { name: 'Records to keep' })).toBeInTheDocument();
+  });
+
+  it('ignores a closed dialog response while the next site loads (2.0.4 AT2 failure)', async () => {
+    const firstImpact = deferred<SiteDeleteImpact>();
+    const currentImpact = deferred<SiteDeleteImpact>();
+    jest.mocked(supabaseQueries.getSiteDeleteImpact)
+      .mockReturnValueOnce(firstImpact.promise)
+      .mockReturnValueOnce(currentImpact.promise);
+    await renderLoadedPage();
+    await openPermanentDeleteDialog();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await openPermanentDeleteDialog(28);
+
+    await act(async () => firstImpact.reject(new Error('Previous impact failed.')));
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByTestId('permanent-delete-impact-loading')).toBeInTheDocument();
+    expect(screen.getByTestId('confirm-permanent-delete-site')).toBeDisabled();
+
+    await act(async () => currentImpact.resolve({ ...impact, siteId: 28, siteName: 'Goose Marsh' }));
+    expect(screen.getByTestId('confirm-permanent-delete-site')).toBeEnabled();
+  });
+
+  it('keeps the current counts when a closed dialog responds later (2.0.4 AT2 failure)', async () => {
+    const firstImpact = deferred<SiteDeleteImpact>();
+    jest.mocked(supabaseQueries.getSiteDeleteImpact)
+      .mockReturnValueOnce(firstImpact.promise)
+      .mockResolvedValueOnce({ ...impact, siteId: 28, siteName: 'Goose Marsh', gpxTrackCount: 42 });
+    await renderLoadedPage();
+    await openPermanentDeleteDialog();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await openPermanentDeleteDialog(28);
+    await screen.findByRole('region', { name: 'Records to delete' });
+
+    await act(async () => firstImpact.resolve(impact));
+
+    const deleted = within(screen.getByRole('region', { name: 'Records to delete' }));
+    expect(deleted.getByText('42')).toBeInTheDocument();
+    expect(screen.getByTestId('confirm-permanent-delete-site')).toBeEnabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('blocks confirmation when the database returns the old impact (2.0.4 AT2 failure)', async () => {
+    (supabaseQueries.getSiteDeleteImpact as jest.Mock).mockResolvedValue({
+      ...impact,
+      siteAssetCount: undefined,
+    });
+    await renderLoadedPage();
+    await openPermanentDeleteDialog();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Deletion stopped. Ask an administrator to apply the site delete impact migration.'
+    );
+    expect(screen.getByTestId('confirm-permanent-delete-site')).toBeDisabled();
+    expect(supabaseQueries.permanentlyDeleteSite).not.toHaveBeenCalled();
+  });
+
   it('closes the dialog without deleting when the administrator cancels (2.0.4 AT1)', async () => {
     await renderLoadedPage();
     await openPermanentDeleteDialog();
-    await screen.findByText('3 inspection reports');
+    await screen.findByRole('region', { name: 'Records to keep' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
@@ -219,7 +299,7 @@ describe('Admin archived sites page (US 2.0.4)', () => {
     );
     await renderLoadedPage();
     await openPermanentDeleteDialog();
-    await screen.findByText('3 inspection reports');
+    await screen.findByRole('region', { name: 'Records to keep' });
 
     fireEvent.click(screen.getByTestId('confirm-permanent-delete-site'));
 
@@ -237,7 +317,7 @@ describe('Admin archived sites page (US 2.0.4)', () => {
     );
     await renderLoadedPage();
     await openPermanentDeleteDialog();
-    await screen.findByText('3 inspection reports');
+    await screen.findByRole('region', { name: 'Records to keep' });
     const confirmButton = screen.getByTestId('confirm-permanent-delete-site');
 
     fireEvent.click(confirmButton);

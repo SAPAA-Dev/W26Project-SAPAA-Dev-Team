@@ -16,7 +16,7 @@ export function useSites() {
  */
 export function prefetchSite(slug: string, { photos = true } = {}) {
   prefetch(`site:${slug}`, () => api.site(slug));
-  prefetch(`site-reports:${slug}`, () => api.siteReports(slug));
+  prefetch(`site-reports:${slug}:page:`, () => api.siteReportPage(slug, ''));
   if (photos) prefetch(`site-photos:${slug}`, () => api.sitePhotos(slug));
 }
 

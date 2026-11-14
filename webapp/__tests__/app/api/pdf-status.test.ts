@@ -9,6 +9,7 @@ jest.mock('@/lib/export/processExportJob', () => ({ processExportJob: jest.fn() 
 
 jest.mock('next/server', () => ({
   NextResponse: {
+    redirect: (url: string, init: ResponseInit) => new Response(null, { ...init, headers: { ...init.headers, Location: url } }),
     json: jest.fn((body, init) => ({
       status: init?.status ?? 200,
       json: async () => body,
@@ -22,13 +23,19 @@ jest.mock('@/utils/supabase/server', () => ({
 }));
 
 const mockGetSignedUrl = jest.fn();
+const mockSend = jest.fn();
 jest.mock('@aws-sdk/client-s3', () => ({
-  S3Client: jest.fn().mockImplementation(() => ({})),
+  S3Client: jest.fn().mockImplementation(() => ({ send: (...args: unknown[]) => mockSend(...args) })),
+  HeadObjectCommand: jest.fn().mockImplementation((input) => ({ input })),
   GetObjectCommand: jest.fn().mockImplementation((input) => ({ input })),
 }));
 jest.mock('@aws-sdk/s3-request-presigner', () => ({
   getSignedUrl: (...args: unknown[]) => mockGetSignedUrl(...args),
 }));
+
+function makeRequest(open = false) {
+  return new Request(`https://example.test/api/pdf/status/job-1${open ? '?open=1' : ''}`);
+}
 
 function makeParams(jobId: string) {
   return { params: Promise.resolve({ jobId }) };
@@ -50,12 +57,74 @@ describe('GET /api/pdf/status/[jobId]', () => {
     });
 
     mockGetSignedUrl.mockResolvedValue('https://s3.example.com/signed-download-url');
+    mockSend.mockReset().mockResolvedValue({});
+  });
+
+  const completeJob = { status: 'complete', storage_path: 'pdf-exports/u1/job-1/report.pdf', created_by: 'u1' };
+
+  it('(F004 #473 AT1, AT4) checks storage and signs an inline redirect on every open', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    mockSingle.mockResolvedValue({ data: completeJob, error: null });
+    mockGetSignedUrl.mockResolvedValueOnce('https://s3.example.com/first.pdf').mockResolvedValueOnce('https://s3.example.com/fresh.pdf');
+
+    const first = await GET(makeRequest(true), makeParams('job-1'));
+    const next = await GET(makeRequest(true), makeParams('job-1'));
+    expect(first.status).toBe(303);
+    expect(first.headers.get('location')).toBe('https://s3.example.com/first.pdf');
+    expect(next.headers.get('location')).toBe('https://s3.example.com/fresh.pdf');
+    expect(next.headers.get('cache-control')).toBe('private, no-store');
+    expect(mockSend).toHaveBeenCalledTimes(2);
+    expect(mockGetSignedUrl).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      input: expect.objectContaining({
+        Key: completeJob.storage_path,
+        ResponseContentDisposition: 'inline',
+        ResponseContentType: 'application/pdf',
+      }),
+    }), { expiresIn: 3600 });
+  });
+
+  it.each([
+    { ...completeJob, created_by: 'u2', expectedStatus: 403 },
+    { ...completeJob, storage_path: 'pdf-exports/u2/job-2/report.pdf', expectedStatus: 404 },
+    { ...completeJob, storage_path: 'pdf-exports/u1/job-1/../x.pdf', expectedStatus: 404 },
+    { ...completeJob, storage_path: 'pdf-exports/u1/job-1/report.txt', expectedStatus: 404 },
+    { ...completeJob, status: 'failed', expectedStatus: 404 },
+    { ...completeJob, status: 'processing', expectedStatus: 409 },
+  ])('(F004 #473 AT4) refuses to open an unavailable or unauthorized file: $expectedStatus', async ({ expectedStatus, ...job }) => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    mockSingle.mockResolvedValue({ data: job, error: null });
+    const response = await GET(makeRequest(true), makeParams('job-1'));
+    expect(response.status).toBe(expectedStatus);
+    expect(response.headers.get('location')).toBeNull();
+    expect(await response.text()).toContain('Close this tab to return to the app.');
+    expect(mockSend).not.toHaveBeenCalled();
+    expect(mockGetSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [403, 404, 'Start a new export.'],
+    [404, 404, 'Start a new export.'],
+    [503, 503, 'Try again from the app.'],
+  ])('(F004 #473 AT4) shows recovery instructions when storage fails with %i', async (storageStatus, expectedStatus, message) => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    mockSingle.mockResolvedValue({ data: completeJob, error: null });
+    mockSend.mockRejectedValue({ $metadata: { httpStatusCode: storageStatus } });
+    const logging = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const response = await GET(makeRequest(true), makeParams('job-1'));
+      expect(response.status).toBe(expectedStatus);
+      expect(response.headers.get('location')).toBeNull();
+      expect(await response.text()).toContain(`${message} Close this tab to return to the app.`);
+      expect(mockGetSignedUrl).not.toHaveBeenCalled();
+    } finally {
+      logging.mockRestore();
+    }
   });
 
   it('returns 401 if user is not authenticated', async () => {
     mockGetUser.mockResolvedValue({ data: { user: null } });
 
-    const res = await GET({} as Request, makeParams('job-1'));
+    const res = await GET(makeRequest(), makeParams('job-1'));
     const body = await res.json();
 
     expect(res.status).toBe(401);
@@ -66,7 +135,7 @@ describe('GET /api/pdf/status/[jobId]', () => {
     mockGetUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
     mockSingle.mockResolvedValue({ data: null, error: { message: 'not found' } });
 
-    const res = await GET({} as Request, makeParams('missing-job'));
+    const res = await GET(makeRequest(), makeParams('missing-job'));
     const body = await res.json();
 
     expect(res.status).toBe(404);
@@ -80,7 +149,7 @@ describe('GET /api/pdf/status/[jobId]', () => {
       error: null,
     });
 
-    const res = await GET({} as Request, makeParams('job-1'));
+    const res = await GET(makeRequest(), makeParams('job-1'));
     const body = await res.json();
 
     expect(res.status).toBe(403);
@@ -95,7 +164,7 @@ describe('GET /api/pdf/status/[jobId]', () => {
       error: null,
     });
 
-    const res = await GET({} as Request, makeParams('job-1'));
+    const res = await GET(makeRequest(), makeParams('job-1'));
     const body = await res.json();
 
     expect(res.status).toBe(200);
@@ -119,7 +188,7 @@ describe('GET /api/pdf/status/[jobId]', () => {
       error: null,
     });
 
-    const res = await GET({} as Request, makeParams('job-1'));
+    const res = await GET(makeRequest(), makeParams('job-1'));
     const body = await res.json();
 
     expect(res.status).toBe(200);
@@ -134,7 +203,7 @@ describe('GET /api/pdf/status/[jobId]', () => {
       error: null,
     });
 
-    const res = await GET({} as Request, makeParams('job-1'));
+    const res = await GET(makeRequest(), makeParams('job-1'));
     const body = await res.json();
 
     expect(res.status).toBe(200);
@@ -148,7 +217,7 @@ describe('GET /api/pdf/status/[jobId]', () => {
       error: null,
     });
 
-    const res = await GET({} as Request, makeParams('job-1'));
+    const res = await GET(makeRequest(), makeParams('job-1'));
     const body = await res.json();
 
     expect(res.status).toBe(200);
@@ -162,7 +231,7 @@ describe('GET /api/pdf/status/[jobId]', () => {
       error: null,
     });
 
-    const res = await GET({} as Request, makeParams('job-1'));
+    const res = await GET(makeRequest(), makeParams('job-1'));
     const body = await res.json();
 
     expect(mockGetSignedUrl).not.toHaveBeenCalled();
@@ -176,7 +245,7 @@ describe('GET /api/pdf/status/[jobId]', () => {
     mockSingle.mockResolvedValue({ data: job, error: null });
     const update = recoveryBuilder({ data: { ...job, status: 'failed', error: EXPORT_TIMEOUT_MESSAGE }, error: null });
     (createServerSupabase as jest.Mock).mockReturnValue({ from: () => update });
-    const response = await GET({} as Request, makeParams('job-1'));
+    const response = await GET(makeRequest(), makeParams('job-1'));
     expect(await response.json()).toEqual({ status: 'failed', error: EXPORT_TIMEOUT_MESSAGE });
     expect(update.eq).toHaveBeenCalledWith('created_by', 'u1');
     expect(mockGetSignedUrl).not.toHaveBeenCalled();
@@ -185,7 +254,7 @@ describe('GET /api/pdf/status/[jobId]', () => {
   it('(7.0.1 AT2; #358) does not reconcile an expired job of another user', async () => {
     mockGetUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
     mockSingle.mockResolvedValue({ data: { id: 'job-2', created_by: 'u2', created_at: '2026-01-01', status: 'processing' }, error: null });
-    expect((await GET({} as Request, makeParams('job-2'))).status).toBe(403);
+    expect((await GET(makeRequest(), makeParams('job-2'))).status).toBe(403);
     expect(createServerSupabase).not.toHaveBeenCalled();
   });
 
@@ -194,7 +263,7 @@ describe('GET /api/pdf/status/[jobId]', () => {
     mockSingle.mockResolvedValue({ data: { id: 'job-1', created_by: 'u1', created_at: '2026-01-01', status: 'processing' }, error: null });
     (createServerSupabase as jest.Mock).mockReturnValue({ from: () => recoveryBuilder({ data: null, error: { message: 'private database details' } }) });
     const logging = jest.spyOn(console, 'error').mockImplementation(() => {});
-    const response = await GET({} as Request, makeParams('job-1'));
+    const response = await GET(makeRequest(), makeParams('job-1'));
     expect(response.status).toBe(503);
     expect(JSON.stringify(await response.json())).not.toContain('private database details');
     logging.mockRestore();

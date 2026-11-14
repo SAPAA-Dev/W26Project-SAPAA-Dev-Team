@@ -132,7 +132,7 @@ describe('(377 AC1) shared site detail components', () => {
         expanded={false}
         onToggle={jest.fn()}
         missingDateLabel="N/A"
-        actions={<button type="button">Edit Answers</button>}
+        actions={<button type="button">Edit report</button>}
       >
         <p>Expanded body</p>
       </InspectionReportCard>
@@ -140,7 +140,7 @@ describe('(377 AC1) shared site detail components', () => {
 
     expect(screen.getByText('June 15, 2024')).toBeInTheDocument();
     expect(screen.getByText('Score: 4 = Great')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Edit Answers' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit report' })).toBeInTheDocument();
     expect(screen.queryByText('Expanded body')).not.toBeInTheDocument();
 
     rerender(

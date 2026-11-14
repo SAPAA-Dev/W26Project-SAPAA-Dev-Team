@@ -1,3 +1,4 @@
+import { EMPTY_SITE_ABOUT } from "@/lib/sapaa/siteInfo";
 import * as queries from "../../utils/supabase/queries";
 import { createServerSupabase, createClient } from "../../utils/supabase/server";
 
@@ -105,39 +106,42 @@ describe("Supabase edit site functions (US 2.0.5)", () => {
   });
 
   describe("updateSite", () => {
-    it("updates site name and county successfully (2.0.5 AT1)", async () => {
-      const mockUpdate = jest.fn().mockReturnThis();
-      const mockEq = jest.fn().mockResolvedValue({ error: null });
-      mockFrom.mockReturnValueOnce({
-        update: mockUpdate,
-        eq: mockEq,
-      });
-      // Chain: from().update().eq()
-      mockUpdate.mockReturnValue({ eq: mockEq });
+    function mockUpdateResponse(
+      data: { id: number } | null = { id: 1 },
+      error: { code?: string; message: string } | null = null,
+    ) {
+      const update = jest.fn().mockReturnThis();
+      const eq = jest.fn().mockReturnThis();
+      const is = jest.fn().mockReturnThis();
+      const select = jest.fn().mockReturnThis();
+      const maybeSingle = jest.fn().mockResolvedValue({ data, error });
+      mockFrom.mockReturnValueOnce({ update, eq, is, select, maybeSingle });
+      return { update, eq, is, select };
+    }
 
-      await expect(queries.updateSite(1, "New Name", 5)).resolves.toEqual({ ok: true });
+    it("updates site name and county successfully (2.0.5 AT1, F006 AT3)", async () => {
+      const query = mockUpdateResponse();
+      await expect(queries.updateSite(1, "New Name", 5, null, { isActive: false })).resolves.toEqual({ ok: true });
       expect(mockFrom).toHaveBeenCalledWith("sites_pa");
-      expect(mockUpdate).toHaveBeenCalledWith({ namesite: "New Name", ab_county: 5, protected_area_id: null });
-      expect(mockEq).toHaveBeenCalledWith("id", 1);
+      expect(query.update).toHaveBeenCalledWith({
+        namesite: "New Name", ab_county: 5, protected_area_id: null, is_active: false,
+      });
+      expect(query.eq).toHaveBeenCalledWith("id", 1);
+      expect(query.is).toHaveBeenCalledWith("archived_at", null);
+      expect(query.select).toHaveBeenCalledWith("id");
       expect(mockRpc).toHaveBeenCalledWith("link_sites_to_protected_areas", { p_link: false });
     });
 
     it("updates site with null county", async () => {
-      const mockEq = jest.fn().mockResolvedValue({ error: null });
-      const mockUpdate = jest.fn().mockReturnValue({ eq: mockEq });
-      mockFrom.mockReturnValueOnce({ update: mockUpdate });
-
+      const { update } = mockUpdateResponse();
       await expect(queries.updateSite(1, "Name", null)).resolves.toEqual({ ok: true });
-      expect(mockUpdate).toHaveBeenCalledWith({ namesite: "Name", ab_county: null, protected_area_id: null });
+      expect(update).toHaveBeenCalledWith({ namesite: "Name", ab_county: null, protected_area_id: null });
     });
 
     it("US 2.0.5: trims the site name before saving (L17)", async () => {
-      const mockEq = jest.fn().mockResolvedValue({ error: null });
-      const mockUpdate = jest.fn().mockReturnValue({ eq: mockEq });
-      mockFrom.mockReturnValueOnce({ update: mockUpdate });
-
+      const { update } = mockUpdateResponse();
       await queries.updateSite(1, "  New Name  ", 5);
-      expect(mockUpdate).toHaveBeenCalledWith({ namesite: "New Name", ab_county: 5, protected_area_id: null });
+      expect(update).toHaveBeenCalledWith({ namesite: "New Name", ab_county: 5, protected_area_id: null });
     });
 
     it("US 2.0.5: refuses a blank name without touching the database (L17)", async () => {
@@ -147,70 +151,107 @@ describe("Supabase edit site functions (US 2.0.5)", () => {
     });
 
     it("saves the selected protected area", async () => {
-      const mockEq = jest.fn().mockResolvedValue({ error: null });
-      const mockUpdate = jest.fn().mockReturnValue({ eq: mockEq });
-      mockFrom.mockReturnValueOnce({ update: mockUpdate });
-
+      const { update } = mockUpdateResponse();
       await expect(queries.updateSite(1, "Name", null, 9)).resolves.toEqual({ ok: true });
-      expect(mockUpdate).toHaveBeenCalledWith({ namesite: "Name", ab_county: null, protected_area_id: 9 });
+      expect(update).toHaveBeenCalledWith({ namesite: "Name", ab_county: null, protected_area_id: 9 });
       expect(mockRpc).toHaveBeenCalledWith("link_sites_to_protected_areas", { p_link: false });
     });
 
     it("stays ok when the site link lookup fails", async () => {
-      const mockEq = jest.fn().mockResolvedValue({ error: null });
-      const mockUpdate = jest.fn().mockReturnValue({ eq: mockEq });
-      mockFrom.mockReturnValueOnce({ update: mockUpdate });
+      mockUpdateResponse();
       mockRpc.mockResolvedValue({ data: null, error: { message: "permission denied" } });
-
       await expect(queries.updateSite(1, "Name", null, 9)).resolves.toEqual({ ok: true });
     });
 
     it("stays ok when the site link request rejects", async () => {
-      const mockEq = jest.fn().mockResolvedValue({ error: null });
-      const mockUpdate = jest.fn().mockReturnValue({ eq: mockEq });
-      mockFrom.mockReturnValueOnce({ update: mockUpdate });
+      mockUpdateResponse();
       mockRpc.mockRejectedValue(new Error("network down"));
-
       await expect(queries.updateSite(1, "Name", null, 9)).resolves.toEqual({ ok: true });
     });
 
     it("explains a protected area that is already linked", async () => {
-      const mockEq = jest.fn().mockResolvedValue({
-        error: { code: "23505", message: 'duplicate key value violates unique constraint "sites_pa_protected_area_id_key"' },
+      mockUpdateResponse(null, {
+        code: "23505", message: 'duplicate key value violates unique constraint "sites_pa_protected_area_id_key"',
       });
-      const mockUpdate = jest.fn().mockReturnValue({ eq: mockEq });
-      mockFrom.mockReturnValueOnce({ update: mockUpdate });
-
-      await expect(queries.updateSite(1, "Name", null, 9)).resolves.toEqual({ ok: false, error: "That protected area is already linked to a site." });
+      await expect(queries.updateSite(1, "Name", null, 9)).resolves.toEqual({
+        ok: false, error: "That protected area is already linked to a site.",
+      });
     });
 
     it("explains a missing protected area", async () => {
-      const mockEq = jest.fn().mockResolvedValue({ error: { code: "23503", message: "foreign key" } });
-      const mockUpdate = jest.fn().mockReturnValue({ eq: mockEq });
-      mockFrom.mockReturnValueOnce({ update: mockUpdate });
-
-      await expect(queries.updateSite(1, "Name", null, 9)).resolves.toEqual({ ok: false, error: "The selected protected area does not exist." });
+      mockUpdateResponse(null, { code: "23503", message: "foreign key" });
+      await expect(queries.updateSite(1, "Name", null, 9)).resolves.toEqual({
+        ok: false, error: "The selected protected area does not exist.",
+      });
     });
 
-    it("US 2.0.5: returns the database error instead of throwing it (M8)", async () => {
-      const mockEq = jest.fn().mockResolvedValue({ error: { message: "Update failed" } });
-      const mockUpdate = jest.fn().mockReturnValue({ eq: mockEq });
-      mockFrom.mockReturnValueOnce({ update: mockUpdate });
-
-      await expect(queries.updateSite(1, "Name", 5)).resolves.toEqual({ ok: false, error: "Update failed" });
+    it("(F006 AT3) explains a missing county and stops after the refused update", async () => {
+      mockUpdateResponse(null, { code: "23503", message: 'foreign key "sites_pa_ab_county_fkey"' });
+      await expect(queries.updateSite(1, "Name", 5)).resolves.toEqual({
+        ok: false, error: "The selected county does not exist. Choose another county.",
+      });
+      expect(mockRpc).not.toHaveBeenCalled();
     });
 
-    it("rejects a steward and writes nothing (2.0.5 AT2)", async () => {
-      mockCaller("steward");
-
-      await expect(queries.updateSite(1, "Name", 5)).resolves.toEqual({ ok: false, error: "Only admins can edit sites." });
+    it.each([0, -1, 1.5, "5"])("(F006 AT3) refuses an invalid county ID %s before any write", async (countyId) => {
+      await expect(queries.updateSite(1, "Name", countyId as number)).resolves.toEqual({
+        ok: false, error: "Choose a valid county.",
+      });
       expect(mockFrom).not.toHaveBeenCalled();
     });
 
-    it("rejects an admin whose approval was revoked", async () => {
+    it("(F006 AT3) reports failure when the site no longer exists or is archived", async () => {
+      mockUpdateResponse(null);
+      await expect(queries.updateSite(1, "Name", 5)).resolves.toEqual({
+        ok: false, error: "This site is missing or archived.",
+      });
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("returns the database error instead of throwing it (2.0.5 AT4, F006 AT3, F006 AT4)", async () => {
+      mockUpdateResponse(null, { message: "Update failed" });
+      await expect(queries.updateSite(1, "Name", 5, null, { aboutArea: EMPTY_SITE_ABOUT })).resolves.toEqual({
+        ok: false, error: "Update failed",
+      });
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("(F006 AT4) stores a cleared description explicitly with the other content", async () => {
+      const { update } = mockUpdateResponse();
+      const aboutArea = {
+        ...EMPTY_SITE_ABOUT,
+        summary: "   ",
+        sourceName: "SAPAA Stewards",
+        sourceUrl: "https://sapaastewards.com/",
+        lastChecked: "2026-10-17",
+        highlights: [{ kind: "access" as const, text: "  Walking trails  " }],
+      };
+      await expect(queries.updateSite(1, "Name", 5, null, { aboutArea })).resolves.toEqual({ ok: true });
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(update).toHaveBeenCalledWith(expect.objectContaining({
+        ab_county: 5,
+        about_area: { ...aboutArea, summary: "", highlights: [{ kind: "access", text: "Walking trails" }] },
+      }));
+    });
+
+    it("(F006 AT4) refuses a source link with an unsafe scheme before any write", async () => {
+      await expect(queries.updateSite(1, "Name", 5, null, {
+        aboutArea: { ...EMPTY_SITE_ABOUT, sourceUrl: "javascript:void(0)" },
+      })).resolves.toEqual({ ok: false, error: "Enter a source link that starts with http:// or https://." });
+      expect(mockFrom).not.toHaveBeenCalled();
+    });
+
+    it("rejects a steward and writes nothing (2.0.5 AT2, F006 AT3, F006 AT4)", async () => {
+      mockCaller("steward");
+
+      await expect(queries.updateSite(1, "Name", 5, null, { aboutArea: EMPTY_SITE_ABOUT })).resolves.toEqual({ ok: false, error: "Only admins can edit sites." });
+      expect(mockFrom).not.toHaveBeenCalled();
+    });
+
+    it("rejects an admin whose approval was revoked (F006 AT3, F006 AT4)", async () => {
       mockCaller("admin", false);
 
-      await expect(queries.updateSite(1, "Name", 5)).resolves.toEqual({ ok: false, error: "Only admins can edit sites." });
+      await expect(queries.updateSite(1, "Name", 5, null, { aboutArea: EMPTY_SITE_ABOUT })).resolves.toEqual({ ok: false, error: "Only admins can edit sites." });
       expect(mockFrom).not.toHaveBeenCalled();
     });
   });

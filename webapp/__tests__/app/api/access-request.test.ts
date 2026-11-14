@@ -70,7 +70,7 @@ describe('/api/access-request (US 5.0.6)', () => {
       applicant_user_id: userId,
       applicant_email: 'applicant@example.com',
       applicant_full_name: 'Jamie Rivera',
-      applicant_phone: '780-555-0100',
+      applicant_phone: null,
       applicant_reason: 'Current SAPAA Member',
       applicant_other_details: null,
     });
@@ -92,7 +92,6 @@ describe('/api/access-request (US 5.0.6)', () => {
     ['no terms', { acceptedTermOne: false, acceptedTermTwo: false }],
     ['no displayed version', { termsVersion: undefined }],
     ['a long name', { fullName: 'a'.repeat(201) }],
-    ['a long phone number', { phone: '1'.repeat(41) }],
     ['long other details', { otherDetails: 'a'.repeat(2001) }],
   ])('(5.0.6 AT4) refuses %s without a database write', async (_label, overrides) => {
     const response = await POST(makeRequest(validBody(overrides)));
@@ -100,11 +99,20 @@ describe('/api/access-request (US 5.0.6)', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('(5.0.6 AT5) accepts no phone and no other details', async () => {
-    const response = await POST(makeRequest(validBody({ phone: '', otherDetails: '' })));
+  it('(5.0.6 AT5) accepts no other details', async () => {
+    const response = await POST(makeRequest(validBody({ otherDetails: '' })));
     expect(response.status).toBe(201);
     expect(rpc).toHaveBeenCalledWith('submit_access_request', expect.objectContaining({
-      applicant_phone: null, applicant_other_details: null,
+      applicant_other_details: null,
+    }));
+  });
+
+  it('(5.0.5 AT1) drops a phone value sent by an old client', async () => {
+    const response = await POST(makeRequest(validBody({ phone: '1'.repeat(41) })));
+    expect(response.status).toBe(201);
+    expect(rpc).toHaveBeenCalledWith('submit_access_request', expect.objectContaining({
+      applicant_phone: null,
+      applicant_full_name: 'Jamie Rivera',
     }));
   });
 

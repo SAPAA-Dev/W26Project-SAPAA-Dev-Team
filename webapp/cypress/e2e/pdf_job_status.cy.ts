@@ -11,21 +11,12 @@ describe('Recent PDF export status (#358)', () => {
       id: 'local-pdf-job', mode: 'multi-site', status: jobStatus, created_at: '2026-01-01T12:00:00Z',
       request_payload: { siteNames: ['Local site'] }, error: jobStatus === 'failed' ? timeoutMessage : null,
     }] })).as('exports');
-    cy.intercept('GET', '**/api/pdf/status/local-pdf-job', {
-      status: 'complete', downloadUrl: 'https://example.test/local.pdf',
-    }).as('download');
     cy.visit('/login');
     cy.get('#email').type(Cypress.env('ADMIN_EMAIL'), { log: false });
     cy.get('#password').type(Cypress.env('ADMIN_PASSWORD'), { log: false });
     cy.contains('button', 'Sign In').click();
     cy.location('pathname').should('include', '/v2');
-    cy.visit('/v2/sites', {
-      onBeforeLoad(window) {
-        // The root watcher can download before the sheet. Keep its anchor click
-        // from leaving the test page for the cross-origin fixture URL.
-        cy.stub(window.HTMLAnchorElement.prototype, 'click').as('automaticDownload');
-      },
-    });
+    cy.visit('/v2/sites');
     cy.get('button[aria-label="More admin tools"]').click();
     cy.contains('button', 'Recent exports').click();
   });
@@ -35,14 +26,23 @@ describe('Recent PDF export status (#358)', () => {
     cy.then(() => { jobStatus = 'failed'; });
     cy.contains(timeoutMessage, { timeout: 10000 }).should('be.visible');
     cy.contains('Making').should('not.exist');
-    cy.contains('button', 'Download').should('not.exist');
+    cy.contains('a', 'Open PDF').should('not.exist');
   });
 
-  it('(7.0.6 AT1) preserves a completed download', () => {
-    cy.window().then((window) => cy.stub(window, 'open').as('openDownload'));
+  it('(F004 #473 AT1, AT2, AT3) offers a keyboard-operated new-tab link', () => {
     cy.then(() => { jobStatus = 'complete'; });
-    cy.contains('button', 'Download', { timeout: 10000 }).click();
-    cy.wait('@download');
-    cy.get('@openDownload').should('have.been.calledWith', 'https://example.test/local.pdf', '_blank', 'noopener');
+    cy.contains('a', 'Open PDF (opens in a new tab)', { timeout: 10000 })
+      .should('have.attr', 'href', '/api/pdf/status/local-pdf-job?open=1')
+      .and('have.attr', 'target', '_blank')
+      .and('have.attr', 'rel', 'noopener noreferrer');
+    cy.contains('a', 'Open PDF (opens in a new tab)').then(($link) => {
+      // Cypress controls one tab. Observe activation without opening the fixture URL.
+      const activate = cy.stub().callsFake((event: Event) => event.preventDefault()).as('activatePdf');
+      $link[0].addEventListener('click', activate);
+    }).focus();
+    cy.press(Cypress.Keyboard.Keys.ENTER);
+    cy.get('@activatePdf').should('have.been.calledOnce');
+    cy.location('pathname').should('eq', '/v2/sites');
+    cy.contains('Recent exports').should('be.visible');
   });
 });

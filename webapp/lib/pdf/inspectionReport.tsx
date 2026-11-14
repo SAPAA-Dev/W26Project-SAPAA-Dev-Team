@@ -85,18 +85,16 @@ function CoverPage({ data, pageSize }: { data: PdfReportData; pageSize: 'LETTER'
           )}
         </View>
 
-        {data.sites.length > 1 && (
-          <View style={styles.coverSiteList}>
-            <Text style={styles.coverSiteListTitle}>Sites Included</Text>
-            {data.sites.map((site, i) => (
-              <Text key={i} style={styles.coverSiteListItem}>
-                {site.siteName}
-                {site.county ? ` - ${site.county}` : ''}
-                {` (${site.responses.length} inspection${site.responses.length !== 1 ? 's' : ''})`}
-              </Text>
-            ))}
-          </View>
-        )}
+        <View style={styles.coverSiteList}>
+          <Text style={styles.coverSiteListTitle}>Sites Included</Text>
+          {data.sites.map((site, index) => (
+            <Text key={index} style={styles.coverSiteListItem}>
+              {site.siteName}
+              {site.county ? ` - ${site.county}` : ''}
+              {` (${site.responses.length} inspection${site.responses.length !== 1 ? 's' : ''})`}
+            </Text>
+          ))}
+        </View>
       </View>
 
       <View style={styles.coverFooter}>
@@ -326,7 +324,15 @@ export function InspectionReportDocument({
       author="SAPAA"
       subject="Site Inspection Report"
     >
-      {opts.includeCoverPage && (
+      {data.sites.length === 0 ? (
+        <Page size={opts.pageSize} style={styles.page}>
+          <View style={styles.coverPage}>
+            <Text style={styles.coverTitle}>Site Inspection Report</Text>
+            <Text>No inspections match your selection.</Text>
+          </View>
+          <PageFooter />
+        </Page>
+      ) : opts.includeCoverPage && (
         <CoverPage data={data} pageSize={opts.pageSize} />
       )}
 

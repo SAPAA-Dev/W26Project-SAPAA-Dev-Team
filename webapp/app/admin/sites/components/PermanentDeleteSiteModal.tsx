@@ -1,6 +1,7 @@
 'use client';
 
 import { AlertTriangle, Trash2, X } from 'lucide-react';
+import { getSiteDeleteRows, INCOMPLETE_SITE_DELETE_IMPACT } from '@/lib/siteDeleteImpact';
 import {
   SiteDeleteImpact,
   SiteSummary,
@@ -27,12 +28,8 @@ export default function PermanentDeleteSiteModal({
 }: PermanentDeleteSiteModalProps) {
   if (!site) return null;
 
-  // The impact can arrive for a different site when the dialog is reopened quickly.
-  const currentImpact = impact?.siteId === site.id ? impact : null;
-
-  const imageCount =
-    (currentImpact?.attachmentCount ?? 0) +
-    (currentImpact?.homepageImageCount ?? 0);
+  const rows = getSiteDeleteRows(impact, site.id);
+  const impactError = error ?? (impact?.siteId === site.id && !rows ? INCOMPLETE_SITE_DELETE_IMPACT : null);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -40,9 +37,9 @@ export default function PermanentDeleteSiteModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="permanent-delete-site-title"
-        className="w-full max-w-lg rounded-2xl bg-white shadow-2xl"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col rounded-2xl bg-white shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b p-6">
+        <div className="flex shrink-0 items-center justify-between border-b p-6">
           <div className="flex items-center gap-3">
             <AlertTriangle className="h-6 w-6 text-red-700" />
             <h2
@@ -64,45 +61,51 @@ export default function PermanentDeleteSiteModal({
           </button>
         </div>
 
-        <div className="space-y-4 p-6">
+        <div
+          role="region"
+          aria-label="Connected records"
+          className="min-h-0 space-y-4 overflow-y-auto p-6"
+          tabIndex={0}
+        >
           <p className="text-gray-900">
             Permanently delete <strong>{site.namesite}</strong>?
           </p>
 
           <p className="text-sm text-gray-600">
-            The site record, its steward assignments, page fields, and GPX
-            tracks are removed. Its inspection reports, answers, and images
-            stay in the database, disconnected from any site. This operation
-            cannot be undone.
+            This permanently deletes the site. The inspection records stay in the database and lose their site link.
           </p>
 
           {loading && (
-            <p data-testid="permanent-delete-impact-loading" className="text-gray-600">
+            <p role="status" data-testid="permanent-delete-impact-loading" className="text-gray-600">
               Loading connected records...
             </p>
           )}
 
-          {currentImpact && (
-            <div className="rounded-xl bg-red-50 p-4 text-red-900">
-              <p>{currentImpact.inspectionCount} inspection reports</p>
-              <p>{currentImpact.answerCount} answers</p>
-              <p>{imageCount} images</p>
-              <p>{currentImpact.siteStewardCount} steward assignments</p>
-            </div>
+          {rows && (
+            <>
+              <section aria-labelledby="permanent-delete-records" className="rounded-xl bg-red-50 p-4 text-red-900">
+                <h3 id="permanent-delete-records" className="mb-2 font-semibold">Records to delete</h3>
+                <ImpactRows rows={rows.deleted} />
+              </section>
+              <section aria-labelledby="permanent-keep-records" className="rounded-xl bg-gray-50 p-4 text-gray-900">
+                <h3 id="permanent-keep-records" className="mb-2 font-semibold">Records to keep</h3>
+                <ImpactRows rows={rows.kept} />
+              </section>
+            </>
           )}
 
           <p className="text-sm text-gray-600">
-            Imported KML boundaries will not be changed.
+            Map boundaries stay on the map.
           </p>
 
-          {error && (
+          {impactError && (
             <p role="alert" className="text-sm text-red-700">
-              {error}
+              {impactError}
             </p>
           )}
         </div>
 
-        <div className="flex justify-end gap-3 border-t p-6">
+        <div className="flex shrink-0 flex-wrap justify-end gap-3 border-t p-4 sm:p-6">
           <button
             type="button"
             onClick={onCancel}
@@ -116,7 +119,7 @@ export default function PermanentDeleteSiteModal({
             type="button"
             data-testid="confirm-permanent-delete-site"
             onClick={onConfirm}
-            disabled={loading || deleting || !currentImpact}
+            disabled={loading || deleting || !rows}
             className="inline-flex items-center gap-2 rounded-xl bg-red-700 px-5 py-2.5 text-white disabled:opacity-50"
           >
             <Trash2 className="h-4 w-4" />
@@ -125,5 +128,18 @@ export default function PermanentDeleteSiteModal({
         </div>
       </div>
     </div>
+  );
+}
+
+function ImpactRows({ rows }: { rows: [string, number][] }) {
+  return (
+    <dl className="space-y-1">
+      {rows.map(([label, count]) => (
+        <div key={label} className="flex justify-between gap-4">
+          <dt>{label}</dt>
+          <dd className="font-semibold tabular-nums">{count.toLocaleString('en-CA')}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

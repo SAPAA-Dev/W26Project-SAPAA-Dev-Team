@@ -1,3 +1,5 @@
+import type { SiteAbout } from '@/lib/sapaa/siteAbout';
+
 // Contract for the UI-agnostic API (/api/v1). Any frontend can render from these shapes.
 
 export type InspectionStatus = 'recent' | 'due' | 'overdue' | 'never';
@@ -43,6 +45,7 @@ export interface SiteLink {
 
 export interface SiteDetail extends SiteSummary {
   links: SiteLink[];
+  aboutArea: SiteAbout | null;
   /** Naturalness score per report, oldest to newest. */
   naturalnessTrend: { date: string; score: number }[];
 }
@@ -429,6 +432,44 @@ export interface NewWorkOrderInput {
   estimatedHours?: number | null;
   skillsNeeded?: string[];
   conditionIds?: number[];
+}
+
+export type WorkPartyRoleKey = 'leader' | 'first_aider' | 'chainsaw_operator' | 'general_labourer';
+
+export type WorkPartyCertificate = Pick<CertificationType, 'id' | 'name'>;
+
+export interface WorkParty {
+  id: number;
+  workOrderId: number;
+  startsAt: string;
+  endsAt: string;
+  meetingPoint: string;
+  hazardBriefing: string;
+  roles: {
+    role: WorkPartyRoleKey;
+    /** The full scheduled capacity until US 11.0.2 records sign-ups. */
+    openSpots: number;
+    certificates: WorkPartyCertificate[];
+  }[];
+}
+
+export interface OrganizationWorkParties {
+  schedulableOrderIds: number[];
+  parties: WorkParty[];
+}
+
+export interface WorkPartyScheduleOptions {
+  title: string;
+  siteName: string;
+  certificates: WorkPartyCertificate[];
+}
+
+export interface NewWorkPartyInput {
+  startsAtLocal: string;
+  endsAtLocal: string;
+  meetingPoint: string;
+  hazardBriefing: string;
+  roles: { role: WorkPartyRoleKey; spots: number; certificateTypeIds: number[] }[];
 }
 
 /** US 11.0.3: one clock-in and clock-out by one user on one work order. */

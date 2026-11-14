@@ -76,17 +76,25 @@ sequenceDiagram
         Job->>DB: fetchReportData: answers and attachments
         Job->>S3: Get photos
         Job->>Job: Render PDF (lib/pdf/inspectionReport)
-        loop Every 2.5 s, at most 3 minutes
-            Page->>Api: GET /api/pdf/status/{jobId}
-            Api->>DB: Read job. RLS returns it only to its creator. The route checks created_by again
-            Api-->>Page: status, and downloadUrl when complete
-        end
         alt Render or upload fails
             Job->>DB: Set job failed with error
-            Page-->>Steward: Show the error under the button
         else PDF is made
             Job->>S3: Put PDF
             Job->>DB: Set job complete with storage_path
-            Page-->>Steward: PdfJobWatcher (root layout) downloads the PDF<br/>with the same answers and photos as the SIR page (AT 1, AT 3)
+        end
+        loop Every 2.5 s while pending or processing
+            Page->>Api: GET /api/pdf/status/{jobId}
+            Api->>DB: Read the job and check its creator
+            Api-->>Page: Job status
+        end
+        alt Job complete
+            Page-->>Steward: Show Open PDF (opens in a new tab)
+            Steward->>Page: Activate the link
+            Page->>Api: Open GET /api/pdf/status/{jobId}?open=1 in a separate tab
+            Api->>DB: Check the job owner and file key
+            Api->>S3: Check that the PDF file exists
+            Api-->>Page: Redirect the new tab to a fresh inline PDF URL
+        else Job failed
+            Page-->>Steward: Show the error under the button
         end
     end

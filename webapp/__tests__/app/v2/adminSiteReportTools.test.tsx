@@ -1,27 +1,27 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import AdminSiteTools from '@/app/v2/_components/admin/AdminSiteTools';
 import AdminReportActions from '@/app/v2/_components/admin/AdminReportActions';
 import {
   archiveSite,
   archiveSiteInspectionReport,
+  getFormResponsesBySiteAdmin,
   getSiteDeleteImpact,
   getSiteInspectionReportDeleteImpact,
+  getSitePageFields,
   setFormResponseActive,
   updateSitePageFields,
+  type SitePageFieldValue,
 } from '@/utils/supabase/queries';
 import { getAllUsers } from '@/utils/admin-actions';
 import { downloadFile, refreshSite, toast } from '@/app/v2/_components/admin/shared';
+import { invalidate } from '@/app/v2/_lib/useApi';
 import type { Report, SiteSummary } from '@/lib/api/v1/types';
 
 // The admin site and report menus of the v2 site page: exports, data quality, links, archive, disable.
 
 const mockPush = jest.fn();
-let mockData: Record<string, unknown> = {};
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush, replace: jest.fn() }) }));
-jest.mock('@/app/v2/_lib/useApi', () => ({
-  useApi: (key: string | null) => ({ data: key ? mockData[key] : undefined, error: null, refetch: jest.fn() }),
-  invalidate: jest.fn(),
-}));
 jest.mock('@/utils/supabase/queries', () => ({
   archiveSite: jest.fn(),
   getFormResponsesBySiteAdmin: jest.fn(),
@@ -42,13 +42,7 @@ jest.mock('@/app/v2/_components/flows/ui', () => ({
   btn: {},
   inputCls: '',
   ErrorState: () => null,
-  Sheet: ({ open, children, title, description }: { open: boolean; children: React.ReactNode; title: string; description?: string }) =>
-    open ? (
-      <div role="dialog" aria-label={title}>
-        <p>{description}</p>
-        {children}
-      </div>
-    ) : null,
+  Sheet: jest.requireActual<typeof import('@/app/v2/_components/flows/ui')>('@/app/v2/_components/flows/ui').Sheet,
 }));
 jest.mock('@/app/v2/_components/admin/shared', () => ({
   useIsAdmin: () => true,
@@ -117,7 +111,9 @@ const report = { id: 42, siteSlug: 'Northwest', siteName: 'Northwest', date: '20
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockData = { 'admin:responses:Northwest': rows, 'admin:page-fields:7': [] };
+  invalidate('admin:');
+  jest.mocked(getFormResponsesBySiteAdmin).mockResolvedValue(rows as unknown as Awaited<ReturnType<typeof getFormResponsesBySiteAdmin>>);
+  jest.mocked(getSitePageFields).mockResolvedValue([]);
 });
 
 const openSiteMenu = () => {
@@ -125,10 +121,25 @@ const openSiteMenu = () => {
   fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
 };
 
+const showLinksForm = async () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Links and visibility' }));
+  await screen.findByLabelText('SAPAA website link');
+  return screen.getByRole('dialog', { name: 'Links and visibility' });
+};
+
+const openLinksForm = () => {
+  openSiteMenu();
+  return showLinksForm();
+};
+
+const pressEscape = (dialog: HTMLElement) => fireEvent(dialog, new Event('cancel', { cancelable: true }));
+
 describe('admin site tools', () => {
-  it('downloads the site reports as CSV and JSON', () => {
+  it('downloads the site reports as CSV and JSON', async () => {
     openSiteMenu();
-    fireEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+    const downloadCsv = screen.getByRole('button', { name: 'Download CSV' });
+    await waitFor(() => expect(downloadCsv).toBeEnabled());
+    fireEvent.click(downloadCsv);
     const [name, csv, type] = (downloadFile as jest.Mock).mock.calls[0];
     expect([name, type]).toEqual(['Northwest-inspections.csv', 'text/csv']);
     expect(csv.split('\n')).toEqual([
@@ -144,16 +155,19 @@ describe('admin site tools', () => {
     expect(JSON.parse(json).inspections).toHaveLength(2);
   });
 
-  it('keeps the exports off until the reports load', () => {
-    mockData = {};
+  it('keeps the exports off until the reports load', async () => {
     openSiteMenu();
-    expect(screen.getByRole('button', { name: 'Download CSV' })).toBeDisabled();
+    const downloadCsv = screen.getByRole('button', { name: 'Download CSV' });
+    expect(downloadCsv).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Data quality' })).toBeDisabled();
+    await waitFor(() => expect(downloadCsv).toBeEnabled());
   });
 
-  it('scores each report and names what is missing', () => {
+  it('scores each report and names what is missing', async () => {
     openSiteMenu();
-    fireEvent.click(screen.getByRole('button', { name: 'Data quality' }));
+    const dataQuality = screen.getByRole('button', { name: 'Data quality' });
+    await waitFor(() => expect(dataQuality).toBeEnabled());
+    fireEvent.click(dataQuality);
     const sheet = screen.getByRole('dialog', { name: 'Data quality' });
     expect(sheet).toHaveTextContent('All data present');
     expect(sheet).toHaveTextContent('100%');
@@ -197,10 +211,9 @@ describe('admin site tools', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it('saves the site links and visibility, starting from the default links', async () => {
+  it('(F006b AT4) saves the site links and visibility and returns focus to Manage', async () => {
     (updateSitePageFields as jest.Mock).mockResolvedValue({ ok: true });
-    openSiteMenu();
-    fireEvent.click(screen.getByRole('button', { name: 'Links and visibility' }));
+    const sheet = await openLinksForm();
     expect(screen.getByLabelText('SAPAA website link')).toHaveValue('https://sapaastewards.com/');
     fireEvent.change(screen.getByLabelText('iNaturalist link'), { target: { value: 'https://www.inaturalist.org/places/1' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Designated steward' }));
@@ -214,15 +227,131 @@ describe('admin site tools', () => {
     );
     expect(refreshSite).toHaveBeenCalledWith('Northwest');
     expect(toast).toHaveBeenCalledWith('Site page saved.');
+    expect(sheet).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Manage' })).toHaveFocus());
   });
 
-  it('keeps the links form open when the save is refused', async () => {
+  it('(F006b AT4, 2.0.5 AT4) shows a save failure and keeps the draft available for retry', async () => {
     (updateSitePageFields as jest.Mock).mockResolvedValue({ ok: false, error: 'Not a valid link' });
-    openSiteMenu();
-    fireEvent.click(screen.getByRole('button', { name: 'Links and visibility' }));
+    const sheet = await openLinksForm();
+    const link = screen.getByLabelText('SAPAA website link');
+    fireEvent.change(link, { target: { value: 'https://example.org/updated' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save site page' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Not a valid link');
-    expect(screen.getByRole('dialog', { name: 'Links and visibility' })).toBeInTheDocument();
+    expect(sheet).toBeInTheDocument();
+    expect(link).toHaveValue('https://example.org/updated');
+    expect(screen.getByRole('button', { name: 'Save site page' })).toBeEnabled();
+    expect(refreshSite).not.toHaveBeenCalled();
+    expect(getSitePageFields).toHaveBeenCalledTimes(1);
+  });
+
+  it('(2.0.5 AT3, 2.0.5 AT4) keeps saved visibility when a later edit changes a different link', async () => {
+    let savedFields: SitePageFieldValue[] = [];
+    jest.mocked(getSitePageFields).mockImplementation(async () => savedFields);
+    jest.mocked(updateSitePageFields).mockImplementation(async (_siteId, fields) => {
+      savedFields = fields;
+      return { ok: true };
+    });
+    const sheet = await openLinksForm();
+    const visibility = screen.getByRole('checkbox', { name: 'iNaturalist' });
+    expect(visibility).toBeChecked();
+    fireEvent.click(visibility);
+    fireEvent.click(screen.getByRole('button', { name: 'Save site page' }));
+    await waitFor(() => expect(sheet).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
+    const reopenedSheet = await showLinksForm();
+    expect(screen.getByRole('checkbox', { name: 'iNaturalist' })).not.toBeChecked();
+    const updatedLink = 'https://example.org/updated';
+    fireEvent.change(screen.getByLabelText('SAPAA website link'), { target: { value: updatedLink } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save site page' }));
+    await waitFor(() => expect(reopenedSheet).not.toBeInTheDocument());
+    expect(updateSitePageFields).toHaveBeenNthCalledWith(2, 7, expect.arrayContaining([
+      expect.objectContaining({ fieldKey: 'inaturalist', isVisible: false }),
+      expect.objectContaining({ fieldKey: 'sapaa_website', value: updatedLink }),
+    ]));
+  });
+
+  it('(F006b AT1, F006b AT2) keeps an edited link after a backdrop click', async () => {
+    const sheet = await openLinksForm();
+    const link = screen.getByLabelText('SAPAA website link');
+    fireEvent.change(link, { target: { value: 'https://example.org/updated' } });
+    fireEvent.click(sheet);
+    expect(sheet).toHaveAttribute('open');
+    expect(sheet).toBeInTheDocument();
+    expect(link).toHaveValue('https://example.org/updated');
+    expect(updateSitePageFields).not.toHaveBeenCalled();
+  });
+
+  it('(F006b AT2) keeps the draft through normal pointer and keyboard use', async () => {
+    const user = userEvent.setup();
+    const sheet = await openLinksForm();
+    const link = screen.getByLabelText('SAPAA website link');
+    await user.clear(link);
+    await user.type(link, 'https://example.org/updated');
+    await user.tab();
+    const visibility = screen.getByRole('checkbox', { name: 'iNaturalist' });
+    expect(visibility).toHaveFocus();
+    await user.keyboard(' ');
+    expect(visibility).not.toBeChecked();
+    expect(sheet).toBeInTheDocument();
+    expect(link).toHaveValue('https://example.org/updated');
+  });
+
+  it.each(['Cancel', 'Close', 'Escape'])('(F006b AT3) protects unsaved changes on %s', async (action) => {
+    const sheet = await openLinksForm();
+    const link = screen.getByLabelText('SAPAA website link');
+    fireEvent.change(link, { target: { value: 'https://example.org/updated' } });
+    const tryClose = () => {
+      if (action === 'Escape') pressEscape(sheet);
+      else fireEvent.click(screen.getByRole('button', { name: action }));
+    };
+
+    tryClose();
+    expect(screen.getByRole('alert')).toHaveTextContent('Discard unsaved changes?');
+    expect(screen.getByRole('button', { name: 'Keep editing' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(screen.queryByText('Discard unsaved changes?')).not.toBeInTheDocument();
+    expect(link).toHaveValue('https://example.org/updated');
+
+    tryClose();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect(sheet).not.toBeInTheDocument();
+    expect(updateSitePageFields).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Manage' })).toHaveFocus());
+    fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
+    await showLinksForm();
+    expect(screen.getByLabelText('SAPAA website link')).toHaveValue('https://sapaastewards.com/');
+  });
+
+  it('(F006b AT3) closes without confirmation after all edits are reverted', async () => {
+    const sheet = await openLinksForm();
+    const link = screen.getByLabelText('SAPAA website link');
+    fireEvent.change(link, { target: { value: 'https://example.org/updated' } });
+    fireEvent.change(link, { target: { value: 'https://sapaastewards.com/' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(sheet).not.toBeInTheDocument();
+    expect(updateSitePageFields).not.toHaveBeenCalled();
+  });
+
+  it('(F006b AT3, F006b AT4) blocks dismissal and a second submission while saving', async () => {
+    let settle!: (result: { ok: false; error: string }) => void;
+    jest.mocked(updateSitePageFields).mockReturnValueOnce(new Promise((resolve) => { settle = resolve; }));
+    const sheet = await openLinksForm();
+    const link = screen.getByLabelText('SAPAA website link');
+    fireEvent.change(link, { target: { value: 'https://example.org/updated' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save site page' }));
+    expect(screen.getByRole('button', { name: 'Saving site page…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    pressEscape(sheet);
+    fireEvent.click(sheet);
+    fireEvent.submit(link.closest('form')!);
+    expect(sheet).toBeInTheDocument();
+    expect(updateSitePageFields).toHaveBeenCalledTimes(1);
+    settle({ ok: false, error: 'Save failed' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Save failed');
+    expect(link).toHaveValue('https://example.org/updated');
   });
 });
 

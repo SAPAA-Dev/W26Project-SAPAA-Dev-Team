@@ -63,32 +63,30 @@ sequenceDiagram
         Api->>DB: Insert S26_pdf_jobs row, status pending.<br/>request_payload keeps the options
         Api-->>Page: 202 with jobId
         Api->>Job: after(): processPdfJob(jobId)
-        loop Each batch of SIRs (proposed, batch size not decided)
-            Job->>DB: Read answers and attachments (read only).<br/>Today fetchReportData loads all SIRs of the sites, then filters by selectedResponseIds
-            Job->>Job: filterResponsesByOptions() removes answers of hiddenQuestionIds (7.0.7 AT 2)
-            Job->>Job: Render pages. Same answers as the SIR page (7.0.6 AT 2)
-        end
+        Job->>DB: Read the reports and attachments
+        Job->>Job: Apply inspection, date and hidden-answer filters
+        Job->>Job: Omit sites with zero matches and render the cover and report pages
+        Note over Job: With zero matches, render one page that explains the empty result (#472).
         alt Render or upload fails
             Job->>DB: Set job failed with error
-            Page-->>Admin: Admin opens Recent Exports (PdfExportsDropdown) and sees Failed.<br/>PdfJobWatcher ignores failed jobs
+            Page-->>Admin: The export dialog or Recent exports shows the failure
             Note over Job,S3: The job only reads SIRs, so the stored reports stay unchanged (7.0.6 AT 4, 7.0.7 AT 3).
-        else All batches done
+        else PDF is made
             Job->>S3: Put the export file
             Job->>DB: Set job complete with storage_path
-            Page->>DB: PdfJobWatcher polls S26_pdf_jobs every 3 s
-            DB-->>Page: Job is complete
             Page->>Api: GET /api/pdf/status/{jobId}
-            Api->>DB: Read S26_pdf_jobs status and storage_path.<br/>RLS returns the row only to the job creator (exists in local schema)
-            alt Caller is not the job creator
-                DB-->>Api: No row
-                Api-->>Page: 404 Job not found. No URL
-                Note over Api,DB: An Admin who did not create the job also gets 404.<br/>Letting Admins read other users' jobs is proposed
-            else Caller is the job creator
-                DB-->>Api: storage_path
-                Api-->>Page: Presigned download URL
-                Page-->>Admin: Export has each selected SIR (7.0.6 AT 1).<br/>With no hidden questions it has the full SIR (7.0.7 AT 5)
+            Api->>DB: Read the job and check its creator
+            Api-->>Page: Job complete
+            Page-->>Admin: Show Open PDF (opens in a new tab)
+            Admin->>Page: Activate the link
+            Page->>Api: Open GET /api/pdf/status/{jobId}?open=1 in a separate tab
+            alt Job owner and file verified
+                Api->>S3: Check that the PDF file exists
+                Api-->>Page: Redirect the new tab to a fresh inline PDF URL
+            else Job or file unavailable
+                Api-->>Page: Show recovery instructions in the new tab
             end
         end
     end
 
-    Note over Admin,S3: Open questions: the cause of the 50 SIR limit (the time limit of after(), memory,<br/>or the size of the request), and one PDF or a zip of several PDFs.<br/>Decided in code: hidden fields are per question, with a toggle for each section.
+    Note over Admin,S3: The PDF contains every matching SIR (7.0.6 AT 1).<br/>With no hidden questions it has the full SIR (7.0.7 AT 5).

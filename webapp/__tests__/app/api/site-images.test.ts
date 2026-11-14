@@ -228,6 +228,107 @@ describe("GET /api/site-images", () => {
     ]);
   });
 
+  describe("deactivated report photos (#419)", () => {
+    const inactivePhoto = {
+      id: 14,
+      response_id: 3235,
+      question_id: 27,
+      site_id: 207,
+      storage_key: "inspections/207/3235/27/inactive.jpg",
+      form_responses: { archived_at: null, user_id: "owner", is_active: false, answers: [] },
+    };
+    const activePhoto = {
+      ...inactivePhoto,
+      id: 15,
+      response_id: 3236,
+      storage_key: "inspections/207/3236/27/active.jpg",
+      form_responses: { ...inactivePhoto.form_responses, is_active: true },
+    };
+    const signedUrl = "https://signed-url.example.com/photo.jpg";
+
+    function mockAttachments(attachments: (typeof inactivePhoto)[]) {
+      const queryBuilder = {
+        is: jest.fn().mockReturnThis(),
+        eq: jest.fn().mockReturnThis(),
+        then: (resolve: (value: unknown) => unknown) => resolve({ data: attachments, error: null }),
+      };
+      const select = jest.fn().mockReturnValue(queryBuilder);
+      mockFrom.mockReturnValue({ select });
+      return select;
+    }
+
+    beforeEach(() => {
+      mockGetUser.mockResolvedValue({
+        data: { user: { id: "viewer", app_metadata: { role: "steward", authenticated: true } } },
+        error: null,
+      });
+      (getSignedUrl as jest.Mock).mockResolvedValue(signedUrl);
+    });
+
+    it("signs only active report photos for another steward on a site with both states (#419 AT1)", async () => {
+      const select = mockAttachments([inactivePhoto, activePhoto]);
+
+      const response = await GET(new Request("http://localhost:3000/api/site-images?siteid=207"));
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        items: [expect.objectContaining({ id: activePhoto.id, imageUrl: signedUrl })],
+      });
+      expect(select).toHaveBeenCalledWith(expect.stringMatching(/form_responses!inner\([^()]*\bis_active\b/));
+      expect(getSignedUrl).toHaveBeenCalledTimes(1);
+      expect(getSignedUrl).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ input: expect.objectContaining({ Key: activePhoto.storage_key }) }),
+        { expiresIn: 3600 },
+      );
+    });
+
+    it.each(["responseid=3235", "siteid=207&responseid=3235"])(
+      "returns no photos from another steward's deactivated report for %s (#419 AT1)",
+      async (query) => {
+        mockAttachments([inactivePhoto]);
+
+        const response = await GET(new Request(`http://localhost:3000/api/site-images?${query}`));
+
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ items: [] });
+        expect(getSignedUrl).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      { role: "steward", id: "owner" },
+      { role: "admin", id: "other-user" },
+    ])("signs a deactivated report photo for $role $id (#419 AT2)", async ({ role, id }) => {
+      mockGetUser.mockResolvedValue({
+        data: { user: { id, app_metadata: { role, authenticated: true } } },
+        error: null,
+      });
+      mockAttachments([inactivePhoto]);
+
+      const response = await GET(new Request("http://localhost:3000/api/site-images?responseid=3235"));
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        items: [expect.objectContaining({ id: inactivePhoto.id, imageUrl: signedUrl })],
+      });
+      expect(getSignedUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it("refuses an unapproved admin before reading or signing photos (#419 AT2)", async () => {
+      mockGetUser.mockResolvedValue({
+        data: { user: { id: "other-user", app_metadata: { role: "admin", authenticated: false } } },
+        error: null,
+      });
+
+      const response = await GET(new Request("http://localhost:3000/api/site-images?responseid=3235"));
+
+      expect(response.status).toBe(403);
+      expect(createServerSupabase).not.toHaveBeenCalled();
+      expect(getSignedUrl).not.toHaveBeenCalled();
+    });
+  });
+
   it("returns items filtered by responseid", async () => {
     mockGetUser.mockResolvedValue({
       data: { user: { id: "user-1", app_metadata: { role: "steward", authenticated: true } } },

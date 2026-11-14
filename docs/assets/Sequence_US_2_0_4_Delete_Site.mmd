@@ -120,30 +120,34 @@ sequenceDiagram
     Actions->>DB: rpc get_site_delete_impact(p_site_id)
     DB-->>Actions: Counts
     Actions-->>Archived: SiteDeleteImpact
-    Archived-->>Admin: Ask to confirm. Name the records that will be disconnected (AT1, AT2).<br/>The dialog says this cannot be undone.
-    alt Admin cancels
-        Admin->>Archived: Select Cancel
-        Archived-->>Admin: Close the dialog. Nothing changes.
-    else Admin confirms
-        Admin->>Archived: Select confirm
-        Archived->>Actions: permanentlyDeleteSite(siteId)
-        activate Actions
-        Actions->>Actions: requireApprovedAdmin()
-        Actions->>DB: rpc permanently_delete_site(p_site_id)<br/>one transaction, row locked
-        activate DB
-        alt Site is missing or not archived (AT4)
-            DB-->>Actions: Error. Nothing is changed.
-            Actions-->>Archived: Error message
-            Archived-->>Admin: Show the error. The Site and all records are unchanged.
-        else Archived Site
-            DB->>DB: Set site_id = NULL on form_responses, attachments and homepage_image_uploads.<br/>Delete the sites_pa row. site_stewards and site_page_fields rows go by cascade.
-            DB-->>Actions: Counts from before the delete
-            deactivate DB
-            Actions-->>Archived: SiteDeleteImpact
-            Archived-->>Admin: Remove the Site from the archived list
+    alt Counts are incomplete
+        Archived-->>Admin: Keep confirmation disabled. Show the migration message (AT2).
+    else Counts are complete
+        Archived-->>Admin: Show counts under "Records to delete" and "Records to keep" (AT1, AT2).
+        alt Admin cancels
+            Admin->>Archived: Select Cancel
+            Archived-->>Admin: Close the dialog. Nothing changes.
+        else Admin confirms
+            Admin->>Archived: Select confirm
+            Archived->>Actions: permanentlyDeleteSite(siteId)
+            activate Actions
+            Actions->>Actions: requireApprovedAdmin()
+            Actions->>DB: rpc permanently_delete_site(p_site_id)<br/>one transaction, row locked
+            activate DB
+            alt Site is missing or not archived (AT4)
+                DB-->>Actions: Error. Nothing is changed.
+                Actions-->>Archived: Error message
+                Archived-->>Admin: Show the error. The Site and all records are unchanged.
+            else Archived Site
+                DB->>DB: Set site_id = NULL on form_responses, attachments and homepage_image_uploads.<br/>Delete the sites_pa row. The foreign keys cascade the delete to linked records.
+                DB-->>Actions: Counts from before the delete
+                deactivate DB
+                Actions-->>Archived: SiteDeleteImpact
+                Archived-->>Admin: Remove the Site from the archived list
+            end
+            deactivate Actions
         end
-        deactivate Actions
     end
     deactivate Archived
-    Note over Admin,DB: Only the Site row, its steward assignment and its page fields are removed. SIRs, answers, attachments<br/>and homepage images stay in the database with no Site, and their S3 files are not deleted.<br/>protected_areas and people rows are not touched.
+    Note over Admin,DB: The delete removes the Site, steward assignments, page fields and GPX track rows.<br/>In the PoC project, it also removes site assets, work orders, reported conditions and the work orders' time entries.<br/>SIRs, answers, attachments, homepage images, storage files, protected areas and people stay.
     end

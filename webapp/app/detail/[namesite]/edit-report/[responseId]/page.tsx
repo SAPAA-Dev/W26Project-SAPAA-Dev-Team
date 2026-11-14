@@ -16,12 +16,13 @@ import {
 import { createClient } from '@/utils/supabase/client';
 import { refreshReportViews } from '@/app/v2/_lib/useApi';
 import React, { useState, useEffect, useCallback } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, AlertCircle } from "lucide-react";
 import UserNavBar from "@/components/HeaderDropdown";
 import Image from "next/image";
 import MainContent, { ExistingAttachment, LocalImage, type ResponseValue } from "../../new-report/MainContent";
 import StickyFooter from "../../new-report/Footer";
+import { cancelDestination, saveDestination } from "./returnPath";
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -86,6 +87,15 @@ export default function EditReportPage() {
   const router = useRouter();
   const namesite = decodeURIComponent(params.namesite as string);
   const responseId = Number(params.responseId);
+  const searchParams = useSearchParams();
+  const origin = {
+    fromV2: searchParams.get("from") === "v2",
+    responseId,
+    namesite,
+    returnTo: searchParams.get("returnTo"),
+  };
+  const cancelHref = cancelDestination(origin);
+  const saveHref = saveDestination(origin);
 
   const [responses, setResponses] = useState<Record<number | string, ResponseValue>>({});
   const [hiddenQuestionIds, setHiddenQuestionIds] = useState<Set<number>>(new Set());
@@ -499,7 +509,7 @@ export default function EditReportPage() {
       if (answersSaved) refreshReportViews(responseId, namesite);
       setIsSaving(false);
     }
-    router.push(`/detail/${encodeURIComponent(namesite)}?report=${responseId}`);
+    router.push(saveHref);
   };
 
   // ── Loading / auth guards ─────────────────────────────────────────────────
@@ -523,7 +533,7 @@ export default function EditReportPage() {
           <h2 className="text-2xl font-bold text-[#254431] mb-2">Access Denied</h2>
           <p className="text-[#5B655D] mb-6">You can only edit reports that you submitted.</p>
           <button
-            onClick={() => router.push(`/detail/${encodeURIComponent(namesite)}`)}
+            onClick={() => router.push(cancelHref)}
             className="bg-gradient-to-r from-[#356B43] to-[#254431] text-white font-semibold px-6 py-3 rounded-xl hover:shadow-lg transition-all"
           >
             Go Back
@@ -593,7 +603,7 @@ export default function EditReportPage() {
           <div className="float-right -mt-4"><UserNavBar /></div>
 
         <button
-          onClick={() => router.push(`/detail/${encodeURIComponent(namesite)}`)}
+          onClick={() => router.push(cancelHref)}
           className="flex items-center gap-1.5 text-[#86A98A] hover:text-white transition-colors mb-4 group"
           data-testid="back-button"
         >

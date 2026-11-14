@@ -258,6 +258,7 @@ export function Sheet({
   children,
   footer,
   centered = false,
+  closeOnBackdrop = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -266,6 +267,7 @@ export function Sheet({
   children: ReactNode;
   footer?: ReactNode;
   centered?: boolean;
+  closeOnBackdrop?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -280,7 +282,9 @@ export function Sheet({
         e.preventDefault();
         onClose();
       }}
-      onClick={(e) => e.target === ref.current && onClose()}
+      onClick={(e) => {
+        if (closeOnBackdrop && e.target === ref.current) onClose();
+      }}
       className={`${centered ? 'm-auto rounded-[var(--radius-l)]' : 'm-0 mt-auto rounded-t-[var(--radius-l)]'} max-h-[92dvh] w-full max-w-none bg-[var(--surface)] p-0 text-[var(--ink)] shadow-[0_-12px_48px_rgba(10,24,16,0.28)] backdrop:bg-[rgba(10,24,16,0.55)] flex-col open:flex md:m-auto md:max-h-[86dvh] md:max-w-lg md:rounded-[var(--radius-l)] ${SHEET_MOTION}`}
     >
       <Fragment key={key}>
@@ -525,7 +529,7 @@ export function EmptyState({ title, body, icon, children }: { title: string; bod
 export function NaturalnessPill({ value }: { value: { score: number; label: string } | null }) {
   if (!value) return null;
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--bg-sunken)] px-2.5 py-1 text-[13px] font-semibold whitespace-nowrap">
+    <span data-testid="naturalness-pill" className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--bg-sunken)] px-2.5 py-1 text-[13px] font-semibold whitespace-nowrap">
       <span aria-hidden className="size-2 rounded-full" style={{ background: naturalColor(value.score) ?? undefined }} />
       {value.label}
     </span>

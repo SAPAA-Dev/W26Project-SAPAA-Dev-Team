@@ -79,7 +79,7 @@ row level security.
 | `GET /api/profile` | Approved user | Service role | [Get a profile](#get-apiprofile) |
 | `PATCH /api/profile` | Signed-in user, own profile | Signed-in | [Edit your own profile](#patch-apiprofile) |
 | `POST /api/access-request` | Signed-in applicant, own request | Service role after the caller check | [Request access](#post-apiaccess-request) |
-| `GET /api/site-images` | Approved user; hidden photos only for owner/admin | Signed-in | [List report images](#get-apisite-images) |
+| `GET /api/site-images` | Approved user. Hidden photos and photos from deactivated reports require the report owner or an approved admin. | Service role after the check | [List report images](#get-apisite-images) |
 | `DELETE /api/site-images` | Admin | Signed-in | [Delete an image](#delete-apisite-images) |
 | `PATCH /api/site-images` | Approved user: report owner or admin for a report photo, uploader or admin for a homepage photo | Service role after the check | [Photo metadata](#v3-photo-metadata-and-historic-report-corrections) |
 | `POST /api/pdf` | Admin, or steward for own report | Signed-in and service role | [Start a PDF export](#post-apipdf) |
@@ -250,21 +250,23 @@ request, so a second submit does not make a duplicate. The route verifies the si
 calls `submit_access_request` with the service role. The database function checks the active terms
 version and saves the request in one transaction. The function is in
 `20261110020000_manage_access_terms.sql` (see the [access-terms contract](proposed-access-terms-contract.md)).
+`20261112000000_save_access_request_name.sql` replaces it, so the transaction also writes the
+submitted name to the person linked to the caller's login (F005, #474).
 
 **Request body:**
 
 | Field | Required | Rule |
 |---|---|---|
-| `fullName` | Yes | 1 to 200 characters after trim. |
-| `phone` | No | At most 40 characters after trim. An empty value is stored as `null`. |
+| `fullName` | Yes | 1 to 200 characters after trim. The first 29 characters become the person's display name. |
 | `reason` | Yes | One of the five reasons in issue #306. |
 | `otherDetails` | For Other | At most 2000 characters after trim. An empty value is stored as `null`. |
 | `acceptedTermOne` | Yes | Must be `true`. |
 | `acceptedTermTwo` | Yes | Must be `true`. |
 | `termsVersion` | Yes | Positive integer version that the form showed. |
 
-The email is the address of the signed-in account. The body cannot set it. The route stores the
-version that the applicant saw. A changed version makes the route refuse the request; the form
+The email is the address of the signed-in account. The body cannot set it. Registration no longer
+has a `phone` field (F005, #474); an old client value is ignored and the stored phone is `null`.
+The route stores the version that the applicant saw. A changed version makes the route refuse the request; the form
 loads the new terms and clears both checkboxes. The request keeps the terms that the applicant
 accepted (US 5.0.8 AT4). The approval flag stays in `app_metadata` under admin control.
 
@@ -277,7 +279,7 @@ with status 201. When a request already exists, the status is 200 and the body a
 | Status | Body | When |
 |---|---|---|
 | 400 | `Invalid access request.` | The body is not a JSON object. |
-| 400 | The rule that failed, for example `Full name is required.`, `Reason for access is required.`, `Accept both terms to continue.` or `Phone must be 40 characters or fewer.` | A field breaks a rule above. |
+| 400 | The rule that failed, for example `Full name is required.`, `Reason for access is required.` or `Accept both terms to continue.` | A field breaks a rule above. |
 | 400 | `Your sign-in provider did not give a valid email address.` | The account has no valid email. |
 | 401 | `Sign in to request access.` | No signed-in user. |
 | 403 | `Your request was rejected. Contact SAPAA if you think this is a mistake.` | An admin rejected the account in **Edit account**. |
@@ -294,15 +296,17 @@ valid for one hour.
 both are sent.
 
 **Response:** `{"items": [{id, response_id, question_id, storage_key, filename, content_type,
-file_size_bytes, caption, identifier, site_id, is_hidden?, imageUrl}]}`. Images of archived reports
-are left out. A hidden image is returned only to the report owner or an admin. It has
-`is_hidden: true`. A row whose `storage_key` is outside the image folders is left out and never signed.
+file_size_bytes, caption, identifier, site_id, is_hidden?, imageUrl}]}`. The response excludes
+photos from archived reports. Only the report owner or an approved admin can receive hidden
+photos or photos from deactivated reports. A photo linked to a hidden answer has
+`is_hidden: true`. The route signs only keys in the allowed image folders. If no photos are
+visible to the caller, the route returns `200` with `{"items": []}`.
 
 **Errors:** 401 `Unauthorized` (no signed-in user). 403 `Forbidden` (user is not approved). 400
 `Provide at least one of: siteid, responseid`. 500 `Failed to fetch site images` (database or S3 error).
 
 **Caller rule:** an approved user. The route checks the session before its service-role read. It
-filters hidden photos before it creates signed URLs.
+applies the photo visibility rules before it creates signed URLs.
 
 #### DELETE /api/site-images
 
@@ -347,9 +351,20 @@ See [the recovery procedure](sapaa-dev-production-deployment.md#export-job-recov
 in Swagger. A bad `maxImagesPerInspection`, `pageSize` or `sortOrder` gets its default value.
 `hiddenQuestionIds` keeps only whole numbers.
 
+If `options.selectedResponseIds` is present, it must contain at least one positive whole-number
+inspection ID. A single-report or single-site job fails before rendering if none of the selected
+inspections match. A multi-site job with zero matches produces the empty-result PDF, including
+when the request includes inspection IDs. If this field is absent, the export uses all inspections
+that match the filters.
+
 The `options.dateFrom` and `options.dateTo` filters include both ends of the range. The export
 uses the saved inspection date. For an older report without an inspection date, it uses the
 UTC date of `created_at`.
+
+The worker includes sites that have at least one inspection after the date and inspection
+selection filters. The cover count and site list use the same sites as the report pages.
+A valid multi-site request with zero matches produces one page with “No inspections match your
+selection.” The rule also applies when the cover option is off (#472).
 
 **Response:** 202 `{"jobId": "<uuid>"}`. The route inserts the job in `S26_pdf_jobs` with the
 signed-in client.
@@ -358,6 +373,7 @@ signed-in client.
 
 | Status | Body | When |
 |---|---|---|
+| 400 | `Select at least one valid inspection.` | `selectedResponseIds` is empty or invalid. The route creates no job. |
 | 401 | `Unauthorized` | No signed-in user. |
 | 403 | `Forbidden - steward or admin access required` | The caller is not an approved admin or an approved steward. |
 | 403 | `Forbidden - stewards can only export their own reports` | A steward sent `mode` `site` or `multi-site`. |
@@ -373,15 +389,14 @@ one report that they submitted, with no hidden fields.
 
 Returns `{"jobs": [...]}` for the signed-in caller's last 20 PDF jobs, newest first. The server
 filters by `created_by` and recovers expired jobs before returning them. Recent exports in both
-interfaces and `PdfJobWatcher` use this route. An Admin still reads only their own PDF jobs.
+interfaces use this route. An Admin still reads only their own PDF jobs.
 The response has `Cache-Control: private, no-store`. A signed-out caller gets 401. A failed
 read or recovery write gets 503 with a general error message, not an empty job list.
 
 Every row has the same fields: `id`, `mode`, `status`, `created_at`, `request_payload`, `error`
 and `created_by`. Storage keys and extra database columns are omitted after recovery as well
-as on normal reads. The root page watcher stops on 401. It checks every 3 seconds for its first
-minute and while a job is active, then every 30 seconds while idle. Sign-in resumes a stopped
-watcher without requiring a full page reload.
+as on normal reads. The export dialog and single-report button check their current job
+through the status route while they are open.
 
 #### GET /api/pdf/status/{jobId}
 
@@ -400,6 +415,14 @@ neither can overwrite a terminal state that another request saved.
 **Caller rule:** only the user who created the job. RLS on `S26_pdf_jobs` allows a user to read
 only their own jobs, and the route checks `created_by` again. An admin cannot read the job of
 another user.
+
+**Open in a browser tab (#473).** Add `?open=1` to the status URL. The route checks the same
+caller and job, verifies the file key and storage object, and returns a 303 redirect to a fresh
+signed URL with inline PDF headers. A file key must belong to the job owner's export folder for
+that job. Error responses are plain text with instructions for the new tab. A job still being
+made returns 409. A missing file, a storage access denial, or a failed export returns 404
+with instructions to start a new export. Other storage or signing errors return 503. The
+redirect and errors have `Cache-Control: private, no-store`.
 
 #### GET /api/gallery
 
@@ -512,7 +535,9 @@ file_size_bytes, filename, site_id, site_name, is_hidden?, imageUrl}]}`.
 **Errors:** 401 `Unauthorized`. 403 `Forbidden` (user is not approved). 500 with the database
 message, or `Failed to load gallery`.
 
-**Caller rule:** any signed-in user. RLS limits the rows to approved users.
+**Caller rule:** only a signed-in approved user. A steward receives the images of the reports that
+they submitted; an admin receives the images of every report. A signed-out caller gets 401 and an
+unapproved caller gets 403.
 
 #### GET /api/user-gallery/homepage-upload
 
@@ -522,9 +547,11 @@ items do not have `storage_key`.
 **Response:** `{"items": [{id, site_id, site_name, date, photographer, caption, identifier,
 filename, file_size_bytes, imageUrl}]}`.
 
-**Errors:** 401 `Unauthorized`. 500 with the database message, or `Failed to load images`.
+**Errors:** 401 `Unauthorized`. 403 `Forbidden` (user is not approved). 500 with the database
+message, or `Failed to load images`.
 
-**Caller rule:** any signed-in user. RLS limits the rows to approved users.
+**Caller rule:** only a signed-in approved user. A steward receives only their own uploads; an admin
+receives every upload. A signed-out caller gets 401 and an unapproved caller gets 403.
 
 #### GET /api/openapi
 
@@ -697,19 +724,28 @@ The typed browser client is `webapp/lib/api/v1/client.ts`. The request and respo
 | `GET /api/v1/form` (cached) | Approved user | None | The active questions by section: `[{id, title, description, questions: [{id, key, title, subtext, type, required, autofill, options: [{id, text}]}]}]`. | None. |
 | `GET /api/v1/reports` (cached) | Approved user | None | `Report[]` without answers: active, unarchived reports on visible sites, newest first. `Report` is `{id, inspectionNo, date, siteId, siteSlug, siteName, submittedBy: {id, name} or null, stewardName, naturalness: {score, label} or null, naturalnessHidden?, stewardNameHidden?, isOwn, isActive, answers?}`. | None. |
 | `POST /api/v1/reports` | Approved user (`addSiteInspectionReport`) | `{siteSlug, answers: {"<questionId>": text or [text]}, comments?: {"<questionId>": text}, hidden?: [questionId]}` | `{id, inspectionNo}`. It saves answers against an inactive report, then publishes the report. It rolls back the unfinished report if a save fails. | 400 `Invalid report.`, `siteSlug is required.`, `answers must be an object.`, `Unknown question: <id>`, `Image answers are not supported: <id>`, a text longer than 5000 characters, more than one answer for a question that is not `selectall`, an answer that is not an option, a date that is not `YYYY-MM-DD`, `Required: <questions>`, `The date of visit is required.`. 404 `Site not found.` |
+| `GET /api/v1/reports?paged=1` | Approved browser session | `page`, `sort`, `q`, `site`, `steward`, `from`, `to`, `who` | `{items: Report[], page, pageSize: 20, total}`. Items omit answers. | 403 for a personal access token. |
 | `GET /api/v1/reports/{id}?includeInactive=1` (cached) | Approved user | `includeInactive=1` (optional): an approved admin also gets a disabled report or a report of an inactive site (F006a). Anyone else gets the default, so the option has no effect for them. | One `Report` with `answers: [{section, question, value, comment, hidden?}]`. | 404 `Report not found.` |
 | `PUT /api/v1/reports/{id}` | Report owner or approved admin (`requireReportWriter`). Not an archived report. | `{answers, comments?, hidden?}`, with the same checks as `POST /api/v1/reports`. | `{id}`. It replaces the answers with `updateSiteInspectionAnswers`, in one transaction (`replace_report_answers`, #411). Answers to questions that are no longer on the form stay. | 403 `You are not allowed to change this report.`, 404 `Report not found.`, 400 as for `POST`. The admin rule for required answers changes in PR #355 (in review). |
 | `GET /api/v1/reports/{id}/answers` (not cached) | Report owner or approved admin | None | `{answers: {"<questionId>": value}, comments: {"<questionId>": text}, hidden: [questionId]}`, for the edit form. | 403 `You are not allowed to view this report.`, 404 `Report not found.` |
 | `GET /api/v1/photos` (cached) | Approved user | None | `Photo[]`: report photos of active, unarchived reports and homepage photos, on visible sites, newest first. `Photo` is `{id, kind: "attachments" or "homepage_image_uploads", url, caption, identifier, photographer, date, canEdit, siteId, siteName, isHidden?}`. `url` is a presigned S3 `GET` URL for one hour. `canEdit` is true for an admin and the report owner or uploader. A photo that cannot be signed is left out. | None. |
 | `GET /api/v1/admin/inbox` (not cached) | Approved admin | None | `{pendingUsers: [{id, email, createdAt}], recentReports: Report[] (10), overdueSites: SiteSummary[]}`. It reads one page of 1000 Auth users. | 403 `Only admins can view the inbox.` |
 
+`Report.naturalness.score` and `SiteSummary.avgNaturalness` read every stored score format: a bare
+`1` to `4`, a word (`Poor`, `Fair`, `Good`, `Excellent`, or the older `Great` for 4), or a score and
+a word joined by `-`, `–`, `—`, `=` or `:` (F012, #476). A number must use a separator and agree
+with the word: `4 = Great` is valid, and `4Great` and `2 = Great` are not. A word may carry a note,
+and text may come before the word (`Very good`). `naturalness.label` is the scale word for a bare
+number, or the stored text for a worded answer. A missing or invalid answer gives `null`.
+
 #### Sites, map and GPX tracks
 
 | Method and path | Caller | Request | Response | Errors (more than the common ones) |
 |---|---|---|---|---|
 | `GET /api/v1/sites` (cached) | Approved user | `includeInactive=1` (admin) | `SiteSummary[]` by name: `{id, slug, name, county, isActive, lastInspection, daysSince, status, reportCount, avgNaturalness, steward: {id, name} or null, areaType, hectares, center: [lon, lat] or null}`. `status` is `never`, `recent` (365 days or less), `due` (730 days or less) or `overdue`. | None. |
-| `GET /api/v1/sites/{slug}` (cached) | Approved user | `includeInactive=1` (admin) | `SiteDetail`: a `SiteSummary` plus `links: [{key, label, url}]` (only the visible links) and `naturalnessTrend: [{date, score}]`. | 404 `Site not found.` |
+| `GET /api/v1/sites/{slug}` (cached) | Approved user | `includeInactive=1` (admin) | `SiteDetail`: a `SiteSummary` plus `links: [{key, label, url}]`, `naturalnessTrend: [{date, score}]`, and `aboutArea`. | 404 `Site not found.` |
 | `GET /api/v1/sites/{slug}/reports` (cached) | Approved user | `includeInactive=1` (admin) | `Report[]` of the site, with answers. | 404 `Site not found.` |
+| `GET /api/v1/sites/{slug}/reports?paged=1` | Approved browser session | `page`, `sort`, `steward`, `from`, `to`, `includeInactive=1` (admin) | `{items: Report[], page, pageSize: 20, total}` for the fixed site. Open a report to read its answers. | 403 for a personal access token. 404 for a site that the caller cannot open. |
 | `GET /api/v1/sites/{slug}/photos` (cached) | Approved user | `includeInactive=1` (admin) | `Photo[]` of the site. | 404 `Site not found.` |
 | `GET /api/v1/map/boundaries` (cached) | Approved user | None | A GeoJSON `FeatureCollection` with `canEditColors` (true for an admin). Each feature has `properties: {areaId, name, areaType, siteId, siteSlug, status, color, details}`. Uploaded organization boundaries retain their saved coordinate precision so small outlines stay visible on zoom. A caller who is not an admin does not get the area of a deactivated site. | None. |
 | `PUT /api/v1/map/boundaries/color` | Approved admin | `{scope: "site", areaId: number, color}` or `{scope: "type", areaType: text, color}` | `{ok: true}`. It calls `setSiteBoundaryColor` or `setSiteTypeBoundaryColor`. | 403 `Only admins can change boundary colors.`. 400 `Invalid colour change.`, `color is required.`, `areaId must be a number.`, `areaType must be text.`, `scope must be 'site' or 'type'.`, or the message of the server action. |
@@ -718,6 +754,19 @@ The typed browser client is `webapp/lib/api/v1/client.ts`. The request and respo
 | `POST /api/v1/sites/{slug}/tracks/upload-url` | Role `steward` or `admin`. Admin: inactive too. | None | `{path, signedUrl}`: a one-use signed upload URL in the private bucket `gpx-tracks`, key `<userId>/<uuid>/track.gpx`. The browser sends the file (at most 50 MiB) straight to the bucket. | 403 as above. 404. 500 when the URL cannot be made. |
 | `POST /api/v1/sites/{slug}/tracks` | Role `steward` or `admin`. Admin: inactive too. | `{path, fileName}` from step 1 | `{id, pointCount}`. `saveGpxTrack` reads the staged file, checks the name, size and content, saves the `gpx_tracks` row, and removes a refused file. | 400 `Invalid track.`, `path is required.`, `fileName is required.`, or the `saveGpxTrack` message. 403, 404. |
 | `DELETE /api/v1/sites/{slug}/tracks/{trackId}` | Uploader or approved admin (RLS on `gpx_tracks` and the bucket). Signed-in client. | None | `{ok: true}`. It deletes the row, then the file. A failed file delete is only logged. | 400 `Invalid track id.`. 404 `Track not found, or you cannot delete it.` (also when RLS hides the row). |
+
+For `paged=1`, `page` defaults to 1. A valid page past the end opens the last page. The default
+sort is `newest`. Use `sort=oldest` to reverse it. Reports without an inspection date use their
+creation time in UTC. Report ID breaks a tie in the sort value. `from` and `to` are inclusive
+`YYYY-MM-DD` limits. Invalid limits are ignored. A reversed range returns zero reports. `q`
+matches the site, inspection number or steward. The site and steward filters match part of a
+name without regard to case. Steward matches use the linked person's name or the Q13 answer.
+The answer uses its comment when present, or its stored value. The all-reports v2 list defaults to `who=mine`. Use `who=all` for all
+visible reports. The count includes only reports the caller can see and uses the same filters
+as the page. Only an owner or an admin can match a hidden steward answer.
+
+Without `paged=1` the endpoints return their existing arrays. The site array includes answers
+for By question and other full-history consumers.
 
 #### Data access: tokens and datasets (US 6.0.2, Sprint 4)
 
@@ -772,6 +821,33 @@ a matching organization-admin membership. Their schema is the [PoC migration](pr
 | `POST /api/v1/work-orders/{id}/clock-in` | Approved user | None | `WorkOrderClockEntry`: `{id, workOrderId, clockedInAt, clockedOutAt, minutes}`. The server keeps the time and `minutes` is null while the clock runs. It is idempotent: an existing open entry is returned and no row is inserted (US 11.0.3). | 400 `The work order id is not valid.`. 404 `Work order not found.` for an unknown order or an archived or inactive site. 409 `The work order is not open.`. 500. |
 | `POST /api/v1/work-orders/{id}/clock-out` | Approved user | None | The updated entry with `clockedOutAt` and `minutes`, rounded to the nearest whole minute and at least 0 (US 11.0.3). An existing clock can still be stopped if its site is archived or made inactive. | 400 `The work order id is not valid.`. 409 `You are not clocked in on this work order.` or `The clock is not running. Reload and try again.`. 500, which the page shows as `The time was not saved.` |
 | `GET /api/v1/org/volunteer-hours?start=&end=` | Approved admin | Required ISO dates (`YYYY-MM-DD`), with end on or after start. Both dates are inclusive in Edmonton. The report assigns each shift to its clock-in date and counts its full duration if completed. | `{startDate, endDate, totalMinutes, completed, running}`. Both lists include `userId` (the volunteer's Auth UUID from `work_order_time_entries.user_id`), `personName`, `workOrderId`, `workOrderTitle` and `siteName`. Completed rows group shifts by `userId` and work order and include `minutes`. Running rows include `clockedInAt` and `elapsedMinutes` for open clocks that started in the selected range. Only completed rows contribute to `totalMinutes` (US 13.0.1). | 400 for a missing, invalid or reversed date. 401 without a session. 403 for an unapproved or non-admin account. 500 `Something went wrong.` if a time entry or volunteer name query fails. |
+
+#### Work parties (US 11.0.1)
+
+These routes use the [PoC work party migration](proposed-work-party-schema.md). An organization admin
+must be an approved app admin with a membership for the work order's site organization.
+
+| Method and path | Caller | Result |
+|---|---|---|
+| `GET /api/v1/org/work-parties` | Approved admin | `{schedulableOrderIds, parties}`. The IDs are open repair orders at active, unarchived sites of the caller's organizations. The parties include past parties of the caller's organizations. The route returns two empty lists before the organization membership or work party table is available, or if the admin has no organization. |
+| `GET /api/v1/org/work-orders/{id}/work-parties` | Organization admin | `{title, siteName, certificates: [{id, name}]}` for a schedulable order. Each certificate type belongs to the order's organization. |
+| `POST /api/v1/org/work-orders/{id}/work-parties` | Organization admin | `{id}` of the saved party. The party, roles and certificate links save in one transaction. |
+| `GET /api/v1/work-parties` | Approved user | Parties that have not ended on open repair orders at active, unarchived sites. The parties are sorted by start time, then ID. The route returns an empty list before the work party table is available. |
+
+A party has `{id, workOrderId, startsAt, endsAt, meetingPoint, hazardBriefing, roles}`.
+The start and end are ISO timestamps. Each role has `{role, openSpots, certificates: [{id, name}]}`.
+The open spot count is the scheduled capacity until US 11.0.2 adds role sign-up.
+
+Send `{startsAtLocal, endsAtLocal, meetingPoint, hazardBriefing, roles}` to schedule. Each local
+time has the form `YYYY-MM-DDTHH:mm` in Edmonton. The end must be after the start. The meeting
+point and hazard briefing are required and limited to 240 and 1000 characters. Each role has
+`{role, spots, certificateTypeIds}`. Use each role key at most once from `leader`, `first_aider`,
+`chainsaw_operator`, and `general_labourer`. Each role has 1 to 9999 spots and up to 50 distinct
+certificate type IDs. The First Aider role requires at least one certificate type.
+
+Invalid input and certificate types from another organization return 400. Missing approval or
+membership returns 403 and an unknown order returns 404. An order that cannot host a party, or
+a second party for the same order and Edmonton start date, returns 409.
 
 ### 2. Server actions
 
@@ -840,7 +916,10 @@ without a caller check: each one calls `requireApprovedAdmin`, `requireApprovedC
 | `permanentlyDeleteSiteInspectionReport` | `requireApprovedAdmin` | `responseId` | `{impact, storageCleanupComplete}`. The database delete runs first, then the S3 delete. An S3 failure is logged and gives `storageCleanupComplete: false`. | The same first two messages, or the database message (no report, or not archived). |
 | `getArchivedSiteInspectionReports` | `requireApprovedAdmin` | None | A list of `{id, inspectionNo, inspectionDate, createdAt, isActive, archivedAt, siteId, siteName, submitterId, submitterName}`, newest archive first. | `Only approved admins can manage reports.` |
 | `getFormResponsesBySiteAdmin` | `requireApprovedAdmin` | `siteName` | The reports of the site that are not archived, active and inactive, with `is_active`. | `Only admins can edit sites.`, `Site not found`. |
-| `getAllSiteReports` | Signed-in user. No approval check. | None | A list of `SiteReportSummary`: active reports that are not archived, with site and submitter. It reads in pages of 1000 rows until a short page, so no report past the first 1000 is cut off. | `Sign in to view inspection reports.` |
+| `getAllSiteReports` | `requireApprovedCaller` | None | A list of `SiteReportSummary`: active reports that are not archived, with site and submitter. It reads in pages of 1000 rows until a short page, so no report past the first 1000 is cut off. | `Sign in to view inspection reports.` |
+| `getAllSiteReportsPage` | `requireApprovedCaller` | URL query string with optional `page`, `sort`, `q`, `site`, `steward`, `from`, and `to`. | `{items: SiteReportSummary[], page, pageSize: 20, total}` for the classic all-reports page. Includes active, unarchived reports across all sites. | `Sign in to view inspection reports.` or a database error. |
+| `getSiteReportPage` | `requireApprovedCaller` | Positive integer `siteId` and URL query string with optional `page`, `sort`, `steward`, `from`, `to`, and `report`. | `{items: FormResponse[], page, pageSize: 20, total, linkedReport: FormResponse or null}` for the classic site page. Only the owner or an admin receives hidden answers. | `Only approved users can view this data.`, `Site not found` for an invalid ID, or a database error. |
+| `getSiteReportStats` | `requireApprovedCaller` | Positive integer `siteId`. | `{reportCount, average: number or null, text}`. Counts active, unarchived reports on the visible site. The average uses naturalness scores that the caller can see. | `Only approved users can view this data.`, `Site not found` for an invalid ID, or a database error. |
 | `getFormResponsesBySite` | `requireApprovedCaller` | `siteName` | The active reports of the site that are not archived. Owners and admins receive all answers. Other approved stewards do not receive answers with `is_hidden: true`. | `Only approved users can view this data.`, `Site not found` |
 | `getFormResponseById` | `requireReportWriter`: the owner of the report or an approved admin, never an archived report | `responseId` | The answers of the report as `{questionId: value}`. | `You are not allowed to view this report.` (signed out, not approved, another user's report, archived or missing report), `A valid report ID is required.` |
 | `getHiddenQuestionIdsByResponseId` | `requireReportWriter`: the owner of the report or an approved admin, never an archived report | `responseId` | The unique question ids whose answers have `is_hidden: true`. | `You are not allowed to view this report.`, `A valid report ID is required.` |
@@ -900,8 +979,13 @@ a production build of Next.js hides the message of a thrown error.
 
 | Action | Caller check | Input | Returns | Errors |
 |---|---|---|---|---|
-| `createSite` | `requireApprovedAdmin` | `namesite`, `ab_county`, `protectedAreaId` (default `null`) | `{ok}` or `{ok: false, error}`. Inserts an active site with the trimmed name. | `Only admins can edit sites.`, `Site name is required.`, `The protected area is not valid.`, `A site with this name already exists.`, `That protected area is already linked to a site.`, `The selected protected area does not exist.` |
-| `updateSite` | `requireApprovedAdmin` | `id`, `namesite`, `ab_county`, `protectedAreaId` (default `null`) | `{ok}` or `{ok: false, error}` | The same as `createSite`. |
+| `createSite` | `requireApprovedAdmin` | `namesite`, `ab_county`, `protectedAreaId` (default `null`), optional `aboutArea` | `{ok}` or `{ok: false, error}`. Inserts an active site with the trimmed name. | Invalid fields, duplicate site, unavailable county or protected area, or a refused save. |
+| `updateSite` | `requireApprovedAdmin` | `id`, `namesite`, `ab_county`, `protectedAreaId` (default `null`), optional `{isActive, aboutArea}` | `{ok}` or `{ok: false, error}`. Updates one unarchived site. | The same as `createSite`, plus an invalid, missing, or archived site. |
+
+`aboutArea` is `{summary, highlights: [{kind, text}], sourceName, sourceUrl, lastChecked}`. A
+`null` value in the site detail response uses the bundled content. An empty `summary` in a
+saved object hides the description. Highlights use `area`, `habitat`, `wildlife`, `access`,
+or `history`. The source link accepts HTTP and HTTPS. The check date is empty or `YYYY-MM-DD`.
 | `toggleSiteActive` | `requireApprovedAdmin` | `id`, `is_active` | Nothing. | `Only admins can edit sites.` |
 | `getAllSites` | `requireApprovedAdmin` | None | `SiteSummary[]` of the sites that are not archived, active and inactive. | `Only admins can edit sites.` |
 | `getSiteByNameAdmin` | `requireApprovedAdmin` | `namesite` | `SiteSummary[]` (0 or 1), archived and inactive sites too. | `Only admins can edit sites.` |
@@ -948,7 +1032,7 @@ Each action uses `supabaseAdmin` (the service role) after `requireApprovedAdmin`
 
 | Action | Caller check | Input | Returns | Errors |
 |---|---|---|---|---|
-| `getAllUsers` | `requireApprovedAdmin`. Other callers get `[]`. | None | `{id, email, role, authenticated}[]` read from `app_metadata`. It calls `auth.admin.listUsers` page by page, 1000 users a page, until a page is not full. Before, it read only the first page (50 users by default). | Returns `[]` when any page fails, so the page never shows a part of the list. |
+| `getAllUsers` | `requireApprovedAdmin`. Other callers get `[]`. | None | `{id, email, role, authenticated, personId?, accessRejected?}[]` read from `app_metadata` and `person_logins`. It calls `auth.admin.listUsers` page by page, 1000 users a page, until a page is not full. Before, it read only the first page (50 users by default). `personId` is the person linked to that login, for the account sheet link (F010, #475). | Returns `[]` when any user page fails, so the page never shows a part of the list. A failed `person_logins` read leaves `personId` out and still lists the accounts. |
 | `addUser` | `requireApprovedAdmin` | `{email, password, role?, authenticated?}` | `{success: true}` or `{success: false, error}`. Writes `role` (default `steward`) and `authenticated` (default `false`) to `app_metadata`. | `Only admins can manage user accounts.` or the auth message. |
 | `updateUser` | `requireApprovedAdmin` | `{id, email, password?, role, authenticated, accessRejected?}` | Saves the account decision in Auth metadata. Approval clears account rejection. Other metadata keys are preserved. | Returns an error for a non-admin, conflicting decisions, self-rejection or a failed Auth update. |
 | `deleteUser` | `requireApprovedAdmin` | `userId` | `{success: true}` or `{success: false, error}` | `Only admins can manage user accounts.` or the auth message. |
@@ -996,7 +1080,7 @@ A site has two levels of delete (US 2.0.4, [#160](https://github.com/UAlberta-CM
 | Level | Site | Report |
 |---|---|---|
 | Archive | Sets `sites_pa.archived_at`. The site is hidden from the app. Reports, answers, images and the steward assignment are not changed. `restoreSite` clears it. | Sets `form_responses.archived_at`. The report is hidden and leaves the totals. Answers and images stay. `restoreSiteInspectionReport` clears it. |
-| Permanent delete | Deletes the `sites_pa` row. Its reports, attachments and homepage images stay, with `site_id` set to `null`. The `site_stewards` and `site_page_fields` rows (the site's links) are deleted by `ON DELETE CASCADE`. The `people` row of the steward and the S3 files are not touched. | Deletes the attachments, answers and report in one transaction. Then the server deletes the S3 objects. |
+| Permanent delete | Deletes the `sites_pa` row, steward assignments, page fields and GPX track rows. In the PoC project, it also deletes site assets, work orders, reported conditions and work order time entries. Reports, attachments and homepage images stay with `site_id` set to `null`. Answers stay linked to their reports. Steward profiles, map boundaries and storage objects stay. | Deletes the attachments, answers and report in one transaction. Then the server deletes the S3 objects. |
 
 ---
 
@@ -1011,11 +1095,11 @@ file in the Supabase dashboard for production. Each file is safe to run twice.
 "`service_role` only" means that the migration revokes execute from `public`, `anon` and
 `authenticated`, so a browser cannot call the function.
 
-**Site delete and archive** (`20261008164223_delete_site.sql`, `set search_path = ''`).
+**Site delete and archive** (`20261008164223_delete_site.sql`, `20261025000000_fix_site_delete_impact.sql`, and `20261111010000_count_poc_site_delete_impact.sql`, with `set search_path = ''`).
 
 | Function | Parameters | Returns | Grants | Caller |
 |---|---|---|---|---|
-| `get_site_delete_impact` | `p_site_id bigint` | `jsonb` `{siteId, siteName, inspectionCount, answerCount, attachmentCount, homepageImageCount, siteStewardCount}`. `null` when the site does not exist. `stable`. | `service_role` only. | `getSiteDeleteImpact`. `permanently_delete_site` also calls it. |
+| `get_site_delete_impact` | `p_site_id bigint` | `jsonb` with `siteId`, `siteName`, `inspectionCount`, `answerCount`, `attachmentCount`, `homepageImageCount`, `siteStewardCount`, `gpxTrackCount`, `sitePageFieldCount`, `siteAssetCount`, `workOrderCount`, `siteConditionCount`, and `workOrderTimeEntryCount`. A missing PoC table gives a count of zero. A missing site gives `null`. `stable`. | `service_role` only. | `getSiteDeleteImpact`. `permanently_delete_site` also calls it. |
 | `archive_site` | `p_site_id bigint` | `jsonb` `{siteId, siteName, archivedAt}`. It locks the site row. It raises `P0002` when the site does not exist and an error when the site is already archived. | `service_role` only. | `archiveSite` |
 | `restore_site` | `p_site_id bigint` | `jsonb` `{siteId, siteName}`. It raises `P0002` when the site does not exist and an error when the site is not archived. | `service_role` only. | `restoreSite` |
 | `permanently_delete_site` | `p_site_id bigint` | The `get_site_delete_impact` result from before the delete. It raises `P0002` when the site does not exist and an error when the site is not archived. It sets `site_id` to `null` on `form_responses`, `attachments` and `homepage_image_uploads`, then deletes the site. | `service_role` only. | `permanentlyDeleteSite` |

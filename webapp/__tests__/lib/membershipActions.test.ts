@@ -709,6 +709,22 @@ describe('(1.0.7 MA-bulk) bulk actions', () => {
     expect(saved().map((args) => (args as { p_person: number }).p_person)).toEqual([1, 2]);
   });
 
+  it('(1.0.7 AT29) keeps the renewals that worked when a database error hits one person in the middle', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-11-08T12:00:00Z'));
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const own = (id: number) => ({ id, merged_into: null, membership_type: 'paid_annual', next_pay_due: '2027-01-31', next_pay_waived: false, membership_levels: { renewal_months: 12 } });
+    tables.people = (log) => {
+      const list = inOf(log, 'id');
+      if (list) return [own(1), own(2), own(3)].filter((r) => list.includes(r.id));
+      if (eqOf(log, 'id') === 2) throw new Error('connection reset');
+      return [own(eqOf(log, 'id') as number)];
+    };
+    expect(await bulkAction({ kind: 'renew', personIds: [1, 2, 3] })).toEqual({
+      success: true, data: { done: 2, failed: [{ personId: 2, error: SAVE_FAILED }] },
+    });
+    expect(saved().map((args) => (args as { p_person: number }).p_person)).toEqual([1, 3]);
+  });
+
   it('adds people to a group with a role, removes them, and refuses an archived or unknown group', async () => {
     tables.person_groups = [{ id: 1, archived: false }];
     expect(await bulkAction({ kind: 'add_to_group', personIds: [1, 2], groupId: 1, role: 'Member' })).toEqual({ success: true, data: { done: 2, failed: [] } });

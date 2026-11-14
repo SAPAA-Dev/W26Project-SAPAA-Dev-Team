@@ -271,6 +271,12 @@ export const openApiSpec = {
             default: [],
             description: "Question ids to omit from the export. An empty array keeps every question.",
           },
+          selectedResponseIds: {
+            type: "array",
+            minItems: 1,
+            items: { type: "integer", minimum: 1 },
+            description: "Inspection IDs to export. A single-report or single-site job fails if no selected inspections match. A multi-site job produces an empty-result PDF when no inspections match. Omit this field to use all matching inspections.",
+          },
           sortOrder: {
             type: "string",
             enum: ["newest", "oldest"],
@@ -378,7 +384,7 @@ export const openApiSpec = {
         summary: "Get uploaded inspection images by site or response",
         tags: ["Gallery for Image uploads through SITE INSPECTION form"],
         description:
-          "Returns uploaded image attachments filtered by site ID and/or response ID. At least one query parameter must be provided.",
+          "Returns report photos to approved users. Filter by site ID, response ID, or both. Only the report owner or an approved admin can receive hidden photos or photos from deactivated reports. The response excludes archived reports.",
         security: [{ bearerAuth: [] }],
         parameters: [
           {
@@ -944,7 +950,7 @@ export const openApiSpec = {
         summary: "Get all homepage image uploads",
         tags: ["User Gallery"],
         description:
-          "Returns all homepage image uploads with metadata and signed S3 URLs, ordered by date descending. The items have no storage_key. Requires authentication. RLS returns rows only to approved users.",
+          "Returns the homepage image uploads of the caller's gallery, with metadata and signed S3 URLs, ordered by date descending. A steward receives only their own uploads; an admin receives every upload. The items have no storage_key. Requires an approved signed-in user: a signed-out caller gets 401 and an unapproved caller gets 403.",
         security: [{ bearerAuth: [] }],
         responses: {
           "200": {
@@ -967,6 +973,10 @@ export const openApiSpec = {
             description: "Unauthorized",
             content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
           },
+          "403": {
+            description: "Forbidden: the user is not approved",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
+          },
           "500": {
             description: "Failed to load images",
             content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
@@ -980,7 +990,7 @@ export const openApiSpec = {
         summary: "Get all inspection image attachments",
         tags: ["User Gallery"],
         description:
-          "Returns the inspection image attachments (JPEG, PNG, WebP) of active reports that are not archived, across all sites, with resolved site names and signed S3 URLs. Ordered by id descending. The items have no storage_key. Requires authentication. RLS returns rows only to approved users.",
+          "Returns the inspection image attachments (JPEG, PNG, WebP) of active reports that are not archived, with resolved site names and signed S3 URLs, ordered by id descending. A steward receives the attachments of the reports that they submitted; an admin receives the attachments of every report. Hidden images go only to the report owner or an admin. The items have no storage_key. Requires an approved signed-in user: a signed-out caller gets 401 and an unapproved caller gets 403.",
         security: [{ bearerAuth: [] }],
         responses: {
           "200": {
@@ -1001,6 +1011,10 @@ export const openApiSpec = {
           },
           "401": {
             description: "Unauthorized",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
+          },
+          "403": {
+            description: "Forbidden: the user is not approved",
             content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
           },
           "500": {

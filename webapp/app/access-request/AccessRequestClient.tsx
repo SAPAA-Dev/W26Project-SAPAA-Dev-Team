@@ -21,7 +21,6 @@ type Props = {
 
 type Draft = {
   fullName: string;
-  phone: string;
   reason: string;
   otherDetails: string;
 };
@@ -87,7 +86,6 @@ export default function AccessRequestClient({
   const { signOut, error: signOutError } = useSignOut(() => router.push('/login'));
 
   const [fullName, setFullName] = useState(initialFullName);
-  const [phone, setPhone] = useState('');
   const [reason, setReason] = useState('');
   const [otherDetails, setOtherDetails] = useState('');
   const [acceptedTermOne, setAcceptedTermOne] = useState(false);
@@ -113,7 +111,6 @@ export default function AccessRequestClient({
     const draft = readDraft(userId);
     if (existingRequest || statusUnavailable || !draft) return;
     if (typeof draft.fullName === 'string' && draft.fullName) setFullName(draft.fullName);
-    if (typeof draft.phone === 'string') setPhone(draft.phone);
     if (typeof draft.reason === 'string') setReason(draft.reason);
     if (typeof draft.otherDetails === 'string') setOtherDetails(draft.otherDetails);
   }, [existingRequest, statusUnavailable, userId]);
@@ -121,8 +118,8 @@ export default function AccessRequestClient({
 
   useEffect(() => {
     if (request || statusUnavailable) return;
-    saveDraft(userId, { fullName, phone, reason, otherDetails });
-  }, [userId, fullName, phone, reason, otherDetails, request, statusUnavailable]);
+    saveDraft(userId, { fullName, reason, otherDetails });
+  }, [userId, fullName, reason, otherDetails, request, statusUnavailable]);
 
   if (statusUnavailable || request) {
     return <AccessRequestStatusCard request={request} statusUnavailable={statusUnavailable} />;
@@ -183,7 +180,6 @@ export default function AccessRequestClient({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           fullName,
-          phone,
           reason,
           otherDetails,
           acceptedTermOne,
@@ -300,20 +296,10 @@ export default function AccessRequestClient({
           </p>
         </div>
 
-        <div>
-          <label htmlFor="phone" className="block text-sm font-semibold text-[#254431] mb-2">
-            Phone <span className="font-normal text-[#5B655D]">(optional)</span>
-          </label>
-          <input
-            id="phone"
-            type="tel"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            maxLength={40}
-            autoComplete="tel"
-            className={fieldClass(false)}
-          />
-        </div>
+        <p className="rounded-xl border-2 border-[#E4EBE4] bg-[#F7F2EA] px-4 py-3 text-sm leading-relaxed text-[#1E2520]">
+          Once you are approved, edit your profile to tell us more about you such as your phone
+          number, emergency contacts, and social media links.
+        </p>
 
         <div>
           <label htmlFor="reason" className="block text-sm font-semibold text-[#254431] mb-2">

@@ -11,7 +11,7 @@ import {
   Binoculars,
   ChevronRight,
   ClipboardPen,
-  Clock,
+  CalendarDays,
   Globe,
   Images,
   MapPinned,
@@ -30,13 +30,14 @@ import QuickActions from '../../_components/sites/QuickActions';
 import { HEADING, sinceVisit, siteHref, TNUM } from '../../_components/sites/ui';
 import { MetaLine } from '../../_components/sites/SiteRow';
 import { NaturalBar, naturalLabel } from '../../_components/site/Naturalness';
-import { ByQuestion, ReportTimeline, Retry, SkeletonCards } from '../../_components/site/Reports';
+import { ByQuestion, Note, ReportTimeline, Retry, SkeletonCards } from '../../_components/site/Reports';
 import PhotoGrid from '../../_components/site/PhotoGrid';
 import SapaaAbout from '../../_components/site/SapaaAbout';
 import GpxTracks from '../../_components/site/GpxTracks';
 import SiteConditions from '../../_components/site/SiteConditions';
 import SiteAssets from '../../_components/site/SiteAssets';
 import BoundaryUpload from '../../_components/site/BoundaryUpload';
+import { ReportListFilters, ReportPageNav, useReportList, useReportPage } from '@/components/site-detail/ReportListControls';
 import { AdminSiteTools } from '../../_components/admin/lazy';
 
 type Tab = 'reports' | 'questions' | 'photos';
@@ -74,9 +75,9 @@ function SiteView({ slug }: { slug: string }) {
   const site = useApi(`site:${slug}`, () => api.site(slug));
   // The list already has the summary: the header renders instantly while the detail loads.
   const summary = useApi('sites', api.sites).data?.find((s) => s.slug === slug);
-  const reports = useApi(`site-reports:${slug}`, () => api.siteReports(slug));
   const photos = useApi(`site-photos:${slug}`, () => api.sitePhotos(slug));
   const [tab, setTab] = useState<Tab>('reports');
+  const questions = useApi(tab === 'questions' ? `site-reports:${slug}` : null, () => api.siteReports(slug));
 
   const s: SiteSummary | undefined = site.data ?? summary;
   const notFound = site.error instanceof ApiError && site.error.status === 404;
@@ -269,13 +270,16 @@ function SiteView({ slug }: { slug: string }) {
           <GpxTracks slug={slug} />
           <li>
             <Link href={`/v2/work-orders?site=${encodeURIComponent(slug)}`} className={`${ROW} font-semibold`}>
-              <Clock size={20} aria-hidden className="shrink-0 text-[var(--ink-2)]" />
-              <span className="flex-1">Clock in and out</span>
+              <CalendarDays size={20} aria-hidden className="shrink-0 text-[var(--ink-2)]" />
+              <span className="flex-1">
+                Work orders and work parties
+                <span className="block text-[13px] font-normal text-[var(--ink-2)]">See this site’s schedule and record time.</span>
+              </span>
               <ChevronRight size={18} aria-hidden className="shrink-0 text-[var(--ink-2)]" />
             </Link>
           </li>
         </ul>
-        <SapaaAbout siteName={slug} hasArea={!!s?.hectares} />
+        {site.data && <SapaaAbout siteName={slug} hasArea={!!site.data.hectares} aboutArea={site.data.aboutArea} />}
         <SiteConditions slug={slug} />
         <SiteAssets slug={slug} isAdmin={me.data?.role === 'admin'} />
         <BoundaryUpload slug={slug} />
@@ -295,14 +299,14 @@ function SiteView({ slug }: { slug: string }) {
               ) : (
                 <PhotoGrid photos={photos.data} siteName={s?.name ?? 'this site'} />
               )
-            ) : reports.error ? (
-              <Retry what="Reports" onRetry={reports.refetch} />
-            ) : !reports.data ? (
-              <SkeletonCards />
             ) : tab === 'reports' ? (
-              <ReportTimeline reports={reports.data} />
+              <SiteReportList slug={slug} />
+            ) : questions.error ? (
+              <Retry what="Reports" onRetry={questions.refetch} />
+            ) : !questions.data ? (
+              <SkeletonCards />
             ) : (
-              <ByQuestion slug={slug} reports={reports.data} />
+              <ByQuestion slug={slug} reports={questions.data} />
             )}
           </div>
         </section>
@@ -322,6 +326,29 @@ function SiteView({ slug }: { slug: string }) {
         </Link>
       </div>
     </main>
+  );
+}
+
+function SiteReportList({ slug }: { slug: string }) {
+  const controls = useReportList('site');
+  const reports = useReportPage(`site-reports:${slug}:page:`, controls.request, (request) => api.siteReportPage(slug, request));
+  return (
+    <>
+      <ReportListFilters list={controls} />
+      <ReportPageNav data={reports.error ? undefined : reports.data} updating={reports.updating} onPage={(page) => controls.set('page', String(page))} />
+      {reports.error ? (
+        <Retry what="Reports" onRetry={reports.refetch} />
+      ) : !reports.data ? (
+        <>
+          <p role="status" className="sr-only">Loading reports</p>
+          <SkeletonCards />
+        </>
+      ) : controls.filtered && !reports.data.items.length ? (
+        <Note>No reports match your filters.</Note>
+      ) : (
+        <ReportTimeline reports={reports.data.items} />
+      )}
+    </>
   );
 }
 

@@ -8,6 +8,8 @@ import type { FormAnswer, FormResponse } from '@/utils/supabase/queries';
 // stops a client file from importing this module. Callers check the caller first.
 
 export interface RawAnswerRow {
+  /** Answer row id. The report summary uses it to pick the same duplicate answer in every read. */
+  id?: number;
   question_id: number;
   obs_value: string | null;
   obs_comm: string | null;

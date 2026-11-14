@@ -66,7 +66,7 @@ export function SkeletonCards({ n = 3 }: { n?: number }) {
   );
 }
 
-/* ---------------- Reports: a trunk timeline, newest first; each card expands to its answers ---------------- */
+/* ---------------- Reports: a trunk timeline; each card expands to its answers ---------------- */
 
 /** 16px spruce, tinted on the naturalness ramp (pale to deep forest); the card says it in words. Unrated: an outline sapling. */
 function Spruce({ score }: { score: number | null }) {
@@ -85,11 +85,10 @@ function Spruce({ score }: { score: number | null }) {
   );
 }
 
-/** Newest first (undated last), grouped by year. */
+/** Group the page by year in the order returned by the server. */
 function byYear(reports: Report[]) {
-  const sorted = [...reports].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
   const out: { year: string; list: Report[] }[] = [];
-  for (const r of sorted) {
+  for (const r of reports) {
     const year = r.date ? String(toDate(r.date).getFullYear()) : 'Undated';
     if (out.at(-1)?.year === year) out.at(-1)!.list.push(r);
     else out.push({ year, list: [r] });
@@ -203,7 +202,7 @@ function ReportCard({ report }: { report: Report }) {
 
 function Answers({ report }: { report: Report }) {
   // The list endpoint may omit answers; fetch the full report only when a card opens.
-  const full = useApi(report.answers ? null : `report:${report.id}`, () => api.report(report.id));
+  const full = useApi(report.answers ? null : `report:${report.id}:site-timeline`, () => api.report(report.id, true));
   const answers = report.answers ?? full.data?.answers;
 
   if (full.error)

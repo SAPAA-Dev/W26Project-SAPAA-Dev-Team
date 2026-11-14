@@ -1,6 +1,7 @@
 'use server';
 
 import { createServerSupabase } from './supabase/server';
+import { fetchAll } from '@/lib/api/v1/server/db';
 import { supabaseAdmin } from '../utils/supabase/admin';
 import { requireApprovedAdmin } from './auth-checks';
 import type { AdminUserAttributes, User as AuthUser } from '@supabase/supabase-js';
@@ -11,6 +12,10 @@ export interface User {
   role: string;
   authenticated: boolean;
   accessRejected?: boolean;
+  /** F010 (#475): the person linked to this login, for the person profile route. */
+  personId?: number;
+  /** F010 (#475): the person link read failed, so the sheet cannot say if a link exists. */
+  personLinkUnavailable?: boolean;
 }
 
 const NOT_ADMIN_ERROR = 'Only admins can manage user accounts.';
@@ -42,13 +47,46 @@ export async function getAllUsers(): Promise<User[]> {
     if (data.users.length < USERS_PER_PAGE) break;
   }
 
-  return users.map((u) => ({
-    id: u.id,
-    email: u.email ?? '',
-    role: u.app_metadata?.role ?? 'steward',
-    authenticated: u.app_metadata?.authenticated ?? false,
-    ...(u.app_metadata?.access_rejected === true && { accessRejected: true }),
-  }));
+  const { links: personLinks, failed: personLinksFailed } = await readPersonLinks();
+  return users.map((u) => {
+    const personId = personLinks.get(u.id);
+    return {
+      id: u.id,
+      email: u.email ?? '',
+      role: u.app_metadata?.role ?? 'steward',
+      authenticated: u.app_metadata?.authenticated ?? false,
+      ...(u.app_metadata?.access_rejected === true && { accessRejected: true }),
+      ...(personId !== undefined && { personId }),
+      ...(personLinksFailed && { personLinkUnavailable: true }),
+    };
+  });
+}
+
+// F010 (#475): an account row opens the person profile of the login. A missing link is a clear
+// result in the UI, never another person. Person tables from an older deployment give no links,
+// so the account list still loads.
+async function readPersonLinks(): Promise<{ links: Map<string, number>; failed: boolean }> {
+  const links = new Map<string, number>();
+  try {
+    // The auth_user_id primary key gives a stable order for the pages.
+    const rows = await fetchAll<{ auth_user_id: string | null; person_id: number | null }>((from, to) =>
+      supabaseAdmin
+        .from('person_logins')
+        .select('auth_user_id, person_id')
+        .order('auth_user_id')
+        .range(from, to)
+    );
+
+    for (const row of rows) {
+      if (typeof row.auth_user_id === 'string' && Number.isSafeInteger(row.person_id)) {
+        links.set(row.auth_user_id, row.person_id as number);
+      }
+    }
+  } catch (error) {
+    console.error('Failed to read person links', error);
+    return { links, failed: true };
+  }
+  return { links, failed: false };
 }
 
 export async function reassignReportOwner(responseId: number, userId: string): Promise<void> {

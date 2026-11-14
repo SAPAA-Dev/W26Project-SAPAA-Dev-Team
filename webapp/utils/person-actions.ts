@@ -29,7 +29,7 @@ import {
   type Admin, type Directory, type EmailInput, type LogRow, type PersonRow, type PhoneInput,
   MERGED, NOT_ADMIN, NOT_MEMBER, NOT_SUPER_USER, NAME_ERROR, PERSON_COLUMNS, PERSON_TYPES, PHOTO_BUCKET, PHOTO_MAX_BYTES, PHOTO_TTL_SECONDS,
   REASON_ERROR, SAVE_FAILED, TYPE_ERROR, UUID,
-  adminId, asMember, attempt, csvCell, edmontonToday, emailRows, extrasOf, loadDirectory, logMembership, membershipOf,
+  adminId, asMember, attempt, csvCell, edmontonToday, emailRows, extrasOf, loadDirectory, membershipOf,
   normalEmail, normalName, openPerson, optionalReason, phoneRows, readMembershipValues, refused, superUserAccess,
   validDate, validEmail, validId, validName, validReason, writeList, writeProfile, writeTerms,
 } from '@/lib/personServer';
@@ -907,13 +907,9 @@ export async function approveMembership(id: number, reason?: string): Promise<Pe
     if (!(row.person_terms_acceptances ?? []).some((t) => String(t.year) === year)) {
       return { success: false as const, error: "Record this year's terms before approving." };
     }
-    const { error } = await gate.admin
-      .from('people')
-      .update({ membership_approved_at: new Date().toISOString(), membership_approved_by: gate.actor })
-      .eq('id', id);
+    // 1.0.7 AT40: the approval and its History entry are written in one transaction.
+    const { error } = await gate.admin.rpc('approve_person_membership', { p_person: id, p_reason: why, p_actor: gate.actor });
     if (error) return refused('approveMembership', error);
-    const values = { type: row.membership_type, next_pay_due: row.next_pay_due, waived: row.next_pay_waived === true };
-    await logMembership(gate.admin, gate.actor, [{ id, before: values, after: values, approved: true }], why);
     return { success: true as const };
   });
 }

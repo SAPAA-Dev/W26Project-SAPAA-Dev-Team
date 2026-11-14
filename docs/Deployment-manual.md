@@ -616,8 +616,10 @@ All endpoints are served from the base URL `https://your-project-name.vercel.app
  
 **Description:** Returns uploaded image attachments filtered by site ID and/or response ID. At least one query parameter must be provided.
  
-**Authentication:** Required
- 
+**Authentication:** A signed-in, approved user. Only the report owner or an approved admin can
+receive hidden photos or photos from deactivated reports. The response excludes photos from
+archived reports.
+
 **Query Parameters:**
  
 | Parameter | Type | Required | Description |

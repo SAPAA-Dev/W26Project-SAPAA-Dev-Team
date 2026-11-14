@@ -1,7 +1,7 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import WorkOrdersPage from '@/app/v2/work-orders/page';
 import { api } from '@/lib/api/v1/client';
-import type { ClockedWorkOrder, WorkOrderClockEntry } from '@/lib/api/v1/types';
+import type { ClockedWorkOrder, WorkOrderClockEntry, WorkParty } from '@/lib/api/v1/types';
 import { invalidate, prefetch } from '@/app/v2/_lib/useApi';
 
 let mockParams = new URLSearchParams();
@@ -24,7 +24,7 @@ jest.mock('@/lib/api/v1/client', () => ({
       super(message);
     }
   },
-  api: { openWorkOrders: jest.fn(), clockIn: jest.fn(), clockOut: jest.fn() },
+  api: { openWorkOrders: jest.fn(), clockIn: jest.fn(), clockOut: jest.fn(), volunteerWorkParties: jest.fn() },
 }));
 
 const order = (over: Partial<ClockedWorkOrder> = {}): ClockedWorkOrder => ({
@@ -52,11 +52,50 @@ const entry = (over: Partial<WorkOrderClockEntry> = {}): WorkOrderClockEntry => 
 beforeEach(() => {
   jest.clearAllMocks();
   invalidate('work-orders');
+  invalidate('work-parties:');
   mockInvalidate.mockClear();
   mockParams = new URLSearchParams();
   (api.openWorkOrders as jest.Mock).mockReset().mockResolvedValue([order()]);
   (api.clockIn as jest.Mock).mockReset();
   (api.clockOut as jest.Mock).mockReset();
+  (api.volunteerWorkParties as jest.Mock).mockReset().mockResolvedValue([]);
+});
+
+it('(11.0.1 AT2) shows open spots and certificate names on the right work order, within the site filter', async () => {
+  const party: WorkParty = {
+    id: 23, workOrderId: 5, startsAt: '2026-11-28T15:00:00Z', endsAt: '2026-11-28T18:00:00Z',
+    meetingPoint: 'West trailhead', hazardBriefing: 'Watch for loose branches.',
+    roles: [
+      { role: 'leader', openSpots: 1, certificates: [] },
+      { role: 'first_aider', openSpots: 1, certificates: [{ id: 1, name: 'Standard First Aid' }] },
+      { role: 'chainsaw_operator', openSpots: 2, certificates: [{ id: 2, name: 'Chainsaw Level 3' }] },
+      { role: 'general_labourer', openSpots: 4, certificates: [] },
+    ],
+  };
+  mockParams = new URLSearchParams({ site: 'Riverlot 56' });
+  (api.openWorkOrders as jest.Mock).mockResolvedValue([order(), order({ id: 7, siteSlug: 'Other site', title: 'Other order' })]);
+  (api.volunteerWorkParties as jest.Mock).mockResolvedValue([party, { ...party, id: 24, workOrderId: 7, meetingPoint: 'Other trailhead' }]);
+  render(<WorkOrdersPage />);
+  const region = await screen.findByRole('region', { name: 'Work parties for work order 5' });
+  fireEvent.click(within(region).getByText('· 8 open'));
+  expect(within(region).getByText('West trailhead')).toBeVisible();
+  expect(within(region).getByText('Watch for loose branches.')).toBeVisible();
+  expect(within(region).getByText('Start and end (Edmonton time)')).toBeVisible();
+  expect(within(region).getAllByText(/9:00 a\.m\./i)).toHaveLength(2);
+  expect(within(region).getByText(/12:00 p\.m\./i)).toBeVisible();
+  expect(within(region).getByText('Standard First Aid')).toBeVisible();
+  expect(within(region).getByText('Chainsaw Level 3')).toBeVisible();
+  expect(within(region).getByText('4 open')).toBeVisible();
+  expect(screen.queryByText('Other trailhead')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Clock in' })).toBeEnabled();
+});
+
+it('(11.0.1 AT2) shows a retry for a failed party read and still lets the volunteer clock in', async () => {
+  (api.volunteerWorkParties as jest.Mock).mockRejectedValue(new Error('No network'));
+  render(<WorkOrdersPage />);
+  expect(await screen.findByText('Work parties did not load')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Clock in' })).toBeEnabled();
 });
 
 afterEach(() => {

@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Archive, EyeOff, FileDown, FileUp, History, Loader2, MoreHorizontal, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api/v1/client';
 import type { SiteSummary } from '@/lib/api/v1/types';
+import { getSiteDeleteRows, INCOMPLETE_SITE_DELETE_IMPACT } from '@/lib/siteDeleteImpact';
 import {
   getSiteDeleteImpact,
   permanentlyDeleteSite,
@@ -123,7 +124,7 @@ export default function AdminSitesBar({ sites }: { sites?: SiteSummary[] | null 
               hint="Protected area boundaries from a KML or KMZ file"
               onClick={() => setPanel('kml')}
             />
-            <MenuRow icon={History} label="Recent exports" hint="Download PDFs you exported" onClick={() => setPanel('exports')} />
+            <MenuRow icon={History} label="Recent exports" hint="Open PDFs you exported" onClick={() => setPanel('exports')} />
           </Sheet>
           <KmlImportSheet open={panel === 'kml'} onClose={close} />
           <ExportsSheet open={panel === 'exports'} onClose={close} />
@@ -299,6 +300,9 @@ function DeleteSite({ site, onClose, onDone }: { site: AdminSite | null; onClose
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const id = site?.id;
+  const headingId = useId();
+  const rows = getSiteDeleteRows(impact, id);
+  const impactError = error ?? (impact && !rows ? INCOMPLETE_SITE_DELETE_IMPACT : null);
 
   useEffect(() => {
     if (id === undefined) return;
@@ -315,7 +319,7 @@ function DeleteSite({ site, onClose, onDone }: { site: AdminSite | null; onClose
   }, [id]);
 
   const confirm = async () => {
-    if (!site) return;
+    if (!site || !rows) return;
     setBusy(true);
     setError(null);
     try {
@@ -333,24 +337,25 @@ function DeleteSite({ site, onClose, onDone }: { site: AdminSite | null; onClose
       open={!!site}
       onClose={onClose}
       title={`Delete ${site?.namesite ?? 'site'} for good?`}
-      description="Only the site record goes. Its reports, answers and photos stay in the database, linked to no site. This cannot be undone. Map boundaries do not change."
+      description="This permanently deletes the site. The inspection records stay in the database and lose their site link. Map boundaries stay on the map."
       confirmLabel={busy ? 'Deleting' : 'Delete for good'}
       busy={busy}
-      ready={!!impact}
-      error={error}
+      ready={!!rows}
+      error={impactError}
       onConfirm={confirm}
     >
-      <ImpactList
-        loading={!impact && !error}
-        rows={
-          impact && [
-            ['Inspection reports', impact.inspectionCount],
-            ['Answers', impact.answerCount],
-            ['Photos', impact.attachmentCount + impact.homepageImageCount],
-            ['Steward assignments', impact.siteStewardCount],
-          ]
-        }
-      />
+      {rows ? (
+        <div className="space-y-4">
+          <section aria-labelledby={`${headingId}-delete`}>
+            <h3 id={`${headingId}-delete`} className="mb-2 font-semibold">Records to delete</h3>
+            <ImpactList loading={false} rows={rows.deleted} />
+          </section>
+          <section aria-labelledby={`${headingId}-keep`}>
+            <h3 id={`${headingId}-keep`} className="mb-2 font-semibold">Records to keep</h3>
+            <ImpactList loading={false} rows={rows.kept} />
+          </section>
+        </div>
+      ) : !impactError && <ImpactList loading rows={null} />}
     </Confirm>
   );
 }

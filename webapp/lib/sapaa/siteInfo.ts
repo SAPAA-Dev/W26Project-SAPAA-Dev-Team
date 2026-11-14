@@ -1,11 +1,10 @@
 import data from './siteInfo.json';
+import type { HighlightKind, SiteAbout } from './siteAbout';
 
 /**
  * Static summaries of each protected area, paraphrased from sapaastewards.com (or Alberta Parks where SAPAA has
  * no page) and checked by hand. No runtime fetching: refresh siteInfo.json and bump lastChecked instead.
  */
-export type HighlightKind = 'area' | 'habitat' | 'wildlife' | 'access' | 'history';
-
 export interface SapaaInfo {
   key: string;
   names: string[];
@@ -51,4 +50,24 @@ export function getSapaaInfo(siteName: string): SapaaInfo | null {
   if (!hits) return null;
   const d = /\((NA|ER|WPP)\)/i.exec(siteName)?.[1].toUpperCase();
   return hits.find((e) => e.designation === d) ?? hits[0];
+}
+
+export const EMPTY_SITE_ABOUT: SiteAbout = {
+  summary: '', highlights: [], sourceName: '', sourceUrl: '', lastChecked: '',
+};
+
+export const formatBundledText = (text: string) => text.replace(/'/g, '’');
+
+export function getDefaultSiteAbout(siteName: string, hasArea = false): SiteAbout | null {
+  const info = getSapaaInfo(siteName);
+  if (!info) return null;
+  return {
+    summary: formatBundledText(info.summary),
+    highlights: info.highlights
+      .filter((highlight) => !(hasArea && highlight.kind === 'area'))
+      .map((highlight) => ({ ...highlight, text: formatBundledText(highlight.text) })),
+    sourceName: info.source === 'albertaparks' ? 'Alberta Parks' : 'SAPAA Stewards',
+    sourceUrl: info.sourceUrl,
+    lastChecked: info.lastChecked,
+  };
 }

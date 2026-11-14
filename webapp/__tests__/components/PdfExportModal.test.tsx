@@ -299,7 +299,68 @@ describe('PdfExportModal', () => {
       />
     );
     expect(screen.getByText('Select Inspections')).toBeInTheDocument();
-    expect(screen.getByText('All selected')).toBeInTheDocument();
+    expect(screen.getByText('2 inspections')).toBeInTheDocument();
+  });
+
+  it('(F006 AT1) opens a named modal and handles Escape', () => {
+    render(<PdfExportModal open onClose={onClose} mode="site" siteName="Test" />);
+    const modal = screen.getByRole('dialog', { name: 'Export PDF Report' });
+    expect(modal).toHaveAttribute('open');
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    fireEvent(modal, new Event('cancel', { cancelable: true }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('(F006 AT1) leaves the page scroll state intact after the modal closes', () => {
+    const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
+    root.style.overflow = 'scroll';
+    try {
+      const { rerender } = render(<PdfExportModal open onClose={onClose} mode="single" responseId={1} />);
+      expect(root.style.overflow).toBe('hidden');
+      rerender(<PdfExportModal open={false} onClose={onClose} mode="single" responseId={1} />);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(root.style.overflow).toBe('scroll');
+    } finally {
+      root.style.overflow = previousOverflow;
+    }
+  });
+
+  it('(F006 AT2) clears all reports and exports only the report selected again', async () => {
+    const user = userEvent.setup();
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({ ok: true });
+    try {
+      render(<PdfExportModal open onClose={onClose} mode="site" siteName="Test" inspections={mockInspections} />);
+      const first = screen.getByRole('button', { name: /Jun 15, 2024/ });
+      const second = screen.getByRole('button', { name: /Dec 1, 2023/ });
+      const exportButton = screen.getByRole('button', { name: 'Export PDF' });
+      await user.click(screen.getByRole('button', { name: 'Deselect all' }));
+      expect(first).toHaveAttribute('aria-pressed', 'false');
+      expect(second).toHaveAttribute('aria-pressed', 'false');
+      expect(screen.getByText(/No inspections selected/)).toBeInTheDocument();
+      expect(exportButton).toBeDisabled();
+      await user.click(exportButton);
+      expect(global.fetch).not.toHaveBeenCalled();
+      await user.click(first);
+      await user.click(exportButton);
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect(JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body).options.selectedResponseIds).toEqual([1]);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  it('(F006 AT2) keeps the last inspection deselected even when the list refreshes', async () => {
+    const user = userEvent.setup();
+    const props = { open: true, onClose, mode: 'site' as const, siteName: 'Test' };
+    const { rerender } = render(<PdfExportModal {...props} inspections={mockInspections.slice(0, 1)} />);
+    const inspection = screen.getByRole('button', { name: /Jun 15, 2024/ });
+    await user.click(inspection);
+    expect(inspection).toHaveAttribute('aria-pressed', 'false');
+    rerender(<PdfExportModal {...props} inspections={mockInspections} />);
+    expect(screen.getByRole('button', { name: 'Export PDF' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Dec 1, 2023/ })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('hides inspection selection for multi-site mode', () => {
@@ -477,18 +538,12 @@ describe('PdfExportModal', () => {
 
   // ── Export Flow ──
 
-  it('calls fetch with correct body on export', async () => {
+  it('(F004 #473 AT1, AT2) opens the completed PDF from the same dialog and keeps the selection', async () => {
     const user = userEvent.setup();
-    const mockFetch = jest.fn().mockResolvedValue({
-      ok: true,
-      blob: () => Promise.resolve(new Blob(['pdf'])),
-      headers: new Headers({
-        'Content-Disposition': 'attachment; filename="test.pdf"',
-      }),
-    });
+    const mockFetch = jest.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ jobId: 'job-1' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'complete' }) });
     global.fetch = mockFetch;
-    global.URL.createObjectURL = jest.fn(() => 'blob:test');
-    global.URL.revokeObjectURL = jest.fn();
 
     render(
       <PdfExportModal
@@ -500,6 +555,8 @@ describe('PdfExportModal', () => {
       />
     );
 
+    const olderReport = screen.getByRole('button', { name: /Dec 1, 2023/ });
+    await user.click(olderReport);
     await user.click(screen.getByText('Export PDF'));
 
     await waitFor(() => {
@@ -515,10 +572,52 @@ describe('PdfExportModal', () => {
     expect(body.siteName).toBe('Elk Island');
     expect(body.options.includeCoverPage).toBe(true);
     expect(body.options.includeNaturalnessSummary).toBe(true);
+    expect(body.options.selectedResponseIds).toEqual([1]);
 
-    await waitFor(() => {
-      expect(onClose).toHaveBeenCalled();
-    });
+    const link = await screen.findByRole('link', { name: 'Open PDF (opens in a new tab)' });
+    expect(link).toHaveAttribute('href', '/api/pdf/status/job-1?open=1');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(screen.getByRole('dialog', { name: 'Export PDF Report' })).toHaveTextContent('Elk Island');
+    const activate = jest.fn((event: Event) => event.preventDefault());
+    link.addEventListener('click', activate);
+    link.focus();
+    await user.keyboard('{Enter}');
+    expect(activate).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('1 inspection')).toBeInTheDocument();
+    expect(olderReport).toHaveAttribute('aria-pressed', 'false');
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2024-01-01' } });
+    expect(screen.queryByRole('link', { name: /Open PDF/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export PDF' })).toBeEnabled();
+  });
+
+  it('(F004 #473 AT2) ignores a queued result if the selected sites changed during submission', async () => {
+    const user = userEvent.setup();
+    let respond!: (value: unknown) => void;
+    const mockFetch = jest.fn().mockReturnValueOnce(new Promise((resolve) => { respond = resolve; }));
+    global.fetch = mockFetch;
+    render(<PdfExportModal open onClose={onClose} mode="multi-site" siteNames={['Site A', 'Site B']} />);
+    await user.click(screen.getByRole('button', { name: 'Export PDF' }));
+    await user.click(screen.getByRole('button', { name: 'Site B' }));
+    respond({ ok: true, json: async () => ({ jobId: 'old-selection' }) });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Export PDF' })).toBeEnabled());
+    expect(screen.getByText('1 site selected')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Open PDF/ })).not.toBeInTheDocument();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('(F004 #473 AT2, AT4) reports a failed job and leaves the dialog available for retry', async () => {
+    const user = userEvent.setup();
+    global.fetch = jest.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ jobId: 'job-1' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'failed', error: 'PDF generation failed.' }) });
+    render(<PdfExportModal open onClose={onClose} mode="site" siteName="Elk Island" inspections={mockInspections} />);
+    await user.click(screen.getByRole('button', { name: 'Export PDF' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('PDF generation failed.');
+    expect(screen.getByRole('button', { name: 'Export PDF' })).toBeEnabled();
+    expect(screen.queryByRole('link', { name: /Open PDF/ })).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('displays error when export fails', async () => {

@@ -467,11 +467,12 @@ Source: Frank's fault list, F016 (also F010 and F014), and the November 6, 2026 
 > 1. Given I open the sign-up page, I see fields for:
 >    - Full name: required
 >    - Email: required
->    - Phone: optional
 >    - Reason for access: required
 >    - Other details: optional
 >    - Password: required
 >    - Password confirmation: required
+>
+>    Changed November 11, 2026 for F005 (#474): the phone field is removed. An approved user adds a phone number on the profile.
 > 2. Both access terms are visible and unchecked by default.
 > 3. I cannot submit the form until I accept both terms.
 > 4. Invalid or missing required values show clear errors.
@@ -479,9 +480,11 @@ Source: Frank's fault list, F016 (also F010 and F014), and the November 6, 2026 
 > 6. The request records which terms version I accepted and when I accepted it.
 > 7. The success message explains email verification and administrator approval.
 > 8. A partial failure does not report success. The user can safely resume or retry.
-> 9. The phone number and access details are not available to stewards or other applicants.
+> 9. The access details are not available to stewards or other applicants.
 > 10. Existing accounts are not changed and do not need to accept the new terms.
 > 11. Include the terms and conditions from [Say Hello to SIR-SAPAA!](https://sapaastewards.com/2026/03/13/say-hello-to-sir-sapaa/).
+> 12. The form tells the applicant to edit the profile after approval to add contact details, including a phone number, emergency contacts and social media links.
+> 13. The full name on a valid request is saved to the person record of the applicant's own login. It is visible on the profile after approval and cannot change another person.
 
 ### US 5.0.6 - Complete an Access Request With Google or Microsoft | Story Points: 5
 *Charter project: 2b – Person Management*
@@ -494,7 +497,7 @@ Source: Frank's fault list, F016 (also F010 and F014), and the November 6, 2026 
 > 2. After the first successful OAuth sign-in, an applicant without an access request is sent to the access-request form.
 > 3. The form uses the provider name and email when they are available.
 > 4. The applicant must still enter a reason and accept both terms.
-> 5. Phone and other details remain optional.
+> 5. Other details remain optional. Changed November 11, 2026 for F005 (#474): the form no longer shows a phone field. An approved user adds a phone number on the profile.
 > 6. The applicant cannot access protected application pages before completing the request and receiving approval.
 > 7. An applicant who leaves the form can return and continue the process.
 > 8. An existing approved OAuth user continues to use the application without accepting the new terms.

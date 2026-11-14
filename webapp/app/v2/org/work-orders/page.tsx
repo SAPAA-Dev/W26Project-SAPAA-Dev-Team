@@ -2,11 +2,14 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { CalendarPlus } from 'lucide-react';
 import { ApiError, api } from '@/lib/api/v1/client';
-import type { NewWorkOrderInput, WorkOrder } from '@/lib/api/v1/types';
+import type { NewWorkOrderInput, WorkOrder, WorkParty } from '@/lib/api/v1/types';
+import { groupWorkParties } from '@/lib/poc/workParties';
 import { invalidate, useApi } from '@/app/v2/_lib/useApi';
 import { formatDate } from '@/app/v2/_components/flows/format';
+import WorkPartyDetails from '@/app/v2/_components/flows/WorkPartyDetails';
 import {
   EmptyState,
   ErrorState,
@@ -33,6 +36,10 @@ const categoryLabel = (category: string) =>
 /** US 10.0.4: an organization admin plans a repair or a standing inspection order (US 10.0.1). ?site=&conditions=1,2 prefill the form (from the conditions page). */
 export default function WorkOrdersPage() {
   const orders = useApi('org-work-orders', () => api.workOrders());
+  const workParties = useApi('work-parties:organization', api.organizationWorkParties);
+  const savedPartyId = Number(useSearchParams().get('scheduled'));
+  const partiesByOrder = groupWorkParties(workParties.data?.parties);
+  const schedulable = new Set(workParties.data?.schedulableOrderIds);
   return (
     <>
       <PageHeader
@@ -45,6 +52,9 @@ export default function WorkOrdersPage() {
         <NewOrderForm />
         <section aria-labelledby="orders-h">
           <SectionTitle id="orders-h">Work orders</SectionTitle>
+          {workParties.error && (
+            <ErrorState title="Work parties did not load" error={workParties.error} onRetry={workParties.refetch} />
+          )}
           <div className="mt-3">
             {orders.error ? (
               <ErrorState title="Work orders did not load" error={orders.error} onRetry={orders.refetch} />
@@ -54,7 +64,10 @@ export default function WorkOrdersPage() {
               <EmptyState title="No work orders yet" body="Save the form above to create the first one." />
             ) : (
               <ul className="space-y-3">
-                {orders.data.map((o) => <OrderCard key={o.id} order={o} />)}
+                {orders.data.map((order) => (
+                  <OrderCard key={order.id} order={order} parties={partiesByOrder.get(order.id) ?? []}
+                    canSchedule={schedulable.has(order.id)} savedPartyId={savedPartyId} />
+                ))}
               </ul>
             )}
           </div>
@@ -70,10 +83,15 @@ function AssetName({ slug, id }: { slug: string; id: number }) {
   return <>{asset ? asset.name || asset.kind : `Asset ${id}`}</>;
 }
 
-function OrderCard({ order: o }: { order: WorkOrder }) {
+function OrderCard({ order: o, parties, canSchedule, savedPartyId }: {
+  order: WorkOrder; parties: WorkParty[]; canSchedule: boolean; savedPartyId: number;
+}) {
   const standing = o.kind === 'standing';
+  const saved = parties.some((party) => party.id === savedPartyId);
+  const notice = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (saved) notice.current?.focus(); }, [saved]);
   return (
-    <li className={`${card} p-4`}>
+    <li id={`work-order-${o.id}`} tabIndex={-1} className={`${card} scroll-mt-4 p-4`}>
       <p className="text-[17px] font-bold">{o.title}</p>
       <p className="text-sm text-[var(--ink-2)]">
         {o.siteName}
@@ -108,6 +126,20 @@ function OrderCard({ order: o }: { order: WorkOrder }) {
       </dl>
       {!standing && o.conditionIds.length > 0 && <OrderTasks order={o} />}
       {standing && <InspectionVisits order={o} />}
+      {(canSchedule || parties.length > 0) && (
+        <section aria-label={`Work parties for work order ${o.id}`} className="mt-3 space-y-2 border-t border-[var(--line)] pt-3">
+          <h3 className="text-sm font-bold">Work parties</h3>
+          {saved && <p ref={notice} tabIndex={-1} role="status" className="text-sm font-semibold">Work party scheduled.</p>}
+          {parties.map((party) => <WorkPartyDetails key={party.id} party={party} open={party.id === savedPartyId || undefined} />)}
+          {!parties.length && <p className="text-sm text-[var(--ink-2)]">No work parties scheduled.</p>}
+          {canSchedule && (
+            <Link href={`/v2/org/work-orders/${o.id}/schedule`} className={btn.primary}>
+              <CalendarPlus size={18} aria-hidden />
+              Schedule a work party
+            </Link>
+          )}
+        </section>
+      )}
     </li>
   );
 }
@@ -233,6 +265,7 @@ function NewOrderForm() {
       const order = await api.createWorkOrder(input);
       invalidate('org-work-orders');
       invalidate('org-conditions');
+      invalidate('work-parties:organization');
       setSaved(standing ? `Standing inspection order #${order.id} saved.` : `Work order #${order.id} saved.`);
       setTitle('');
       setWhere('');

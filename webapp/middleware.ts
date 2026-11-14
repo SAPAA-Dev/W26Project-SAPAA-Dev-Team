@@ -52,11 +52,17 @@ export async function middleware(request: NextRequest) {
 
   const path = request.nextUrl.pathname
   const publicAccessTerms = request.method === 'GET' && path === '/api/access-terms'
+  // A signed-out gallery request must reach its route and get the same 401 JSON as a direct call.
+  // A login redirect would hand back HTML to a client that expects JSON (issue #369 AC3).
+  const publicGallery =
+    request.method === 'GET' &&
+    (path === '/api/user-gallery/homepage-upload' || path === '/api/user-gallery/sir-upload')
 
   // Allow access to login, signup, and auth pages without authentication
   if (
     !user &&
     !publicAccessTerms &&
+    !publicGallery &&
     !request.nextUrl.pathname.startsWith('/login') &&
     !request.nextUrl.pathname.startsWith('/signup') &&
     !request.nextUrl.pathname.startsWith('/forgot-password') &&

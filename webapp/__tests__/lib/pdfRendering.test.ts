@@ -15,7 +15,7 @@ const renderFixture = String.raw`
   const React = require('react');
   const { renderToBuffer } = require('@react-pdf/renderer');
   const { InspectionReportDocument } = require('./lib/pdf/inspectionReport.tsx');
-  const [count, includeImages, separateSites] = JSON.parse(process.argv[1]);
+  const [count, includeImages, separateSites, includeCoverPage = true] = JSON.parse(process.argv[1]);
   const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
   const responses = Array.from({ length: count }, (_, index) => ({
     id: index + 1, user_id: 'local-owner', created_at: '2026-11-01T12:00:00Z', inspection_no: 'REPORT' + String(index + 1).padStart(4, '0'),
@@ -28,9 +28,9 @@ const renderFixture = String.raw`
       caption: 'PHOTO' + String(row.id).padStart(4, '0'), identifier: null }]])),
   });
   const data = {
-    sites: separateSites ? responses.map((row, index) => site([row], index)) : [site(responses, 0)],
+    sites: count === 0 ? [] : separateSites ? responses.map((row, index) => site([row], index)) : [site(responses, 0)],
     generatedAt: '2026-11-08T12:00:00Z',
-    options: { includeImages, maxImagesPerInspection: 5, includeEmptyAnswers: false, includeCoverPage: true,
+    options: { includeImages, maxImagesPerInspection: 5, includeEmptyAnswers: false, includeCoverPage,
       includeNaturalnessSummary: false, selectedSections: 'all', hiddenQuestionIds: [], sortOrder: 'newest', pageSize: 'LETTER' },
   };
   const started = performance.now();
@@ -54,13 +54,17 @@ function readFixtureText(buffer: Buffer): string {
   }).join('');
 }
 
+function renderPdf(count: number, images: boolean, separateSites: boolean, includeCoverPage = true) {
+  const result = JSON.parse(execFileSync(process.execPath, ['-e', renderFixture, JSON.stringify([count, images, separateSites, includeCoverPage])], {
+    cwd: process.cwd(), encoding: 'utf8', timeout: 120000, maxBuffer: 20 * 1024 * 1024,
+  }));
+  return { ...result, buffer: Buffer.from(result.pdf, 'base64') };
+}
+
 it.each([
   [51, false, false], [60, true, false], [270, false, true], [270, true, true],
 ])('(7.0.6 AT1, AT2; #358) renders %i selected reports, images=%s, separate sites=%s', (count, images, separateSites) => {
-  const result = JSON.parse(execFileSync(process.execPath, ['-e', renderFixture, JSON.stringify([count, images, separateSites])], {
-    cwd: process.cwd(), encoding: 'utf8', timeout: 120000, maxBuffer: 20 * 1024 * 1024,
-  }));
-  const buffer = Buffer.from(result.pdf, 'base64');
+  const { buffer, durationMs, peakRssKiB } = renderPdf(Number(count), Boolean(images), Boolean(separateSites));
   expect(buffer.subarray(0, 5).toString()).toBe('%PDF-');
   const text = readFixtureText(buffer);
   for (let identifier = 1; identifier <= Number(count); identifier += 1) {
@@ -71,5 +75,25 @@ it.each([
     if (images) expect(text).toContain(`PHOTO${suffix}`);
   }
   expect(text).not.toContain(`REPORT${String(Number(count) + 1).padStart(4, '0')}`);
-  console.info('Local PDF fixture', { count, images, separateSites, durationMs: result.durationMs, peakRssKiB: result.peakRssKiB, bytes: buffer.length });
+  console.info('Local PDF fixture', { count, images, separateSites, durationMs, peakRssKiB, bytes: buffer.length });
+}, 120000);
+
+it.each([true, false])('(F004 #472 AT3) renders a one-page empty result with cover option %s', (cover) => {
+  const { buffer } = renderPdf(0, false, true, cover);
+  const text = readFixtureText(buffer);
+  expect(buffer.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(1);
+  expect(text).toContain('No inspections match your selection.');
+  expect(text).not.toMatch(/Sites Included|LOCAL_SITE_/i);
+}, 120000);
+
+it('(F004 #472 AT1, AT4) renders the same matching sites and count on the cover and report pages', () => {
+  const { buffer } = renderPdf(2, false, true);
+  const text = readFixtureText(buffer);
+  expect(text).toMatch(/Sites2Inspections2/i);
+  expect(text).toMatch(/Sites Included/i);
+  expect(text).toContain('LOCAL_SITE_0 (1 inspection)');
+  expect(text).toContain('LOCAL_SITE_1 (1 inspection)');
+  expect(text).toContain('REPORT0001');
+  expect(text).toContain('REPORT0002');
+  expect(text).not.toContain('LOCAL_SITE_2');
 }, 120000);

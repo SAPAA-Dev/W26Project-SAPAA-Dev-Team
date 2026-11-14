@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { formatDate } from '@/lib/dates';
 import { X, Clock } from 'lucide-react';
+import PdfOpenLink from '@/components/PdfOpenLink';
 
 interface PdfJobRow {
   id: string;
@@ -39,12 +40,6 @@ export default function PdfExportsDropdown({ onClose }: { onClose: () => void })
     return () => { stopped = true; clearTimeout(timer); };
   }, []);
 
-  const download = async (jobId: string) => {
-    const res = await fetch(`/api/pdf/status/${jobId}`);
-    const { downloadUrl } = await res.json();
-    if (downloadUrl) window.open(downloadUrl, '_blank');
-  };
-
   return (
     <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-xl border-2 border-[#E4EBE4] overflow-hidden z-20 max-h-96 overflow-y-auto">
       <div className="px-4 py-3 border-b border-[#E4EBE4] flex items-center justify-between sticky top-0 bg-white">
@@ -74,9 +69,7 @@ export default function PdfExportsDropdown({ onClose }: { onClose: () => void })
               <p className="text-xs text-[#5B655D]">{formatDate(job.created_at, 'medium', { includeTime: true })}</p>
             </div>
             {job.status === 'complete' && (
-              <button onClick={() => download(job.id)} className="text-xs font-semibold text-[#356B43] underline">
-                Download
-              </button>
+              <PdfOpenLink jobId={job.id} className="inline-flex min-h-11 max-w-[60%] items-center text-sm font-semibold text-[#356B43] underline" />
             )}
             {job.status === 'failed' && (
               <span className="max-w-[60%] text-xs text-[#B91C1C]">

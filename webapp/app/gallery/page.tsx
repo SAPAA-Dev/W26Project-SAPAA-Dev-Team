@@ -139,7 +139,7 @@ export default function GalleryPage() {
                 <div>
                   <h1 className="text-2xl sm:text-3xl font-bold mt-1 sm:mt-3 leading-tight">Image Gallery</h1>
                   <p className="text-[#E4EBE4] text-sm sm:text-base mt-0.5 max-w-md">
-                    View all uploaded inspection images and metadata
+                    View inspection images and metadata
                   </p>
                 </div>
               </div>

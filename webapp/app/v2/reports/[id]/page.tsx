@@ -48,6 +48,8 @@ export default function ReportDetailPage() {
   const valid = Number.isInteger(id) && id > 0;
   // An admin opening a disabled report from data quality (F006a); the server ignores it for anyone else.
   const includeInactive = useSearchParams().get('includeInactive') === '1';
+  // The editor returns here after a save or a cancel, with the admin-only read flag.
+  const reportPath = `/v2/reports/${id}${includeInactive ? '?includeInactive=1' : ''}`;
   const report = useApi(valid ? `report:${id}${includeInactive ? ':inactive' : ''}` : null, () => api.report(id, includeInactive));
   const r = report.data;
   const isAdmin = useApi('me', api.me).data?.role === 'admin';
@@ -145,12 +147,12 @@ export default function ReportDetailPage() {
                 className={`${card} lift mt-3 flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left`}
               >
                 <PencilLine size={20} aria-hidden className="shrink-0 text-[var(--ink-2)]" />
-                <span className="flex-1 font-semibold">Edit answers</span>
+                <span className="flex-1 font-semibold">Edit report</span>
                 <ChevronRight size={18} aria-hidden className="shrink-0 text-[var(--ink-2)]" />
               </button>
             )}
 
-            <AdminReportActions report={r} />
+            <AdminReportActions report={r} returnTo={reportPath} />
 
             {sections.length === 0 ? (
               <p className="mt-8 text-[16px] text-[var(--ink-2)]">No answers were recorded for this report.</p>
@@ -187,6 +189,7 @@ export default function ReportDetailPage() {
               onClose={() => setEditing(false)}
               report={r}
               title={r.inspectionNo ? `Report ${r.inspectionNo}` : `Report from ${formatDate(r.date)}`}
+              returnTo={reportPath}
               onSaved={() => setEditing(false)}
             />
           </>

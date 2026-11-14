@@ -10,11 +10,13 @@ import {
   getCounties,
   getProtectedAreaChoices,
   getSiteSuggestions,
-  toggleSiteActive,
   updateSite,
   type SiteSummary as AdminSite,
 } from '@/utils/supabase/queries';
 import { availableProtectedAreas } from '@/lib/sites/availableProtectedAreas';
+import { api } from '@/lib/api/v1/client';
+import { EMPTY_SITE_ABOUT, getDefaultSiteAbout } from '@/lib/sapaa/siteInfo';
+import { HIGHLIGHT_KINDS, SITE_ABOUT_LIMITS, type HighlightKind, type SiteAbout } from '@/lib/sapaa/siteAbout';
 import { useListbox } from '@/hooks/useListbox';
 import { useApi } from '@/app/v2/_lib/useApi';
 import { btn, ErrorState, Field, fieldAria, inputCls, Sheet } from '@/app/v2/_components/flows/ui';
@@ -29,7 +31,7 @@ interface Saved {
 }
 
 /**
- * Add site (AddSiteModal) and Edit site (EditSiteModal) in one sheet: name, county typeahead,
+ * Add site (AddSiteModal) and Edit site (EditSiteModal) in one sheet: name, county,
  * protected area combobox and, when editing, the active switch. Same server actions as the classic modals.
  */
 export function SiteSheet({
@@ -48,10 +50,14 @@ export function SiteSheet({
   const archived = useArchivedSites(open);
   const counties = useApi(open ? 'admin:counties' : null, getCounties);
   const areas = useApi(open ? 'admin:areas' : null, getProtectedAreaChoices);
-  const error = sites.error ?? archived.error ?? counties.error ?? areas.error;
-  const ready = sites.data && archived.data && counties.data && areas.data;
   const current = siteId === undefined ? null : sites.data?.find((s) => s.id === siteId);
+  const details = useApi(open && current ? `site:${current.namesite}` : null, () => api.site(current!.namesite));
+  const error = sites.error ?? archived.error ?? counties.error ?? areas.error ?? details.error;
+  const ready = sites.data && archived.data && counties.data && areas.data && (!current || details.data);
   const editing = siteId !== undefined;
+  const initialAbout = current
+    ? details.data?.aboutArea ?? getDefaultSiteAbout(current.namesite, !!details.data?.hectares) ?? EMPTY_SITE_ABOUT
+    : EMPTY_SITE_ABOUT;
 
   return (
     <Sheet
@@ -65,10 +71,10 @@ export function SiteSheet({
           title="The site details didn’t load"
           error={error}
           onRetry={() => {
-            for (const r of [sites, archived, counties, areas]) if (r.error) r.refetch();
+            for (const result of [sites, archived, counties, areas, details]) if (result.error) result.refetch();
           }}
         />
-      ) : !ready || (editing && !current) ? (
+      ) : !ready ? (
         <div aria-busy="true" className="flex flex-col gap-4 py-2">
           <span className="sr-only" role="status">
             Loading site details
@@ -77,10 +83,13 @@ export function SiteSheet({
             <span key={i} className="h-[76px] animate-pulse rounded-[var(--radius-m)] bg-[var(--bg-sunken)]" />
           ))}
         </div>
+      ) : editing && !current ? (
+        <p role="alert">This site is missing or archived.</p>
       ) : (
         <SiteForm
           key={siteId ?? 'new'}
           site={current ?? null}
+          initialAbout={initialAbout}
           areas={availableProtectedAreas(areas.data!, [...sites.data!, ...archived.data!], siteId ?? null)}
           counties={counties.data!}
           onCancel={onClose}
@@ -91,14 +100,29 @@ export function SiteSheet({
   );
 }
 
+function serializeAboutContent(about: SiteAbout): string {
+  // The server trims text and drops empty highlights when it saves the content.
+  return JSON.stringify({
+    summary: about.summary.trim(),
+    highlights: about.highlights
+      .map(({ kind, text }) => ({ kind, text: text.trim() }))
+      .filter(({ text }) => text.length > 0),
+    sourceName: about.sourceName.trim(),
+    sourceUrl: about.sourceUrl.trim(),
+    lastChecked: about.lastChecked,
+  });
+}
+
 function SiteForm({
   site,
+  initialAbout,
   areas,
   counties,
   onCancel,
   onSaved,
 }: {
   site: AdminSite | null;
+  initialAbout: SiteAbout;
   areas: { id: number; name: string; fid: number; area_type: string }[];
   counties: { id: number; county: string }[];
   onCancel: () => void;
@@ -108,6 +132,8 @@ function SiteForm({
   const [countyId, setCountyId] = useState<number | null>(site?.ab_county ?? null);
   const [areaId, setAreaId] = useState<number | null>(site?.protected_area_id ?? null);
   const [active, setActive] = useState(site?.is_active ?? true);
+  const [aboutArea, setAboutArea] = useState(initialAbout);
+  const [initialAboutContent] = useState(() => serializeAboutContent(initialAbout));
   const [nameError, setNameError] = useState<string | null>(null);
   const [dupes, setDupes] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -121,6 +147,7 @@ function SiteForm({
   };
 
   const save = async () => {
+    if (busy) return;
     const trimmed = name.trim();
     if (!trimmed) {
       setNameError('Enter the site’s name.');
@@ -130,9 +157,14 @@ function SiteForm({
     setBusy(true);
     setError(null);
     try {
-      const result = site ? await updateSite(site.id, trimmed, countyId, areaId) : await createSite(trimmed, countyId, areaId);
+      const aboutToSave = serializeAboutContent(aboutArea) === initialAboutContent ? undefined : aboutArea;
+      const result = site
+        ? await updateSite(site.id, trimmed, countyId, areaId, {
+          isActive: site.is_active !== active ? active : undefined,
+          aboutArea: aboutToSave,
+        })
+        : await createSite(trimmed, countyId, areaId, aboutToSave);
       if (!result.ok) throw new Error(result.error);
-      if (site && site.is_active !== active) await toggleSiteActive(site.id, active);
       onSaved({ name: trimmed });
     } catch (e) {
       setError(errMsg(e, 'The site was not saved. Try again.'));
@@ -183,17 +215,21 @@ function SiteForm({
         </p>
       )}
 
-      <Picker
-        id="admin-site-county"
-        label="County"
-        options={counties}
-        selected={counties.find((c) => c.id === countyId) ?? null}
-        optionLabel={(c) => c.county}
-        onChange={(c) => setCountyId(c?.id ?? null)}
-        placeholder="Search counties"
-        empty="No county matches."
-        disabled={busy}
-      />
+      <Field id="admin-site-county" label="County">
+        <select
+          id="admin-site-county"
+          value={countyId ?? ''}
+          onChange={(event) => setCountyId(event.target.value ? Number(event.target.value) : null)}
+          disabled={busy}
+          className={`${inputCls} h-12`}
+        >
+          <option value="">No county</option>
+          {countyId !== null && !counties.some((county) => county.id === countyId) && (
+            <option value={countyId}>County unavailable</option>
+          )}
+          {counties.map((county) => <option key={county.id} value={county.id}>{county.county}</option>)}
+        </select>
+      </Field>
 
       <Picker
         id="admin-site-area"
@@ -209,6 +245,8 @@ function SiteForm({
         hint="Links the site to its boundary on the map."
         disabled={busy}
       />
+
+      <AboutAreaFields value={aboutArea} onChange={setAboutArea} disabled={busy} />
 
       {site && (
         <div className="border-t border-[var(--line)] pt-2">
@@ -237,6 +275,114 @@ function SiteForm({
         </button>
       </div>
     </form>
+  );
+}
+
+function AboutAreaFields({
+  value, onChange, disabled,
+}: {
+  value: SiteAbout;
+  onChange: (value: SiteAbout) => void;
+  disabled: boolean;
+}) {
+  const updateHighlight = (index: number, patch: Partial<SiteAbout['highlights'][number]>) =>
+    onChange({
+      ...value,
+      highlights: value.highlights.map((highlight, position) =>
+        position === index ? { ...highlight, ...patch } : highlight),
+    });
+  const descriptionId = 'admin-site-description';
+  const descriptionHint = 'Leave this field blank to hide the description.';
+
+  return (
+    <fieldset disabled={disabled} className="space-y-4 border-t border-[var(--line)] pt-3">
+      <legend className="pr-2 font-bold">About this area</legend>
+      <Field id={descriptionId} label="Description" hint={descriptionHint}>
+        <textarea
+          {...fieldAria(descriptionId, null, descriptionHint)}
+          rows={4}
+          maxLength={SITE_ABOUT_LIMITS.summary}
+          value={value.summary}
+          onChange={(event) => onChange({ ...value, summary: event.target.value })}
+          className={`${inputCls} py-2`}
+        />
+      </Field>
+      <fieldset className="space-y-3">
+        <legend className="mb-2 font-semibold">Highlights</legend>
+        {value.highlights.map((highlight, index) => {
+          const textId = `admin-site-highlight-${index}`;
+          const kindId = `${textId}-kind`;
+          return (
+            <div key={index} className="space-y-2 rounded-[var(--radius-m)] border border-[var(--line)] p-3">
+              <Field id={textId} label={`Highlight ${index + 1}`}>
+                <input
+                  id={textId}
+                  value={highlight.text}
+                  maxLength={SITE_ABOUT_LIMITS.highlightText}
+                  onChange={(event) => updateHighlight(index, { text: event.target.value })}
+                  className={`${inputCls} h-12`}
+                />
+              </Field>
+              <Field id={kindId} label={`Highlight ${index + 1} type`}>
+                <select
+                  id={kindId}
+                  value={highlight.kind}
+                  onChange={(event) => updateHighlight(index, { kind: event.target.value as HighlightKind })}
+                  className={`${inputCls} h-12`}
+                >
+                  {HIGHLIGHT_KINDS.map((kind) => (
+                    <option key={kind} value={kind}>{kind[0].toUpperCase() + kind.slice(1)}</option>
+                  ))}
+                </select>
+              </Field>
+              <button
+                type="button"
+                className={`${btn.secondary} min-h-11 px-3`}
+                onClick={() => onChange({ ...value, highlights: value.highlights.filter((_, position) => position !== index) })}
+              >
+                Remove highlight {index + 1}
+              </button>
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          className={`${btn.secondary} min-h-11 px-3`}
+          disabled={value.highlights.length >= SITE_ABOUT_LIMITS.highlights}
+          onClick={() => onChange({ ...value, highlights: [...value.highlights, { kind: 'access', text: '' }] })}
+        >
+          Add highlight
+        </button>
+      </fieldset>
+      <Field id="admin-site-source-name" label="Source name">
+        <input
+          id="admin-site-source-name"
+          value={value.sourceName}
+          maxLength={SITE_ABOUT_LIMITS.sourceName}
+          onChange={(event) => onChange({ ...value, sourceName: event.target.value })}
+          className={`${inputCls} h-12`}
+        />
+      </Field>
+      <Field id="admin-site-source-link" label="Source link">
+        <input
+          id="admin-site-source-link"
+          type="url"
+          value={value.sourceUrl}
+          maxLength={SITE_ABOUT_LIMITS.sourceUrl}
+          onChange={(event) => onChange({ ...value, sourceUrl: event.target.value })}
+          className={`${inputCls} h-12`}
+        />
+      </Field>
+      <Field id="admin-site-source-date" label="Date source was checked">
+        <input
+          id="admin-site-source-date"
+          type="date"
+          value={value.lastChecked}
+          onChange={(event) => onChange({ ...value, lastChecked: event.target.value })}
+          className={`${inputCls} h-12`}
+        />
+      </Field>
+    </fieldset>
   );
 }
 

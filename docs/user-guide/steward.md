@@ -178,8 +178,7 @@ To remove all filters, select **Clear all**.
 
 ### Read the site history
 
-1. Scroll down to **About this area**. It has information from the SAPAA website.
-   Select **Show more** to read all of it.
+1. Scroll down to **About this area** when it is available. It can include a description, highlights, and a link to the source. Select **Show more** when the description is long.
 2. Scroll down to the history tabs:
    * **Reports** shows each report by date. Select a report to open it.
    * **By question** shows the answers to one question across all reports.
@@ -274,16 +273,17 @@ The report page shows the date of the visit, the steward, the naturalness, and a
 section.
 
 * **View site page** opens the site page.
-* **Export PDF** downloads the report as a PDF file. Only for your reports.
-* **Edit answers** opens the edit form. Only for your reports.
+* **Export PDF** prepares a PDF of your report. Keep the report page open until **Your PDF is ready**
+  appears. Select **Open PDF (opens in a new tab)**, then close the PDF tab to return to the report.
+* **Edit report** opens the edit form for your own reports.
 
-![The report page for inspection 2026-524 with View site page, Export PDF and Edit answers](../images/user-guide/steward/24-report-page.png)
+![The report page for inspection 2026-524 with controls to view the site, export a PDF or edit the report.](../images/user-guide/steward/24-report-page.png)
 
 ### Edit your report
 
 The edit form opens in the **classic view**.
 
-1. On the report page, select **Edit answers**.
+1. On the report page, select **Edit report**.
 2. Go to the section with the answer to change. Use **Next →** or the sections on the left.
 3. Change the answer.
 4. Select **Save Changes**.

@@ -635,9 +635,9 @@ export default function AdminSiteDetails() {
                           data-testid={`edit-button-${response.id}`}
                           onClick={() => handleOpenEditModal(response)}
                           className="w-full sm:w-auto justify-center flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-[#1E2520] bg-[#E4EBE4] hover:bg-[#356B43] hover:text-white transition-all"
-                          title="Edit Answers"
+                          title="Edit report"
                         >
-                          <Edit3 className="w-4 h-4" /> Edit Answers
+                          <Edit3 className="w-4 h-4" /> Edit report
                         </button>
                         <button
                           data-testid={`toggle-active-button-${response.id}`}

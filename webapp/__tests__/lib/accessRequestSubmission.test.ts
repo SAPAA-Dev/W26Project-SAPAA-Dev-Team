@@ -32,6 +32,13 @@ it('(5.0.8 AT4) sends the displayed version with the verified applicant details'
   });
 });
 
+it('(5.0.5 AT1) does not send a phone number from an old draft or client', async () => {
+  expect(await submitAccessRequest({ ...input, phone: '780-555-0100' })).toMatchObject({ status: 201 });
+  expect(mockRpc).toHaveBeenCalledWith('submit_access_request', expect.objectContaining({
+    applicant_phone: null,
+  }));
+});
+
 it.each([
   'Current SAPAA Member',
   'Invited Guest by the SAPAA Board',

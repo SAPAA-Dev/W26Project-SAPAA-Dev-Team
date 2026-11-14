@@ -1,3 +1,4 @@
+import { EMPTY_SITE_ABOUT } from "@/lib/sapaa/siteInfo";
 import * as queries from "../../utils/supabase/queries";
 import { createServerSupabase, createClient } from "../../utils/supabase/server";
 
@@ -65,6 +66,21 @@ describe("createSite and findSitesWithName (US 2.0.2)", () => {
       protected_area_id: null,
     });
     expect(mockRpc).toHaveBeenCalledWith("link_sites_to_protected_areas", { p_link: true });
+  });
+
+  it("(F006 AT4) saves About this area when an admin adds a site", async () => {
+    const insert = jest.fn().mockResolvedValue({ error: null });
+    mockFrom.mockReturnValueOnce({ insert });
+    const aboutArea = { ...EMPTY_SITE_ABOUT, summary: "The entrance is on the east side." };
+    await expect(queries.createSite("New site", 3, null, aboutArea)).resolves.toEqual({ ok: true });
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ about_area: aboutArea }));
+  });
+
+  it("(F006 AT4) refuses About this area from an unapproved admin", async () => {
+    mockCaller("admin", false);
+    await expect(queries.createSite("New site", 3, null, { ...EMPTY_SITE_ABOUT, summary: "New content" }))
+      .resolves.toEqual({ ok: false, error: "Only admins can edit sites." });
+    expect(mockFrom).not.toHaveBeenCalled();
   });
 
   it("createSite refuses an empty name without touching the database (2.0.2 AT3)", async () => {

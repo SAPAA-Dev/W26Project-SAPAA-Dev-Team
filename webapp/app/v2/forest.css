@@ -122,6 +122,8 @@
 .v2 :is(input, textarea, select)[class*='text-'] { color: revert-layer !important; }
 .v2 input::placeholder,
 .v2 textarea::placeholder { color: var(--lichen) !important; } /* lighter than any value, so it never reads as one */
+.v2 .work-party-form :is(input:not([type='checkbox']), textarea, select) { border-color: var(--ink-2); }
+.v2 .work-party-form :is(input, textarea, select)[aria-invalid='true'] { border-color: var(--clay-ink); }
 .v2 input:focus,
 .v2 textarea:focus { color: var(--ink) !important; }
 

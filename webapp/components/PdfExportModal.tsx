@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect} from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { edmontonToday } from '@/lib/dates';
 import {
   X,
@@ -24,6 +24,9 @@ import { FormResponse, getQuestionsOnline, question } from '@/utils/supabase/que
 import { formatPdfInspectionDate } from '@/lib/pdf/reportDates';
 import { inDateRange } from '@/lib/pdf/dateRange';
 import { fetchFormQuestions } from '@/utils/form-actions';
+import { usePdfJob } from '@/hooks/usePdfJob';
+import PdfOpenLink from '@/components/PdfOpenLink';
+import type { PdfRequest } from '@/lib/pdf/types';
 
 /** Questions that identify a person (F011): Q02 emergency details, Q11 email, Q12 steward's name, Q13 guest names, Q14 phone, Q83 non-public details. */
 const PERSONAL = /e-?mail|phone|first and last name|steward[’']?s? name|emergency|non[- ]?public/i;
@@ -49,23 +52,29 @@ interface PdfModalOptions {
   hiddenQuestionIds: number[];
   sortOrder: 'newest' | 'oldest';
   pageSize: 'LETTER' | 'A4';
-  selectedResponseIds: number[];
+  selectedResponseIds: number[] | null;
 }
 
-export default function PdfExportModal({
-  open,
+export default function PdfExportModal({ open, ...props }: PdfExportModalProps) {
+  return open ? <PdfExportDialog {...props} /> : null;
+}
+
+function PdfExportDialog({
   onClose,
   mode,
   siteName,
   siteNames,
   responseId,
   inspections = [],
-}: PdfExportModalProps) {
+}: Omit<PdfExportModalProps, 'open'>) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [submittedJob, setSubmittedJob] = useState<{ id: string; requestBody: string } | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showQuickOptions, setShowQuickOptions] = useState(true);
-  const [selectedSiteNames, setSelectedSiteNames] = useState<string[]>([]);
+  const [selectedSiteNames, setSelectedSiteNames] = useState<string[]>(siteNames ?? []);
   const [siteSearch, setSiteSearch] = useState('');
   const [formQuestions, setFormQuestions] = useState<question[]>([]);
   const [questionsLoading, setQuestionsLoading] = useState(false);
@@ -82,20 +91,25 @@ export default function PdfExportModal({
     hiddenQuestionIds: [],
     sortOrder: 'newest',
     pageSize: 'LETTER',
-    selectedResponseIds: [],
+    selectedResponseIds: null,
   });
 
   useEffect(() => {
-    if (open) {
-      document.body.style.overflow = 'hidden';
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- resets the site selection each time the modal opens
-      setSelectedSiteNames(siteNames ?? []);
-      setSiteSearch('');
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => { document.body.style.overflow = ''; };
-  }, [open, siteNames]);
+    const modal = dialog.current;
+    if (!modal) return;
+    const root = document.documentElement;
+    const overflow = root.style.overflow;
+    const previousFocus = document.activeElement;
+    modal.showModal();
+    root.style.overflow = 'hidden';
+    return () => {
+      modal.close();
+      root.style.overflow = overflow;
+      if (document.activeElement === document.body && previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+        previousFocus.focus();
+      }
+    };
+  }, []);
 
   const loadQuestions = () => {
     if (questionsLoading || formQuestions.length > 0) return;
@@ -127,7 +141,7 @@ export default function PdfExportModal({
   // Read from every question, inactive ones too: a disabled question's old answers still reach the PDF.
   const [personalQuestionIds, setPersonalQuestionIds] = useState<number[]>([]);
   useEffect(() => {
-    if (!open || !showAdvanced) return;
+    if (!showAdvanced) return;
     let current = true;
     fetchFormQuestions()
       .then((questions) => {
@@ -141,7 +155,7 @@ export default function PdfExportModal({
     return () => {
       current = false;
     };
-  }, [open, showAdvanced]);
+  }, [showAdvanced]);
 
   const toggleSiteName = (name: string) => {
     setSelectedSiteNames((prev) =>
@@ -175,27 +189,19 @@ export default function PdfExportModal({
     [inspections, options.dateFrom, options.dateTo],
   );
   const dateFilteredCount = dateFilteredInspections.length;
-  const previewCount = options.selectedResponseIds.length
-    ? dateFilteredInspections.filter((response) => options.selectedResponseIds.includes(response.id)).length
-    : dateFilteredCount;
+  const selectedResponseIds = options.selectedResponseIds;
+  const previewCount = selectedResponseIds === null
+    ? dateFilteredCount
+    : dateFilteredInspections.filter((response) => selectedResponseIds.includes(response.id)).length;
 
   const toggleResponseId = (id: number) => {
     setOptions((prev) => {
-      if (prev.selectedResponseIds.length === 0) {
-        const allExcept = inspections.map((r) => r.id).filter((x) => x !== id);
-        return { ...prev, selectedResponseIds: allExcept };
-      }
-      const ids = prev.selectedResponseIds.includes(id)
-        ? prev.selectedResponseIds.filter((x) => x !== id)
-        : [...prev.selectedResponseIds, id];
-      const allIds = inspections.map((r) => r.id);
-      const isAllSelected = allIds.every((x) => ids.includes(x));
-      return { ...prev, selectedResponseIds: isAllSelected ? [] : ids };
+      const ids = prev.selectedResponseIds ?? inspections.map((response) => response.id);
+      return {
+        ...prev,
+        selectedResponseIds: ids.includes(id) ? ids.filter((selectedId) => selectedId !== id) : [...ids, id],
+      };
     });
-  };
-
-  const selectAllResponses = () => {
-    setOptions((prev) => ({ ...prev, selectedResponseIds: [] }));
   };
 
   const isQuestionSelected = (questionId: number) => !options.hiddenQuestionIds.includes(questionId);
@@ -256,45 +262,54 @@ export default function PdfExportModal({
     dateFilteredCount === 0;
 
   const noInspectionsSelected =
-    options.selectedResponseIds.length > 0 &&
+    selectedResponseIds !== null &&
     previewCount === 0 &&
     dateFilteredCount > 0;
 
+  const apiOptions = {
+    dateFrom: options.dateFrom || undefined,
+    dateTo: options.dateTo || undefined,
+    includeImages: options.includeImages,
+    maxImagesPerInspection: options.maxImagesPerInspection,
+    includeEmptyAnswers: options.includeEmptyAnswers,
+    includeCoverPage: options.includeCoverPage,
+    includeNaturalnessSummary: options.includeNaturalnessSummary,
+    selectedSections,
+    hiddenQuestionIds: options.hiddenQuestionIds,
+    sortOrder: options.sortOrder,
+    pageSize: options.pageSize,
+    selectedResponseIds: selectedResponseIds ?? undefined,
+  };
+  let request: PdfRequest | null = null;
+  if (mode === 'single' && responseId) {
+    request = { mode, responseId, options: apiOptions };
+  } else if (mode === 'multi-site' && selectedSiteNames.length > 0) {
+    request = { mode, siteNames: selectedSiteNames, options: apiOptions };
+  } else if (mode === 'site' && siteName) {
+    request = { mode, siteName, options: apiOptions };
+  }
+
+  const requestBody = request ? JSON.stringify(request) : null;
+  const jobId = submittedJob?.requestBody === requestBody ? submittedJob.id : null;
+  const job = usePdfJob(jobId);
+  const exportError = error ?? (job.status === 'failed' ? job.error : null);
+  const preparing = loading || job.status === 'pending';
+  const exportDisabled = preparing || (mode === 'site' && previewCount === 0) ||
+    (mode === 'multi-site' && selectedSiteNames.length === 0) || dateRangeInvalid || noQuestionsSelected;
+
   const handleExport = async () => {
+    if (exportDisabled) return;
     setLoading(true);
     setError(null);
+    setSubmittedJob(null);
 
     try {
-      let body: Record<string, unknown>;
-      const apiOptions = {
-        dateFrom: options.dateFrom || undefined,
-        dateTo: options.dateTo || undefined,
-        includeImages: options.includeImages,
-        maxImagesPerInspection: options.maxImagesPerInspection,
-        includeEmptyAnswers: options.includeEmptyAnswers,
-        includeCoverPage: options.includeCoverPage,
-        includeNaturalnessSummary: options.includeNaturalnessSummary,
-        selectedSections,
-        hiddenQuestionIds: options.hiddenQuestionIds,
-        sortOrder: options.sortOrder,
-        pageSize: options.pageSize,
-        selectedResponseIds: options.selectedResponseIds.length > 0 ? options.selectedResponseIds : undefined,
-      };
-
-      if (mode === 'single' && responseId) {
-        body = { mode: 'single', responseId, options: apiOptions };
-      } else if (mode === 'multi-site' && selectedSiteNames.length > 0) {
-        body = { mode: 'multi-site', siteNames: selectedSiteNames, options: apiOptions };
-      } else if (mode === 'site' && siteName) {
-        body = { mode: 'site', siteName, options: apiOptions };
-      } else {
-        throw new Error('Invalid export configuration');
-      }
+      if (!requestBody) throw new Error('Invalid export configuration');
 
       const res = await fetch('/api/pdf', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        body: requestBody,
       });
 
       if (!res.ok) {
@@ -302,7 +317,11 @@ export default function PdfExportModal({
         throw new Error(errData.error || `Failed to start export (${res.status})`);
       }
 
-      onClose();
+      const result = await res.json();
+      if (typeof result.jobId !== 'string' || !result.jobId) {
+        throw new Error('The server did not return a PDF job. Try again.');
+      }
+      setSubmittedJob({ id: result.jobId, requestBody });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to start PDF export';
       setError(message);
@@ -310,8 +329,6 @@ export default function PdfExportModal({
       setLoading(false);
     }
   };
-
-  if (!open) return null;
 
   const modeLabel =
     mode === 'single'
@@ -321,33 +338,42 @@ export default function PdfExportModal({
         : `${selectedSiteNames.length} of ${siteNames?.length ?? 0} Sites`;
 
   return (
-    <div
-      className="fixed inset-0 bg-[#254431]/60 backdrop-blur-md flex items-center justify-center p-4 z-50"
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-5xl overflow-y-auto overscroll-contain rounded-2xl bg-white p-0 shadow-2xl backdrop:bg-[#254431]/60 backdrop:backdrop-blur-md"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!loading) onClose();
+      }}
       onClick={(e) => e.target === e.currentTarget && !loading && onClose()}
     >
-      <div className="bg-white rounded-2xl shadow-2xl max-w-5xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+      <div className="min-w-0">
 
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#254431] to-[#356B43] px-6 py-5 flex items-center justify-between flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+        <div className="bg-gradient-to-r from-[#254431] to-[#356B43] px-4 py-5 sm:px-6 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="w-10 h-10 shrink-0 bg-white/20 rounded-xl flex items-center justify-center">
               <FileText className="w-5 h-5 text-white" />
             </div>
-            <div>
-              <h2 className="text-xl font-bold text-white">Export PDF Report</h2>
-              <p className="text-sm text-[#86A98A]">{modeLabel}</p>
+            <div className="min-w-0 break-words">
+              <h2 id={titleId} className="text-xl font-bold text-white">Export PDF Report</h2>
+              <p className="text-sm text-[#E4EBE4]">{modeLabel}</p>
             </div>
           </div>
           <button
-            onClick={() => !loading && onClose()}
-            className="text-white/60 hover:text-white transition-colors p-1"
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            disabled={loading}
+            className="grid size-11 shrink-0 place-items-center rounded-xl text-white hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50"
           >
             <X className="w-6 h-6" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-3">
+        <div className="space-y-3 p-4 sm:p-6">
 
           {/* Quick Options */}
           <div className="bg-[#F7F2EA] rounded-2xl border-2 border-[#E4EBE4]">
@@ -368,7 +394,7 @@ export default function PdfExportModal({
 
             {showQuickOptions && (
               <div className="px-4 pb-4 space-y-3">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-3 sm:grid-cols-2">
 
                   {/* Score Summary */}
                   <button
@@ -570,10 +596,11 @@ export default function PdfExportModal({
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide mb-1 block">From</label>
+                  <label htmlFor={`${titleId}-from`} className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide mb-1 block">From</label>
                   <input
+                    id={`${titleId}-from`}
                     type="date"
                     max={today}
                     value={options.dateFrom}
@@ -582,8 +609,9 @@ export default function PdfExportModal({
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide mb-1 block">To</label>
+                  <label htmlFor={`${titleId}-to`} className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide mb-1 block">To</label>
                   <input
+                    id={`${titleId}-to`}
                     type="date"
                     max={today}
                     value={options.dateTo}
@@ -607,23 +635,33 @@ export default function PdfExportModal({
           
           {mode === 'site' && inspections.length > 0 && (
             <div className="bg-[#F7F2EA] rounded-2xl p-5 border-2 border-[#E4EBE4]">
-              <div className="flex items-center justify-between mb-3">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4">
                 <div className="flex items-center gap-2">
                   <FileText className="w-5 h-5 text-[#356B43]" />
                   <h3 className="text-sm font-bold text-[#254431] uppercase tracking-wide">Select Inspections</h3>
                 </div>
-                <button
-                  onClick={selectAllResponses}
-                  className="text-xs font-semibold text-[#356B43] hover:text-[#254431] transition-colors"
-                >
-                  {options.selectedResponseIds.length === 0 ? 'All selected' : 'Select all'}
-                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setOptions((prev) => ({ ...prev, selectedResponseIds: null }))}
+                    className="min-h-11 text-sm font-semibold text-[#356B43] hover:underline"
+                  >
+                    Select all
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOptions((prev) => ({ ...prev, selectedResponseIds: [] }))}
+                    className="min-h-11 text-sm font-semibold text-[#356B43] hover:underline"
+                  >
+                    Deselect all
+                  </button>
+                </div>
               </div>
 
               {/* Error: user explicitly deselected all inspections
                   but the date range itself still has results */}
               {noInspectionsSelected && (
-                <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-[#FEE2E2] rounded-xl">
+                <div role="status" className="flex items-center gap-2 mb-3 px-3 py-2 bg-[#FEE2E2] rounded-xl">
                   <AlertCircle className="w-4 h-4 text-[#B91C1C] flex-shrink-0" />
                   <p className="text-xs text-[#B91C1C]">No inspections selected. Please select at least one.</p>
                 </div>
@@ -632,13 +670,15 @@ export default function PdfExportModal({
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                 {dateFilteredInspections.map((r) => {
                   const isSelected =
-                    options.selectedResponseIds.length === 0 || options.selectedResponseIds.includes(r.id);
+                    selectedResponseIds === null || selectedResponseIds.includes(r.id);
 
                   const dateStr = formatPdfInspectionDate(r, 'short') ?? 'No date';
 
                   return (
                     <button
                       key={r.id}
+                      type="button"
+                      aria-pressed={isSelected}
                       onClick={() => toggleResponseId(r.id)}
                       className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all ${
                         isSelected
@@ -831,35 +871,35 @@ export default function PdfExportModal({
         </div>
 
         {/* Footer */}
-        <div className="border-t-2 border-[#E4EBE4] px-6 py-4 flex-shrink-0">
-          {error && (
+        <div className="border-t-2 border-[#E4EBE4] px-4 py-4 sm:px-6">
+          {exportError && (
             <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-[#FEE2E2] rounded-xl">
               <AlertCircle className="w-4 h-4 text-[#B91C1C] flex-shrink-0" />
-              <p className="text-sm text-[#B91C1C]">{error}</p>
+              <p role="alert" className="text-sm text-[#B91C1C]">{exportError}</p>
             </div>
           )}
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-[#5B655D]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p role="status" className="text-sm text-[#5B655D]">
               {mode === 'single'
                 ? '1 inspection'
                 : mode === 'multi-site'
                   ? `${selectedSiteNames.length} site${selectedSiteNames.length !== 1 ? 's' : ''} selected`
                   : `${previewCount} inspection${previewCount !== 1 ? 's' : ''}`}
             </p>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 onClick={onClose}
                 disabled={loading}
                 className="px-5 py-2.5 rounded-xl border-2 border-[#E4EBE4] text-[#5B655D] hover:bg-[#F7F2EA] font-medium transition-colors disabled:opacity-50"
               >
-                Cancel
+                {jobId ? 'Close' : 'Cancel'}
               </button>
               <button
                 onClick={handleExport}
-                disabled={loading || (mode === 'site' && previewCount === 0) || (mode === 'multi-site' && selectedSiteNames.length === 0) || dateRangeInvalid || noQuestionsSelected}
+                disabled={exportDisabled}
                 className="px-6 py-2.5 bg-gradient-to-r from-[#356B43] to-[#254431] text-white rounded-xl font-semibold hover:shadow-lg transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {loading ? (
+                {preparing ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
                     Generating...
@@ -873,9 +913,15 @@ export default function PdfExportModal({
               </button>
             </div>
           </div>
+          {job.status === 'complete' && jobId && (
+            <div role="status" className="mt-3 text-sm text-[#254431]">
+              <p>Your PDF is ready.</p>
+              <PdfOpenLink jobId={jobId} className="mt-1 inline-flex min-h-11 items-center font-semibold text-[#356B43] underline" />
+            </div>
+          )}
         </div>
 
       </div>
-    </div>
+    </dialog>
   );
 }

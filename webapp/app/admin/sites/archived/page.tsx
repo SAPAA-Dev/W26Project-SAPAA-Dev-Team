@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDate } from '@/lib/dates';
 import { useRouter } from 'next/navigation';
 import {
@@ -41,6 +41,7 @@ export default function ArchivedSitesPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [loadingDeleteImpact, setLoadingDeleteImpact] = useState(false);
   const [deletingSite, setDeletingSite] = useState(false);
+  const deleteImpactRequest = useRef(0);
 
   useEffect(() => {
     const loadSites = async () => {
@@ -85,6 +86,8 @@ export default function ArchivedSitesPage() {
   };
 
   const handleOpenDelete = async (site: SiteSummary) => {
+    // A closed dialog can receive its response after another dialog opens.
+    const request = ++deleteImpactRequest.current;
     setDeleteTarget(site);
     setDeleteImpact(null);
     setDeleteError(null);
@@ -92,15 +95,17 @@ export default function ArchivedSitesPage() {
 
     try {
       const impact = await getSiteDeleteImpact(site.id);
-      setDeleteImpact(impact);
+      if (request === deleteImpactRequest.current) setDeleteImpact(impact);
     } catch (error) {
-      setDeleteError(
-        error instanceof Error
-          ? error.message
-          : 'Failed to load site details'
-      );
+      if (request === deleteImpactRequest.current) {
+        setDeleteError(
+          error instanceof Error
+            ? error.message
+            : 'Failed to load site details'
+        );
+      }
     } finally {
-      setLoadingDeleteImpact(false);
+      if (request === deleteImpactRequest.current) setLoadingDeleteImpact(false);
     }
   };
 
@@ -133,9 +138,11 @@ export default function ArchivedSitesPage() {
   const handleCloseDelete = () => {
     if (deletingSite) return;
 
+    deleteImpactRequest.current += 1;
     setDeleteTarget(null);
     setDeleteImpact(null);
     setDeleteError(null);
+    setLoadingDeleteImpact(false);
   };
 
   if (error) {

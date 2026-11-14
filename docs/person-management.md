@@ -907,3 +907,8 @@ table that keeps a login id, and do not join `auth.users` for a name or an email
    run twice. If `000100`, `000200` or `20261109000000` is run again, run this file again after it.
    Then check that a signed-in steward gets a permission error for
    `select address_street from public.people`.
+8. Approval in one transaction (review of #468): after Green's review, a human runs
+   `webapp/supabase/migrations/20261111000000_approve_membership_atomically.sql` after
+   `20261110000000_person_review_fixes.sql`, before this code is deployed. Without it every
+   approval fails with the generic error. It is safe to run twice. It only adds the function
+   `approve_person_membership`, so it can be applied before the deploy.

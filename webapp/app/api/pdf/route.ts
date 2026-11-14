@@ -149,6 +149,14 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const selection = request.options.selectedResponseIds;
+    if (selection !== undefined && (
+      !Array.isArray(selection) || selection.length === 0 ||
+      selection.some((id) => !Number.isSafeInteger(id) || id <= 0)
+    )) {
+      return NextResponse.json({ error: 'Select at least one valid inspection.' }, { status: 400 });
+    }
+
     const { data: job, error: insertError } = await supabase
       .from('S26_pdf_jobs')
       .insert({

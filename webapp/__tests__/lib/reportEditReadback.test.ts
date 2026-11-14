@@ -4,6 +4,7 @@ import { getReport, listReports } from '@/lib/api/v1/server/reports';
 import { getSiteDetail } from '@/lib/api/v1/server/sites';
 import { fetchReportData } from '@/lib/pdf/pdfDataFetcher';
 import type { PdfOptions } from '@/lib/pdf/types';
+import { EMPTY_SITE_ABOUT } from '@/lib/sapaa/siteInfo';
 import { getAllSiteReports, getFormResponsesBySite, getSiteByName, updateSiteInspectionAnswers } from '@/utils/supabase/queries';
 import { createClient, createServerSupabase } from '@/utils/supabase/server';
 
@@ -40,7 +41,8 @@ const options: PdfOptions = {
   hiddenQuestionIds: [], sortOrder: 'newest', pageSize: 'LETTER',
 };
 
-it.each([true, false])('reads the saved date and answers in every view when the edit succeeds: %s (4.0.4 AT4, #332)', async (succeeds) => {
+it.each([true, false])('reads site content, report date and answers (4.0.4 AT4, #332, F006 AT4), report edit succeeds: %s', async (succeeds) => {
+  const aboutArea = succeeds ? { ...EMPTY_SITE_ABOUT, summary: 'Saved site description' } : null;
   let report = {
     id: 42, site_id: site.id, user_id: caller.userId, is_active: true, archived_at: null,
     inspection_no: '2026-042', created_at: '2026-09-20T12:00:00Z', inspection_date: '2026-09-12',
@@ -53,18 +55,21 @@ it.each([true, false])('reads the saved date and answers in every view when the 
     report = { ...report, inspection_date: update.p_inspection_date, answers: joinAnswers(update.p_answers) };
     return { data: null, error: null };
   });
-  function from(table: string) {
+  const from = jest.fn((table: string) => {
     let single = false;
     let prefix = '';
+    let columns = '';
     const query = {
-      select: () => query, eq: () => query, is: () => query, in: () => query, not: () => query,
+      select: (selection = '') => { columns = selection; return query; },
+      eq: () => query, is: () => query, in: () => query, not: () => query,
       or: () => query, order: () => query, range: () => query, limit: () => query,
       like: (_column: string, pattern: string) => { prefix = pattern.slice(0, -1); return query; },
       single: () => { single = true; return query; },
       maybeSingle: () => query.single(),
       then(resolve: (value: unknown) => unknown) {
+        const selectsAboutArea = table === 'sites_pa' && columns.split(',').some((column) => column.trim() === 'about_area');
         const tables: Record<string, unknown[]> = {
-          sites_pa: [{ ...site, form_responses: [report] }],
+          sites_pa: [{ ...site, latest_dated: [report], ...(selectsAboutArea ? { about_area: aboutArea } : {}) }],
           form_responses: [report],
           answers: report.answers,
           questions: questions.filter((question) => question['question key'].startsWith(prefix)),
@@ -76,7 +81,7 @@ it.each([true, false])('reads the saved date and answers in every view when the 
       },
     };
     return query;
-  }
+  });
   jest.mocked(createClient).mockResolvedValue({
     from,
     auth: { getUser: async () => ({ data: { user: { id: caller.userId, app_metadata: { authenticated: true, role: 'steward' } } }, error: null }) },
@@ -105,9 +110,12 @@ it.each([true, false])('reads the saved date and answers in every view when the 
   expect(await listReports(caller, { siteSlug: site.namesite, withAnswers: true })).toEqual([
     expect.objectContaining({ id: 42, date, answers: expect.arrayContaining([expect.objectContaining({ value: notes })]) }),
   ]);
+  from.mockClear();
   expect(await getSiteDetail(site.namesite, false, caller)).toMatchObject({
+    aboutArea,
     naturalnessTrend: [{ date, score: succeeds ? 3 : 2 }],
   });
+  expect(from.mock.calls.filter(([table]) => table === 'sites_pa')).toHaveLength(1);
   expect(await getReport(caller, '42')).toMatchObject({ date, answers: expect.arrayContaining([expect.objectContaining({ value: notes })]) });
   expect((await getInspectionHistory(caller, null, null)).items).toEqual([expect.objectContaining({ id: 42, date })]);
 
@@ -127,5 +135,5 @@ it.each([true, false])('reads the saved date and answers in every view when the 
     siteName: site.namesite,
     options: { ...options, dateFrom: '2026-09-15', dateTo: '2026-09-15' },
   });
-  expect(dated.sites[0].responses).toHaveLength(succeeds ? 1 : 0);
+  expect(dated.sites.flatMap((site) => site.responses)).toHaveLength(succeeds ? 1 : 0);
 });

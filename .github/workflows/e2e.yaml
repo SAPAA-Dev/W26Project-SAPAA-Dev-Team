@@ -47,7 +47,7 @@ jobs:
       #   (API stubs), rich_text_editor, edit_site_profile, disable_site_profile, pdf_export,
       #   homepage_image_upload (seeded Riverlot 56 site, no S3 upload).
       E2E_SPECS: cypress/e2e/logout.cy.ts,cypress/e2e/profile.cy.ts,cypress/e2e/authorized_check.cy.ts,cypress/e2e/add_site.cy.ts,cypress/e2e/archive_report.cy.ts,cypress/e2e/deactivate_site.cy.ts,cypress/e2e/map_filter.cy.ts,cypress/e2e/map_site_popup.cy.ts,cypress/e2e/edit_own_report.cy.ts,cypress/e2e/password_reset_wrong_code.cy.ts,cypress/e2e/access_request.cy.ts,cypress/e2e/admin_inspection_summary.cy.ts,cypress/e2e/v2_site_picker_scroll.cy.ts
-      E2E_LOCAL_SPECS: cypress/e2e/org_sites.cy.ts,cypress/e2e/org_boundary_upload.cy.ts
+      E2E_LOCAL_SPECS: cypress/e2e/org_sites.cy.ts,cypress/e2e/org_boundary_upload.cy.ts,cypress/e2e/f006_site_tools.cy.ts
     steps:
       - uses: actions/checkout@v4
       - name: Install Linux browser dependencies

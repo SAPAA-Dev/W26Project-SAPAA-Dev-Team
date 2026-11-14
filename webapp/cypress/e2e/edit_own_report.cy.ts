@@ -9,7 +9,7 @@ export {};
 
 const SITE = 'Riverlot 56 (NA)';
 const REPORT = 'E2E-ARCHIVE-1';
-const REPORT_DATE = 'January 15, 2026';
+const SITE_PATH = `/detail/${encodeURIComponent(SITE)}`;
 
 type Report = { id: number; site_id: number; is_active: boolean; archived_at: string | null };
 
@@ -27,7 +27,7 @@ beforeEach(() => {
 
 after(() => cy.task('restoreReport', REPORT));
 
-function login(user: 'STEWARD' | 'PROFILE_USER_A') {
+function login(user: 'STEWARD' | 'PROFILE_USER_A' | 'ADMIN') {
   cy.clearCookies();
   cy.visit('/');
   cy.get('#email').type(Cypress.env(`${user}_EMAIL`));
@@ -36,30 +36,65 @@ function login(user: 'STEWARD' | 'PROFILE_USER_A') {
   cy.url().should('include', '/sites');
 }
 
-function editPath() {
-  return cy
-    .task<Report>('getReport', REPORT)
-    .then(({ id }) => `/detail/${encodeURIComponent(SITE)}/edit-report/${id}`);
+function report() {
+  return cy.task<Report>('getReport', REPORT);
+}
+
+function expectReportEditor(id: number) {
+  cy.location('pathname').should('eq', `${SITE_PATH}/edit-report/${id}`);
+  cy.contains('h1', 'Edit Inspection Report').should('be.visible');
+  cy.contains('button', 'Save Changes').should('be.visible');
 }
 
 describe('Edit a previous inspection (US 4.0.4)', () => {
-  it('(4.0.4 AT1) the author opens a past SIR and enters edit mode', () => {
+  it('(4.0.4 AT1) (#373 AT2) the owner opens the classic editor with Edit report', () => {
     login('STEWARD');
-    editPath().then((path) => {
-      cy.visit(path);
-
-      cy.contains('h1', 'Edit Inspection Report').should('be.visible');
-      cy.contains('button', 'Save Changes').should('be.visible');
-      // The seeded report is linked from its site page, so the history shows the date.
-      cy.visit(`/detail/${encodeURIComponent(SITE)}`);
-      cy.contains(REPORT_DATE).should('exist');
+    report().then(({ id }) => {
+      cy.visit(SITE_PATH);
+      cy.get(`#report-${id}`).contains('button', /^Edit report$/).click();
+      expectReportEditor(id);
     });
   });
 
-  it('(4.0.4 AT2) another steward cannot enter edit mode or change the SIR', () => {
-    editPath().then((path) => {
-      login('PROFILE_USER_A');
-      cy.visit(path);
+  it('(#373 AT2) an admin opens the classic inline editor with Edit report', () => {
+    login('ADMIN');
+    report().then(({ id }) => {
+      cy.visit(`/admin/sites/${encodeURIComponent(SITE)}`);
+      cy.contains(`button[data-testid="edit-button-${id}"]`, /^Edit report$/).click();
+      cy.contains('h2', /^Edit Report:/).should('be.visible');
+      cy.contains('button', 'Cancel').click();
+      cy.contains('h2', /^Edit Report:/).should('not.exist');
+    });
+  });
+
+  it('(#373 AT2) the owner opens the existing editor from the V2 report page', () => {
+    login('STEWARD');
+    report().then(({ id }) => {
+      cy.visit(`/v2/reports/${id}`);
+      cy.contains('button', /^Edit report$/).click();
+      expectReportEditor(id);
+    });
+  });
+
+  it('(#373 AT2) an admin opens the existing editor from the V2 report menu', () => {
+    login('ADMIN');
+    report().then(({ id }) => {
+      cy.visit(`/v2/reports/${id}`);
+      cy.contains('button', /^Manage$/).click();
+      cy.get('dialog[open]').contains('button span', /^Edit report$/).closest('button').click();
+      expectReportEditor(id);
+    });
+  });
+
+  it('(4.0.4 AT2) (#373 AT2) another steward cannot open the editor for the SIR', () => {
+    login('PROFILE_USER_A');
+    report().then(({ id }) => {
+      cy.visit(SITE_PATH);
+      cy.get(`#report-${id}`).find('[data-testid="edit-form-button"]').should('not.exist');
+      cy.visit(`/v2/reports/${id}`);
+      cy.contains('h1', SITE).should('be.visible');
+      cy.contains('button', /^Edit report$/).should('not.exist');
+      cy.visit(`${SITE_PATH}/edit-report/${id}`);
 
       cy.contains('h2', 'Access Denied').should('be.visible');
       cy.contains('You can only edit reports that you submitted.').should('be.visible');

@@ -40,7 +40,7 @@ items were not checked again.
 
 | # | Title | Area | Impact | Effort | Value | Blocked by | Status |
 |---|---|---|---|---|---|---|---|
-| 1 | Stop `/gallery` leaking every user's photos | security | 5 | S | ★★★ | | Open. A photo on a hidden answer goes only to its owner or an Admin (#298). See the note in item 1 |
+| 1 | Stop `/gallery` leaking every user's photos | security | 5 | S | ★★★ | | Fixed on `fix/gallery-scope-and-v2-edit-return`: each caller gets only their own photos and an Admin gets all (#369). See the note in item 1 |
 | 2 | Remove committed secrets from docs and tests | security | 4 | S | ★★★ | | Partly done (#240). See the note in item 2 |
 | 3 | Rotate service role key and remove it from the mobile bundle | security | 5 | S | ★★★ | | Open |
 | 4 | Enforce caller identity on every server action | security | 5 | M | ★★★ | | Mostly done (#144, #242, #259, #279). Every exported function in `queries.ts` checks the caller or reads under RLS. See the note in item 4 |
@@ -155,6 +155,12 @@ Status on `sprint-4` (November 3, 2026): open. The route refuses a user who is n
 still returns the photos of every active report to each approved user, with no owner filter.
 [PR #298](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/298) (US 1.0.3) added one rule: a photo on a hidden answer goes only to the
 owner of the report or an Admin.
+
+Status on November 11, 2026: fixed on `fix/gallery-scope-and-v2-edit-return` (issue #369). Both
+user gallery routes now return only the photos of the caller's own uploads; an Admin still sees
+every photo. A signed-out caller gets 401 and an unapproved caller gets 403. The tests are in
+`webapp/__tests__/app/api/user-gallery-sir-upload.test.ts` and
+`webapp/__tests__/app/api/user-gallery-homepage-upload.test.ts`.
 
 #### 2. Remove committed secrets from docs and tests
 `Labels: security`

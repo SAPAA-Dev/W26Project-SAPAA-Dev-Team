@@ -22,7 +22,12 @@ import {
 } from '../../lib/map/gpxTrack';
 
 import { SITE_PAGE_FIELDS } from '@/lib/sitePageFields';
-import { fetchAll } from '@/lib/api/v1/server/db';
+import { validateSiteAbout, type SiteAbout } from '@/lib/sapaa/siteAbout';
+import { fetchAll, questionIds } from '@/lib/api/v1/server/db';
+import { readReportPage, visibleReportRows } from '@/lib/api/v1/server/reportList';
+import { visibleAnswers } from '@/lib/api/v1/server/visibility';
+import { hasReportFilters, positiveReportNumber, readReportList, type ReportPage } from '@/lib/reportList';
+import { computeAverageNaturalness } from '@/components/site-detail/siteDetailHelpers';
 import {
   getAttachmentsByResponseId,
   getReportQuestionKeyMap,
@@ -527,11 +532,10 @@ export async function isSteward(): Promise<boolean> {
   return !!data;
 }
 
-export async function getSitesOnline(): Promise<SiteSummary[]> {
-  await requireApprovedCaller(READ_DENIED);
+function sitesWithLatestReports() {
   const supabase = createServerSupabase();
 
-  const { data, error } = await supabase
+  return supabase
     .from('sites_pa')
     .select(`
       id,
@@ -553,7 +557,6 @@ export async function getSitesOnline(): Promise<SiteSummary[]> {
         archived_at
       )
     `)
-    .or('is_active.eq.true,is_active.is.null')
     .is('archived_at', null)
     // Only the newest report sets the date of a site. A report without an inspection date
     // uses its created_at, so fetch the newest report of each kind instead of every report.
@@ -564,18 +567,29 @@ export async function getSitesOnline(): Promise<SiteSummary[]> {
     .is('latest_undated.archived_at', null)
     .is('latest_undated.inspection_date', null)
     .order('created_at', { referencedTable: 'latest_undated', ascending: false })
-    .limit(1, { referencedTable: 'latest_undated' })
+    .limit(1, { referencedTable: 'latest_undated' });
+
+}
+
+export async function getSitesOnline(): Promise<SiteSummary[]> {
+  await requireApprovedCaller(READ_DENIED);
+
+  const { data, error } = await sitesWithLatestReports()
+    .or('is_active.eq.true,is_active.is.null')
     .order('namesite', { ascending: true });
 
   if (error) throw new Error(error.message || 'Failed to fetch sites');
 
+  return mapSitesWithLatestReports(data);
+}
+
+function mapSitesWithLatestReports(data: unknown) {
   type OnlineSiteRow = Omit<SiteRow, 'form_responses'> & {
     latest_dated: SiteRow['form_responses'];
     latest_undated: SiteRow['form_responses'];
   };
-  return ((data ?? []) as unknown as OnlineSiteRow[]).map((site) => {
-    const responses = [...(site.latest_dated ?? []), ...(site.latest_undated ?? [])];
-    const latestDate = getLatestInspectionDate(responses);
+  return ((data ?? []) as OnlineSiteRow[]).map((site): SiteSummary => {
+    const latestDate = getLatestInspectionDate([...(site.latest_dated ?? []), ...(site.latest_undated ?? [])]);
 
     return {
       id: site.id,
@@ -801,8 +815,19 @@ function siteWriteError(error: { code?: string; message?: string }, fallback: st
     }
     return new Error('A site with this name already exists.');
   }
-  if (error.code === '23503') return new Error('The selected protected area does not exist.');
+  if (error.code === '23503') {
+    if (/ab_county|ab_counties/i.test(error.message ?? '')) {
+      return new Error('The selected county does not exist. Choose another county.');
+    }
+    return new Error('The selected protected area does not exist.');
+  }
   return new Error(error.message || fallback);
+}
+
+function validateCountyId(countyId: number | null) {
+  if (countyId !== null && (!Number.isSafeInteger(countyId) || countyId < 1)) {
+    throw new Error('Choose a valid county.');
+  }
 }
 
 function protectedAreaIdOrNull(value: number | null): number | null {
@@ -831,30 +856,43 @@ export async function updateSite(
   id: number,
   namesite: string,
   ab_county: number | null,
-  protectedAreaId: number | null = null
+  protectedAreaId: number | null = null,
+  details: { isActive?: boolean; aboutArea?: SiteAbout } = {},
 ): Promise<SiteActionResult> {
-  return siteActionResult(() => updateSiteOrThrow(id, namesite, ab_county, protectedAreaId));
+  return siteActionResult(() => updateSiteOrThrow(id, namesite, ab_county, protectedAreaId, details));
 }
 
 async function updateSiteOrThrow(
   id: number,
   namesite: string,
   ab_county: number | null,
-  protectedAreaId: number | null
+  protectedAreaId: number | null,
+  details: { isActive?: boolean; aboutArea?: SiteAbout },
 ): Promise<void> {
   await requireApprovedAdmin();
+  if (!Number.isSafeInteger(id) || id < 1) throw new Error('Choose a valid site.');
+  validateCountyId(ab_county);
   // The same name rule as createSite: the name is the site's URL, so it cannot be blank.
   const name = namesite.trim();
   if (!name) throw new Error('Site name is required.');
   const protected_area_id = protectedAreaIdOrNull(protectedAreaId);
+  const { isActive } = details;
+  if (isActive !== undefined && typeof isActive !== 'boolean') {
+    throw new Error('The site status is not valid.');
+  }
+  const aboutArea = details.aboutArea === undefined ? undefined : validateSiteAbout(details.aboutArea);
   const supabase = createServerSupabase();
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('sites_pa')
-    .update({ namesite: name, ab_county, protected_area_id })
-    .eq('id', id);
+    .update({ namesite: name, ab_county, protected_area_id, is_active: isActive, about_area: aboutArea })
+    .eq('id', id)
+    .is('archived_at', null)
+    .select('id')
+    .maybeSingle();
 
   if (error) throw siteWriteError(error, 'Failed to update site');
+  if (!data) throw new Error('This site is missing or archived.');
 
   // #181: a manual link or unlink changes the centre. shouldLink stays false so an
   // unlink is not undone by the strict name match. The helper logs a failed lookup;
@@ -865,26 +903,30 @@ async function updateSiteOrThrow(
 export async function createSite(
   namesite: string,
   ab_county: number | null,
-  protectedAreaId: number | null = null
+  protectedAreaId: number | null = null,
+  aboutArea?: SiteAbout,
 ): Promise<SiteActionResult> {
-  return siteActionResult(() => createSiteOrThrow(namesite, ab_county, protectedAreaId));
+  return siteActionResult(() => createSiteOrThrow(namesite, ab_county, protectedAreaId, aboutArea));
 }
 
 async function createSiteOrThrow(
   namesite: string,
   ab_county: number | null,
-  protectedAreaId: number | null
+  protectedAreaId: number | null,
+  aboutArea?: SiteAbout,
 ): Promise<void> {
   await requireApprovedAdmin();
+  validateCountyId(ab_county);
 
   const name = namesite.trim();
   if (!name) throw new Error('Site name is required.');
   const protected_area_id = protectedAreaIdOrNull(protectedAreaId);
+  const about_area = aboutArea === undefined ? undefined : validateSiteAbout(aboutArea);
 
   const supabase = createServerSupabase();
   const { error } = await supabase
     .from('sites_pa')
-    .insert({ namesite: name, ab_county, is_active: true, protected_area_id });
+    .insert({ namesite: name, ab_county, is_active: true, protected_area_id, about_area });
 
   if (error) throw siteWriteError(error, 'Failed to create site');
 
@@ -1037,8 +1079,8 @@ export async function restoreSite(
 
 /**
  * Verifies the caller, validates the site ID, and permanently deletes an archived
- * site. Only the sites_pa row is deleted; reports, answers, attachments, and
- * homepage images stay in the database, disconnected from any site.
+ * site. Its dependent records listed in the confirmation cascade with the site.
+ * Reports, answers, attachments, and homepage images stay in the database.
  */
 export async function permanentlyDeleteSite(
   siteId: number
@@ -1384,45 +1426,11 @@ export async function toggleSiteActive(
 
 export async function getSiteByName(namesite: string): Promise<SiteSummary[]> {
   await requireApprovedCaller(READ_DENIED);
-  const supabase = createServerSupabase();
 
-  const { data, error } = await supabase
-    .from('sites_pa')
-    .select(`
-      id,
-      namesite,
-      ab_county,
-      is_active,
-      archived_at,
-      ab_counties (
-        county
-      ),
-      form_responses (
-        inspection_date,
-        created_at,
-        archived_at
-      )
-    `)
-    .eq('namesite', namesite)
-    .is('archived_at', null)
-    .limit(1);
-
+  const { data, error } = await sitesWithLatestReports().eq('namesite', namesite).limit(1);
   if (error) throw new Error(error.message || 'Failed to fetch site');
 
-  return ((data ?? []) as unknown as SiteRow[]).map((site) => {
-    const responses = site.form_responses ?? [];
-    const latestDate = getLatestInspectionDate(responses);
-
-    return {
-      id: site.id,
-      namesite: site.namesite,
-      county: site.ab_counties?.county ?? null,
-      ab_county: site.ab_county ?? null,
-      inspectdate: latestDate,
-      is_active: site.is_active ?? true,
-      archived_at: site.archived_at ?? null,
-    };
-  });
+  return mapSitesWithLatestReports(data);
 }
 
 /**
@@ -1673,6 +1681,10 @@ export interface SiteDeleteImpact {
   siteStewardCount: number;
   gpxTrackCount: number;
   sitePageFieldCount: number;
+  siteAssetCount: number;
+  workOrderCount: number;
+  siteConditionCount: number;
+  workOrderTimeEntryCount: number;
 }
 
 export interface SiteArchiveResult {
@@ -1911,13 +1923,6 @@ export async function getFormResponsesBySite(siteName: string): Promise<FormResp
 
   if (siteError || !siteData) throw new Error('Site not found');
 
-  const keyMap = await getReportQuestionKeyMap();
-  const ids = {
-    naturalnessId: Number(keyMap['Q31_Naturalness']),
-    naturalnessDetailsId: Number(keyMap['Q32_Natural_Comm']),
-    stewardId: Number(keyMap['Q13_FirstandLastNameForGuests']),
-  };
-
   // Page past the PostgREST max_rows limit (1000) so older reports are not cut off.
   const PAGE_SIZE = 1000;
   const data: FormResponseRow[] = [];
@@ -1945,11 +1950,26 @@ export async function getFormResponsesBySite(siteName: string): Promise<FormResp
     if (!page || page.length < PAGE_SIZE) break;
   }
 
-  return data.map((r) => {
-    const canReadHiddenAnswers = caller.isAdmin || r.user_id === caller.userId;
-    const rawAnswers = canReadHiddenAnswers
-      ? r.answers
-      : r.answers.filter((answer) => answer.is_hidden !== true);
+  return formatSiteResponses(data, caller);
+}
+
+const SITE_REPORT_SELECTION = `
+  id, user_id, created_at, inspection_date, inspection_no, sites_pa!inner(),
+  answers (
+    question_id, obs_value, obs_comm, is_hidden,
+    questions (id, form_question, section_id, form_sections!questions_section_id_fkey(id, title))
+  )
+`;
+
+async function formatSiteResponses(rows: FormResponseRow[], caller: Awaited<ReturnType<typeof requireApprovedCaller>>) {
+  const keyMap = await getReportQuestionKeyMap();
+  const ids = {
+    naturalnessId: Number(keyMap['Q31_Naturalness']),
+    naturalnessDetailsId: Number(keyMap['Q32_Natural_Comm']),
+    stewardId: Number(keyMap['Q13_FirstandLastNameForGuests']),
+  };
+  return rows.map((r): FormResponse => {
+    const rawAnswers = visibleAnswers(r.answers, caller, r.user_id);
     const {
       answers,
       naturalness,
@@ -1976,26 +1996,84 @@ export async function getFormResponsesBySite(siteName: string): Promise<FormResp
   });
 }
 
+export async function getSiteReportPage(siteId: number, search: string): Promise<ReportPage<FormResponse> & { linkedReport: FormResponse | null }> {
+  const caller = await requireApprovedCaller(READ_DENIED);
+  if (!Number.isSafeInteger(siteId) || siteId <= 0) throw new Error('Site not found');
+  const params = new URLSearchParams(search);
+  const filter = readReportList(params, 'site');
+  const stewardIds = filter.steward ? await questionIds('Q13') : [];
+  const scope = { view: 'classic-site', siteId } as const;
+  const page = await readReportPage<FormResponseRow>(
+    caller, scope, SITE_REPORT_SELECTION, filter, stewardIds,
+  );
+
+  // A classic link can point to a report beyond the first page. Keep it accessible on a direct visit.
+  const target = positiveReportNumber(params.get('report'));
+  const linked = target && filter.page === 1 && !hasReportFilters(filter) && !page.items.some(({ id }) => id === target)
+    ? await visibleReportRows(SITE_REPORT_SELECTION, scope).eq('id', target).maybeSingle()
+    : null;
+  if (linked?.error) throw new Error(linked.error.message);
+  const rows = await formatSiteResponses(page.items, caller);
+  const [linkedReport] = linked?.data
+    ? await formatSiteResponses([linked.data as unknown as FormResponseRow], caller)
+    : [];
+  return { ...page, items: rows, linkedReport: linkedReport ?? null };
+}
+
+export async function getSiteReportStats(siteId: number) {
+  const caller = await requireApprovedCaller(READ_DENIED);
+  if (!Number.isSafeInteger(siteId) || siteId <= 0) throw new Error('Site not found');
+  const scope = { view: 'classic-site', siteId } as const;
+  const keyMap = await getReportQuestionKeyMap();
+  const naturalnessId = keyMap['Q31_Naturalness'];
+  const [total, scores] = await Promise.all([
+    visibleReportRows('id, sites_pa!inner()', scope, { count: 'exact', head: true }),
+    naturalnessId
+      ? fetchAll<Pick<FormResponseRow, 'user_id' | 'answers'>>((from, to) =>
+          visibleReportRows('user_id, sites_pa!inner(), answers!inner(question_id, obs_value, obs_comm, is_hidden)', scope)
+            .eq('answers.question_id', naturalnessId).order('id').range(from, to))
+      : [],
+  ]);
+  if (total.error) throw new Error(total.error.message);
+  const summary = computeAverageNaturalness(scores.map(({ user_id, answers }) => ({
+    naturalness_score: reduceAnswers(visibleAnswers(answers, caller, user_id), {
+      naturalnessId, naturalnessDetailsId: -1, stewardId: -1,
+    }).naturalness,
+  })));
+  return { ...summary, reportCount: total.count ?? 0 };
+}
+
+const ALL_REPORT_SELECTION = `
+  id, user_id, inspection_no, inspection_date, created_at, site_id,
+  sites_pa (id, namesite, archived_at, is_active)
+`;
+
+interface SiteReportRow {
+  id: number;
+  user_id: string | null;
+  inspection_no: string | null;
+  inspection_date: string | null;
+  created_at: string | null;
+  site_id: number | null;
+  sites_pa: { id: number; namesite: string; archived_at: string | null; is_active: boolean | null } | null;
+}
+
+export async function getAllSiteReportsPage(search: string): Promise<ReportPage<SiteReportSummary>> {
+  const caller = await requireApprovedCaller('Sign in to view inspection reports.');
+  const filter = readReportList(new URLSearchParams(search), 'all');
+  const stewardIds = filter.steward || filter.q ? await questionIds('Q13') : [];
+  const page = await readReportPage<SiteReportRow>(caller, { view: 'classic' }, ALL_REPORT_SELECTION, filter, stewardIds);
+  return { ...page, items: await formatSiteReportSummaries(page.items) };
+}
+
 // Any signed-in user can see current reports, but archived reports are admin-only.
 export async function getAllSiteReports(): Promise<SiteReportSummary[]> {
   await requireApprovedCaller('Sign in to view inspection reports.');
 
-  const supabase = createServerSupabase();
-
-  // Page past the PostgREST max_rows limit (1000) so reports past the first 1000 are not cut off.
   const PAGE_SIZE = 1000;
   const data: unknown[] = [];
   for (let from = 0; ; from += PAGE_SIZE) {
-    const { data: page, error } = await supabase
-      .from('form_responses')
-      .select(`
-        id, user_id, inspection_no, inspection_date, created_at, site_id,
-        sites_pa (
-          id, namesite, archived_at, is_active
-        )
-      `)
-      .eq('is_active', true)
-      .is('archived_at', null)
+    const { data: page, error } = await visibleReportRows(ALL_REPORT_SELECTION, { view: 'classic' })
       .order('inspection_date', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
@@ -2006,25 +2084,16 @@ export async function getAllSiteReports(): Promise<SiteReportSummary[]> {
     if (!page || page.length < PAGE_SIZE) break;
   }
 
-  interface SiteReportRow {
-    id: number;
-    user_id: string | null;
-    inspection_no: string | null;
-    inspection_date: string | null;
-    created_at: string | null;
-    site_id: number | null;
-    sites_pa: { id: number; namesite: string; archived_at: string | null; is_active: boolean | null } | null;
-  }
+  return formatSiteReportSummaries(data as SiteReportRow[]);
+}
 
-  // The untyped client types a many-to-one embed as an array; at runtime it is one object.
-  const rows = (data ?? []) as unknown as SiteReportRow[];
-
+async function formatSiteReportSummaries(rows: SiteReportRow[]): Promise<SiteReportSummary[]> {
   // Resolve submitter display names in one query instead of one lookup per report.
   const userIds = [...new Set(rows.map((row) => row.user_id).filter((id): id is string => Boolean(id)))];
   let peopleByAuthId = new Map<string, { id: number; displayName: string }>();
   if (userIds.length > 0) {
     // Through the login link, so a report from a merged-in login shows the kept person (1.0.7).
-    const { data: people, error: peopleError } = await supabase
+    const { data: people, error: peopleError } = await createServerSupabase()
       .from('person_logins')
       .select('auth_user_id, people(id, display_name)')
       .in('auth_user_id', userIds);

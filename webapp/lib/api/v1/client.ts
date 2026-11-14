@@ -1,5 +1,6 @@
 // Typed browser client for /api/v1. UI code calls these, never Supabase or server actions.
 import { invalidate } from '@/app/v2/_lib/useApi';
+import type { ReportPage } from '@/lib/reportList';
 import { freshReads, readCache } from './readCache';
 
 export { freshReads } from './readCache';
@@ -35,14 +36,18 @@ import type {
   NewCertificationTypeInput,
   NewOrgSiteInput,
   NewWorkOrderInput,
+  NewWorkPartyInput,
   Organization,
   OrganizationCertificationTypes,
+  OrganizationWorkParties,
   OrgSite,
   PhotoUpload,
   SiteAsset,
   SiteCondition,
   WorkOrder,
   WorkOrderClockEntry,
+  WorkParty,
+  WorkPartyScheduleOptions,
   VolunteerHoursReport,
 } from './types';
 
@@ -79,10 +84,14 @@ export const api = {
   me: () => call<Me>('/me'),
   sites: (opts?: { includeInactive?: boolean }) => call<SiteSummary[]>(`/sites${opts?.includeInactive ? ALL : ''}`),
   site: (s: string) => call<SiteDetail>(`/sites/${slug(s)}${ALL}`),
+  siteReportPage: (s: string, params: string) => call<ReportPage<Report>>(
+    `/sites/${slug(s)}/reports?paged=1&includeInactive=1&${params}`,
+  ),
   siteReports: (s: string) => call<Report[]>(`/sites/${slug(s)}/reports${ALL}`),
   sitePhotos: (s: string) => call<Photo[]>(`/sites/${slug(s)}/photos${ALL}`),
   boundaries: () => call<BoundaryCollection>('/map/boundaries'),
   form: () => call<FormSection[]>('/form'),
+  reportPage: (params: string) => call<ReportPage<Report>>(`/reports?paged=1&${params}`),
   reports: () => call<Report[]>('/reports'),
   report: (id: number, includeInactive = false) => call<Report>(`/reports/${id}${includeInactive ? '?includeInactive=1' : ''}`),
   submitReport: async (input: NewReportInput) => {
@@ -201,6 +210,12 @@ export const api = {
     freshReads();
     return call<WorkOrder>('/org/work-orders', { method: 'POST', body: JSON.stringify(input) });
   },
+  organizationWorkParties: () => call<OrganizationWorkParties>('/org/work-parties', { cache: 'no-store' }),
+  volunteerWorkParties: () => call<WorkParty[]>('/work-parties', { cache: 'no-store' }),
+  workPartyScheduleOptions: (id: number) =>
+    call<WorkPartyScheduleOptions>(`/org/work-orders/${id}/work-parties`, { cache: 'no-store' }),
+  scheduleWorkParty: (id: number, input: NewWorkPartyInput) =>
+    call<{ id: number }>(`/org/work-orders/${id}/work-parties`, { method: 'POST', body: JSON.stringify(input) }),
 
   // ---- US 11.0.3: clock in and out on an open work order ----
   openWorkOrders: () => call<ClockedWorkOrder[]>('/work-orders', { cache: 'no-store' }),

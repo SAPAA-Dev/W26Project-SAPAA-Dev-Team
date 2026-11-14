@@ -197,6 +197,29 @@ describe('middleware approval gate (US 3.0.8, #5)', () => {
   });
 });
 
+describe('middleware user gallery routes (issue #369 AC3)', () => {
+  const galleryRoutes = ['/api/user-gallery/homepage-upload', '/api/user-gallery/sir-upload'];
+
+  it.each(galleryRoutes)('lets a signed-out GET reach %s so its route returns 401', async (path) => {
+    signedInAs(null);
+    expect(await middleware(makeRequest(path))).toEqual({ type: 'next' });
+  });
+
+  it.each(galleryRoutes)('still returns 403 to an unapproved GET on %s', async (path) => {
+    signedInAs(unapproved);
+    const response = await middleware(makeRequest(path));
+    expect(response.status).toBe(403);
+  });
+
+  it.each(galleryRoutes)('still sends a signed-out POST on %s to /login', async (path) => {
+    signedInAs(null);
+    expect(await middleware(makeRequest(path, 'POST'))).toEqual({
+      type: 'redirect',
+      location: 'http://localhost/login',
+    });
+  });
+});
+
 describe('middleware personal access tokens (US 6.0.2)', () => {
   const bearer = { authorization: 'Bearer sapaa_pat_abc' };
 

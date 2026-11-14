@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useDeferredValue, useMemo } from 'react';
+import { useMemo } from 'react';
 import { ChevronRight, FilePen } from 'lucide-react';
 import { api } from '@/lib/api/v1/client';
 import type { Report } from '@/lib/api/v1/types';
@@ -21,59 +21,43 @@ import {
   card,
   tabBarPadding,
   useNow,
-  useUrlParam,
 } from '@/app/v2/_components/flows/ui';
+
+import { ReportListFilters, ReportPageNav, useReportList, useReportPage } from '@/components/site-detail/ReportListControls';
 
 type Who = 'mine' | 'all';
 
 export default function ReportsPage() {
-  const reports = useApi('reports', api.reports);
+  const controls = useReportList('yours');
+  const { who } = controls.filter;
+  const reports = useReportPage(`reports:page:${who}:`, controls.request, api.reportPage);
   const me = useApi('me', api.me);
   const drafts = useDrafts(me.data?.userId);
   const now = useNow(drafts.length ? 30_000 : null);
-  const [whoParam, setWho] = useUrlParam('who', 'mine');
-  const [q, setQ] = useUrlParam('q');
-  const who: Who = whoParam === 'all' ? 'all' : 'mine';
-
-  const all = reports.data;
-  // The search box shows each keystroke at once; filtering and redrawing the list follow at lower priority.
-  const shownQ = useDeferredValue(q);
-  const list = useMemo(() => {
-    const term = shownQ.trim().toLowerCase();
-    return (all ?? [])
-      .filter((r) => who === 'all' || r.isOwn)
-      .filter((r) => !term || [r.siteName, r.inspectionNo, reportPerson(r)].some((s) => s?.toLowerCase().includes(term)))
-      .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id - a.id);
-  }, [all, who, shownQ]);
 
   const groups = useMemo(() => {
     const out = new Map<string, Report[]>();
-    for (const r of list) {
+    for (const r of reports.data?.items ?? []) {
       const k = r.date?.slice(0, 7) ?? 'none';
       out.set(k, [...(out.get(k) ?? []), r]);
     }
     return [...out];
-  }, [list]);
-
-  const mineCount = all?.filter((r) => r.isOwn).length ?? 0;
-  const totalLabel = all
-    ? `${all.length.toLocaleString('en-CA')} active ${all.length === 1 ? 'report' : 'reports'} on visible sites`
-    : reports.error ? null : undefined;
+  }, [reports.data]);
 
   return (
     <>
-      <PageHeader eyebrow={totalLabel} title="Reports" action={<AdminArchivedReports />}>
+      <PageHeader eyebrow={null} title="Reports" action={<AdminArchivedReports />}>
         <div className="flex gap-2">
           <Segmented<Who>
             label="Whose reports"
             value={who}
-            onChange={setWho}
+            onChange={(value) => controls.set('who', value)}
             options={[
               ['mine', 'Yours'],
               ['all', 'All'],
             ]}
           />
-          <SearchField label="Search reports" placeholder="Search reports" value={q} onChange={setQ} />
+          <SearchField label="Search reports" placeholder="Search reports" value={controls.text('q')} onChange={(value) => controls.set('q', value)} />
         </div>
       </PageHeader>
 
@@ -107,23 +91,22 @@ export default function ReportsPage() {
           </section>
         )}
 
+        <ReportListFilters list={controls} site />
+        <ReportPageNav data={reports.error ? undefined : reports.data} updating={reports.updating} onPage={(page) => controls.set('page', String(page))} />
+
         {reports.error ? (
           <ErrorState title="Reports did not load" error={reports.error} onRetry={reports.refetch} />
-        ) : !all ? (
+        ) : !reports.data ? (
           <ListSkeleton label="Loading reports" />
-        ) : list.length === 0 ? (
-          q.trim() ? (
-            <EmptyState title={`No reports match “${q.trim()}”`} body="Try a site name, a report number like 2026-118, or a steward’s name.">
-              <button type="button" onClick={() => setQ('')} className={btn.secondary}>
-                Clear search
-              </button>
-            </EmptyState>
+        ) : reports.data.items.length === 0 ? (
+          controls.filtered ? (
+            <EmptyState title="No reports match your filters" />
           ) : who === 'mine' ? (
-            <EmptyState title="You have not filed a report yet" body="Reports you submit appear here, newest first.">
+            <EmptyState title="You have not filed a report yet" body="Reports you submit appear here.">
               <Link href="/v2/sites" className={btn.primary}>
                 Find a site to inspect
               </Link>
-              <button type="button" onClick={() => setWho('all')} className={btn.secondary}>
+              <button type="button" onClick={() => controls.set('who', 'all')} className={btn.secondary}>
                 Show all reports
               </button>
             </EmptyState>
@@ -132,15 +115,6 @@ export default function ReportsPage() {
           )
         ) : (
           <>
-            <p className="sr-only" role="status">
-              {list.length} {list.length === 1 ? 'report' : 'reports'}
-              {who === 'mine' ? ' of yours' : ''}
-            </p>
-            {who === 'mine' && (
-              <p className="mb-1 text-sm text-[var(--ink-2)]">
-                <span className="num font-semibold text-[var(--ink)]">{mineCount}</span> filed by you
-              </p>
-            )}
             {groups.map(([k, items]) => (
               // Below-the-fold months rise in as they scroll into view, and skip layout until near.
               <section key={k} aria-labelledby={`m-${k}`} className="reveal mt-5 [contain-intrinsic-size:auto_400px] [content-visibility:auto] first-of-type:mt-1">
@@ -149,7 +123,7 @@ export default function ReportsPage() {
                     {k === 'none' ? 'No date' : monthLabel(k)}
                   </h2>
                   <span className="num text-[13px] text-[var(--ink-2)]">
-                    {items.length} {items.length === 1 ? 'report' : 'reports'}
+                    {items.length} {items.length === 1 ? 'report' : 'reports'} on this page
                   </span>
                 </div>
                 <ul className={`${card} divide-y divide-[var(--line)] overflow-hidden`}>
