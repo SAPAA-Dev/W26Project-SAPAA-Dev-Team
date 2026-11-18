@@ -6,7 +6,7 @@ admins use it to manage sites, stewards and reports.
 
 ## Current status
 
-* Sprint 1, Sprint 2 and Sprint 3 are released. The Sprint 3 release record is in [Sprint 3 release checks](sprint-3-release.md). The Sprint 4 release is in progress: see [Sprint 4 release checks](sprint-4-release.md).
+* Sprints 1 to 4 are released. The latest release record is [Sprint 4 release checks](sprint-4-release.md).
 * SAPAA Dev responds to public page requests and redirects signed-out visitors away from protected pages.
   The promoted app revision and signed-in acceptance remain open. See the [deployment check](sapaa-dev-production-deployment.md#november-17-deployment-check).
 * The [Sprint 4 review](sprint-4-review.md) records the proof of concept, go-live changes, rubric evidence

@@ -1,9 +1,8 @@
 # Sprint 4 release checks
 
-**Status on November 17, 2026: release PR open.** `sprint-4` goes into `main` in
-[PR #514](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/514). After it merges, the tag
-`sprint-4` goes on the merge commit in `main` and the GitHub release "Sprint 4 Release" is published
-from that tag. Deadline: November 17, 2026, at 20:00 (Edmonton time).
+**Status: released on November 17, 2026.** `sprint-4` was merged into `main` in
+[#514](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/514) and [#517](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/517). The tag `sprint-4` is on `main` at `f3634c3b`, and the
+[Sprint 4 Release](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/releases/tag/sprint-4) is published from it. Deadline: November 17, 2026, at 20:00 (Edmonton time).
 
 The release follows `sprint-4` to `main`. The app follows the approved SAPAA Dev route: course `prod`
 to a passing CI run, then SAPAA-Dev `main`, a staged Vercel build and manual promotion (see
@@ -15,9 +14,9 @@ to a passing CI run, then SAPAA-Dev `main`, a staged Vercel build and manual pro
 | --- | --- |
 | Earlier Sprint 4 releases to `main` | [#467](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/467), [#468](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/468) and [#497](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/497) merged. Each was squash-merged. |
 | Merge `main` back into `sprint-4` | `47242ad6` merges `main` with strategy `ours`. `main` at `eb8dd203` has the same tree as `sprint-4` at `7e7fa2f7`, so the `sprint-4` tree does not change. |
-| Final PR `sprint-4` into `main` | [#514](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/514), open. It needs green checks and 2 approvals, one from the Scrum Master. |
+| Final PRs `sprint-4` into `main` | [#514](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/514) merged at `47242ad6` (squash). [#517](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/517) added the five later commits; `main` is `f3634c3b`, the same tree as `sprint-4`. Both merged without a human approval recorded on the PR, and before CI finished. |
 | Docs | The strict MkDocs build passes on `sprint-4`. GitHub Pages deploys from `main` after the merge. |
-| Tag and GitHub release | Pending the merge of #514. |
+| Tag and GitHub release | Tag `sprint-4` on `f3634c3b`. [Sprint 4 Release](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/releases/tag/sprint-4) published. |
 | Production database | Pending. Apply the migrations below before promotion. |
 | SAPAA Dev deployment | Pending. `prod` is at `eb8dd203` (the #497 release). |
 
@@ -62,7 +61,7 @@ styles (#481), the domain split of `queries.ts` (#507), the review guide (#494),
 | Local Jest at `9da2055` | 252 suites passed, 18 skipped. 4,132 tests passed, 289 skipped, 0 failed. Later commits change docs only, so the release tree has the same code. See the [execution record](test-plan.md#november-17-execution-record). |
 | Opt-in database suites at `9da2055` | 41 cases passed on PostgreSQL 17.6 with synthetic data. |
 | Type check and lint at `9da2055` | Passed. |
-| CI on the #514 head | Queued when this record was written. See the [PR checks](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/514/checks). Record the result before merge. |
+| CI on the release commit `f3634c3b` | Passed on the self-hosted runner after the release was published ([run 44212900868](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/44212900868)): web app tests, type check, production build and lint, docs build and hook tests. The docs site deployed from the same commit ([run 44212900864](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/44212900864)). |
 | Last full CI pass | `6554459`, [run 44164137655](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/44164137655), on the self-hosted runner. |
 | Deployed app | Public pages return 200 and protected routes redirect signed-out users to `/login` on SAPAA Dev. Signed-in acceptance on a deployed app is not done. |
 
@@ -113,11 +112,11 @@ against the approved deployment scope.
 ## Release checklist
 
 - [x] Merge `main` back into `sprint-4` (`47242ad6`).
-- [x] Open `sprint-4` into `main` (#514).
-- [ ] CI passes on the #514 head.
-- [ ] Two approvals on #514, one from the Scrum Master.
-- [ ] Merge #514 and tag `sprint-4` on the merge commit.
-- [ ] Publish the GitHub release "Sprint 4 Release" with the scope, test counts, known gaps and TA feedback above.
+- [x] Open `sprint-4` into `main` (#514, then #517).
+- [x] CI passes on `f3634c3b` (after the release was published).
+- [ ] Two approvals on the release PR, one from the Scrum Master. Not recorded on #514 or #517.
+- [x] Merge #514 and #517 into `main`.
+- [x] Tag `sprint-4` on `f3634c3b` and publish "Sprint 4 Release" with the scope, test counts, known gaps and TA feedback.
 - [ ] Back up the production database and apply the migrations.
 - [ ] Push the merged `main` to `prod`, wait for prod CI and the SAPAA Dev sync, check Vercel Ready, then promote.
 - [ ] Record the released commit, tag and deployment here.
