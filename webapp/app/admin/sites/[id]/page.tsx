@@ -531,7 +531,7 @@ export default function AdminSiteDetails() {
                 placeholder="Filter inspections..."
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 bg-white border-2 border-border-soft rounded-xl text-sm text-text-primary placeholder:text-text-muted classic-field-focus focus:border-brand-primary shadow-sm"
+                className="w-full pl-10 pr-4 py-2.5 bg-white border-2 border-input-border-strong rounded-xl text-sm text-text-primary placeholder:text-text-muted classic-field-focus focus:border-brand-primary shadow-sm"
               />
             </div>
           </div>
@@ -766,14 +766,14 @@ export default function AdminSiteDetails() {
                               type="text"
                               value={a.obs_value}
                               onChange={(e) => handleEditAnswerChange(a.question_id, 'obs_value', e.target.value)}
-                              className="w-full border-2 border-border-soft rounded-lg p-3 text-text-primary placeholder:text-text-muted classic-field-focus focus:border-brand-primary bg-white"
+                              className="w-full border-2 border-input-border-strong rounded-lg p-3 text-text-primary placeholder:text-text-muted classic-field-focus focus:border-brand-primary bg-white"
                               placeholder="Enter value..."
                             />
                           ) : (
                             <textarea
                               value={a.obs_comm}
                               onChange={(e) => handleEditAnswerChange(a.question_id, 'obs_comm', e.target.value)}
-                              className="w-full border-2 border-border-soft rounded-lg p-3 text-text-primary placeholder:text-text-muted classic-field-focus focus:border-brand-primary min-h-[80px] resize-y bg-white"
+                              className="w-full border-2 border-input-border-strong rounded-lg p-3 text-text-primary placeholder:text-text-muted classic-field-focus focus:border-brand-primary min-h-[80px] resize-y bg-white"
                               placeholder="Enter comment..."
                             />
                           )}

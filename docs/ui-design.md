@@ -98,19 +98,38 @@ The values below are displayed to two decimals. The same pairs can be entered in
 | Shared primary action, same text on hover | `#FFFFFF` | `#254431` | 10.77:1 | Pass, normal text |
 | Strong upload field boundary against its white surface | `#65796C` | `#FFFFFF` | 4.66:1 | Pass, required boundary |
 | V2 two-band focus, birch band against forest on night surfaces | `#F4F1E8` | `#1B3A2A` | 11.03:1 | Pass, focus cue |
-| Password recovery **Email Address** field at rest, border against its white fill | `#E4EBE4` | `#FFFFFF` | 1.21:1 | Below 3:1 for a required control boundary |
+| Password recovery **Email Address** field at rest, border against its white fill, before #516 | `#E4EBE4` | `#FFFFFF` | 1.21:1 | Failed 3:1 for a required control boundary. Fixed in #516. |
+| Classic text fields, selects and text areas at rest after #516 (recovery, login, reset password and 12 other classic files) | `#65796C` | `#FFFFFF` | 4.66:1 | Pass, required boundary |
 | Recovery input's green focus ring against white | `#356B43` | `#FFFFFF` | 6.30:1 | Pass, focus cue |
 
-The public recovery form also declares a pale border on its email input. In source the same token
-is used for the verification code. Where the border identifies the field at rest, use the existing
-strong input border and check the rendered field against its actual surroundings in both states.
-The v2 contrast issue [#368](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/368)
-closed on November 17. The [recovery-field proposal](sprint-4-5-issues.md#candidate-issues-to-review-before-filing)
-tracks this separate classic form. The next browser pass should test keyboard order,
-focus visibility, labels and zoom on recovery, People, report lists and the maps. Check the
-photo and PDF dialogs on [#413](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/413)
-and the site picker on [#459](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/459).
-These sample pairs do not cover map backgrounds, opacity, all control states or screen reader use.
+The classic forms used the pale `border-soft` token as the border of 31 text fields, selects and
+text areas in 15 files, including the password recovery email and code fields. Issue
+[#516](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/516) changes those fields to the
+existing strong input border `input-border-strong` (`#65796C`). Card and divider borders keep
+`border-soft` because they do not identify a control. The two selects in the offline map panel
+(`components/map/OfflineSavePanel.tsx`) are not changed: that panel belongs to the offline tiles work,
+and its owner must make the same change. The v2 contrast issue
+[#368](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/368) closed on November 17.
+
+### Keyboard and screen reader check, November 17, 2026
+
+Run on the local app (Chromium, 1024 × 768) from `sprint-4` with the #516 changes. The keyboard
+check used Tab and Shift+Tab only. The screen reader check read the accessibility tree: the role,
+the accessible name and the state of each control. It is not a session with VoiceOver or NVDA.
+
+| Page | Keyboard order and focus | Names, states and errors | Result |
+| --- | --- | --- | --- |
+| `/forgot-password` | Email Address, Send verification code, Back to Login. Every stop shows a focus ring: 3 px dark on the field, 3 px white against the green button, 2 px grey on the link. | The field is labelled **Email Address** and is required. An empty submit keeps focus on the field and the browser says **Please fill out this field.** The rendered border is `#65796C`. | Pass after #516 |
+| `/login` | Continue with Google, Continue with Microsoft, Email Address, Forgot password?, Password, show or hide password, Sign In, Create one. Every stop shows a focus ring. | Before #516 the show or hide password button had no accessible name, so a screen reader said only "button". It now says **Show password** or **Hide password** and has `aria-pressed`. The fields are labelled. | Fixed in #516 |
+| `/reset-password`, `/signup`, Admin account details | Same password toggle as login. | The show or hide buttons for the password and the confirmed password have the same names and `aria-pressed`. Checked in the source and in the component tests. | Fixed in #516 |
+| `/forgot-password`, `/login`, `/reset-password` | — | These pages had no `main` landmark, so a screen reader could not jump to the content. The page content is now in `main`. | Fixed in #516 |
+
+`__tests__/pages/Login.test.tsx` checks the toggle's name and `aria-pressed`. Still to do: a session
+with VoiceOver or NVDA on these pages, the verification-code step (it needs a sent code), 200 % zoom,
+mobile touch, and the photo and PDF dialogs on
+[#413](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/413) and the site picker on
+[#459](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/459).
+These sample pairs do not cover map backgrounds, opacity or all control states.
 [Global tokens](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/563d031/webapp/app/globals.css),
 [v2 theme](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/563d031/webapp/app/v2/forest.css),
 [recovery form](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/563d031/webapp/app/forgot-password/page.tsx).

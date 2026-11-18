@@ -6,7 +6,7 @@ admins use it to manage sites, stewards and reports.
 
 ## Current status
 
-* Sprint 1, Sprint 2 and Sprint 3 are released. The Sprint 3 release record is in [Sprint 3 release checks](sprint-3-release.md).
+* Sprint 1, Sprint 2 and Sprint 3 are released. The Sprint 3 release record is in [Sprint 3 release checks](sprint-3-release.md). The Sprint 4 release is in progress: see [Sprint 4 release checks](sprint-4-release.md).
 * SAPAA Dev responds to public page requests and redirects signed-out visitors away from protected pages.
   The promoted app revision and signed-in acceptance remain open. See the [deployment check](sapaa-dev-production-deployment.md#november-17-deployment-check).
 * The [Sprint 4 review](sprint-4-review.md) records the proof of concept, go-live changes, rubric evidence
@@ -41,7 +41,7 @@ Read the [User Guide](user-guide/index.md) for step-by-step instructions with sc
 
 * [Contributing](contributing.md): set up the project, branches, commits, reviews, tests and migrations.
 * [SAPAA Dev production deployment](sapaa-dev-production-deployment.md): the production environment and the release pipeline.
-* [Sprint 3 release checks](sprint-3-release.md) and [Branch Integration Audit](branch-integration-audit.md): release records.
+* [Sprint 4 release checks](sprint-4-release.md), [Sprint 3 release checks](sprint-3-release.md) and [Branch Integration Audit](branch-integration-audit.md): release records.
 * [Test Plan](test-plan.md) and [Traceability Matrix](traceability-matrix.md): what we test, and which test covers each acceptance test.
 
 ## Planning and team

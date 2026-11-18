@@ -174,7 +174,7 @@ export default function ArchivedReportsPage() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search by site, report number, or steward"
-              className="w-full rounded-xl border-2 border-border-soft bg-white py-3 pl-12 pr-4 text-text-primary focus:border-transparent classic-field-focus"
+              className="w-full rounded-xl border-2 border-input-border-strong bg-white py-3 pl-12 pr-4 text-text-primary focus:border-transparent classic-field-focus"
             />
           </div>
           <p className="mb-6 font-medium text-text-muted">

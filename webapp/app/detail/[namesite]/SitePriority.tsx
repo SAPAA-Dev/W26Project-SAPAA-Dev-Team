@@ -138,7 +138,7 @@ export default function SitePriority({ siteId, isAdmin }: { siteId: number; isAd
                 step={1}
                 value={draft[key]}
                 onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-                className="w-16 border border-border-soft rounded-lg px-2 py-1 text-sm"
+                className="w-16 border border-input-border-strong rounded-lg px-2 py-1 text-sm"
                 data-testid={`site-priority-input-${key}`}
               />
             </label>

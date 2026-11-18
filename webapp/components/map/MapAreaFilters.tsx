@@ -56,7 +56,7 @@ function FilterSection({ label, options, selected, onChange }: FilterSectionProp
             aria-label={searchLabel}
             placeholder={searchLabel}
             onChange={(event) => setQuery(event.target.value)}
-            className="mb-2 w-full rounded-lg border border-border-soft px-3 py-2 text-sm text-text-primary placeholder:text-text-muted classic-field-focus"
+            className="mb-2 w-full rounded-lg border border-input-border-strong px-3 py-2 text-sm text-text-primary placeholder:text-text-muted classic-field-focus"
           />}
           <div className="max-h-40 overflow-y-auto rounded-lg border border-border-soft">
             {visibleOptions.length === 0 ? (

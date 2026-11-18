@@ -66,7 +66,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-border-soft via-page-cream to-border-soft">
+    <main className="min-h-screen bg-gradient-to-br from-border-soft via-page-cream to-border-soft">
       <div className="grid lg:grid-cols-2 min-h-screen">
         {/* Left panel */}
         <div className="hidden lg:flex flex-col justify-between relative overflow-hidden bg-gradient-to-br from-brand-primary via-brand-deep to-brand-primary text-page-cream px-12 xl:px-16 py-12">
@@ -219,7 +219,7 @@ export default function LoginPage() {
                       if (err) setErr(null);
                     }}
                     onKeyPress={handleKeyPress}
-                    className="block w-full rounded-xl border-2 border-border-soft bg-white pl-11 pr-4 py-3.5 text-text-primary placeholder:text-text-muted classic-field-focus focus:border-transparent transition-all"
+                    className="block w-full rounded-xl border-2 border-input-border-strong bg-white pl-11 pr-4 py-3.5 text-text-primary placeholder:text-text-muted classic-field-focus focus:border-transparent transition-all"
                     placeholder="your.email@example.com"
                     required
                   />
@@ -251,13 +251,15 @@ export default function LoginPage() {
                       if (err) setErr(null);
                     }}
                     onKeyPress={handleKeyPress}
-                    className="block w-full rounded-xl border-2 border-border-soft bg-white pl-11 pr-12 py-3.5 text-text-primary placeholder:text-text-muted classic-field-focus focus:border-transparent transition-all"
+                    className="block w-full rounded-xl border-2 border-input-border-strong bg-white pl-11 pr-12 py-3.5 text-text-primary placeholder:text-text-muted classic-field-focus focus:border-transparent transition-all"
                     placeholder="Enter your password"
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
                     className="absolute inset-y-0 right-0 pr-4 flex items-center hover:bg-page-cream rounded-r-xl transition-colors"
                   >
                     {showPassword ? (
@@ -312,6 +314,6 @@ export default function LoginPage() {
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

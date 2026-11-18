@@ -144,7 +144,7 @@ export default function SitePageEditor({ siteId, fields, onSaved }: SitePageEdit
                     value={draft.value ?? ""}
                     onChange={(event) => changeDraft(definition.key, { value: event.target.value })}
                     disabled={saving}
-                    className="mt-2 w-full px-3 py-2 bg-white border-2 border-border-soft rounded-lg classic-field-focus"
+                    className="mt-2 w-full px-3 py-2 bg-white border-2 border-input-border-strong rounded-lg classic-field-focus"
                   />
                 ) : (
                   <p className="mt-2 text-sm text-text-muted">

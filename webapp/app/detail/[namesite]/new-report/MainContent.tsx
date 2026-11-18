@@ -394,7 +394,7 @@ export default function MainContent({
                     }
                     placeholder='Describe what "Other" means here...'
                     rows={3}
-                    className="w-full px-4 py-3 border-2 border-border-soft rounded-xl focus:border-brand-primary focus:outline-none transition-colors text-brand-deep font-medium resize-none placeholder:text-text-muted"
+                    className="w-full px-4 py-3 border-2 border-input-border-strong rounded-xl focus:border-brand-primary focus:outline-none transition-colors text-brand-deep font-medium resize-none placeholder:text-text-muted"
                   />
                 </div>
               )}
@@ -418,7 +418,7 @@ export default function MainContent({
             data-testid={`question-input-${question.id}`}
             placeholder="Enter your response here..."
             rows={4}
-            className="w-full px-4 py-3 border-2 border-border-soft rounded-xl focus:border-brand-primary focus:outline-none transition-colors text-brand-deep font-medium resize-none placeholder:text-text-muted"
+            className="w-full px-4 py-3 border-2 border-input-border-strong rounded-xl focus:border-brand-primary focus:outline-none transition-colors text-brand-deep font-medium resize-none placeholder:text-text-muted"
           />
         );
 
@@ -455,8 +455,8 @@ export default function MainContent({
                 placeholder="Start typing to search for a protected area..."
                 className={`w-full px-4 py-3 border-2 rounded-xl transition-colors font-medium placeholder:text-text-muted ${
                   isLockedSiteName
-                    ? 'border-border-soft bg-page-cream text-text-muted'
-                    : 'border-border-soft focus:border-brand-primary focus:outline-none text-brand-deep'
+                    ? 'border-input-border-strong bg-page-cream text-text-muted'
+                    : 'border-input-border-strong focus:border-brand-primary focus:outline-none text-brand-deep'
                 }`}
               />
 
@@ -482,7 +482,7 @@ export default function MainContent({
               value={(response as string) || ''}
               max={today}
               onChange={(e) => handleResponse(question.id, e.target.value)}
-              className="w-full px-4 py-3 border-2 border-border-soft rounded-xl focus:border-brand-primary focus:outline-none transition-colors text-brand-deep font-medium placeholder:text-text-muted"
+              className="w-full px-4 py-3 border-2 border-input-border-strong rounded-xl focus:border-brand-primary focus:outline-none transition-colors text-brand-deep font-medium placeholder:text-text-muted"
             />
             <p className="text-xs text-text-muted">Enter the date you visited the site</p>
           </div>
@@ -694,7 +694,7 @@ export default function MainContent({
                         value={image.caption ?? ''}
                         onChange={(e) => updateLocalField(image.id, 'caption', e.target.value)}
                         placeholder="Longer Description"
-                        className="w-full px-3 py-2 border-2 border-border-soft rounded-lg focus:border-brand-primary focus:outline-none transition-colors text-brand-deep text-sm"
+                        className="w-full px-3 py-2 border-2 border-input-border-strong rounded-lg focus:border-brand-primary focus:outline-none transition-colors text-brand-deep text-sm"
                       />
                     </div>
 
@@ -708,7 +708,7 @@ export default function MainContent({
                         maxLength={20}
                         onChange={(e) => updateLocalField(image.id, 'identifier', e.target.value)}
                         placeholder="Short Description"
-                        className="w-full px-3 py-2 border-2 border-border-soft rounded-lg focus:border-brand-primary focus:outline-none transition-colors text-brand-deep text-sm"
+                        className="w-full px-3 py-2 border-2 border-input-border-strong rounded-lg focus:border-brand-primary focus:outline-none transition-colors text-brand-deep text-sm"
                       />
                       <p className="mt-1 text-xs text-text-muted">
                         {(image.identifier ?? '').replace(/\s/g, '').length}/20 characters
@@ -727,7 +727,7 @@ export default function MainContent({
                       maxLength={25}
                       onChange={(e) => updateLocalField(image.id, 'photographer', e.target.value)}
                       placeholder="Owner of digital file"
-                      className="w-full px-3 py-2 border-2 border-border-soft rounded-lg focus:border-brand-primary focus:outline-none transition-colors text-brand-deep text-sm"
+                      className="w-full px-3 py-2 border-2 border-input-border-strong rounded-lg focus:border-brand-primary focus:outline-none transition-colors text-brand-deep text-sm"
                     />
                     <p className="mt-1 text-xs text-text-muted">
                       {(image.photographer ?? "").replace(/\s/g, '').length}/25 characters
@@ -743,7 +743,7 @@ export default function MainContent({
                       value={image.date ?? ''}
                       max = {today}
                       onChange={(e) => updateLocalField(image.id, 'date', e.target.value)}
-                      className="w-full px-3 py-2 border-2 border-border-soft rounded-lg focus:border-brand-primary focus:outline-none transition-colors text-brand-deep text-sm"
+                      className="w-full px-3 py-2 border-2 border-input-border-strong rounded-lg focus:border-brand-primary focus:outline-none transition-colors text-brand-deep text-sm"
                     />
                     <p className="text-xs text-text-muted mt-1">
                       Enter the date when this image was taken (Date of Visit)

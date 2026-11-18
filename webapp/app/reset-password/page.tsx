@@ -49,7 +49,7 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-border-soft via-page-cream to-border-soft flex items-center justify-center px-6 py-12">
+    <main className="min-h-screen bg-gradient-to-br from-border-soft via-page-cream to-border-soft flex items-center justify-center px-6 py-12">
       <div className="w-full max-w-md">
         <div className="flex items-center gap-3 mb-8">
           <div className="w-10 h-10 bg-brand-deep rounded-lg flex items-center justify-center">
@@ -134,13 +134,15 @@ export default function ResetPasswordPage() {
                       setPassword(event.target.value);
                       if (err) setErr(null);
                     }}
-                    className="block w-full rounded-xl border-2 border-border-soft bg-white pl-11 pr-12 py-3.5 text-text-primary placeholder:text-text-muted classic-field-focus focus:border-transparent transition-all"
+                    className="block w-full rounded-xl border-2 border-input-border-strong bg-white pl-11 pr-12 py-3.5 text-text-primary placeholder:text-text-muted classic-field-focus focus:border-transparent transition-all"
                     placeholder="Enter a new password"
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
                     className="absolute inset-y-0 right-0 pr-4 flex items-center hover:bg-page-cream rounded-r-xl transition-colors"
                   >
                     {showPassword ? (
@@ -168,7 +170,7 @@ export default function ResetPasswordPage() {
                       setConfirmPassword(event.target.value);
                       if (err) setErr(null);
                     }}
-                    className="block w-full rounded-xl border-2 border-border-soft bg-white pl-11 pr-4 py-3.5 text-text-primary placeholder:text-text-muted classic-field-focus focus:border-transparent transition-all"
+                    className="block w-full rounded-xl border-2 border-input-border-strong bg-white pl-11 pr-4 py-3.5 text-text-primary placeholder:text-text-muted classic-field-focus focus:border-transparent transition-all"
                     placeholder="Re-enter your new password"
                     required
                   />
@@ -206,6 +208,6 @@ export default function ResetPasswordPage() {
           </>
         )}
       </div>
-    </div>
+    </main>
   );
 }

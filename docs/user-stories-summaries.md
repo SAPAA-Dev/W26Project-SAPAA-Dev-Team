@@ -88,12 +88,12 @@ US 2.0.1 AT1 ([#329](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issue
 ## Sprint 4
 
 November 17 snapshot. Sprint 4 has 14 closed story issues (55 points) plus 8 points of merged
-person-management work without a dedicated story issue. Test results are in the [matrix](traceability-matrix.md#sprint-4-and-sprint-5-acceptance-evidence).
+person-management work (US 1.0.7). Its story issue [#515](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/515) was filed and closed on November 17. Test results are in the [matrix](traceability-matrix.md#sprint-4-and-sprint-5-acceptance-evidence).
 
 | Story | Points | GitHub issue and state | Implementation in `sprint-4` |
 | --- | ---: | --- | --- |
 | [US 1.0.5 Earn Points for Inspection Activity](user-stories.md#us-105-earn-points-for-inspection-activity-story-points-5) | 5 | [#381](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/381) closed in Sprint 4 | [PR #431](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/431) merged. |
-| [US 1.0.7 Keep One Person Record per Volunteer](user-stories.md#us-107-keep-one-person-record-per-volunteer-story-points-8) | 8 | No dedicated story issue found. See [metadata follow-ups](sprint-4-5-issues.md#proposed-issue-updates). | [PR #443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) and later membership updates. Client acceptance remains open. |
+| [US 1.0.7 Keep One Person Record per Volunteer](user-stories.md#us-107-keep-one-person-record-per-volunteer-story-points-8) | 8 | [#515](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/515) closed in Sprint 4 (filed November 17). | [PR #443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) and later membership updates. Client acceptance remains open. |
 | [US 5.0.6 Complete an Access Request With Google or Microsoft](user-stories.md#us-506-complete-an-access-request-with-google-or-microsoft-story-points-5) | 5 | [#383](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/383) closed in Sprint 4 | [PR #405](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/405) merged. |
 | [US 5.0.9 View My Access-Request Status](user-stories.md#us-509-view-my-access-request-status-story-points-3) | 3 | [#386](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/386) closed in Sprint 4 | [PR #432](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/432) merged. |
 | [US 7.0.3 See All Inspections in One View](user-stories.md#us-703-see-all-inspections-in-one-view-story-points-5) | 5 | [#387](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/387) closed in Sprint 4 | [PR #445](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/445) merged. |

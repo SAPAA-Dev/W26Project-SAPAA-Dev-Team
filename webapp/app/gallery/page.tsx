@@ -165,7 +165,7 @@ export default function GalleryPage() {
                 data-testid="admin-gallery-search-bar"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="block w-full pl-10 pr-10 py-3 sm:py-2.5 border-2 border-border-soft rounded-xl bg-white text-sm sm:text-base placeholder-text-muted focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary shadow-sm transition-all"
+                className="block w-full pl-10 pr-10 py-3 sm:py-2.5 border-2 border-input-border-strong rounded-xl bg-white text-sm sm:text-base placeholder-text-muted focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary shadow-sm transition-all"
               />
               {searchQuery && (
                 <button

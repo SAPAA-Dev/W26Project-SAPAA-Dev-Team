@@ -225,7 +225,7 @@ export default function ArchivedSitesPage() {
                 placeholder="Search by site name or county..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-12 pr-4 py-3 sm:py-4 bg-white border-2 border-border-soft rounded-xl text-text-primary placeholder:text-text-muted classic-field-focus focus:border-transparent transition-all shadow-sm"
+                className="w-full pl-12 pr-4 py-3 sm:py-4 bg-white border-2 border-input-border-strong rounded-xl text-text-primary placeholder:text-text-muted classic-field-focus focus:border-transparent transition-all shadow-sm"
               />
             </div>
 

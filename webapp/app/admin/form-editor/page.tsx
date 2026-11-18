@@ -794,7 +794,7 @@ function EditQuestionForm({
             className={`w-full mt-1 px-3 py-2.5 border-2 rounded-xl text-sm focus:outline-none transition-colors ${
               (question.form_question || "").trim() && !titleValid
                 ? "border-red-500 focus:border-red-500"
-                : "border-border-soft focus:border-brand-primary"
+                : "border-input-border-strong focus:border-brand-primary"
             }`}
           />
           {(question.form_question || "").trim() && !titleValid && (
@@ -877,7 +877,7 @@ function EditQuestionForm({
                       newOpts[i] = { ...opt, option_text: e.target.value };
                       onChange({ ...question, options: newOpts });
                     }}
-                    className="flex-1 px-3 py-2 border-2 border-border-soft rounded-lg text-sm focus:outline-none focus:border-brand-primary transition-colors"
+                    className="flex-1 px-3 py-2 border-2 border-input-border-strong rounded-lg text-sm focus:outline-none focus:border-brand-primary transition-colors"
                   />
                   <button
                     onClick={() => {
@@ -1010,7 +1010,7 @@ function AddQuestionForm({
             className={`w-full mt-1 px-3 py-2.5 border-2 rounded-xl text-sm focus:outline-none transition-colors placeholder:text-text-muted ${
               (title.trim() && !titleValid) || (titleValid && keyValid && !qMatch)
                 ? "border-red-500 focus:border-red-500"
-                : "border-border-soft focus:border-brand-primary"
+                : "border-input-border-strong focus:border-brand-primary"
             }`}
             data-testid="add-question-title"
           />
@@ -1055,7 +1055,7 @@ function AddQuestionForm({
             className={`w-full mt-1 px-3 py-2.5 border-2 rounded-xl text-sm focus:outline-none transition-colors placeholder:text-text-muted ${
               questionKey.trim() && (!keyValid || (titleValid && keyValid && !qMatch))
                 ? "border-red-500 focus:border-red-500"
-                : "border-border-soft focus:border-brand-primary"
+                : "border-input-border-strong focus:border-brand-primary"
             }`}
             data-testid="add-question-key"
           />
@@ -1131,7 +1131,7 @@ function AddQuestionForm({
                       setOptions(newOpts);
                     }}
                     placeholder={`Option ${i + 1}`}
-                    className="flex-1 px-3 py-2 border-2 border-border-soft rounded-lg text-sm focus:outline-none focus:border-brand-primary transition-colors placeholder:text-text-muted"
+                    className="flex-1 px-3 py-2 border-2 border-input-border-strong rounded-lg text-sm focus:outline-none focus:border-brand-primary transition-colors placeholder:text-text-muted"
                   />
                   {options.length > 2 && (
                     <button

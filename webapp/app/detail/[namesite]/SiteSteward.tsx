@@ -101,7 +101,7 @@ export default function SiteSteward({ siteId, isAdmin }: { siteId: number; isAdm
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search people by name"
               aria-label="Search people by name"
-              className="flex-1 border border-border-soft rounded-lg px-2 py-1 text-sm"
+              className="flex-1 border border-input-border-strong rounded-lg px-2 py-1 text-sm"
               data-testid="site-steward-search"
             />
             <button type="submit" disabled={busy} className="text-sm font-semibold px-2 disabled:opacity-60">Search</button>

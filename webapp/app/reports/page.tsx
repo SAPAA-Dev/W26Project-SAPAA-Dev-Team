@@ -99,7 +99,7 @@ function Reports() {
               aria-label="Search reports"
               placeholder="Search by site, report number, or steward"
               data-testid="reports-search"
-              className="w-full pl-12 pr-4 py-3 bg-white border-2 border-border-soft rounded-xl text-text-primary placeholder:text-text-muted classic-field-focus focus:border-transparent shadow-sm"
+              className="w-full pl-12 pr-4 py-3 bg-white border-2 border-input-border-strong rounded-xl text-text-primary placeholder:text-text-muted classic-field-focus focus:border-transparent shadow-sm"
             />
           </div>
           <ReportListFilters list={list} site />

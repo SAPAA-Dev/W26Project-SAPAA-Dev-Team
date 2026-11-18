@@ -84,14 +84,13 @@ on that branch. Put a small docs change on the story branch that it belongs to, 
 to `sprint-N`. Do not open a branch only for a small docs change. Do not put a team name in a branch
 name.
 
-**State on November 3, 2026.** `sprint-3` was merged into `main` in
-[#319](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/319) and
-[#336](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/336), and released in
-[#337](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/337) (tag `sprint-3`, see
-[Sprint 3 release checks](sprint-3-release.md)). `sprint-4` is the current sprint branch. Its first
-story PR is [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356)
-(`feat/poc-sites-and-conditions`, the proof of concept). The V3 integration
-([#344](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/344)) and the release pipeline PRs
+**State on November 17, 2026.** `sprint-3` was merged into `main` in
+[#319](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/319) and [#336](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/336), and released in [#337](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/337) (tag `sprint-3`, see
+[Sprint 3 release checks](sprint-3-release.md)). `sprint-4` is the current sprint branch. Parts of it
+went to `main` in [#467](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/467), [#468](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/468) and [#497](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/497) for the SAPAA Dev app. The final
+Sprint 4 PR from `sprint-4` into `main` is [#514](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/514). See [Sprint 4 release checks](sprint-4-release.md).
+Each earlier release PR was squash-merged, so `main` is merged back into `sprint-4` with strategy `ours`
+after each one. The V3 integration ([#344](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/344)) and the release pipeline PRs
 (#345 to #348) went directly into `main` on October 31, at the request of the owner.
 
 ### SAPAA Dev release flow

@@ -149,6 +149,14 @@ GitHub records these separately from the 39 issue records.
 
 ## Proposed issue updates
 
+**Applied on November 17, 2026.** Every Sprint 4 and Sprint 5 issue now has at least one label and
+an assignee. #452 to #458 got `webapp` and `enhancement` and the author of the browser test tasks.
+#459 got `bug`, `ux` and `webapp` and its reporter. #415 and #500 to #504 got the person-management
+and platform owner, and #505 its reporter. #349 to #354 got `webapp` and the author of their fix PR
+(#355). New issues: [#515](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/515) for US 1.0.7 (Sprint 4, closed as merged) and [#516](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/516) for
+the classic form field boundaries (first candidate below, fixed on `sprint-4`). The remaining rows
+below are still proposals.
+
 These changes are ready for team review. Keep the assignees already recorded on GitHub. Leave an
 unassigned field empty until the team confirms an owner.
 

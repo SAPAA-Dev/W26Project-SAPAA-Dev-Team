@@ -51,6 +51,7 @@ nav:
   - Issues Backlog: 'issues.md'
   - Test Plan: 'test-plan.md'
   - Traceability Matrix: 'traceability-matrix.md'
+  - Sprint 4 Release Checks: 'sprint-4-release.md'
   - Sprint 3 Release Checks: 'sprint-3-release.md'
   - Archive (inherited):
       - Media Storage Architecture: 'aws-architecture.md'

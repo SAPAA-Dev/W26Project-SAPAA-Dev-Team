@@ -42,7 +42,7 @@ describe('LoginPage', () => {
   it('renders email, password inputs and sign in buttons', () => {
     render(<LoginPage />);
     expect(screen.getByLabelText(/Email Address/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Password/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Password$/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Sign In/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Continue with Google/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Continue with Microsoft/i })).toBeInTheDocument();
@@ -64,7 +64,7 @@ describe('LoginPage', () => {
 
     render(<LoginPage />);
     fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'test@example.com' } });
-    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'wrongpass' } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'wrongpass' } });
     fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
 
     expect(await screen.findByText(/Invalid credentials/i)).toBeInTheDocument();
@@ -75,7 +75,7 @@ describe('LoginPage', () => {
 
     render(<LoginPage />);
     fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'user@test.com' } });
-    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'Abc123!' } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'Abc123!' } });
     fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/sites'));
@@ -101,12 +101,15 @@ describe('LoginPage', () => {
 
   it('toggles password visibility', () => {
     render(<LoginPage />);
-    const passwordInput = screen.getByLabelText(/Password/i);
-    const toggleBtn = passwordInput.nextSibling as HTMLElement;
+    const passwordInput = screen.getByLabelText(/^Password$/i);
+    const toggleBtn = screen.getByRole('button', { name: 'Show password' });
 
     expect(passwordInput).toHaveAttribute('type', 'password');
+    expect(toggleBtn).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(toggleBtn);
     expect(passwordInput).toHaveAttribute('type', 'text');
+    expect(toggleBtn).toHaveAccessibleName('Hide password');
+    expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(toggleBtn);
     expect(passwordInput).toHaveAttribute('type', 'password');
   });
@@ -119,7 +122,7 @@ describe('LoginPage', () => {
     render(<LoginPage />);
     const signInBtn = screen.getByRole('button', { name: /Sign In/i });
     fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'user@test.com' } });
-    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'Abc123!' } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'Abc123!' } });
     fireEvent.click(signInBtn);
 
     expect(signInBtn).toBeDisabled();
@@ -129,7 +132,7 @@ describe('LoginPage', () => {
     (auth.login as jest.Mock).mockResolvedValue({ success: true });
 
     render(<LoginPage />);
-    const passwordInput = screen.getByLabelText(/Password/i);
+    const passwordInput = screen.getByLabelText(/^Password$/i);
 
     fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'user@test.com' } });
     fireEvent.change(passwordInput, { target: { value: 'Abc123!' } });

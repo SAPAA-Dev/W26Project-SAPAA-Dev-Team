@@ -72,7 +72,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-border-soft via-page-cream to-border-soft flex items-center justify-center px-6 py-12">
+    <main className="min-h-screen bg-gradient-to-br from-border-soft via-page-cream to-border-soft flex items-center justify-center px-6 py-12">
       <div className="w-full max-w-md">
         <div className="flex items-center gap-3 mb-8">
           <div className="w-10 h-10 bg-brand-deep rounded-lg flex items-center justify-center">
@@ -144,7 +144,7 @@ export default function ForgotPasswordPage() {
                         setEmail(event.target.value);
                         if (err) setErr(null);
                       }}
-                      className="block w-full rounded-xl border-2 border-border-soft bg-white pl-11 pr-4 py-3.5 text-text-primary placeholder:text-text-muted classic-field-focus focus:border-transparent transition-all"
+                      className="block w-full rounded-xl border-2 border-input-border-strong bg-white pl-11 pr-4 py-3.5 text-text-primary placeholder:text-text-muted classic-field-focus focus:border-transparent transition-all"
                       placeholder="your.email@example.com"
                       required
                     />
@@ -198,7 +198,7 @@ export default function ForgotPasswordPage() {
                         setCode(event.target.value.replace(/\D/g, ''));
                         if (err) setErr(null);
                       }}
-                      className="block w-full rounded-xl border-2 border-border-soft bg-white pl-11 pr-4 py-3.5 text-text-primary tracking-[0.5em] placeholder:tracking-normal placeholder:text-text-muted classic-field-focus focus:border-transparent transition-all"
+                      className="block w-full rounded-xl border-2 border-input-border-strong bg-white pl-11 pr-4 py-3.5 text-text-primary tracking-[0.5em] placeholder:tracking-normal placeholder:text-text-muted classic-field-focus focus:border-transparent transition-all"
                       placeholder="000000"
                       required
                     />
@@ -256,6 +256,6 @@ export default function ForgotPasswordPage() {
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }
