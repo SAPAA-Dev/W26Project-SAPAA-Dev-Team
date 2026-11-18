@@ -1,9 +1,9 @@
 import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import AddSiteModal from "../../app/admin/sites/components/AddSiteModal";
-import { findSitesWithName, getSiteSuggestions } from "../../utils/supabase/queries";
+import { findSitesWithName, getSiteSuggestions } from "../../utils/supabase/sites";
 
-jest.mock("../../utils/supabase/queries", () => ({
+jest.mock("../../utils/supabase/sites", () => ({
   findSitesWithName: jest.fn(),
   getSiteSuggestions: jest.fn(),
 }));

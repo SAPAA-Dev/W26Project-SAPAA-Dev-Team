@@ -1,5 +1,7 @@
 /// <reference types="cypress" />
 
+import { requireLocalSeed } from '../support/organizationSites';
+
 // US 2.0.3 - Deactivate and Reactivate a Site (acceptance tests in docs/user-stories.md).
 // Needs the local seed (scripts/e2e_seed.js): the admin and steward users, the site
 // "Riverlot 56 (NA)" with its map boundary and report E2E-ARCHIVE-1. Every test leaves the
@@ -8,6 +10,12 @@
 export {};
 
 const SITE = 'Riverlot 56 (NA)';
+let localSeedReady = false;
+
+before(function () {
+  requireLocalSeed.call(this);
+  localSeedReady = true;
+});
 
 beforeEach(() => {
   cy.viewport(1280, 1000);
@@ -23,8 +31,12 @@ beforeEach(() => {
   cy.task('setSiteActive', { namesite: SITE, is_active: true });
 });
 
-afterEach(() => cy.task('setSiteActive', { namesite: SITE, is_active: true }));
-after(() => cy.task('deleteAddedSites'));
+afterEach(() => {
+  if (localSeedReady) cy.task('setSiteActive', { namesite: SITE, is_active: true });
+});
+after(() => {
+  if (localSeedReady) cy.task('deleteAddedSites');
+});
 
 function login(user: 'ADMIN' | 'STEWARD') {
   cy.clearCookies();
@@ -89,6 +101,7 @@ describe('Deactivate and reactivate a site (US 2.0.3)', () => {
   });
 
   it('(2.0.3 AT2) a deactivated site is gone from the steward site list, search and map search', () => {
+    stewardFindsSite(true);
     login('ADMIN');
     toggleVisibility('false');
     stewardFindsSite(false);
@@ -102,7 +115,7 @@ describe('Deactivate and reactivate a site (US 2.0.3)', () => {
     stewardFindsSite(true);
   });
 
-  it('(2.0.3 AT3) failure case: a steward has no control to deactivate or reactivate a site', () => {
+  it('(2.0.3 AT1 failure, AT3 failure, AT5 failure) a steward cannot change visibility or create a site', () => {
     login('STEWARD');
     // The v2 site list shows admin tools only to admins; the eyebrow says /me has answered as a steward.
     cy.contains('p.eyebrow', /steward/i).should('be.visible');
@@ -116,6 +129,31 @@ describe('Deactivate and reactivate a site (US 2.0.3)', () => {
     cy.task('getSiteInfo', SITE).its('is_active').should('equal', true);
   });
 
+  it('(2.0.3 AT1 failure, AT2 failure) cancelling deactivation leaves an active site visible', () => {
+    login('ADMIN');
+    cy.visit('/admin/sites');
+    cy.task<{ id: number }>('getSiteInfo', SITE).then(({ id }) => {
+      cy.get(`[data-testid="edit-site-button-${id}"]`).click();
+    });
+    cy.get('[data-testid="edit-site-active-toggle"]').click().should('have.attr', 'aria-checked', 'false');
+    cy.get('[data-testid="edit-site-modal"]').contains('button', /^Cancel$/).click();
+    cy.task('getSiteInfo', SITE).its('is_active').should('eq', true);
+    stewardFindsSite(true);
+  });
+
+  it('(2.0.3 AT3 failure) cancelling reactivation keeps the site inactive and hidden', () => {
+    cy.task('setSiteActive', { namesite: SITE, is_active: false });
+    login('ADMIN');
+    cy.visit('/admin/sites');
+    cy.task<{ id: number }>('getSiteInfo', SITE).then(({ id }) => {
+      cy.get(`[data-testid="edit-site-button-${id}"]`).click();
+    });
+    cy.get('[data-testid="edit-site-active-toggle"]').click().should('have.attr', 'aria-checked', 'true');
+    cy.get('[data-testid="edit-site-modal"]').contains('button', /^Cancel$/).click();
+    cy.task('getSiteInfo', SITE).its('is_active').should('eq', false);
+    stewardFindsSite(false);
+  });
+
   it('(2.0.3 AT4) the inspections of a deactivated site can still be viewed', () => {
     cy.task('setSiteActive', { namesite: SITE, is_active: false });
     login('ADMIN');
@@ -123,6 +161,27 @@ describe('Deactivate and reactivate a site (US 2.0.3)', () => {
     cy.contains('Inspection Reports (1)').should('be.visible');
     cy.contains('h3', 'January 15, 2026').should('be.visible').click();
     cy.contains('E2E archive report answer').should('be.visible');
+  });
+
+  it('(2.0.3 AT4 success) a steward can read the retained inspection after its site is deactivated', () => {
+    cy.task('setSiteActive', { namesite: SITE, is_active: false });
+    cy.task('getSiteInfo', SITE).its('is_active').should('eq', false);
+    login('STEWARD');
+    cy.task<{ id: number }>('getReport', 'E2E-ARCHIVE-1').then(({ id }) => {
+      cy.intercept('GET', `/api/v1/reports/${id}`).as('retainedReport');
+      cy.visit(`/v2/reports/${id}`);
+      cy.wait('@retainedReport').its('response.statusCode').should('eq', 200);
+      cy.contains('E2E archive report answer').should('be.visible');
+    });
+  });
+
+  it('(2.0.3 AT4 failure) a missing inspection shows an error instead of another report', () => {
+    login('STEWARD');
+    cy.intercept('GET', '/api/v1/reports/2147483647').as('missingReport');
+    cy.visit('/v2/reports/2147483647');
+    cy.wait('@missingReport').its('response.statusCode').should('eq', 404);
+    cy.contains('This report did not load').should('be.visible');
+    cy.contains('E2E archive report answer').should('not.exist');
   });
 
   it('(2.0.3 AT5) a new site is active by default', () => {

@@ -7,7 +7,7 @@ import { formatDate } from '@/app/v2/_components/flows/format';
 import { plural } from './shared';
 import PdfExportModal from '@/components/PdfExportModal';
 import PdfOpenLink from '@/components/PdfOpenLink';
-import { getFormResponsesBySiteAdmin } from '@/utils/supabase/queries';
+import { getFormResponsesBySiteAdmin } from '@/utils/supabase/reports';
 import { useApi } from '@/app/v2/_lib/useApi';
 
 export type PdfTarget =

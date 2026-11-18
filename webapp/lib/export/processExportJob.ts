@@ -3,6 +3,7 @@ import { S3Client, GetObjectCommand, HeadObjectCommand, PutObjectCommand } from 
 import { Zip, ZipPassThrough } from 'fflate';
 import { s3Client } from '@/lib/s3/client';
 import { writeJobStatus } from './jobStatus';
+import { isJobStoragePath } from './jobStoragePath';
 
 export const MAX_EXPORT_BYTES = 500 * 1024 * 1024;
 const GPX_BUCKET = 'gpx-tracks';
@@ -50,12 +51,18 @@ function withUniquePaths(entries: ExportEntry[]): ExportEntry[] {
 async function readColumn(supabase: ServerSupabase, table: string, column: string, onlyComplete = false): Promise<string[]> {
   const values: string[] = [];
   for (let from = 0; ; from += PAGE_SIZE) {
-    let query = supabase.from(table).select(column).order(column);
+    const isPdfJob = table === 'S26_pdf_jobs';
+    let query = supabase.from(table).select(isPdfJob ? 'id, created_by, storage_path' : column).order(column);
     if (onlyComplete) query = query.eq('status', 'complete').not(column, 'is', null);
     const { data, error } = await query.range(from, from + PAGE_SIZE - 1);
     if (error) throw new Error(`Could not read ${table}: ${error.message}`);
     const rows = (data ?? []) as unknown as Array<Record<string, string | null>>;
-    for (const row of rows) if (row[column]) values.push(row[column] as string);
+    for (const row of rows) {
+      const value = row[column];
+      if (!value) continue;
+      if (isPdfJob && !isJobStoragePath('S26_pdf_jobs', row.created_by ?? '', row.id ?? '', value)) continue;
+      values.push(value);
+    }
     if (rows.length < PAGE_SIZE) return values;
   }
 }

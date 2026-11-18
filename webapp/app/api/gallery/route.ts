@@ -3,6 +3,7 @@ import { createClient, createServerSupabase } from "@/utils/supabase/server";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { s3Client } from "@/lib/s3/client";
+import { imageResponseHeaders } from "@/utils/media/imageResponseHeaders";
 
 
 const BUCKET = process.env.AWS_S3_BUCKET_NAME!;
@@ -101,6 +102,7 @@ export async function GET() {
           const command = new GetObjectCommand({
             Bucket: BUCKET,
             Key: attachment.storage_key,
+            ...imageResponseHeaders(attachment.content_type),
           });
 
           imageUrl = await getSignedUrl(s3Client, command, {

@@ -6,6 +6,7 @@ const dotenv = require('dotenv');
 const { createClient } = require('@supabase/supabase-js');
 const { ensureLocalS3 } = require('./local_s3');
 const { isWindows, runCommand, ensureSupabaseCli } = require('./local_deps');
+const { requireLocalSupabaseUrl, seedLocalOrganizationAdmin } = require('./local_organization_admin');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const webappDir = path.resolve(__dirname, '..');
@@ -81,6 +82,7 @@ async function ensureSeedAccount(supabaseAdmin, userList, emails, username, role
 }
 
 async function startDevServer() {
+  requireLocalSupabaseUrl(url);
   const supabaseAdmin = createClient(url, secretKey);
 
   const { data: userList, error: listError } = await supabaseAdmin.auth.admin.listUsers({
@@ -89,13 +91,15 @@ async function startDevServer() {
   });
   if (listError) throw listError;
 
-  await ensureSeedAccount(
+  const administrator = await ensureSeedAccount(
     supabaseAdmin,
     userList,
     ['admin@example.com', 'admin@local.test'],
     'admin',
     'admin'
   );
+  const organization = await seedLocalOrganizationAdmin({ url, serviceRoleKey: secretKey, administratorId: administrator.id });
+  console.log(`admin@example.com: organization admin for ${organization.name}.`);
   const steward = await ensureSeedAccount(
     supabaseAdmin,
     userList,

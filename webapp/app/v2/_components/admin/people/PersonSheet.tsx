@@ -28,6 +28,7 @@ import { applicable, CustomFieldsForm } from '../../people/CustomFields';
 import { TabBar } from '../../people/TabBar';
 import { NotesTab } from './NotesTab';
 import { ProfileEditor, type ProfileActions } from '../../people/ProfileEditor';
+import { Certificates } from '../../people/Certificates';
 import { ACTION_WORDS, REASON_MAX, refreshPeople, who } from './common';
 import { AssignConfirm, DetachConfirm, SuperUserConfirm, UndoConfirm } from './IdentityDialogs';
 import { BranchSheet } from './BranchSheet';
@@ -117,6 +118,7 @@ export function PersonSheet({
                       onPhotoChanged={refreshPeople}
                     />
                     <MoreDetails p={p} />
+                    <Certificates personId={p.id} />
                   </>
                 ))}
               {/* Keyed on the stored values, so a Renew or another save resets the form instead of leaving the old date to be saved back. */}

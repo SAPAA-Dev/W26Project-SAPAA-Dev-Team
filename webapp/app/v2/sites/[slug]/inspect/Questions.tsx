@@ -153,7 +153,7 @@ function chipLayout(options: { text: string }[]) {
 }
 
 function chipCls(on: boolean, block: boolean) {
-  return `press flex min-h-12 cursor-pointer items-center gap-2 border px-4 py-2.5 text-[15px] leading-snug font-semibold select-none [--press-scale:0.98] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--honey)] ${
+  return `press flex min-h-12 cursor-pointer items-center gap-2 border px-4 py-2.5 text-[15px] leading-snug font-semibold select-none [--press-scale:0.98] focus-control ${
     block ? 'w-full rounded-[var(--radius-m)]' : 'rounded-full'
   } ${
     on
@@ -463,7 +463,7 @@ function PhotoTiles({
         <li>
           <label
             htmlFor={fileId}
-            className="flex h-full min-h-36 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[var(--radius-m)] border-2 border-dashed border-[var(--line)] px-4 py-6 text-center text-[var(--ink-2)] transition-colors hover:border-[var(--ink-2)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--honey)]"
+            className="flex h-full min-h-36 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[var(--radius-m)] border-2 border-dashed border-[var(--line)] px-4 py-6 text-center text-[var(--ink-2)] transition-colors hover:border-[var(--ink-2)] focus-control"
           >
             <Camera size={28} aria-hidden className="text-[var(--ink)]" />
             <span className="text-[16px] font-bold text-[var(--ink)]">{photos.length ? 'Add more photos' : 'Add photos'}</span>

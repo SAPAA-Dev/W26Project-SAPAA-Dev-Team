@@ -58,7 +58,7 @@ export default function StickyFooter({
     canGoNext;
 
   return (
-    <footer className="sticky bottom-0 bg-white border-t-2 border-[#E4EBE4] p-4 md:px-8 shadow-[0_-4px_20px_rgba(0,0,0,0.05)] z-50">
+    <footer className="sticky bottom-0 bg-white border-t-2 border-border-soft p-4 md:px-8 shadow-[0_-4px_20px_rgba(0,0,0,0.05)] z-50">
       <div className="max-w-7xl mx-auto flex flex-col gap-4 lg:flex-row lg:items-end">
         {showSectionNavigation && (
           <div className="flex w-full flex-col gap-3 sm:flex-row lg:w-auto lg:flex-shrink-0">
@@ -66,7 +66,7 @@ export default function StickyFooter({
               type="button"
               disabled={!canGoPrevious}
               onClick={onPreviousSection}
-              className="w-full sm:flex-1 lg:flex-initial lg:min-w-[10rem] px-5 py-3 border-2 border-[#E4EBE4] text-[#254431] font-bold rounded-xl transition-colors hover:bg-[#E4EBE4] disabled:cursor-not-allowed disabled:border-[#D9E1D5] disabled:bg-[#EDF2EA] disabled:text-[#9AA49B]"
+              className="w-full sm:flex-1 lg:flex-initial lg:min-w-[10rem] px-5 py-3 border-2 border-border-soft text-brand-deep font-bold rounded-xl transition-colors hover:bg-border-soft disabled:cursor-not-allowed disabled:border-disabled-border disabled:bg-disabled-surface-soft disabled:text-disabled-ink-soft"
             >
               ← Previous
             </button>
@@ -74,7 +74,7 @@ export default function StickyFooter({
               type="button"
               disabled={!canGoNext}
               onClick={onNextSection}
-              className="w-full sm:flex-1 lg:flex-initial lg:min-w-[10rem] px-5 py-3 font-bold rounded-xl transition-colors bg-[#356B43] text-white hover:bg-[#254431] disabled:cursor-not-allowed disabled:bg-[#C9D3C5] disabled:text-[#6B7280]"
+              className="w-full sm:flex-1 lg:flex-initial lg:min-w-[10rem] px-5 py-3 font-bold rounded-xl transition-colors bg-brand-primary text-white hover:bg-brand-deep disabled:cursor-not-allowed disabled:bg-disabled-surface disabled:text-disabled-ink"
             >
               Next →
             </button>
@@ -83,14 +83,19 @@ export default function StickyFooter({
 
         <div className="w-full min-w-0 lg:flex-1">
           <div className="flex justify-between mb-2">
-            <span className="text-sm font-bold text-[#254431]">Overall Progress</span>
-            <span className="text-sm font-medium text-[#5B655D]">
+            <span className="text-sm font-bold text-brand-deep">Overall Progress</span>
+            <span className="text-sm font-medium text-text-muted">
               {answeredCount} / {totalQuestions} answered
             </span>
           </div>
-          <div className="h-3 w-full bg-[#F7F2EA] rounded-full overflow-hidden border border-[#E4EBE4]">
-            <div 
-              className="h-full bg-gradient-to-r from-[#356B43] to-[#254431] transition-all duration-500"
+          <div
+            role="progressbar"
+            aria-label="Overall Progress"
+            aria-valuenow={Math.min(100, Math.round(progressPercentage))}
+            className="h-3 w-full bg-page-cream rounded-full overflow-hidden border border-border-soft"
+          >
+            <div
+              className="h-full bg-brand-primary transition-all duration-500"
               style={{ width: `${progressPercentage}%` }}
             />
           </div>
@@ -98,7 +103,7 @@ export default function StickyFooter({
         <button 
           disabled={!canSubmit}
           onClick={onSubmit}
-          className="w-full sm:w-auto sm:min-w-[13rem] px-8 py-3 font-bold rounded-xl transition-colors shadow-lg disabled:cursor-not-allowed disabled:bg-[#C9D3C5] disabled:text-[#6B7280] disabled:shadow-none bg-[#254431] text-white hover:bg-[#1e3828] lg:flex-shrink-0"
+          className="primary-action w-full sm:w-auto sm:min-w-[13rem] px-8 shadow-lg disabled:shadow-none lg:flex-shrink-0"
           title={!isSubmitEnabled ? "Navigate to the last section to submit." : undefined}
         >
           {isSubmitting ? "Submitting..." : (submitLabel ?? "Review & Submit")}

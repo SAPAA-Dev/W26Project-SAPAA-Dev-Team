@@ -24,7 +24,7 @@ export default function SiteLinks(props: SiteLinksProps) {
   if (shownLinks.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#E4EBE4]">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-border-soft">
       {shownLinks.map(({ label, key }) => {
         const url = props[key] as string;
         return (

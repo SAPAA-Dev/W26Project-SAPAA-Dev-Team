@@ -1,6 +1,16 @@
 # SIR-SAPAA v4.0 Proof of Concept: User Stories (draft)
 
-These stories cover the v4.0 proof of concept for organizational stewards. The field test is on Saturday, November 28, 2026, from 10:00 to 14:00 at Riverlot 56. The PoC uses demo data only. It does not connect to the production database or the live photo storage.
+These stories are the original draft for the v4.0 proof of concept for organizational stewards.
+The current field-test date is **Sunday, November 29, 2026**, at Riverlot 56; the final time is not
+confirmed. Frank's November 1 deck and the supplied transcript correct the earlier November 28
+plan. See the [source register](poc-source-register.md#panel-plan-and-schedule).
+
+The [backlog review](poc-backlog-review.md) records changes to this draft. The [current story record](user-stories.md#sprint-4-story-record-november-16-2026) records merged work. The full [client requirements and app check](poc-client-requirements.md) includes the latest transcript decisions and gaps. The ATs and proposed values below are retained as draft history; source examples do not approve them automatically.
+
+The original draft proposes a separate environment with demo data and no production database or
+live photo storage. This is a setup requirement, not a verified description of the current
+deployment. The transcript's later release discussion does not establish a data-copy or security
+policy. That decision remains [open](poc-client-requirements.md#source-conflicts-and-open-decisions).
 
 The PoC does not include property tax, board governance, marketing or social media, internal chat, or Service Alberta filings.
 
@@ -550,6 +560,11 @@ The Must Have stories are the field test path: inspection, condition with photo,
 * Add a way to reset the demo data between test runs.
 
 ## Questions for Frank
+
+This is the original question list. S01 answers that a condition needs admin review rather than
+automatic order creation. The transcript confirms volunteer signup and nearest leap year as an
+approximate age indicator. Other demographics, certificate equivalence, environment policy, and
+the latest membership questions remain in the [current decision list](poc-client-requirements.md#source-conflicts-and-open-decisions).
 
 * Does a site condition create a work order on its own, or does an admin create it after review?
 * Do we need offline clock-in for the field test? (US 11.0.9)

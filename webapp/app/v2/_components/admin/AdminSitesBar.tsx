@@ -14,7 +14,7 @@ import {
   toggleSiteActive,
   type SiteDeleteImpact,
   type SiteSummary as AdminSite,
-} from '@/utils/supabase/queries';
+} from '@/utils/supabase/sites';
 import { useApi } from '@/app/v2/_lib/useApi';
 import { btn, chip, EmptyState, ErrorState, ListSkeleton, Sheet } from '@/app/v2/_components/flows/ui';
 import { formatDate } from '@/app/v2/_components/flows/format';
@@ -53,7 +53,7 @@ export default function AdminSitesBar({ sites }: { sites?: SiteSummary[] | null 
 
   return (
     <>
-      <div role="toolbar" aria-label="Admin" className="flex gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] md:flex-wrap md:px-0">
+      <div role="toolbar" aria-label="Admin" className="focus-inset flex gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] md:flex-wrap md:px-0">
         <button
           type="button"
           onClick={(e) => show('add', e)}

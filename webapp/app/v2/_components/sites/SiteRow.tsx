@@ -68,7 +68,7 @@ export default memo(function SiteRow({ site, onSelect, selected, oneLine }: Prop
   const label = `${site.name}, ${STATUS_LABEL[site.status]}, ${meta.filter(Boolean).join(', ')}`;
   // A full-width row only gives a hair under the thumb; the chevron leans toward where the row goes.
   const cls = `press group flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left [--press-scale:0.99] hover:bg-[var(--bg-sunken)] active:bg-[var(--bg-sunken)] ${
-    selected ? 'bg-[var(--bg-sunken)] shadow-[inset_3px_0_0_var(--accent)]' : ''
+    selected ? 'relative bg-[var(--bg-sunken)] after:pointer-events-none after:absolute after:inset-y-1 after:start-1 after:w-[3px] after:bg-[var(--accent)]' : ''
   }`;
   const body = (
     <>

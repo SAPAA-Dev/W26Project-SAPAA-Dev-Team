@@ -1,4 +1,4 @@
-import { getGpxTrackPoints, getGpxTracksBySite, getGpxTracksForMap } from '../../utils/supabase/queries';
+import { getGpxTrackPoints, getGpxTracksBySite, getGpxTracksForMap } from '../../utils/supabase/tracks';
 import { clearGpxMapTrackCache } from '../../lib/map/gpxTrack';
 import { createServerSupabase, createClient } from '../../utils/supabase/server';
 

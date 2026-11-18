@@ -49,6 +49,9 @@ jest.mock('../../app/admin/account-management/components/AccountDetailsModal', (
               Approve User
             </button>
             <button onClick={() => onSave({ email: user.email, role: user.role, authenticated: false })}>
+              Move to Pending
+            </button>
+            <button onClick={() => onSave({ email: user.email, role: user.role, authenticated: false, accessRejected: true })}>
               Reject User
             </button>
           </>
@@ -71,6 +74,10 @@ describe('User Approval Workflow - Acceptance Tests', () => {
   describe('Scenario 1: New user signs up and appears in pending state', () => {
     it('new signup creates user with authenticated: false', async () => {
       (auth.signup as jest.Mock).mockResolvedValue({ success: true, needsConfirmation: true });
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ version: 1, terms: ['I accept term one.', 'I accept term two.'] }),
+      }) as jest.Mock;
 
       render(<SignupPage />);
 
@@ -82,10 +89,14 @@ describe('User Approval Workflow - Acceptance Tests', () => {
       fireEvent.change(emailInput, { target: { value: 'newuser@example.com' } });
       fireEvent.change(passwordInput, { target: { value: 'TestPass123!' } });
       fireEvent.change(confirmInput, { target: { value: 'TestPass123!' } });
+      fireEvent.change(screen.getByLabelText(/Full name/i), { target: { value: 'New User' } });
+      fireEvent.change(screen.getByLabelText(/Reason for access/i), { target: { value: 'Current SAPAA Member' } });
+      fireEvent.click(await screen.findByLabelText('I accept term one.'));
+      fireEvent.click(screen.getByLabelText('I accept term two.'));
       fireEvent.click(submitBtn);
 
       await waitFor(() => {
-        expect(auth.signup).toHaveBeenCalledWith('newuser@example.com', 'TestPass123!');
+        expect(auth.signup).toHaveBeenCalledWith('newuser@example.com', 'TestPass123!', expect.objectContaining({ termsVersion: 1 }));
       });
     });
   });
@@ -152,6 +163,7 @@ describe('User Approval Workflow - Acceptance Tests', () => {
           email: 'newuser@example.com',
           role: 'steward',
           authenticated: true,
+          accessRejected: false,
         });
       });
     });
@@ -180,9 +192,25 @@ describe('User Approval Workflow - Acceptance Tests', () => {
           id: '1',
           email: 'newuser@example.com',
           role: 'steward',
-          authenticated: false, // Remains rejected
+          authenticated: false,
+          accessRejected: true,
         });
       });
+    });
+
+    it('(5.0.7 AT1) counts only waiting accounts as Pending, not rejected ones', async () => {
+      (adminActions.getAllUsers as jest.Mock).mockResolvedValue([
+        pendingUser,
+        approvedUser,
+        { id: '3', email: 'rejected@example.com', role: 'steward', authenticated: false, accessRejected: true },
+      ]);
+
+      render(<AccountManagementPage />);
+
+      await waitFor(() => {
+        expect(screen.getByText('rejected@example.com')).toBeInTheDocument();
+      });
+      expect(screen.getByText('Pending').nextElementSibling).toHaveTextContent('1');
     });
 
     it('admin can see approval statistics', async () => {
@@ -241,8 +269,7 @@ describe('User Approval Workflow - Acceptance Tests', () => {
         expect(screen.getByText('AccountDetailsModalMock')).toBeInTheDocument();
       });
 
-      const rejectBtn = screen.getByRole('button', { name: /Reject User/i });
-      fireEvent.click(rejectBtn);
+      fireEvent.click(screen.getByRole('button', { name: /Move to Pending/i }));
 
       await waitFor(() => {
         expect(adminActions.updateUser).toHaveBeenCalledWith({
@@ -250,6 +277,7 @@ describe('User Approval Workflow - Acceptance Tests', () => {
           email: 'user@example.com',
           role: 'steward',
           authenticated: false, // Revoked
+          accessRejected: false,
         });
       });
     });

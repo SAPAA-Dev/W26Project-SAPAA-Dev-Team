@@ -5,7 +5,7 @@ import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { generateFilename } from "@/utils/media/generateFilename";
 import { isAllowedStorageKey } from "@/utils/media/storageKeys";
-import { requireReportWriter } from "@/utils/supabase/queries";
+import { requireReportWriter } from "@/utils/supabase/reports";
 import { s3Client } from "@/lib/s3/client";
 const BUCKET = process.env.AWS_S3_BUCKET_NAME!;
 
@@ -78,7 +78,7 @@ export async function POST(request: Request) {
 
     // The service-role read inside requireReportWriter bypasses RLS, so it checks
     // the caller first: only the report owner may upload.
-    // The denied message matches REPORT_WRITE_DENIED in utils/supabase/queries.ts.
+    // The denied message matches REPORT_WRITE_DENIED in utils/supabase/queryErrors.ts.
     try {
       await requireReportWriter(responseId);
     } catch (err) {

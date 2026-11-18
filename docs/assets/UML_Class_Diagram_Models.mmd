@@ -343,6 +343,7 @@ classDiagram
         +reviewed_by: string?
         +reviewed_at: timestamp?
         +created_at: timestamp
+        +resolved_photo_path: string?
     }
 
     class WorkOrder {
@@ -360,6 +361,8 @@ classDiagram
         +created_by: string?
         +created_at: timestamp
         +closed_at: timestamp?
+        +audience: string
+        +deleted_at: timestamp?
     }
 
     class LegacyPerson {

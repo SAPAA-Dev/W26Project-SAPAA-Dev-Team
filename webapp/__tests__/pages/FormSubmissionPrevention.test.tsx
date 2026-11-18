@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, renderHook, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, renderHook, screen, fireEvent, waitFor } from '@testing-library/react';
 import { useApi } from '@/app/v2/_lib/useApi';
 import { api } from '@/lib/api/v1/client';
 import NewReportPage from '../../app/detail/[namesite]/new-report/page';
@@ -33,19 +33,27 @@ const mockInsertInspectionAttachments = jest.fn();
 const mockGetDateOfVisitQuestionId = jest.fn();
 const mockRollbackSiteInspectionSubmission = jest.fn();
 
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/forms', () => ({
   getQuestionsOnline: (...args: unknown[]) => mockGetQuestionsOnline(...args),
+  getQuestionResponseType: (...args: unknown[]) => mockGetQuestionResponseType(...args),
+  getDateOfVisitQuestionId: (...args: unknown[]) => mockGetDateOfVisitQuestionId(...args),
+}));
+jest.mock('@/utils/supabase/users', () => ({
   isSteward: (...args: unknown[]) => mockIsSteward(...args),
   getCurrentUserUid: (...args: unknown[]) => mockGetCurrentUserUid(...args),
+}));
+jest.mock('@/utils/supabase/sites', () => ({
   getCurrentSiteId: (...args: unknown[]) => mockGetCurrentSiteId(...args),
+  getSitesOnline: (...args: unknown[]) => mockGetSitesOnline(...args),
+}));
+jest.mock('@/utils/supabase/reports', () => ({
   addSiteInspectionReport: (...args: unknown[]) => mockAddSiteInspectionReport(...args),
   completeSiteInspectionSubmission: jest.fn(),
-  getQuestionResponseType: (...args: unknown[]) => mockGetQuestionResponseType(...args),
   uploadSiteInspectionAnswers: (...args: unknown[]) => mockUploadSiteInspectionAnswers(...args),
-  getSitesOnline: (...args: unknown[]) => mockGetSitesOnline(...args),
-  insertInspectionAttachments: (...args: unknown[]) => mockInsertInspectionAttachments(...args),
-  getDateOfVisitQuestionId: (...args: unknown[]) => mockGetDateOfVisitQuestionId(...args),
   rollbackSiteInspectionSubmission: (...args: unknown[]) => mockRollbackSiteInspectionSubmission(...args),
+}));
+jest.mock('@/utils/supabase/media', () => ({
+  insertInspectionAttachments: (...args: unknown[]) => mockInsertInspectionAttachments(...args),
 }));
 
 const mockGetUser = jest.fn();
@@ -399,6 +407,87 @@ describe('Prevent Multiple Form Submissions', () => {
     });
   });
 
+  describe('submission failure feedback (#422)', () => {
+    beforeEach(() => {
+      mockGetQuestionsOnline.mockResolvedValue(mockQuestion);
+      mockAddSiteInspectionReport.mockReset().mockResolvedValue({ id: 500 });
+      mockGetQuestionResponseType.mockResolvedValue([{ question_id: 1, obs_value: 1, obs_comm: 0 }]);
+      mockUploadSiteInspectionAnswers.mockReset().mockResolvedValue(undefined);
+      mockRollbackSiteInspectionSubmission.mockReset().mockResolvedValue(undefined);
+      mockGetDateOfVisitQuestionId.mockResolvedValue(37);
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    async function submitAnsweredForm() {
+      render(<NewReportPage />);
+      fireEvent.click(await screen.findByRole('radio', { name: 'Yes' }));
+      await waitFor(() => expect(JSON.parse(localStorage.getItem('inspection-draft-user-1-1') ?? '{}'))
+        .toMatchObject({ responses: { 1: 'Yes' } }));
+      const submitButton = screen.getByRole('button', { name: /Review & Submit/i });
+      fireEvent.click(submitButton);
+      return submitButton;
+    }
+
+    it.each([
+      ['a duplicate inspection number', () => mockAddSiteInspectionReport.mockRejectedValueOnce({
+        code: '23505', message: 'duplicate key value violates unique constraint on inspection_no',
+      }), false],
+      ['an answers write error', () => mockUploadSiteInspectionAnswers.mockRejectedValueOnce(new Error('Answers failed')), true],
+      ['a rollback error', () => {
+        mockUploadSiteInspectionAnswers.mockRejectedValueOnce(new Error('Answers failed'));
+        mockRollbackSiteInspectionSubmission.mockRejectedValueOnce(new Error('Rollback failed'));
+      }, true],
+    ] as const)('shows an alert and keeps the draft after %s (#422)', async (_label, rejectSubmission, shouldRollback) => {
+      rejectSubmission();
+      const submitButton = await submitAnsweredForm();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Could not submit your report. Your answers are still in the form. Try again.',
+      );
+      await waitFor(() => expect(submitButton).toBeEnabled());
+      expect(screen.getByRole('radio', { name: 'Yes' })).toBeChecked();
+      expect(JSON.parse(localStorage.getItem('inspection-draft-user-1-1') ?? '{}'))
+        .toMatchObject({ responses: { 1: 'Yes' } });
+      expect(mockPush).not.toHaveBeenCalled();
+      if (shouldRollback) {
+        expect(mockRollbackSiteInspectionSubmission).toHaveBeenCalledWith(500);
+      } else {
+        expect(mockRollbackSiteInspectionSubmission).not.toHaveBeenCalled();
+      }
+
+      fireEvent.click(submitButton);
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/v2/sites?submitted=true'));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(localStorage.getItem('inspection-draft-user-1-1')).toBeNull();
+    });
+
+    it('shows the error before rollback finishes and holds retry until cleanup ends (#422)', async () => {
+      let finishRollback!: () => void;
+      mockUploadSiteInspectionAnswers.mockRejectedValueOnce(new Error('Answers failed'));
+      mockRollbackSiteInspectionSubmission.mockImplementationOnce(() => new Promise<void>((resolve) => {
+        finishRollback = resolve;
+      }));
+      const submitButton = await submitAnsweredForm();
+
+      try {
+        await waitFor(() => expect(mockRollbackSiteInspectionSubmission).toHaveBeenCalledWith(500));
+        expect(screen.getByRole('alert')).toHaveTextContent('Could not submit your report.');
+        expect(submitButton).toBeDisabled();
+        expect(mockPush).not.toHaveBeenCalled();
+        expect(screen.getByRole('radio', { name: 'Yes' })).toBeChecked();
+      } finally {
+        await act(async () => finishRollback());
+      }
+
+      await waitFor(() => expect(submitButton).toBeEnabled());
+      expect(screen.getByRole('alert')).toHaveTextContent('Could not submit your report.');
+    });
+  });
+
   it('does not submit when required popup is showing', async () => {
     const requiredQuestion = [
       { 
@@ -582,6 +671,48 @@ describe('Prevent Multiple Form Submissions', () => {
       const identifierLabel = screen.getByText('Identifier', { selector: 'label' });
       expect(identifierLabel).not.toHaveTextContent('*');
       expect(identifierLabel).not.toHaveTextContent(/required/i);
+    });
+
+    it.each(['S3 upload', 'attachments insert'])('shows a submission error after a failed %s (#422)', async (failedStep) => {
+      mockAddSiteInspectionReport.mockReset().mockResolvedValue({ id: 500 });
+      mockGetQuestionResponseType.mockResolvedValue([{ question_id: 1, obs_value: 1, obs_comm: 0 }]);
+      mockUploadSiteInspectionAnswers.mockReset().mockResolvedValue(undefined);
+      mockInsertInspectionAttachments.mockReset().mockRejectedValueOnce(new Error('Attachments failed'));
+      mockRollbackSiteInspectionSubmission.mockReset().mockResolvedValue(undefined);
+      global.fetch = jest.fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            uploadUrl: 'https://s3.example.com/upload',
+            key: 'inspections/1/500/81/test.jpg',
+            generatedFilename: 'test.jpg',
+          }),
+        })
+        .mockResolvedValueOnce({ ok: failedStep !== 'S3 upload', status: 503 }) as unknown as typeof fetch;
+      const errorLog = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      try {
+        await renderWithImage();
+        fireEvent.change(screen.getByPlaceholderText('Longer Description'), { target: { value: 'A broken tree' } });
+        fireEvent.change(screen.getByPlaceholderText('Owner of digital file'), { target: { value: 'Jane Steward' } });
+        fireEvent.click(screen.getByRole('button', { name: /Review & Submit/i }));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('Could not submit your report.');
+        await waitFor(() => expect(screen.getByRole('button', { name: /Review & Submit/i })).toBeEnabled());
+        expect(mockRollbackSiteInspectionSubmission).toHaveBeenCalledWith(500);
+        expect(mockPush).not.toHaveBeenCalled();
+        expect(screen.getByPlaceholderText('Longer Description')).toHaveValue('A broken tree');
+        expect(JSON.parse(localStorage.getItem('inspection-draft-user-1-1') ?? '{}'))
+          .toMatchObject({ responses: { 1: 'Yes' } });
+        if (failedStep === 'S3 upload') {
+          expect(mockInsertInspectionAttachments).not.toHaveBeenCalled();
+        } else {
+          expect(mockInsertInspectionAttachments).toHaveBeenCalledTimes(1);
+        }
+      } finally {
+        errorLog.mockRestore();
+        mockInsertInspectionAttachments.mockReset();
+      }
     });
   });
 

@@ -1,4 +1,4 @@
-import { FormResponse, FormAnswer } from '@/utils/supabase/queries';
+import { FormResponse, FormAnswer } from '@/utils/supabase/reports';
 
 export interface PdfOptions {
   dateFrom?: string;

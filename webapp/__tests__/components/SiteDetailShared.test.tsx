@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import type { FormResponse } from '@/utils/supabase/queries';
+import userEvent from '@testing-library/user-event';
+import type { FormResponse } from '@/utils/supabase/reports';
 import {
   buildQuestionComparisons,
   computeAverageNaturalness,
@@ -209,5 +210,13 @@ describe('(377 AC1) shared site detail components', () => {
     });
     expect(screen.getByText('Storage: inspections/1/cracked-tree.jpg')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete image' })).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    const close = screen.getByRole('button', { name: 'Close image' });
+    screen.getByRole('button', { name: 'Cracked tree' }).focus();
+    await user.tab();
+    expect(close).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(close).not.toBeInTheDocument();
   });
 });

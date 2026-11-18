@@ -2,7 +2,7 @@ import type { Caller } from './auth';
 
 /**
  * Answer visibility (US 1.0.3, answers.is_hidden). The same rule as getFormResponsesBySite in
- * utils/supabase/queries.ts and the sprint-3 gallery routes: a hidden answer is read only by an admin
+ * utils/supabase/reports.ts and the sprint-3 gallery routes: a hidden answer is read only by an admin
  * or by the steward who filed the report, and never by a token (US 6.0.2).
  * With no caller, nobody counts as the owner (the safe default).
  */

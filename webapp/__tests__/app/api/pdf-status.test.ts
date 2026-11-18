@@ -60,10 +60,11 @@ describe('GET /api/pdf/status/[jobId]', () => {
     mockSend.mockReset().mockResolvedValue({});
   });
 
-  const completeJob = { status: 'complete', storage_path: 'pdf-exports/u1/job-1/report.pdf', created_by: 'u1' };
+  const completeJob = { id: 'job-1', status: 'complete', storage_path: 'pdf-exports/u1/job-1/report.pdf', created_by: 'u1' };
+  const steward = { id: 'u1', app_metadata: { role: 'steward', authenticated: true } };
 
   it('(F004 #473 AT1, AT4) checks storage and signs an inline redirect on every open', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    mockGetUser.mockResolvedValue({ data: { user: steward } });
     mockSingle.mockResolvedValue({ data: completeJob, error: null });
     mockGetSignedUrl.mockResolvedValueOnce('https://s3.example.com/first.pdf').mockResolvedValueOnce('https://s3.example.com/fresh.pdf');
 
@@ -91,7 +92,7 @@ describe('GET /api/pdf/status/[jobId]', () => {
     { ...completeJob, status: 'failed', expectedStatus: 404 },
     { ...completeJob, status: 'processing', expectedStatus: 409 },
   ])('(F004 #473 AT4) refuses to open an unavailable or unauthorized file: $expectedStatus', async ({ expectedStatus, ...job }) => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    mockGetUser.mockResolvedValue({ data: { user: steward } });
     mockSingle.mockResolvedValue({ data: job, error: null });
     const response = await GET(makeRequest(true), makeParams('job-1'));
     expect(response.status).toBe(expectedStatus);
@@ -106,7 +107,7 @@ describe('GET /api/pdf/status/[jobId]', () => {
     [404, 404, 'Start a new export.'],
     [503, 503, 'Try again from the app.'],
   ])('(F004 #473 AT4) shows recovery instructions when storage fails with %i', async (storageStatus, expectedStatus, message) => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    mockGetUser.mockResolvedValue({ data: { user: steward } });
     mockSingle.mockResolvedValue({ data: completeJob, error: null });
     mockSend.mockRejectedValue({ $metadata: { httpStatusCode: storageStatus } });
     const logging = jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -132,7 +133,7 @@ describe('GET /api/pdf/status/[jobId]', () => {
   });
 
   it('returns 404 if the job does not exist', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1', app_metadata: { role: 'steward', authenticated: true } } } });
     mockSingle.mockResolvedValue({ data: null, error: { message: 'not found' } });
 
     const res = await GET(makeRequest(), makeParams('missing-job'));
@@ -143,7 +144,7 @@ describe('GET /api/pdf/status/[jobId]', () => {
   });
 
   it('returns 403 when the job belongs to another user (7.0.1 AT2)', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1', app_metadata: { role: 'steward', authenticated: true } } } });
     mockSingle.mockResolvedValue({
       data: { status: 'complete', storage_path: 'pdf-exports/u2/job-1/report.pdf', error: null, created_by: 'u2' },
       error: null,
@@ -157,10 +158,10 @@ describe('GET /api/pdf/status/[jobId]', () => {
     expect(mockGetSignedUrl).not.toHaveBeenCalled();
   });
 
-  it('returns a signed download URL when job is complete', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+  it('(7.0.1 AT1; upload-audit AT2) returns a PDF attachment URL for the owner job folder', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1', app_metadata: { role: 'steward', authenticated: true } } } });
     mockSingle.mockResolvedValue({
-      data: { status: 'complete', storage_path: 'pdf-exports/u1/job-1/report.pdf', error: null, created_by: 'u1' },
+      data: { id: 'job-1', status: 'complete', storage_path: 'pdf-exports/u1/job-1/report.pdf', error: null, created_by: 'u1' },
       error: null,
     });
 
@@ -175,14 +176,64 @@ describe('GET /api/pdf/status/[jobId]', () => {
     expect(mockGetSignedUrl).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        input: expect.objectContaining({ Key: 'pdf-exports/u1/job-1/report.pdf' }),
+        input: expect.objectContaining({ Key: 'pdf-exports/u1/job-1/report.pdf',
+          ResponseContentType: 'application/pdf', ResponseContentDisposition: 'attachment' }),
       }),
       { expiresIn: 3600 }
     );
   });
 
+  it('(7.0.1 AT1) checks the key against the stored job id, not the letter case of the route id', async () => {
+    const id = 'a1b2c3d4-0000-4000-8000-00000000abcd';
+    mockGetUser.mockResolvedValue({ data: { user: steward } });
+    mockSingle.mockResolvedValue({ data: { ...completeJob, id, storage_path: `pdf-exports/u1/${id}/report.pdf` }, error: null });
+
+    const response = await GET(makeRequest(), makeParams(id.toUpperCase()));
+
+    expect(response.status).toBe(200);
+    expect(mockGetSignedUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    'inspections/hidden/photo.jpg',
+    'homepage/photo.jpg',
+    'exports/u2/job-2/SAPAA_All_Files.zip',
+    'pdf-exports/u2/job-1/report.pdf',
+    'pdf-exports/u1/job-2/report.pdf',
+    'pdf-exports/u1/job-1-other/report.pdf',
+    'pdf-exports/u1/job-1/../job-2/report.pdf',
+    'pdf-exports/u1/job-1/%2e%2e%2freport.pdf',
+    'pdf-exports/u1/job-1/report\\photo.pdf',
+    'pdf-exports/u1/job-1/',
+  ])('(7.0.1 AT2) refuses a forged completed job with key %s', async (storagePath) => {
+    mockGetUser.mockResolvedValue({ data: { user: {
+      id: 'u1', app_metadata: { role: 'steward', authenticated: true },
+    } } });
+    mockSingle.mockResolvedValue({ data: {
+      id: 'job-1', created_by: 'u1', status: 'complete', storage_path: storagePath,
+    }, error: null });
+
+    const response = await GET(makeRequest(), makeParams('job-1'));
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: 'Forbidden' });
+    expect(mockGetSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { role: 'steward', authenticated: false },
+    { role: 'admin', authenticated: false },
+    { role: 'unknown', authenticated: true },
+  ])('(7.0.1 AT2) refuses a caller without approved access: %j', async (metadata) => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1', app_metadata: metadata } } });
+    const response = await GET(makeRequest(), makeParams('job-1'));
+    expect(response.status).toBe(403);
+    expect(mockFrom).not.toHaveBeenCalled();
+    expect(mockGetSignedUrl).not.toHaveBeenCalled();
+  });
+
   it('returns status without a download URL when job is pending', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1', app_metadata: { role: 'steward', authenticated: true } } } });
     mockSingle.mockResolvedValue({
       data: { status: 'pending', storage_path: null, error: null, created_by: 'u1' },
       error: null,
@@ -197,7 +248,7 @@ describe('GET /api/pdf/status/[jobId]', () => {
   });
 
   it('returns status without a download URL when job is processing', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1', app_metadata: { role: 'steward', authenticated: true } } } });
     mockSingle.mockResolvedValue({
       data: { status: 'processing', storage_path: null, error: null, created_by: 'u1' },
       error: null,
@@ -211,7 +262,7 @@ describe('GET /api/pdf/status/[jobId]', () => {
   });
 
   it('returns the error message when job has failed', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1', app_metadata: { role: 'steward', authenticated: true } } } });
     mockSingle.mockResolvedValue({
       data: { status: 'failed', storage_path: null, error: 'Render failed', created_by: 'u1' },
       error: null,
@@ -225,7 +276,7 @@ describe('GET /api/pdf/status/[jobId]', () => {
   });
 
   it('does not attempt to sign a URL if status is complete but storage_path is missing', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1', app_metadata: { role: 'steward', authenticated: true } } } });
     mockSingle.mockResolvedValue({
       data: { status: 'complete', storage_path: null, error: null, created_by: 'u1' },
       error: null,
@@ -239,7 +290,7 @@ describe('GET /api/pdf/status/[jobId]', () => {
   });
 
   it('(7.0.6 AT1, AT4; #358) saves an abandoned job as failed before returning its status', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1', app_metadata: { role: 'steward', authenticated: true } } } });
     const job = { id: 'job-1', created_at: new Date(Date.now() - EXPORT_JOB_STALE_AFTER_MS - 1000).toISOString(),
       status: 'processing', created_by: 'u1', storage_path: null, error: null };
     mockSingle.mockResolvedValue({ data: job, error: null });
@@ -252,14 +303,14 @@ describe('GET /api/pdf/status/[jobId]', () => {
   });
 
   it('(7.0.1 AT2; #358) does not reconcile an expired job of another user', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1', app_metadata: { role: 'steward', authenticated: true } } } });
     mockSingle.mockResolvedValue({ data: { id: 'job-2', created_by: 'u2', created_at: '2026-01-01', status: 'processing' }, error: null });
     expect((await GET(makeRequest(), makeParams('job-2'))).status).toBe(403);
     expect(createServerSupabase).not.toHaveBeenCalled();
   });
 
   it('(7.0.6 AT4; #358) returns 503 when it cannot save a recovered status', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'u1', app_metadata: { role: 'steward', authenticated: true } } } });
     mockSingle.mockResolvedValue({ data: { id: 'job-1', created_by: 'u1', created_at: '2026-01-01', status: 'processing' }, error: null });
     (createServerSupabase as jest.Mock).mockReturnValue({ from: () => recoveryBuilder({ data: null, error: { message: 'private database details' } }) });
     const logging = jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -292,6 +343,12 @@ describe('GET /api/pdf (#358)', () => {
     expect(zipDuration).toBe(EXPORT_JOB_DURATION_SECONDS);
   });
 
+  it('(7.0.1 AT2) refuses a list request from a caller without approved access', async () => {
+    const query = session({ id: 'u1', app_metadata: { role: 'steward', authenticated: false } }, { data: [], error: null });
+    expect((await listJobs()).status).toBe(403);
+    expect(query.select).not.toHaveBeenCalled();
+  });
+
   it('(7.0.1 AT2; #358) refuses a signed-out list request before a privileged write', async () => {
     const query = session(null, { data: [], error: null });
     expect((await listJobs()).status).toBe(401);
@@ -302,7 +359,7 @@ describe('GET /api/pdf (#358)', () => {
   it('(7.0.1 AT2; 7.0.6 AT1; #358) limits the list to the caller and preserves a completed download', async () => {
     const expected = { id: 'finished', created_by: 'u1', created_at: '2026-01-01', status: 'complete', mode: 'single', request_payload: { responseId: 1 }, error: null };
     const completed = { ...expected, storage_path: 'existing.pdf' };
-    const query = session({ id: 'u1' }, { data: [completed], error: null });
+    const query = session({ id: 'u1', app_metadata: { role: 'steward', authenticated: true } }, { data: [completed], error: null });
     expect(await (await listJobs()).json()).toEqual({ jobs: [expected] });
     expect(query.eq).toHaveBeenCalledWith('created_by', 'u1');
     expect(query.limit).toHaveBeenCalledWith(20);
@@ -311,14 +368,14 @@ describe('GET /api/pdf (#358)', () => {
 
   it('(7.0.6 AT1, AT4; #358) reconciles the list without a separate per-job status request', async () => {
     const pending = { id: 'old', created_by: 'u1', created_at: '2026-01-01', status: 'pending', mode: 'single', request_payload: { responseId: 1 } };
-    session({ id: 'u1' }, { data: [pending], error: null });
+    session({ id: 'u1', app_metadata: { role: 'steward', authenticated: true } }, { data: [pending], error: null });
     const expired = { ...pending, status: 'failed', error: EXPORT_TIMEOUT_MESSAGE };
     (createServerSupabase as jest.Mock).mockReturnValue({ from: () => recoveryBuilder({ data: { ...expired, storage_path: 'existing.pdf', finished_at: null }, error: null }) });
     expect(await (await listJobs()).json()).toEqual({ jobs: [expired] });
   });
 
   it('(7.0.6 AT4; #358) returns an error instead of an empty list when the read fails', async () => {
-    session({ id: 'u1' }, { data: null, error: { message: 'Database unavailable' } });
+    session({ id: 'u1', app_metadata: { role: 'steward', authenticated: true } }, { data: null, error: { message: 'Database unavailable' } });
     expect((await listJobs()).status).toBe(503);
   });
 });

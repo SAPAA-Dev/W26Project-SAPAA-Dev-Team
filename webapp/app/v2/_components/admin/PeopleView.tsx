@@ -73,8 +73,8 @@ export default function PeopleView() {
     return (
       <main className="mx-auto max-w-md px-5 pt-24 text-center" style={tabBarPadding}>
         <EmptyState title="Only admins manage people" body="Ask a SAPAA admin if you need to change someone’s access.">
-          <Link href="/v2/me/settings" className={btn.secondary}>
-            Back to settings
+          <Link href="/v2/me" className={btn.secondary}>
+            Back to your profile
           </Link>
         </EmptyState>
       </main>
@@ -87,7 +87,7 @@ export default function PeopleView() {
         title="People"
         sub={all ? `${plural(all.filter((p) => !p.mergedInto).length, 'person', 'people')}, each with one member number` : undefined}
         back={
-          <Link href="/v2/me/settings" aria-label="Back to settings" className={`${btn.onPhoto} -ml-1`}>
+          <Link href="/v2/manage" aria-label="Back to manage" className={`${btn.onPhoto} -ml-1`}>
             <ArrowLeft size={22} aria-hidden />
           </Link>
         }

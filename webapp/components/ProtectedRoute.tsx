@@ -80,10 +80,10 @@ export default function ProtectedRoute({
   // Show loading state
   if (loading || roleLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA]">
+      <div className="min-h-screen flex items-center justify-center classic-page-gradient">
         <div className="text-center">
-          <Loader2 className="h-12 w-12 animate-spin text-[#356B43] mx-auto mb-4" />
-          <p className="text-[#5B655D] font-medium">Loading...</p>
+          <Loader2 className="h-12 w-12 animate-spin text-brand-primary mx-auto mb-4" />
+          <p className="text-text-muted font-medium">Loading...</p>
         </div>
       </div>
     );
@@ -97,26 +97,26 @@ export default function ProtectedRoute({
   // User is authenticated but awaiting admin approval
   if (isAuthorized === false) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA] p-6">
+      <div className="min-h-screen flex items-center justify-center classic-page-gradient p-6">
         <div className="bg-white rounded-2xl shadow-lg p-8 max-w-md w-full text-center">
-          <div className="w-16 h-16 bg-[#FEF3E2] rounded-full flex items-center justify-center mx-auto mb-4">
-            <Clock className="w-8 h-8 text-[#D98C30]" />
+          <div className="w-16 h-16 bg-warning-surface-soft rounded-full flex items-center justify-center mx-auto mb-4">
+            <Clock className="w-8 h-8 text-accent-orange" />
           </div>
-          <h2 className="text-2xl font-bold text-[#254431] mb-2">Awaiting Admin Approval</h2>
-          <p className="text-[#5B655D] mb-6">
+          <h2 className="text-2xl font-bold text-brand-deep mb-2">Awaiting Admin Approval</h2>
+          <p className="text-text-muted mb-6">
             Your account has been created successfully, but an administrator needs to review and approve your access before you can use the application.
           </p>
-          <p className="text-sm text-[#5B655D] mb-6">
+          <p className="text-sm text-text-muted mb-6">
             You&apos;ll receive an email notification once you&apos;ve been approved. This typically happens within 24 hours.
           </p>
           <button
             onClick={signOut}
-            className="w-full bg-gradient-to-r from-[#356B43] to-[#254431] text-white font-semibold px-6 py-3 rounded-xl hover:shadow-lg transition-all"
+            className="w-full classic-action-gradient text-white font-semibold px-6 py-3 rounded-xl hover:shadow-lg transition-all"
           >
             Sign Out
           </button>
           {signOutError && (
-            <p role="alert" className="mt-3 text-sm text-[#B91C1C]">{signOutError}</p>
+            <p role="alert" className="mt-3 text-sm text-error">{signOutError}</p>
           )}
         </div>
       </div>
@@ -126,16 +126,16 @@ export default function ProtectedRoute({
   // Admin required but user is not admin
   if (requireAdmin && userRole !== 'admin') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA] p-6">
+      <div className="min-h-screen flex items-center justify-center classic-page-gradient p-6">
         <div className="bg-white rounded-2xl shadow-lg p-8 max-w-md w-full text-center">
-          <div className="w-16 h-16 bg-[#FEE2E2] rounded-full flex items-center justify-center mx-auto mb-4">
-            <ShieldAlert className="w-8 h-8 text-[#B91C1C]" />
+          <div className="w-16 h-16 bg-error-surface rounded-full flex items-center justify-center mx-auto mb-4">
+            <ShieldAlert className="w-8 h-8 text-error" />
           </div>
-          <h2 className="text-2xl font-bold text-[#254431] mb-2">Access Denied</h2>
-          <p className="text-[#5B655D] mb-6">You need admin privileges to access this page.</p>
+          <h2 className="text-2xl font-bold text-brand-deep mb-2">Access Denied</h2>
+          <p className="text-text-muted mb-6">You need admin privileges to access this page.</p>
           <button
             onClick={() => router.push('/sites')}
-            className="bg-gradient-to-r from-[#356B43] to-[#254431] text-white font-semibold px-6 py-3 rounded-xl hover:shadow-lg transition-all"
+            className="classic-action-gradient text-white font-semibold px-6 py-3 rounded-xl hover:shadow-lg transition-all"
           >
             Go to Home
           </button>

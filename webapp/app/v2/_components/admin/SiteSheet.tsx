@@ -12,7 +12,7 @@ import {
   getSiteSuggestions,
   updateSite,
   type SiteSummary as AdminSite,
-} from '@/utils/supabase/queries';
+} from '@/utils/supabase/sites';
 import { availableProtectedAreas } from '@/lib/sites/availableProtectedAreas';
 import { api } from '@/lib/api/v1/client';
 import { EMPTY_SITE_ABOUT, getDefaultSiteAbout } from '@/lib/sapaa/siteInfo';

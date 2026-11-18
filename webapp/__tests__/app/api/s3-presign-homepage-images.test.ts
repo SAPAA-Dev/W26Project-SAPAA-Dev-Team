@@ -9,6 +9,7 @@ jest.mock("next/server", () => ({
   },
 }));
 
+import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { POST } from "@/app/api/s3/presign-homepage-images/route";
 import { createClient } from "@/utils/supabase/server";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -31,7 +32,7 @@ jest.mock("@/utils/media/generateFilename", () => ({
   generateFilename: jest.fn(),
 }));
 
-describe("POST /api/s3/presign-homepage-images", () => {
+describe("(upload-audit AT1) POST /api/s3/presign-homepage-images", () => {
   const mockGetUser = jest.fn();
 
   const validBody = {
@@ -98,7 +99,7 @@ describe("POST /api/s3/presign-homepage-images", () => {
 
   it("returns 400 when contentType is missing", async () => {
     mockGetUser.mockResolvedValue({
-      data: { user: { id: "user-1" } },
+      data: { user: { id: "11111111-1111-4111-8111-111111111111", app_metadata: { authenticated: true, role: "steward" } } },
       error: null,
     });
 
@@ -120,7 +121,7 @@ describe("POST /api/s3/presign-homepage-images", () => {
 
   it("returns 400 when siteId is missing", async () => {
     mockGetUser.mockResolvedValue({
-      data: { user: { id: "user-1" } },
+      data: { user: { id: "11111111-1111-4111-8111-111111111111", app_metadata: { authenticated: true, role: "steward" } } },
       error: null,
     });
 
@@ -142,7 +143,7 @@ describe("POST /api/s3/presign-homepage-images", () => {
 
   it("returns 400 when metadata is missing", async () => {
     mockGetUser.mockResolvedValue({
-      data: { user: { id: "user-1" } },
+      data: { user: { id: "11111111-1111-4111-8111-111111111111", app_metadata: { authenticated: true, role: "steward" } } },
       error: null,
     });
 
@@ -164,7 +165,7 @@ describe("POST /api/s3/presign-homepage-images", () => {
 
   it("returns 400 for unsupported file type", async () => {
     mockGetUser.mockResolvedValue({
-      data: { user: { id: "user-1" } },
+      data: { user: { id: "11111111-1111-4111-8111-111111111111", app_metadata: { authenticated: true, role: "steward" } } },
       error: null,
     });
 
@@ -186,7 +187,7 @@ describe("POST /api/s3/presign-homepage-images", () => {
 
   it("returns 400 when file is too large", async () => {
     mockGetUser.mockResolvedValue({
-      data: { user: { id: "user-1" } },
+      data: { user: { id: "11111111-1111-4111-8111-111111111111", app_metadata: { authenticated: true, role: "steward" } } },
       error: null,
     });
 
@@ -209,7 +210,7 @@ describe("POST /api/s3/presign-homepage-images", () => {
   it("returns upload url and key for jpeg", async () => {
     mockGetUser.mockResolvedValue({
       data: {
-        user: { id: "user-1" },
+        user: { id: "11111111-1111-4111-8111-111111111111", app_metadata: { authenticated: true, role: "steward" } },
       },
       error: null,
     });
@@ -246,14 +247,14 @@ describe("POST /api/s3/presign-homepage-images", () => {
     expect(response.status).toBe(200);
     expect(body).toEqual({
       uploadUrl: "https://signed-upload.example.com/jpeg",
-      key: "homepage-image-uploads/207/user-1/Riverlot56-2026-03-21-RaiyanaRahman-BrokenTree-generated.jpg",
+      key: "homepage-image-uploads/207/11111111-1111-4111-8111-111111111111/Riverlot56-2026-03-21-RaiyanaRahman-BrokenTree-generated.jpg",
     });
   });
 
   it("returns upload url and key for png", async () => {
     mockGetUser.mockResolvedValue({
       data: {
-        user: { id: "user-1" },
+        user: { id: "11111111-1111-4111-8111-111111111111", app_metadata: { authenticated: true, role: "steward" } },
       },
       error: null,
     });
@@ -289,14 +290,14 @@ describe("POST /api/s3/presign-homepage-images", () => {
     expect(response.status).toBe(200);
     expect(body).toEqual({
       uploadUrl: "https://signed-upload.example.com/png",
-      key: "homepage-image-uploads/207/user-1/Riverlot56-2026-03-21-RaiyanaRahman-BrokenTree-generated.png",
+      key: "homepage-image-uploads/207/11111111-1111-4111-8111-111111111111/Riverlot56-2026-03-21-RaiyanaRahman-BrokenTree-generated.png",
     });
   });
 
   it("returns upload url and key for webp", async () => {
     mockGetUser.mockResolvedValue({
       data: {
-        user: { id: "user-1" },
+        user: { id: "11111111-1111-4111-8111-111111111111", app_metadata: { authenticated: true, role: "steward" } },
       },
       error: null,
     });
@@ -332,14 +333,14 @@ describe("POST /api/s3/presign-homepage-images", () => {
     expect(response.status).toBe(200);
     expect(body).toEqual({
       uploadUrl: "https://signed-upload.example.com/webp",
-      key: "homepage-image-uploads/207/user-1/Riverlot56-2026-03-21-RaiyanaRahman-BrokenTree-generated.webp",
+      key: "homepage-image-uploads/207/11111111-1111-4111-8111-111111111111/Riverlot56-2026-03-21-RaiyanaRahman-BrokenTree-generated.webp",
     });
   });
 
   it("returns 500 when request.json throws", async () => {
     mockGetUser.mockResolvedValue({
       data: {
-        user: { id: "user-1" },
+        user: { id: "11111111-1111-4111-8111-111111111111", app_metadata: { authenticated: true, role: "steward" } },
       },
       error: null,
     });
@@ -358,7 +359,7 @@ describe("POST /api/s3/presign-homepage-images", () => {
   it("returns 500 when signed url generation fails", async () => {
     mockGetUser.mockResolvedValue({
       data: {
-        user: { id: "user-1" },
+        user: { id: "11111111-1111-4111-8111-111111111111", app_metadata: { authenticated: true, role: "steward" } },
       },
       error: null,
     });
@@ -392,5 +393,98 @@ describe("POST /api/s3/presign-homepage-images", () => {
 
     expect(response.status).toBe(500);
     expect(body).toEqual({ error: "Failed to generate upload URL" });
+  });
+
+  async function requestUpload(changes: Record<string, unknown> = {}) {
+    return POST(new Request("http://localhost/api/s3/presign-homepage-images", {
+      method: "POST",
+      body: JSON.stringify({ ...validBody, ...changes }),
+    }));
+  }
+
+  describe("(upload-audit AT1) size, caller and storage key checks", () => {
+    beforeEach(() => {
+      mockGetUser.mockResolvedValue({
+        data: { user: { id: "11111111-1111-4111-8111-111111111111", app_metadata: { authenticated: true, role: "steward" } } },
+        error: null,
+      });
+    });
+
+    it("(F7 AT4) signs the supplied CRC32 and file length together", async () => {
+      (getSignedUrl as jest.Mock).mockResolvedValueOnce("https://signed-upload.example.com/photo");
+
+      expect((await requestUpload({ checksumCRC32: "2JMqrA==" })).status).toBe(200);
+      expect(PutObjectCommand).toHaveBeenCalledWith(expect.objectContaining({
+        ContentType: validBody.contentType,
+        ContentLength: validBody.fileSize,
+        ChecksumCRC32: "2JMqrA==",
+      }));
+    });
+
+    it.each(["", "not-base64", "AAAAAA=", "AAAAAB==", 123, null])(
+      "(F7 AT4) rejects invalid CRC32 %j before signing", async (checksumCRC32) => {
+        const response = await requestUpload({ checksumCRC32 });
+        expect(response.status).toBe(400);
+        expect(await response.json()).toEqual({ error: "Invalid photo checksum" });
+        expect(getSignedUrl).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each([undefined, null, "1", 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1])(
+      "rejects invalid size %s before signing", async (fileSize) => {
+        expect((await requestUpload({ fileSize })).status).toBe(400);
+        expect(getSignedUrl).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each([1, 10 * 1024 * 1024])("signs the exact size %s", async (fileSize) => {
+      expect((await requestUpload({ fileSize })).status).toBe(200);
+      expect(PutObjectCommand).toHaveBeenCalledWith(expect.objectContaining({
+        ContentLength: fileSize, ContentType: "image/jpeg",
+      }));
+      expect(getSignedUrl).toHaveBeenCalledWith(expect.anything(), expect.anything(), { expiresIn: 180 });
+    });
+
+    it.each(["207", -1, 1.5, Number.MAX_SAFE_INTEGER + 1, "207/other"])(
+      "rejects invalid site id %s", async (siteId) => {
+        expect((await requestUpload({ siteId })).status).toBe(400);
+        expect(getSignedUrl).not.toHaveBeenCalled();
+      }
+    );
+
+    it("rejects an unapproved user even when user metadata claims approval", async () => {
+      mockGetUser.mockResolvedValue({
+        data: { user: { id: "11111111-1111-4111-8111-111111111111", app_metadata: { authenticated: false }, user_metadata: { authenticated: true } } },
+        error: null,
+      });
+      expect((await requestUpload()).status).toBe(403);
+      expect(getSignedUrl).not.toHaveBeenCalled();
+    });
+
+    it.each(["2026-11-06/../other", "2026-11-06?other"])("rejects date path input %s", async (date) => {
+      (generateFilename as jest.Mock).mockImplementationOnce(
+        jest.requireActual("@/utils/media/generateFilename").generateFilename
+      );
+      expect((await requestUpload({ date })).status).toBe(400);
+      expect(getSignedUrl).not.toHaveBeenCalled();
+    });
+
+    it.each(["image/other.jpg", "../other.jpg", "image?.jpg"])(
+      "rejects unsafe generated key %s", async (filename) => {
+        (generateFilename as jest.Mock).mockReturnValueOnce(filename);
+        expect((await requestUpload()).status).toBe(400);
+        expect(getSignedUrl).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each([null, [], { siteName: 1 }, { date: {} }, { photographer: [] }, { identifier: true }])(
+      "rejects malformed metadata %j", async (body) => {
+        const response = await POST(new Request("http://localhost/api/s3/presign-homepage-images", {
+          method: "POST", body: JSON.stringify(body === null || Array.isArray(body) ? body : { ...validBody, ...body }),
+        }));
+        expect(response.status).toBe(400);
+        expect(getSignedUrl).not.toHaveBeenCalled();
+      }
+    );
   });
 });

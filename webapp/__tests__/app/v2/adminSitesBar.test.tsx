@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import AdminSitesBar from '@/app/v2/_components/admin/AdminSitesBar';
-import { getSiteDeleteImpact, permanentlyDeleteSite } from '@/utils/supabase/queries';
+import { getSiteDeleteImpact, permanentlyDeleteSite } from '@/utils/supabase/sites';
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/app/v2/_lib/useApi', () => ({
@@ -14,7 +14,7 @@ jest.mock('@/app/v2/_components/admin/SiteSheet', () => ({
 }));
 jest.mock('@/app/v2/_components/admin/pdf', () => ({ PdfSheet: () => null, ExportsSheet: () => null }));
 jest.mock('@/app/v2/_components/admin/KmlImportSheet', () => () => null);
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/sites', () => ({
   getSiteDeleteImpact: jest.fn(),
   permanentlyDeleteSite: jest.fn(),
 }));

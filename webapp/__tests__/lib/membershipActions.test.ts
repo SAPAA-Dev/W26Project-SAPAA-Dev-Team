@@ -296,6 +296,31 @@ describe('(1.0.7 MA-levels) membership levels', () => {
 });
 
 describe('(1.0.7 MA-fields) custom fields', () => {
+  it('(9.0.1 AT1) stores and reads a T-shirt size through the member custom fields', async () => {
+    signIn('steward');
+    tables.person_logins = [{ person_id: 1 }];
+    tables.person_field_definitions = [def(12, 'tshirt_size', 'select', { options: ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'] })];
+    tables.person_field_values = (log) => {
+      const saved = log.find(([method]) => method === 'upsert')?.[1][0];
+      if (saved) tables.person_field_values = saved as unknown[];
+      return (Array.isArray(tables.person_field_values) ? tables.person_field_values : []) as unknown[];
+    };
+    expect(await setMyFieldValues([{ fieldId: 12, value: 'XL' }])).toEqual({ success: true });
+    expect(lastOp('person_field_values', 'upsert')).toEqual([expect.objectContaining({ person_id: 1, field_id: 12, value: 'XL', updated_by: ADMIN_ID })]);
+    expect((await getMyFieldValues()).find((value) => value.field.key === 'tshirt_size')?.value).toBe('XL');
+  });
+
+  it('(9.0.1 AT1) refuses a T-shirt size outside the choices and an unapproved member', async () => {
+    signIn('steward');
+    tables.person_logins = [{ person_id: 1 }];
+    tables.person_field_definitions = [def(12, 'tshirt_size', 'select', { options: ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'] })];
+    expect((await setMyFieldValues([{ fieldId: 12, value: '4XL' }])).success).toBe(false);
+    expect(ops('person_field_values', 'upsert')).toHaveLength(0);
+    signIn('steward', false);
+    expect(await setMyFieldValues([{ fieldId: 12, value: 'XL' }])).toEqual({ success: false, error: NOT_MEMBER });
+    expect(await getMyFieldValues()).toEqual([]);
+  });
+
   const input = (extra: Partial<CustomFieldDefinitionInput> = {}): CustomFieldDefinitionInput => ({
     key: 'pet', label: 'Pet', helpText: null, fieldType: 'text', options: [], required: false, visibility: 'member', memberEditable: true, appliesTo: null, ...extra,
   });

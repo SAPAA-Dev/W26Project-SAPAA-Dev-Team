@@ -64,10 +64,14 @@ beforeAll(() => {
 const mockGetSitesOnline = jest.fn();
 const mockGetProtectedAreaBoundaries = jest.fn();
 const mockGetGpxTracksForMap = jest.fn().mockImplementation(() => Promise.resolve([]));
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/sites', () => ({
   getSitesOnline: () => mockGetSitesOnline(),
-  getTotalInspectionCount: () => Promise.resolve(0),
   getProtectedAreaBoundaries: () => mockGetProtectedAreaBoundaries(),
+}));
+jest.mock('@/utils/supabase/statistics', () => ({
+  getTotalInspectionCount: () => Promise.resolve(0),
+}));
+jest.mock('@/utils/supabase/tracks', () => ({
   getGpxTracksForMap: () => mockGetGpxTracksForMap(),
 }));
 
@@ -718,6 +722,23 @@ function mapFeature(
     geometry: { type: 'MultiPolygon' as const, coordinates: [] },
   };
 }
+
+it('(#371 AT1) uses the selected style on only the current site view', async () => {
+  const user = userEvent.setup();
+  mockGetProtectedAreaBoundaries.mockResolvedValue({ type: 'FeatureCollection', features: [] });
+  render(<HomeClient />);
+
+  const cards = await screen.findByRole('button', { name: 'Cards View', pressed: true });
+  const map = screen.getByRole('button', { name: 'Map View', pressed: false });
+  expect(cards).toHaveClass('choice-selected');
+  expect(map).not.toHaveClass('choice-selected');
+
+  await user.click(map);
+  expect(map).toHaveClass('choice-selected');
+  expect(map).toHaveAttribute('aria-pressed', 'true');
+  expect(cards).not.toHaveClass('choice-selected');
+  expect(cards).toHaveAttribute('aria-pressed', 'false');
+});
 
 it('filters the map by type, subtype and name, and keeps the search text across views (2.0.6 AT1)', async () => {
   const user = userEvent.setup();

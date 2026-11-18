@@ -46,13 +46,13 @@ export function SubmissionToast() {
 
   return (
     <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[200] animate-in slide-in-from-bottom-4 fade-in duration-300">
-      <div className="flex items-center gap-3 bg-[#254431] text-white px-5 py-4 rounded-2xl shadow-xl border border-white/10 min-w-[320px]">
-        <div className="w-8 h-8 bg-[#356B43] rounded-full flex items-center justify-center flex-shrink-0">
+      <div className="flex items-center gap-3 bg-brand-deep text-white px-5 py-4 rounded-2xl shadow-xl border border-white/10 min-w-[320px]">
+        <div className="w-8 h-8 bg-brand-primary rounded-full flex items-center justify-center flex-shrink-0">
           <CheckCircle className="w-5 h-5" />
         </div>
         <div className="flex-1">
           <p className="font-bold text-sm">{text}</p>
-          <p className="text-xs text-[#E4EBE4]/80 mt-0.5">{description}</p>
+          <p className="text-xs text-border-soft/80 mt-0.5">{description}</p>
         </div>
         <button
           onClick={() => setVisible(false)}

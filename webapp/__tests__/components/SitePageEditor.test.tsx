@@ -1,9 +1,9 @@
 import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import SitePageEditor from "../../app/detail/[namesite]/SitePageEditor";
-import { updateSitePageFields } from "../../utils/supabase/queries";
+import { updateSitePageFields } from "../../utils/supabase/sites";
 
-jest.mock("../../utils/supabase/queries", () => ({
+jest.mock("../../utils/supabase/sites", () => ({
   updateSitePageFields: jest.fn(),
 }));
 

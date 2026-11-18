@@ -1,4 +1,4 @@
-import { getFormResponsesBySite } from '../../utils/supabase/queries';
+import { getFormResponsesBySite } from '../../utils/supabase/reports';
 import {
   getAttachmentsForResponseIds,
   getFormResponsesForSiteIds,

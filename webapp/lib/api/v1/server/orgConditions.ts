@@ -1,6 +1,6 @@
 import { canMoveCondition, isConditionStatus } from '@/lib/poc/conditionStatus';
 import type { ConditionFilter, ConditionSeverity, SiteCondition } from '../types';
-import { HttpError, type Caller } from './auth';
+import { HttpError, requireAdmin, type Caller } from './auth';
 import { db } from './db';
 import { findSite } from './sites';
 import { signPhotoUrls, toSiteCondition, type ConditionRow } from './conditions';
@@ -9,11 +9,9 @@ import { signPhotoUrls, toSiteCondition, type ConditionRow } from './conditions'
 
 const SEVERITIES: readonly ConditionSeverity[] = ['low', 'medium', 'high'];
 const COLUMNS =
-  'id, site_id, asset_id, category, description, severity, status, latitude, longitude, photo_path, reporter_name, observed_at, inspection_order_id, work_order_id, sites_pa(namesite)';
+  'id, site_id, asset_id, category, description, severity, status, latitude, longitude, photo_path, resolved_photo_path, reporter_name, observed_at, inspection_order_id, work_order_id, sites_pa(namesite)';
 
-export const requireAdmin = (caller: Caller) => {
-  if (!caller.isAdmin) throw new HttpError(403, 'Only an organization admin can do this.');
-};
+export { requireAdmin } from './auth';
 
 const isSeverity = (value: unknown): value is ConditionSeverity => SEVERITIES.includes(value as ConditionSeverity);
 
@@ -45,8 +43,15 @@ export async function listConditions(caller: Caller, request: Request): Promise<
   if (error) throw new Error(error.message);
 
   const rows = (data ?? []) as unknown as ConditionRow[];
-  const photos = await signPhotoUrls(rows.map((row) => row.photo_path));
-  return rows.map((row) => toSiteCondition(row, (row.photo_path && photos.get(row.photo_path)) || null));
+  const photos = await signPhotoUrls([
+    ...rows.map((row) => row.photo_path),
+    ...rows.map((row) => row.resolved_photo_path ?? null),
+  ]);
+  return rows.map((row) => toSiteCondition(
+    row,
+    (row.photo_path && photos.get(row.photo_path)) || null,
+    (row.resolved_photo_path && photos.get(row.resolved_photo_path)) || null,
+  ));
 }
 
 /** Sets severity and/or status. The status only moves forward; a backwards move is refused and nothing changes. */
@@ -87,6 +92,10 @@ export async function reviewCondition(caller: Caller, id: string, body: unknown)
   if (!updated) throw new HttpError(409, 'The condition changed while you were reviewing it. Reload and try again.');
 
   const row = updated as unknown as ConditionRow;
-  const photos = await signPhotoUrls([row.photo_path]);
-  return toSiteCondition(row, (row.photo_path && photos.get(row.photo_path)) || null);
+  const photos = await signPhotoUrls([row.photo_path, row.resolved_photo_path ?? null]);
+  return toSiteCondition(
+    row,
+    (row.photo_path && photos.get(row.photo_path)) || null,
+    (row.resolved_photo_path && photos.get(row.resolved_photo_path)) || null,
+  );
 }

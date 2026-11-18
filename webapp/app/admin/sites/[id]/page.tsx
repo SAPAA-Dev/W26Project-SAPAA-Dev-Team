@@ -6,15 +6,14 @@ import { refreshReportViews } from '@/app/v2/_lib/useApi';
 import { takeBackDestination } from '@/lib/navigationStack';
 import {
   getFormResponsesBySiteAdmin,
-  getSiteByNameAdmin,
-  SiteSummary,
   FormResponse,
   setFormResponseActive,
   updateSiteInspectionAnswers,
   archiveSiteInspectionReport,
   getSiteInspectionReportDeleteImpact,
   SiteInspectionReportDeleteImpact,
-} from "@/utils/supabase/queries";
+} from "@/utils/supabase/reports";
+import { getSiteByNameAdmin, SiteSummary } from "@/utils/supabase/sites";
 import { daysSince } from "@/app/sites/page";
 import AdminNavBar from "@/app/admin/AdminNavBar";
 import PdfExportModal from '@/components/PdfExportModal';
@@ -373,23 +372,23 @@ export default function AdminSiteDetails() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA] flex flex-col items-center justify-center gap-4">
-        <div className="w-16 h-16 border-4 border-[#E4EBE4] border-t-[#356B43] rounded-full animate-spin"></div>
-        <p className="text-[#5B655D] font-medium">Loading site details...</p>
+      <div className="min-h-screen classic-page-gradient flex flex-col items-center justify-center gap-4">
+        <div className="w-16 h-16 border-4 border-border-soft border-t-brand-primary rounded-full animate-spin"></div>
+        <p className="text-text-muted font-medium">Loading site details...</p>
       </div>
     );
   }
 
   if (error || !site) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA] flex items-center justify-center p-6">
+      <div className="min-h-screen classic-page-gradient flex items-center justify-center p-6">
         <div className="bg-white rounded-2xl shadow-lg p-8 max-w-md w-full text-center">
-          <div className="w-16 h-16 bg-[#FEE2E2] rounded-full flex items-center justify-center mx-auto mb-4">
-            <AlertCircle className="w-8 h-8 text-[#B91C1C]" />
+          <div className="w-16 h-16 bg-error-surface rounded-full flex items-center justify-center mx-auto mb-4">
+            <AlertCircle className="w-8 h-8 text-error" />
           </div>
-          <h2 className="text-2xl font-bold text-[#254431] mb-2">Unable to Load Site</h2>
-          <p className="text-[#5B655D] mb-6">{error || "Site not found"}</p>
-          <button onClick={handleBack} className="flex items-center gap-2 text-[#E4EBE4] hover:text-white transition-colors mb-3 group">
+          <h2 className="text-2xl font-bold text-brand-deep mb-2">Unable to Load Site</h2>
+          <p className="text-text-muted mb-6">{error || "Site not found"}</p>
+          <button onClick={handleBack} className="flex items-center gap-2 text-border-soft hover:text-white transition-colors mb-3 group">
             <ArrowLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
             <span className="text-base font-medium">Back to Admin Sites</span>
           </button>
@@ -416,13 +415,13 @@ export default function AdminSiteDetails() {
   })() : [];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA]">
+    <div className="min-h-screen classic-page-gradient">
       {/* Header - matches site details layout */}
-      <div className="bg-gradient-to-r from-[#254431] to-[#356B43] text-white px-4 sm:px-6 py-4 shadow-lg">
+      <div className="classic-header-gradient text-white px-4 sm:px-6 py-4 shadow-lg">
         <div className="max-w-7xl mx-auto">
           <button
             onClick={handleBack}
-            className="flex items-center gap-1.5 text-[#86A98A] hover:text-white transition-colors mb-4 group"
+            className="flex items-center gap-1.5 text-on-brand hover:text-white transition-colors mb-4 group"
           >
             <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
             <span className="text-sm font-medium">Back to Admin Sites</span>
@@ -448,7 +447,7 @@ export default function AdminSiteDetails() {
                   </span>
                 </div>
                 {site.county && (
-                  <div className="flex items-start sm:items-center gap-2 text-[#E4EBE4]">
+                  <div className="flex items-start sm:items-center gap-2 text-border-soft">
                     <MapPin className="w-5 h-5 flex-shrink-0" />
                     <span className="text-base">{site.county}</span>
                   </div>
@@ -461,18 +460,18 @@ export default function AdminSiteDetails() {
               <div className="relative export-menu-container">
                 <button
                   onClick={() => setShowExportMenu(!showExportMenu)}
-                  className="w-full sm:w-auto justify-center bg-white/10 px-4 py-2 rounded-2xl sm:rounded-full border border-white/20 hover:bg-white/20 transition-colors flex items-center gap-2 text-sm font-medium"               
+                  className="w-full sm:w-auto justify-center bg-white/10 px-4 py-2 rounded-2xl sm:rounded-full border border-white/20 hover:bg-white/20 transition-colors flex items-center gap-2 text-sm font-medium"
                >
                   <Download className="w-4 h-4" />
                   Export
                 </button>
                 {showExportMenu && (
-                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border-2 border-[#E4EBE4] overflow-hidden z-10">
-                    <button onClick={() => handleExport('csv')} className="w-full text-left px-4 py-3 hover:bg-[#F7F2EA] text-[#1E2520] transition-colors border-b border-[#E4EBE4] flex items-center gap-2">
+                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border-2 border-border-soft overflow-hidden z-10">
+                    <button onClick={() => handleExport('csv')} className="w-full text-left px-4 py-3 hover:bg-page-cream text-text-primary transition-colors border-b border-border-soft flex items-center gap-2">
                       <FileSpreadsheet className="w-4 h-4" />
                       Export as CSV
                     </button>
-                    <button onClick={() => handleExport('json')} className="w-full text-left px-4 py-3 hover:bg-[#F7F2EA] text-[#1E2520] transition-colors flex items-center gap-2">
+                    <button onClick={() => handleExport('json')} className="w-full text-left px-4 py-3 hover:bg-page-cream text-text-primary transition-colors flex items-center gap-2">
                       <FileText className="w-4 h-4" />
                       Export as JSON
                     </button>
@@ -481,7 +480,7 @@ export default function AdminSiteDetails() {
                         setShowExportMenu(false);
                         setShowPdfModal(true);
                       }}
-                      className="w-full text-left px-4 py-3 hover:bg-[#F7F2EA] text-[#1E2520] transition-colors flex items-center gap-2"
+                      className="w-full text-left px-4 py-3 hover:bg-page-cream text-text-primary transition-colors flex items-center gap-2"
                     >
                       <Download className="w-4 h-4" />
                       Export as PDF
@@ -490,7 +489,7 @@ export default function AdminSiteDetails() {
                 )}
               </div>
               <div className="bg-white/10 px-4 sm:px-6 py-2 rounded-2xl sm:rounded-full border border-white/20 text-center w-full sm:w-auto">
-                <div className="text-sm text-[#E4EBE4]">Last Visit</div>
+                <div className="text-sm text-border-soft">Last Visit</div>
                 <div className="text-lg font-bold">{ageText}</div>
               </div>
               <div className="w-full sm:w-auto [&>nav]:bg-none [&>nav]:bg-transparent [&>nav]:shadow-none [&>nav]:px-0 [&>nav]:py-0">
@@ -508,15 +507,17 @@ export default function AdminSiteDetails() {
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
           <button
             onClick={() => router.push(`/detail/${namesite}`)}
-            className="w-full sm:w-auto justify-center px-4 py-2.5 bg-white hover:bg-[#F7F2EA] rounded-xl text-sm font-medium transition-colors flex items-center gap-2 text-[#254431] border-2 border-[#E4EBE4]"        
+            className="w-full sm:w-auto justify-center px-4 py-2.5 bg-white hover:bg-page-cream rounded-xl text-sm font-medium transition-colors flex items-center gap-2 text-brand-deep border-2 border-border-soft"
         
         >
             <Eye className="w-4 h-4" />
             View as User
           </button>
           <button
+            type="button"
             onClick={() => setShowDataQuality(!showDataQuality)}
-            className={`w-full sm:w-auto justify-center px-4 py-2.5 rounded-xl text-sm font-medium transition-colors flex items-center gap-2 border-2 ${showDataQuality ? 'bg-gradient-to-r from-[#356B43] to-[#254431] text-white border-[#254431]' : 'bg-white hover:bg-[#F7F2EA] text-[#254431] border-[#E4EBE4]'}`}
+            aria-pressed={showDataQuality}
+            className={`w-full sm:w-auto justify-center px-4 py-2.5 rounded-xl text-sm font-medium transition-colors flex items-center gap-2 border-2 ${showDataQuality ? 'choice-selected' : 'bg-white hover:bg-page-cream text-brand-deep border-border-soft'}`}
           
           >
             <CheckCircle2 className="w-4 h-4" />
@@ -524,13 +525,13 @@ export default function AdminSiteDetails() {
           </button>
           <div className="w-full sm:flex-1 sm:min-w-[200px]">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5B655D]" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
               <input
                 type="text"
                 placeholder="Filter inspections..."
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 bg-white border-2 border-[#E4EBE4] rounded-xl text-sm text-[#1E2520] placeholder:text-[#5B655D] focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-[#356B43] shadow-sm"
+                className="w-full pl-10 pr-4 py-2.5 bg-white border-2 border-border-soft rounded-xl text-sm text-text-primary placeholder:text-text-muted classic-field-focus focus:border-brand-primary shadow-sm"
               />
             </div>
           </div>
@@ -538,33 +539,33 @@ export default function AdminSiteDetails() {
 
         {/* Data Quality Panel */}
         {showDataQuality && (
-          <div className="bg-white rounded-2xl p-6 border-2 border-[#E4EBE4] shadow-sm">
-            <h3 className="text-lg font-bold text-[#254431] mb-4 flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-[#356B43]" />
+          <div className="bg-white rounded-2xl p-6 border-2 border-border-soft shadow-sm">
+            <h3 className="text-lg font-bold text-brand-deep mb-4 flex items-center gap-2">
+              <BarChart3 className="w-5 h-5 text-brand-primary" />
               Data Quality Analysis
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {inspections.map((response) => {
                 const quality = getDataQualityScore(response);
                 return (
-                  <div key={response.id} className={`border-2 rounded-lg p-4 ${response.is_active ? 'border-[#E4EBE4]' : 'border-[#E4EBE4] opacity-50'}`}>
+                  <div key={response.id} className={`border-2 rounded-lg p-4 ${response.is_active ? 'border-border-soft' : 'border-border-soft opacity-50'}`}>
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm font-medium text-[#5B655D]">
+                      <span className="text-sm font-medium text-text-muted">
                         {formatDate(getInspectionDate(response), 'medium', { missingLabel: 'No Date' })}
                       </span>
-                      <span className={`text-sm font-bold ${quality.score >= 80 ? 'text-[#1C7C4D]' : quality.score >= 60 ? 'text-[#E0A63A]' : 'text-[#B91C1C]'}`}>
+                      <span className={`text-sm font-bold ${quality.score >= 80 ? 'text-success' : quality.score >= 60 ? 'text-warning-ink' : 'text-error'}`}>
                         {quality.score}%
                       </span>
                     </div>
-                    {!response.is_active && <div className="text-xs text-[#B91C1C] font-semibold mb-1">Inactive</div>}
+                    {!response.is_active && <div className="text-xs text-error font-semibold mb-1">Inactive</div>}
                     {quality.issues.length > 0 ? (
                       <div className="space-y-1">
                         {quality.issues.map((issue, i) => (
-                          <div key={i} className="flex items-center gap-1 text-xs text-[#5B655D]"><AlertTriangle className="w-3 h-3 text-[#E0A63A]" />{issue}</div>
+                          <div key={i} className="flex items-center gap-1 text-xs text-text-muted"><AlertTriangle className="w-3 h-3 text-accent-gold" />{issue}</div>
                         ))}
                       </div>
                     ) : (
-                      <div className="flex items-center gap-1 text-xs text-[#1C7C4D]"><CheckCircle2 className="w-3 h-3" />All data present</div>
+                      <div className="flex items-center gap-1 text-xs text-success"><CheckCircle2 className="w-3 h-3" />All data present</div>
                     )}
                   </div>
                 );
@@ -598,13 +599,13 @@ export default function AdminSiteDetails() {
         {/* ── VIEW BY DATE ── */}
         {viewMode === 'by-date' && (
           <div className="space-y-4">
-            <h2 className="text-lg sm:text-xl font-bold text-[#254431] flex items-center gap-2">
-              <FileText className="w-6 h-6 text-[#356B43]" />
+            <h2 className="text-lg sm:text-xl font-bold text-brand-deep flex items-center gap-2">
+              <FileText className="w-6 h-6 text-brand-primary" />
               Inspection Reports ({filteredInspections.length}{filterText ? ` of ${inspections.length}` : ''})
             </h2>
 
             {filteredInspections.length === 0 ? (
-              <div className="bg-white rounded-2xl border-2 border-[#E4EBE4] p-8 text-center text-[#5B655D]">
+              <div className="bg-white rounded-2xl border-2 border-border-soft p-8 text-center text-text-muted">
                 No inspections match your filter
               </div>
             ) : (
@@ -624,7 +625,7 @@ export default function AdminSiteDetails() {
                     qualityScore={quality.score}
                     summaryExtra={
                       isInactive && (
-                        <span className="px-2 py-0.5 bg-[#FEF3C7] text-[#92400E] text-xs font-bold rounded-full flex items-center gap-1">
+                        <span className="px-2 py-0.5 bg-warning-surface text-warning-ink text-xs font-bold rounded-full flex items-center gap-1">
                           <EyeOff className="w-3 h-3" /> Inactive
                         </span>
                       )
@@ -634,7 +635,7 @@ export default function AdminSiteDetails() {
                         <button
                           data-testid={`edit-button-${response.id}`}
                           onClick={() => handleOpenEditModal(response)}
-                          className="w-full sm:w-auto justify-center flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-[#1E2520] bg-[#E4EBE4] hover:bg-[#356B43] hover:text-white transition-all"
+                          className="w-full sm:w-auto justify-center flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-text-primary bg-border-soft hover:bg-brand-primary hover:text-white transition-all"
                           title="Edit report"
                         >
                           <Edit3 className="w-4 h-4" /> Edit report
@@ -643,7 +644,7 @@ export default function AdminSiteDetails() {
                           data-testid={`toggle-active-button-${response.id}`}
                           onClick={() => handleToggleActive(response)}
                           disabled={togglingId === response.id}
-                          className={`w-full sm:w-auto justify-center flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed ${response.is_active ? 'bg-[#FEE2E2] text-[#B91C1C] hover:bg-[#FECACA]' : 'bg-[#DCFCE7] text-[#166534] hover:bg-[#BBF7D0]'}`}
+                          className={`w-full sm:w-auto justify-center flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed ${response.is_active ? 'bg-error-surface text-error hover:bg-error-border' : 'bg-positive-surface text-positive-ink hover:bg-positive-border'}`}
                           title={response.is_active ? 'Disable' : 'Enable'}
                         >
                           <Power className="w-4 h-4" />
@@ -662,13 +663,13 @@ export default function AdminSiteDetails() {
                   >
                     <ReportDetails response={response}>
                       {quality.issues.length > 0 && (
-                        <div className="border-t-2 border-[#E4EBE4] pt-4 mt-4">
-                          <p className="text-sm font-semibold text-[#5B655D] mb-2 flex items-center gap-2">
-                            <AlertTriangle className="w-4 h-4 text-[#E0A63A]" />Data Quality: {quality.score}%
+                        <div className="border-t-2 border-border-soft pt-4 mt-4">
+                          <p className="text-sm font-semibold text-text-muted mb-2 flex items-center gap-2">
+                            <AlertTriangle className="w-4 h-4 text-accent-gold" />Data Quality: {quality.score}%
                           </p>
                           <div className="space-y-1">
                             {quality.issues.map((issue, i) => (
-                              <div key={i} className="text-xs text-[#5B655D] bg-[#FEF3C7] rounded px-2 py-1">{issue}</div>
+                              <div key={i} className="text-xs text-text-muted bg-warning-surface rounded px-2 py-1">{issue}</div>
                             ))}
                           </div>
                         </div>
@@ -700,10 +701,10 @@ export default function AdminSiteDetails() {
             onSearchQueryChange={setGallerySearchQuery}
             renderLightboxBeforeLink={(item) => (
               <div>
-                <p className="text-xs uppercase tracking-wide text-[#5B655D] mb-1">
+                <p className="text-xs uppercase tracking-wide text-text-muted mb-1">
                   Storage Path
                 </p>
-                <p className="text-sm text-[#4B5563] break-all">
+                <p className="text-sm text-text-gray break-all">
                   {item.storage_key}
                 </p>
               </div>
@@ -731,22 +732,22 @@ export default function AdminSiteDetails() {
 
       {/* Edit Answers Modal */}
       {editingResponse && (
-        <div className="fixed inset-0 bg-[#254431]/60 backdrop-blur-md flex items-center justify-center p-4 z-50">
+        <div className="fixed inset-0 bg-brand-deep/60 backdrop-blur-md flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-3xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-hidden flex flex-col">
-            <div className="flex items-center justify-between p-6 border-b-2 border-[#E4EBE4] flex-shrink-0">
-              <h2 className="text-2xl font-bold text-[#254431]">
+            <div className="flex items-center justify-between p-6 border-b-2 border-border-soft flex-shrink-0">
+              <h2 className="text-2xl font-bold text-brand-deep">
                 Edit Report: {formatDate(getInspectionDate(editingResponse), 'long', { missingLabel: 'No Date' })}
               </h2>
-              <button onClick={() => { setEditingResponse(null); setEditAnswers([]); }} disabled={isSaving} className="w-10 h-10 rounded-xl hover:bg-[#E4EBE4] flex items-center justify-center transition-colors disabled:opacity-50">
-                <X className="w-6 h-6 text-[#5B655D]" />
+              <button onClick={() => { setEditingResponse(null); setEditAnswers([]); }} disabled={isSaving} className="w-10 h-10 rounded-xl hover:bg-border-soft flex items-center justify-center transition-colors disabled:opacity-50">
+                <X className="w-6 h-6 text-text-muted" />
               </button>
             </div>
 
             <div className="p-6 overflow-y-auto flex-1 relative">
               {isSaving && (
                 <div className="absolute inset-0 bg-white/80 flex flex-col items-center justify-center z-10 rounded-b-3xl">
-                  <Loader2 className="w-12 h-12 text-[#356B43] animate-spin mb-4" />
-                  <p className="text-[#356B43] font-medium text-lg">Saving changes...</p>
+                  <Loader2 className="w-12 h-12 text-brand-primary animate-spin mb-4" />
+                  <p className="text-brand-primary font-medium text-lg">Saving changes...</p>
                 </div>
               )}
 
@@ -754,25 +755,25 @@ export default function AdminSiteDetails() {
                 {editSections.map((section, sIdx) => (
                   <div key={sIdx}>
                     {section.sectionTitle && (
-                      <h3 className="text-sm font-bold text-[#356B43] uppercase tracking-widest mb-3 border-b border-[#E4EBE4] pb-2">{section.sectionTitle}</h3>
+                      <h3 className="text-sm font-bold text-brand-primary uppercase tracking-widest mb-3 border-b border-border-soft pb-2">{section.sectionTitle}</h3>
                     )}
                     <div className="space-y-4">
                       {section.answers.map((a) => (
-                        <div key={a.question_id} className="bg-[#F7F2EA] rounded-lg p-4">
-                          <label className="block text-sm font-semibold text-[#254431] mb-2">{a.question_text}</label>
+                        <div key={a.question_id} className="bg-page-cream rounded-lg p-4">
+                          <label className="block text-sm font-semibold text-brand-deep mb-2">{a.question_text}</label>
                           {a.obs_value !== '' || !a.obs_comm ? (
                             <input
                               type="text"
                               value={a.obs_value}
                               onChange={(e) => handleEditAnswerChange(a.question_id, 'obs_value', e.target.value)}
-                              className="w-full border-2 border-[#E4EBE4] rounded-lg p-3 text-[#1E2520] placeholder:text-[#5B655D] focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-[#356B43] bg-white"
+                              className="w-full border-2 border-border-soft rounded-lg p-3 text-text-primary placeholder:text-text-muted classic-field-focus focus:border-brand-primary bg-white"
                               placeholder="Enter value..."
                             />
                           ) : (
                             <textarea
                               value={a.obs_comm}
                               onChange={(e) => handleEditAnswerChange(a.question_id, 'obs_comm', e.target.value)}
-                              className="w-full border-2 border-[#E4EBE4] rounded-lg p-3 text-[#1E2520] placeholder:text-[#5B655D] focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-[#356B43] min-h-[80px] resize-y bg-white"
+                              className="w-full border-2 border-border-soft rounded-lg p-3 text-text-primary placeholder:text-text-muted classic-field-focus focus:border-brand-primary min-h-[80px] resize-y bg-white"
                               placeholder="Enter comment..."
                             />
                           )}
@@ -784,11 +785,11 @@ export default function AdminSiteDetails() {
               </div>
             </div>
 
-            <div className="p-4 border-t-2 border-[#E4EBE4] flex justify-end gap-3 flex-shrink-0">
-              <button onClick={() => { setEditingResponse(null); setEditAnswers([]); }} className="px-4 py-2 rounded-xl border-2 border-[#E4EBE4] text-[#5B655D] hover:bg-[#F7F2EA] font-medium transition-colors" disabled={isSaving}>
+            <div className="p-4 border-t-2 border-border-soft flex justify-end gap-3 flex-shrink-0">
+              <button onClick={() => { setEditingResponse(null); setEditAnswers([]); }} className="px-4 py-2 rounded-xl border-2 border-border-soft text-text-muted hover:bg-page-cream font-medium transition-colors" disabled={isSaving}>
                 Cancel
               </button>
-              <button onClick={handleSaveEdit} disabled={isSaving} className="px-6 py-2 bg-[#356B43] text-white rounded-xl font-semibold hover:bg-[#254431] transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+              <button onClick={handleSaveEdit} disabled={isSaving} className="px-6 py-2 bg-brand-primary text-white rounded-xl font-semibold hover:bg-brand-deep transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
                 {isSaving ? (<><Loader2 className="w-4 h-4 animate-spin" />Saving...</>) : (<><Save className="w-4 h-4" />Save Changes</>)}
               </button>
             </div>

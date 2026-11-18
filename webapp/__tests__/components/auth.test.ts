@@ -105,6 +105,34 @@ describe("Supabase Auth Module", () => {
       );
     });
 
+    it("(5.0.5 AT5, AT6) sends registration answers and consent to the server", async () => {
+      const previousFetch = global.fetch;
+      const fetchMock = jest.fn().mockResolvedValue({
+        ok: true, json: async () => ({ success: true, needsConfirmation: true }),
+      });
+      global.fetch = fetchMock;
+      const accessRequest = {
+        fullName: "Pat Steward",
+        reason: "Current SAPAA Member",
+        otherDetails: "",
+        termsVersion: 3,
+        acceptedTermOne: true,
+        acceptedTermTwo: true,
+      };
+
+      try {
+        expect(await authModule.signup("a@b.com", "123456", accessRequest))
+          .toEqual({ success: true, needsConfirmation: true });
+        expect(fetchMock).toHaveBeenCalledWith('/signup/request', expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ email: 'a@b.com', password: '123456', accessRequest }),
+        }));
+        expect(mockSignUp).not.toHaveBeenCalled();
+      } finally {
+        global.fetch = previousFetch;
+      }
+    });
+
     it("returns error if Supabase fails", async () => {
       mockSignUp.mockResolvedValue({ data: null, error: { message: "Fail" } });
 

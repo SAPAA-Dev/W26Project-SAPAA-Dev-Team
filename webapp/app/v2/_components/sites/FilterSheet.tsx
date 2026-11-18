@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import type { InspectionStatus, Me, SiteSummary } from '@/lib/api/v1/types';
 import { applySiteQuery, STATUS_COLOR, STATUS_LABEL, type SiteQuery, type SortKey } from '../../_lib/siteQuery';
-import { Sheet, useOpenKey } from '../flows/ui';
+import { btn, Sheet, useOpenKey } from '../flows/ui';
 import { TNUM } from './ui';
 
 const STATUSES: InspectionStatus[] = ['overdue', 'due', 'never', 'recent'];
@@ -21,7 +21,7 @@ const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x
 
 // Native checkbox/radio inside a pill: real form semantics, styled through :has().
 const pill =
-  'press flex h-11 cursor-pointer items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-semibold has-checked:border-transparent has-checked:bg-[var(--accent)] has-checked:text-[var(--on-accent)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[var(--honey)]';
+  'press flex h-11 cursor-pointer items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-semibold has-checked:border-transparent has-checked:bg-[var(--accent)] has-checked:text-[var(--on-accent)] focus-control';
 const legend = 'mb-2 text-[15px] font-bold';
 
 interface Props {
@@ -85,7 +85,7 @@ function Filters({ open, sites, me, query, onApply, onClose, onClear }: Props) {
               onApply({ status, county, sort, boundary });
               onClose();
             }}
-            className={`press h-12 flex-1 rounded-full bg-[var(--accent)] text-[15px] font-bold text-[var(--on-accent)] disabled:opacity-45 ${TNUM}`}
+            className={`${btn.primaryPill} flex-1 text-[15px] ${TNUM}`}
           >
             {total === 0 ? 'No sites match' : `Show ${total} site${total === 1 ? '' : 's'}`}
           </button>
@@ -146,7 +146,7 @@ function Filters({ open, sites, me, query, onApply, onClose, onClear }: Props) {
         <legend className={legend}>
           County{county.length > 0 && <span className="font-semibold text-[var(--ink-2)]"> · {county.length} selected</span>}
         </legend>
-        <label className="flex h-12 items-center gap-2 rounded-[var(--radius-m)] border border-[var(--line)] bg-[var(--surface)] px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--honey)]">
+        <label className="flex h-12 items-center gap-2 rounded-[var(--radius-m)] border border-[var(--line)] bg-[var(--surface)] px-3 focus-field">
           <Search aria-hidden size={18} className="shrink-0 text-[var(--ink-2)]" />
           <span className="sr-only">Search counties</span>
           <input
@@ -156,7 +156,6 @@ function Filters({ open, sites, me, query, onApply, onClose, onClear }: Props) {
             placeholder="Search counties"
             autoComplete="off"
             className="h-full min-w-0 flex-1 bg-transparent text-base"
-            style={{ outline: 'none' }}
           />
         </label>
         <ul className="mt-1">

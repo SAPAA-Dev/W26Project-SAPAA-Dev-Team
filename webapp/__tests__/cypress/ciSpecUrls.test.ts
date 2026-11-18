@@ -20,12 +20,25 @@ it('keeps CI specs from overriding the configured Cypress origin (#414)', () => 
   expect(specsWithFixedOrigins).toEqual([]);
 });
 
-it('runs both organization site specs only against the local E2E stack (#416)', () => {
+it('runs organization site, asset and condition write specs only against the local E2E stack (#416)', () => {
   const localSpecs = readSpecList('E2E_LOCAL_SPECS');
   const deployedSpecs = readSpecList('E2E_SPECS');
 
-  for (const spec of ['cypress/e2e/org_sites.cy.ts', 'cypress/e2e/org_boundary_upload.cy.ts']) {
+  for (const spec of [
+    'cypress/e2e/org_sites.cy.ts', 'cypress/e2e/org_boundary_upload.cy.ts', 'cypress/e2e/org_assets.cy.ts',
+    'cypress/e2e/condition_reporting.cy.ts', 'cypress/e2e/condition_review.cy.ts',
+  ]) {
     expect(localSpecs).toContain(spec);
     expect(deployedSpecs).not.toContain(spec);
   }
+});
+
+it.each([
+  'admin_inspection_summary.cy.ts',
+  'work_party_schedule.cy.ts',
+  'work_order_completion.cy.ts',
+])('registers %s only in the local E2E job', (filename) => {
+  const spec = `cypress/e2e/${filename}`;
+  expect(readSpecList('E2E_LOCAL_SPECS')).toContain(spec);
+  expect(readSpecList('E2E_SPECS')).not.toContain(spec);
 });

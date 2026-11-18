@@ -153,3 +153,51 @@ describeDb('access request submit (US 5.0.8)', () => {
     expect(out.split('\n')).toEqual(['t', 'approved|0']);
   });
 });
+
+// US 5.0.5 AT11: the client gave the confidentiality terms for the access request in issue #306.
+// This is the text of version 2, and an applicant can no longer accept version 1.
+describeDb('client access terms (US 5.0.5 AT11)', () => {
+  const termsMigration = migration('20261116190000_publish_client_access_terms.sql');
+  const clientTermOne =
+    "By accessing SIR-SAPAA, I acknowledge and agree that I may have access to confidential, private, or protected information within the SIR-SAPAA application. I will not disclose, share, or distribute any information obtained through SIR-SAPAA without prior written authorization from the Stewards of Alberta's Protected Areas Association (SAPAA).";
+  const clientTermTwo =
+    "I will use information contained within SIR-SAPAA only for purposes consistent with SAPAA's mission and objectives. I will not use information obtained through SIR-SAPAA for commercial purposes or for activities that are inconsistent with, or detrimental to, the objectives of SAPAA.";
+  // The migration runs twice to show that a second run does nothing.
+  const clientSetup = `
+    ${migration('20261106000000_create_access_requests.sql')}
+    ${migration('20261106030000_bind_access_request_email.sql')}
+    ${migration('20261107010000_limit_access_request_reads.sql')}
+    ${migration('20261110020000_manage_access_terms.sql')}
+    ${termsMigration}
+    ${termsMigration}
+    insert into auth.users (id, email) values ('${applicantId}', '${applicantEmail}');
+    set local role anon;`;
+
+  it('publishes the client text as version 2 and retires version 1', () => {
+    const { ok, out, err } = runSql(`${clientSetup}
+      select jsonb_build_object(
+        'version', terms.version,
+        'termOne', terms.term_one,
+        'termTwo', terms.term_two
+      ) from public.get_active_access_terms() terms;
+      set local role service_role;
+      select jsonb_object_agg(version::text, is_active order by version) from public.access_terms;
+      select count(*) from public.access_terms where version = 2;`);
+    expect(err).not.toContain('ERROR');
+    expect(ok).toBe(true);
+    const [active, versions, versionTwoRows] = out.trim().split('\n');
+    expect(JSON.parse(active)).toEqual({ version: 2, termOne: clientTermOne, termTwo: clientTermTwo });
+    expect(JSON.parse(versions)).toEqual({ 1: false, 2: true });
+    expect(versionTwoRows).toBe('1');
+  });
+
+  it('refuses a request that accepts the retired version 1', () => {
+    const { ok, out, err } = runSql(`${clientSetup}
+      set local role service_role;
+      ${sqlState(`perform ${submit('1')}`)}
+      select count(*) from public.access_requests where user_id = '${applicantId}';`);
+    expect(ok).toBe(true);
+    expect(err).toContain('state=40001');
+    expect(out).toBe('0');
+  });
+});

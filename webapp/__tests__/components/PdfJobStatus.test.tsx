@@ -4,7 +4,7 @@ import { ExportsSheet } from '@/app/v2/_components/admin/pdf';
 import PdfExportsDropdown from '@/components/PdfExportsDropdown';
 
 jest.mock('@/components/PdfExportModal', () => () => null);
-jest.mock('@/utils/supabase/queries', () => ({ getFormResponsesBySiteAdmin: jest.fn() }));
+jest.mock('@/utils/supabase/reports', () => ({ getFormResponsesBySiteAdmin: jest.fn() }));
 jest.mock('@/app/v2/_lib/useApi', () => ({ useApi: () => ({ data: [] }) }));
 jest.mock('@/app/v2/_components/admin/shared', () => ({ plural: (count: number) => `${count} sites`, toast: jest.fn() }));
 jest.mock('@/app/v2/_components/flows/ui', () => ({

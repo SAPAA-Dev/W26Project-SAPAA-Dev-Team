@@ -14,7 +14,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import type { FormResponse } from '@/utils/supabase/queries';
+import type { FormResponse } from '@/utils/supabase/reports';
 import {
   buildQuestionComparisons,
   groupQuestionsBySection,
@@ -41,8 +41,8 @@ export function QuestionComparisonView({
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg sm:text-xl font-bold text-[#254431] flex items-center gap-2">
-        <FileText className="w-6 h-6 text-[#356B43]" />
+      <h2 className="text-lg sm:text-xl font-bold text-brand-deep flex items-center gap-2">
+        <FileText className="w-6 h-6 text-brand-primary" />
         Question Comparison ({questionComparisons.length} questions)
       </h2>
 
@@ -56,36 +56,36 @@ export function QuestionComparisonView({
             const isExpanded = expandedQuestions.has(comparison.questionId);
 
             return (
-              <div key={comparison.questionId} className="bg-white rounded-2xl border-2 border-[#E4EBE4] overflow-hidden shadow-sm hover:shadow-md transition-all">
+              <div key={comparison.questionId} className="bg-white rounded-2xl border-2 border-border-soft overflow-hidden shadow-sm hover:shadow-md transition-all">
                 <button
                   onClick={() => onToggleQuestion(comparison.questionId)}
-                  className="w-full flex items-center justify-between p-4 sm:p-6 text-left hover:bg-[#F7F2EA] transition-colors"
+                  className="w-full flex items-center justify-between p-4 sm:p-6 text-left hover:bg-page-cream transition-colors"
                 >
                   <div className="flex items-center gap-4 flex-1">
-                    <div className="w-12 h-12 bg-[#E4EBE4] rounded-xl flex items-center justify-center flex-shrink-0">
-                      <span className="text-sm font-bold text-[#356B43]">{comparison.questionId}</span>
+                    <div className="w-12 h-12 bg-border-soft rounded-xl flex items-center justify-center flex-shrink-0">
+                      <span className="text-sm font-bold text-brand-primary">{comparison.questionId}</span>
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-[#1E2520] font-medium break-words leading-snug">{comparison.questionText}</p>
-                      <p className="text-sm text-[#5B655D] mt-1">{comparison.answers.length} response{comparison.answers.length !== 1 ? 's' : ''} across inspections</p>
+                      <p className="text-text-primary font-medium break-words leading-snug">{comparison.questionText}</p>
+                      <p className="text-sm text-text-muted mt-1">{comparison.answers.length} response{comparison.answers.length !== 1 ? 's' : ''} across inspections</p>
                     </div>
                   </div>
                   {isExpanded ? (
-                    <ChevronUp className="w-6 h-6 text-[#5B655D] flex-shrink-0" />
+                    <ChevronUp className="w-6 h-6 text-text-muted flex-shrink-0" />
                   ) : (
-                    <ChevronDown className="w-6 h-6 text-[#5B655D] flex-shrink-0" />
+                    <ChevronDown className="w-6 h-6 text-text-muted flex-shrink-0" />
                   )}
                 </button>
 
                 {isExpanded && (
-                  <div className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-3 border-t-2 border-[#E4EBE4] pt-4">
+                  <div className="px-4 sm:px-6 pb-4 sm:pb-6 space-y-3 border-t-2 border-border-soft pt-4">
                     {comparison.answers.map((answer, answerIndex) => (
-                      <div key={`${answer.inspectionId}-${answerIndex}`} className="bg-[#F7F2EA] rounded-lg p-4">
+                      <div key={`${answer.inspectionId}-${answerIndex}`} className="bg-page-cream rounded-lg p-4">
                         <div className="flex items-start sm:items-center gap-2 mb-2">
-                          <Calendar className="w-4 h-4 text-[#5B655D] flex-shrink-0 mt-0.5 sm:mt-0" />
-                          <span className="text-sm font-semibold text-[#356B43]">{answer.displayDate}</span>
+                          <Calendar className="w-4 h-4 text-text-muted flex-shrink-0 mt-0.5 sm:mt-0" />
+                          <span className="text-sm font-semibold text-brand-primary">{answer.displayDate}</span>
                         </div>
-                        <p className="text-[#1E2520]">
+                        <p className="text-text-primary">
                           {answer.answer}
                           {answer.isHidden && <HiddenAnswerBadge />}
                         </p>
@@ -159,24 +159,24 @@ export function SiteImageGallery({
   const searchWrapperClassName = variant === 'admin' ? 'mb-6' : 'mb-4 sm:mb-6';
   const searchInputClassName =
     variant === 'admin'
-      ? 'block w-full pl-10 pr-10 py-2.5 border-2 border-[#E4EBE4] rounded-xl bg-white text-sm placeholder-[#5B655D] focus:outline-none focus:border-[#356B43] focus:ring-1 focus:ring-[#356B43] shadow-sm transition-all'
-      : 'block w-full pl-10 pr-10 py-3 sm:py-2.5 border-2 border-[#E4EBE4] rounded-xl bg-white text-sm sm:text-base placeholder-[#5B655D] focus:outline-none focus:border-[#356B43] focus:ring-1 focus:ring-[#356B43] shadow-sm transition-all';
+      ? 'block w-full pl-10 pr-10 py-2.5 border-2 border-border-soft rounded-xl bg-white text-sm placeholder-text-muted focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary shadow-sm transition-all'
+      : 'block w-full pl-10 pr-10 py-3 sm:py-2.5 border-2 border-border-soft rounded-xl bg-white text-sm sm:text-base placeholder-text-muted focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary shadow-sm transition-all';
   const filteredEmptyClassName =
     variant === 'admin'
-      ? 'text-center py-20 bg-white rounded-2xl border-2 border-dashed border-[#E4EBE4]'
-      : 'text-center py-16 sm:py-20 px-4 bg-white rounded-2xl border-2 border-dashed border-[#E4EBE4]';
+      ? 'text-center py-20 bg-white rounded-2xl border-2 border-dashed border-border-soft'
+      : 'text-center py-16 sm:py-20 px-4 bg-white rounded-2xl border-2 border-dashed border-border-soft';
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg sm:text-xl font-bold text-[#254431] flex items-center gap-2">
-        <ImageIcon className="w-6 h-6 text-[#356B43]" />
+      <h2 className="text-lg sm:text-xl font-bold text-brand-deep flex items-center gap-2">
+        <ImageIcon className="w-6 h-6 text-brand-primary" />
         Image Gallery ({items.length} images)
       </h2>
 
       <div className={searchWrapperClassName}>
         <div className="relative w-full">
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <Search className="h-5 w-5 text-[#5B655D]" />
+            <Search className="h-5 w-5 text-text-muted" />
           </div>
           <input
             type="text"
@@ -191,7 +191,7 @@ export function SiteImageGallery({
               onClick={() => updateSearchQuery('')}
               className="absolute inset-y-0 right-0 pr-3 flex items-center"
             >
-              <X className="h-4 w-4 text-[#5B655D] hover:text-red-500 transition-colors" />
+              <X className="h-4 w-4 text-text-muted hover:text-red-500 transition-colors" />
             </button>
           )}
         </div>
@@ -199,34 +199,34 @@ export function SiteImageGallery({
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 gap-4">
-          <Loader2 className="w-10 h-10 animate-spin text-[#356B43]" />
-          <p className="text-[#5B655D]">Loading gallery...</p>
+          <Loader2 className="w-10 h-10 animate-spin text-brand-primary" />
+          <p className="text-text-muted">Loading gallery...</p>
         </div>
       ) : items.length === 0 ? (
-        <div className="bg-white rounded-2xl border-2 border-[#E4EBE4] p-6 sm:p-8 text-center text-[#5B655D]">
+        <div className="bg-white rounded-2xl border-2 border-border-soft p-6 sm:p-8 text-center text-text-muted">
           No images found for this site.
         </div>
       ) : filteredItems.length === 0 ? (
         <div className={filteredEmptyClassName}>
-          <div className="bg-[#F7F2EA] w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
-            <Search className="text-[#5B655D]" size={32} />
+          <div className="bg-page-cream w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+            <Search className="text-text-muted" size={32} />
           </div>
-          <p className="text-[#254431] font-semibold text-lg">
+          <p className="text-brand-deep font-semibold text-lg">
             No matching images found.
           </p>
-          <p className="text-[#5B655D] mt-1">Try adjusting your search query.</p>
+          <p className="text-text-muted mt-1">Try adjusting your search query.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
           {filteredItems.map((item) => (
             <div
               key={`${item.kind ?? (item.response_id ? 'insp' : 'home')}-${item.id}`}
-              className="bg-white rounded-2xl border-2 border-[#E4EBE4] shadow-sm overflow-hidden hover:shadow-lg transition-all"
+              className="bg-white rounded-2xl border-2 border-border-soft shadow-sm overflow-hidden hover:shadow-lg transition-all"
             >
               <button
                 type="button"
                 onClick={() => setSelectedImage(item)}
-                className="group relative block w-full h-56 sm:h-64 bg-[#F7F2EA] overflow-hidden"
+                className="group relative block w-full h-56 sm:h-64 bg-page-cream overflow-hidden"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- S3 presigned URL, not served via next/image */}
                 <img
@@ -236,31 +236,31 @@ export function SiteImageGallery({
                 />
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
                   <div className="opacity-0 group-hover:opacity-100 transition-opacity bg-white/90 rounded-full p-3 shadow-md">
-                    <Maximize2 className="w-5 h-5 text-[#254431]" />
+                    <Maximize2 className="w-5 h-5 text-brand-deep" />
                   </div>
                 </div>
               </button>
 
               <div className="p-4 sm:p-5 space-y-3">
                 {item.is_hidden && <HiddenAnswerBadge />}
-                <div className="text-sm text-[#5B655D] flex items-start sm:items-center gap-2">
+                <div className="text-sm text-text-muted flex items-start sm:items-center gap-2">
                   <MapPin className="w-4 h-4 flex-shrink-0" />
                   <span>{item.site_name || siteName || 'Unknown site'}</span>
                 </div>
 
-                <div className="text-sm text-[#5B655D] flex items-start gap-2">
+                <div className="text-sm text-text-muted flex items-start gap-2">
                   <ImageIcon className="w-4 h-4 mt-0.5" />
                   <div>
-                    <p className="font-semibold text-[#254431] break-words leading-snug">
+                    <p className="font-semibold text-brand-deep break-words leading-snug">
                       {item.identifier || 'No identifier'}
                     </p>
                   </div>
                 </div>
 
-                <div className="text-sm text-[#5B655D] flex items-start gap-2">
+                <div className="text-sm text-text-muted flex items-start gap-2">
                   <Calendar className="w-4 h-4 mt-0.5 flex-shrink-0" />
                   <div>
-                    <p className="text-xs text-[#5B655D] mt-0.5">
+                    <p className="text-xs text-text-muted mt-0.5">
                       {formatDate(item.date)}
                     </p>
                   </div>
@@ -282,10 +282,11 @@ export function SiteImageGallery({
           >
             <button
               type="button"
+              aria-label="Close image"
               onClick={() => setSelectedImage(null)}
-              className="absolute top-4 right-4 z-10 bg-white/90 hover:bg-white text-[#254431] rounded-full p-2 shadow-md"
+              className="absolute top-4 right-4 z-10 bg-white/90 hover:bg-white text-brand-deep rounded-full p-2 shadow-md"
             >
-              <X className="w-5 h-5" />
+              <X aria-hidden="true" className="w-5 h-5" />
             </button>
 
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] flex-1 min-h-0">
@@ -298,48 +299,48 @@ export function SiteImageGallery({
                 />
               </div>
 
-              <div className="min-w-0 min-h-0 p-4 sm:p-6 bg-white space-y-4 sm:space-y-5 border-t lg:border-t-0 lg:border-l border-[#E4EBE4] overflow-y-auto">
+              <div className="min-w-0 min-h-0 p-4 sm:p-6 bg-white space-y-4 sm:space-y-5 border-t lg:border-t-0 lg:border-l border-border-soft overflow-y-auto">
                 {selectedImage.is_hidden && <HiddenAnswerBadge />}
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-[#5B655D] mb-1">Site</p>
-                  <p className="text-base sm:text-lg font-semibold text-[#254431] break-words">
+                  <p className="text-xs uppercase tracking-wide text-text-muted mb-1">Site</p>
+                  <p className="text-base sm:text-lg font-semibold text-brand-deep break-words">
                     {selectedImage.site_name || siteName || 'Unknown site'}
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-[#5B655D] mb-1">Caption</p>
-                  <p className="text-base font-medium text-[#254431]">
+                  <p className="text-xs uppercase tracking-wide text-text-muted mb-1">Caption</p>
+                  <p className="text-base font-medium text-brand-deep">
                     {selectedImage.caption || 'No caption'}
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-[#5B655D] mb-1">Identifier</p>
-                  <p className="text-sm text-[#4B5563] leading-6 break-words">
+                  <p className="text-xs uppercase tracking-wide text-text-muted mb-1">Identifier</p>
+                  <p className="text-sm text-text-gray leading-6 break-words">
                     {selectedImage.identifier || 'No identifier'}
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-[#5B655D] mb-1">Date</p>
-                  <p className="text-sm text-[#4B5563] leading-6 break-words">
+                  <p className="text-xs uppercase tracking-wide text-text-muted mb-1">Date</p>
+                  <p className="text-sm text-text-gray leading-6 break-words">
                     {formatDate(selectedImage.date, 'long')}
                   </p>
                 </div>
 
                 {selectedImage.photographer && (
                   <div>
-                    <p className="text-xs uppercase tracking-wide text-[#5B655D] mb-1">Photographer</p>
-                    <p className="text-sm text-[#4B5563]">
+                    <p className="text-xs uppercase tracking-wide text-text-muted mb-1">Photographer</p>
+                    <p className="text-sm text-text-gray">
                       {selectedImage.photographer}
                     </p>
                   </div>
                 )}
 
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-[#5B655D] mb-1">Filename</p>
-                  <p className="text-sm text-[#4B5563] break-all">{selectedImage.filename}</p>
+                  <p className="text-xs uppercase tracking-wide text-text-muted mb-1">Filename</p>
+                  <p className="text-sm text-text-gray break-all">{selectedImage.filename}</p>
                 </div>
 
                 {renderLightboxBeforeLink?.(selectedImage)}
@@ -349,7 +350,7 @@ export function SiteImageGallery({
                     href={selectedImage.imageUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full inline-flex items-center justify-center rounded-xl bg-[#254431] text-white px-4 py-2.5 font-medium hover:bg-[#356B43] transition-colors"
+                    className="w-full inline-flex items-center justify-center rounded-xl bg-brand-deep text-white px-4 py-2.5 font-medium hover:bg-brand-primary transition-colors"
                   >
                     Open full image in new tab
                   </a>

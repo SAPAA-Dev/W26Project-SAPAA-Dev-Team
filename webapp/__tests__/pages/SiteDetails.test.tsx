@@ -4,11 +4,15 @@ import userEvent from '@testing-library/user-event';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import SiteDetailScreen from '../../app/detail/[namesite]/page';
 import { invalidate } from '@/app/v2/_lib/useApi';
-import * as supabaseQueries from '@/utils/supabase/queries';
+import * as reportsQueries from '@/utils/supabase/reports';
+import * as sitesQueries from '@/utils/supabase/sites';
+import * as usersQueries from '@/utils/supabase/users';
 
 // Mock dependencies
 jest.mock('next/navigation');
-jest.mock('@/utils/supabase/queries');
+jest.mock('@/utils/supabase/reports');
+jest.mock('@/utils/supabase/sites');
+jest.mock('@/utils/supabase/users');
 // The session the page reads for the signed-in user's role. null means no session.
 let mockSession: unknown = null;
 jest.mock('@/utils/supabase/client', () => ({
@@ -57,7 +61,7 @@ const mockSite = {
 };
 
 // Matches the real FormResponse shape returned by getFormResponsesBySite
-const mockInspections: supabaseQueries.FormResponse[] = [
+const mockInspections: reportsQueries.FormResponse[] = [
   {
     id: 3207,
     user_id: 'user-123',
@@ -111,7 +115,7 @@ const mockInspections: supabaseQueries.FormResponse[] = [
 ];
 
 function mockReportPage(items = mockInspections, linkedReport: (typeof mockInspections)[number] | null = null) {
-  jest.mocked(supabaseQueries.getSiteReportPage).mockResolvedValue({ items, linkedReport, page: 1, pageSize: 20, total: items.length });
+  jest.mocked(reportsQueries.getSiteReportPage).mockResolvedValue({ items, linkedReport, page: 1, pageSize: 20, total: items.length });
 }
 
 describe('SiteDetailScreen', () => {
@@ -136,13 +140,13 @@ describe('SiteDetailScreen', () => {
     (useRouter as jest.Mock).mockReturnValue(mockRouter);
     (useParams as jest.Mock).mockReturnValue(mockParams);
     (useSearchParams as jest.Mock).mockReturnValue(mockSearchParams({}));
-    (supabaseQueries.getSiteByName as jest.Mock).mockResolvedValue([mockSite]);
-    (supabaseQueries.getSiteLinks as jest.Mock).mockResolvedValue({ sapaaWebsiteUrl: null, iNaturalistUrl: null });
-    (supabaseQueries.getSitePageFields as jest.Mock).mockResolvedValue([]);
-    (supabaseQueries.getFormResponsesBySite as jest.Mock).mockResolvedValue(mockInspections);
+    (sitesQueries.getSiteByName as jest.Mock).mockResolvedValue([mockSite]);
+    (sitesQueries.getSiteLinks as jest.Mock).mockResolvedValue({ sapaaWebsiteUrl: null, iNaturalistUrl: null });
+    (sitesQueries.getSitePageFields as jest.Mock).mockResolvedValue([]);
+    (reportsQueries.getFormResponsesBySite as jest.Mock).mockResolvedValue(mockInspections);
     mockReportPage();
-    jest.mocked(supabaseQueries.getSiteReportStats).mockResolvedValue({ average: 3, text: 'Good', reportCount: 3 });
-    (supabaseQueries.getCurrentUserUid as jest.Mock).mockResolvedValue('user-123');
+    jest.mocked(reportsQueries.getSiteReportStats).mockResolvedValue({ average: 3, text: 'Good', reportCount: 3 });
+    (usersQueries.getCurrentUserUid as jest.Mock).mockResolvedValue('user-123');
     // The gallery effect calls fetch on mount. Answer these calls so jsdom does not
     // try a real network request.
     global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ items: [] }) });
@@ -172,7 +176,7 @@ describe('SiteDetailScreen', () => {
 
   describe('Loading and Error states', () => {
     it('should display loading spinner on initial load', () => {
-      (supabaseQueries.getSiteByName as jest.Mock).mockImplementation(
+      (sitesQueries.getSiteByName as jest.Mock).mockImplementation(
         () => new Promise(() => {}) // Never resolves
       );
       render(<SiteDetailScreen />);
@@ -181,7 +185,7 @@ describe('SiteDetailScreen', () => {
 
     it('should display error message when site fails to load', async () => {
       const errorMessage = 'Failed to fetch site';
-      (supabaseQueries.getSiteByName as jest.Mock).mockRejectedValue(
+      (sitesQueries.getSiteByName as jest.Mock).mockRejectedValue(
         new Error(errorMessage)
       );
       render(<SiteDetailScreen />);
@@ -193,17 +197,17 @@ describe('SiteDetailScreen', () => {
 
     it('should show the not-found state when the site is archived or unknown instead of crashing (2.0.4 AT3)', async () => {
       // getSiteByName returns an empty list for archived, inactive, and unknown sites.
-      (supabaseQueries.getSiteByName as jest.Mock).mockResolvedValue([]);
+      (sitesQueries.getSiteByName as jest.Mock).mockResolvedValue([]);
       render(<SiteDetailScreen />);
       await waitFor(() => {
         expect(screen.getByText(/Unable to Load Site/i)).toBeInTheDocument();
         expect(screen.getByText('Site not found')).toBeInTheDocument();
       });
-      expect(supabaseQueries.getFormResponsesBySite).not.toHaveBeenCalled();
+      expect(reportsQueries.getFormResponsesBySite).not.toHaveBeenCalled();
     });
 
     it('should navigate back to sites when Back to Sites button is clicked from error state', async () => {
-      (supabaseQueries.getSiteByName as jest.Mock).mockRejectedValue(
+      (sitesQueries.getSiteByName as jest.Mock).mockRejectedValue(
         new Error('Load failed')
       );
       render(<SiteDetailScreen />);
@@ -255,10 +259,10 @@ describe('SiteDetailScreen', () => {
 
     it('US 2.0.5 AT4: after a save, the site page shows the new link and drops the hidden one', async () => {
       mockSession = adminSession;
-      (supabaseQueries.getSiteLinks as jest.Mock)
+      (sitesQueries.getSiteLinks as jest.Mock)
         .mockResolvedValueOnce({ sapaaWebsiteUrl: 'https://sapaastewards.com/', iNaturalistUrl: 'https://www.inaturalist.org/' })
         .mockResolvedValue({ sapaaWebsiteUrl: 'https://example.org/aspen', iNaturalistUrl: null });
-      (supabaseQueries.updateSitePageFields as jest.Mock).mockResolvedValue({ ok: true });
+      (sitesQueries.updateSitePageFields as jest.Mock).mockResolvedValue({ ok: true });
       render(<SiteDetailScreen />);
 
       expect(await screen.findByText('inaturalist.org')).toBeInTheDocument();
@@ -272,11 +276,11 @@ describe('SiteDetailScreen', () => {
 
     it('US 2.0.5 AT4: keeps the old links when the save is refused', async () => {
       mockSession = adminSession;
-      (supabaseQueries.getSiteLinks as jest.Mock).mockResolvedValue({
+      (sitesQueries.getSiteLinks as jest.Mock).mockResolvedValue({
         sapaaWebsiteUrl: 'https://sapaastewards.com/',
         iNaturalistUrl: 'https://www.inaturalist.org/',
       });
-      (supabaseQueries.updateSitePageFields as jest.Mock).mockResolvedValue({ ok: false, error: 'Only admins can edit sites.' });
+      (sitesQueries.updateSitePageFields as jest.Mock).mockResolvedValue({ ok: false, error: 'Only admins can edit sites.' });
       render(<SiteDetailScreen />);
 
       fireEvent.click(await screen.findByTestId('edit-site-page-button'));
@@ -284,7 +288,7 @@ describe('SiteDetailScreen', () => {
 
       expect(await screen.findByText('Only admins can edit sites.')).toBeInTheDocument();
       expect(screen.getByText('inaturalist.org')).toBeInTheDocument();
-      expect(supabaseQueries.getSiteLinks).toHaveBeenCalledTimes(1);
+      expect(sitesQueries.getSiteLinks).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -392,15 +396,21 @@ describe('SiteDetailScreen', () => {
   });
 
   describe('View Mode Toggle', () => {
-    it('should have View by Date button selected by default', async () => {
+    it('(#371 AT1) shows View by Date as the only selected view by default', async () => {
       render(<SiteDetailScreen />);
       await waitFor(() => {
         const byDateButton = screen.getByRole('button', { name: /View by Date/i });
-        expect(byDateButton).toHaveClass('bg-gradient-to-r');
+        expect(byDateButton).toHaveClass('choice-selected');
+        expect(byDateButton).toHaveAttribute('aria-pressed', 'true');
+        for (const name of ['Compare by Question', 'Image Gallery']) {
+          const inactiveView = screen.getByRole('button', { name });
+          expect(inactiveView).not.toHaveClass('choice-selected');
+          expect(inactiveView).toHaveAttribute('aria-pressed', 'false');
+        }
       });
     });
 
-    it('should toggle to Compare by Question view', async () => {
+    it('(#371 AT1) transfers selection to Compare by Question', async () => {
       render(<SiteDetailScreen />);
       await waitFor(() => {
         const compareButton = screen.getByRole('button', { name: /Compare by Question/i });
@@ -408,6 +418,8 @@ describe('SiteDetailScreen', () => {
       });
       await waitFor(() => {
         expect(screen.getByText(/Question Comparison/i)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Compare by Question/i, pressed: true })).toHaveClass('choice-selected');
+        expect(screen.getByRole('button', { name: /View by Date/i, pressed: false })).not.toHaveClass('choice-selected');
       });
     });
 
@@ -744,15 +756,15 @@ describe('SiteDetailScreen', () => {
     it('should decode URL encoded site names', async () => {
       render(<SiteDetailScreen />);
       await waitFor(() => {
-        expect(supabaseQueries.getSiteByName).toHaveBeenCalledWith('Aspen Grove Reserve');
+        expect(sitesQueries.getSiteByName).toHaveBeenCalledWith('Aspen Grove Reserve');
       });
     });
 
     it('should fetch inspections for the site', async () => {
       render(<SiteDetailScreen />);
       await waitFor(() => {
-        expect(supabaseQueries.getSiteReportPage).toHaveBeenCalledWith(1, '');
-        expect(supabaseQueries.getFormResponsesBySite).not.toHaveBeenCalled();
+        expect(reportsQueries.getSiteReportPage).toHaveBeenCalledWith(1, '');
+        expect(reportsQueries.getFormResponsesBySite).not.toHaveBeenCalled();
       });
     });
   });
@@ -791,7 +803,7 @@ describe('SiteDetailScreen', () => {
       render(<SiteDetailScreen />);
 
       expect(await screen.findByRole('region', { name: 'Linked report' })).toHaveTextContent('Minor erosion detected');
-      expect(supabaseQueries.getSiteReportPage).toHaveBeenCalledWith(1, 'report=3208');
+      expect(reportsQueries.getSiteReportPage).toHaveBeenCalledWith(1, 'report=3208');
       expect(scrollIntoViewMock).toHaveBeenCalled();
     });
 

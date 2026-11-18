@@ -75,14 +75,14 @@ export function useReportPage<Page>(
   return { ...result, updating: result.loading && Boolean(result.data) };
 }
 
-const control = 'min-h-11 w-full min-w-0 rounded-lg border border-[var(--ink-2,#5B655D)] bg-[var(--surface,#fff)] px-3 text-base text-[var(--ink,#1E2520)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink,#254431)]';
+const control = 'min-h-11 w-full min-w-0 rounded-lg border border-[var(--ink-2,var(--text-muted))] bg-[var(--surface,var(--surface-white))] px-3 text-base text-[var(--ink,var(--text-primary))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink,var(--brand-deep))]';
 const button = 'min-h-11 rounded-lg border border-current px-4 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-default aria-disabled:border-transparent';
 
 export function ReportListFilters({ list, site = false }: { list: ReturnType<typeof useReportList>; site?: boolean }) {
   const { filter, set } = list;
   const label = 'grid min-w-0 gap-1 text-sm font-semibold';
   return (
-    <fieldset className="text-[var(--ink,#254431)]">
+    <fieldset className="text-[var(--ink,var(--brand-deep))]">
       <legend className="sr-only">Report filters</legend>
       <div className="grid gap-3 min-[420px]:grid-cols-2 sm:grid-cols-3">
         {site && (
@@ -133,7 +133,7 @@ export function ReportPageNav({
   const canGoBack = Boolean(data && !updating && page > 1);
   const canGoNext = Boolean(data && !updating && page < last);
   return (
-    <nav aria-label="Report pages" className="my-3 flex flex-wrap items-center gap-3 text-sm text-[var(--ink,#254431)]">
+    <nav aria-label="Report pages" className="my-3 flex flex-wrap items-center gap-3 text-sm text-[var(--ink,var(--brand-deep))]">
       <button type="button" aria-disabled={!canGoBack} onClick={() => { if (canGoBack) onPage(page - 1); }} className={button}>
         Previous
       </button>

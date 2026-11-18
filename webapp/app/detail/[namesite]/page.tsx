@@ -2,19 +2,16 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { getFormResponsesBySite, getSiteReportPage, getSiteReportStats, FormResponse } from "@/utils/supabase/reports";
 import {
-  getFormResponsesBySite,
-  getSiteReportPage,
-  getSiteReportStats,
   getSiteByName,
   getSiteLinks,
   getSitePageFields,
   SiteLinks as SiteLinksData,
   SitePageFieldValue,
   SiteSummary,
-  FormResponse,
-} from "@/utils/supabase/queries";
-import { getCurrentUserUid } from "@/utils/supabase/queries";
+} from "@/utils/supabase/sites";
+import { getCurrentUserUid } from "@/utils/supabase/users";
 import { daysSince } from "@/app/sites/page";
 import { ArrowLeft, MapPin, Pencil, FileText, Map as MapIcon, AlertCircle } from "lucide-react";
 import Image from 'next/image';
@@ -246,25 +243,25 @@ export default function SiteDetailScreen() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA] flex flex-col items-center justify-center gap-4">
-        <div className="w-16 h-16 border-4 border-[#E4EBE4] border-t-[#356B43] rounded-full animate-spin"></div>
-        <p className="text-[#5B655D] font-medium">Loading site details...</p>
+      <div className="min-h-screen classic-page-gradient flex flex-col items-center justify-center gap-4">
+        <div className="w-16 h-16 border-4 border-border-soft border-t-brand-primary rounded-full animate-spin"></div>
+        <p className="text-text-muted font-medium">Loading site details...</p>
       </div>
     );
   }
 
   if (error || !site) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA] flex items-center justify-center p-6">
+      <div className="min-h-screen classic-page-gradient flex items-center justify-center p-6">
         <div className="bg-white rounded-2xl shadow-lg p-8 max-w-md w-full text-center">
-          <div className="w-16 h-16 bg-[#FEE2E2] rounded-full flex items-center justify-center mx-auto mb-4">
-            <AlertCircle className="w-8 h-8 text-[#B91C1C]" />
+          <div className="w-16 h-16 bg-error-surface rounded-full flex items-center justify-center mx-auto mb-4">
+            <AlertCircle className="w-8 h-8 text-error" />
           </div>
-          <h2 className="text-2xl font-bold text-[#254431] mb-2">Unable to Load Site</h2>
-          <p className="text-[#5B655D] mb-6">{error || "Site not found"}</p>
+          <h2 className="text-2xl font-bold text-brand-deep mb-2">Unable to Load Site</h2>
+          <p className="text-text-muted mb-6">{error || "Site not found"}</p>
           <button
             onClick={() => router.push('/sites')}
-            className="flex items-center gap-2 text-[#E4EBE4] hover:text-white transition-colors mb-3 group"
+            className="flex items-center gap-2 text-border-soft hover:text-white transition-colors mb-3 group"
           >
             <ArrowLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
             <span className="text-base font-medium">Back to Sites</span>
@@ -299,7 +296,7 @@ export default function SiteDetailScreen() {
             {isOwner && (
               <button
                 onClick={() => router.push(`/detail/${params.namesite}/edit-report/${response.id}`)}
-                className="w-full sm:w-auto flex items-center justify-center gap-1.5 mx-4 px-4 py-2 rounded-xl text-sm font-semibold bg-[#F7F2EA] hover:bg-[#E4EBE4] text-[#254431] transition-all"
+                className="w-full sm:w-auto flex items-center justify-center gap-1.5 mx-4 px-4 py-2 rounded-xl text-sm font-semibold bg-page-cream hover:bg-border-soft text-brand-deep transition-all"
                 title="Edit report"
                 data-testid="edit-form-button"
               >
@@ -320,7 +317,7 @@ export default function SiteDetailScreen() {
 
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA]">
+      <div className="min-h-screen classic-page-gradient">
 
       {/* Tutorial Overlay for site detail page */}
       {!loading && (
@@ -334,12 +331,12 @@ export default function SiteDetailScreen() {
         />
       )}
 
-      <div id="tutorial-detail-header" className="bg-gradient-to-r from-[#254431] to-[#356B43] text-white px-6 py-4 shadow-lg">
+      <div id="tutorial-detail-header" className="classic-header-gradient text-white px-6 py-4 shadow-lg">
       <div className="max-w-7xl mx-auto">
 
     <button
       onClick={() => router.push('/sites')}
-      className="flex items-center gap-1.5 text-[#86A98A] hover:text-white transition-colors mb-4 group"
+      className="flex items-center gap-1.5 text-on-brand hover:text-white transition-colors mb-4 group"
     >
       <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
       <span className="text-sm font-medium">Back to Sites</span>
@@ -359,7 +356,7 @@ export default function SiteDetailScreen() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold mt-1 sm:mt-2.5 leading-tight break-words">{site.namesite}</h1>
           {site.county && (
-            <div className="flex items-start sm:items-center gap-2 text-[#E4EBE4]">
+            <div className="flex items-start sm:items-center gap-2 text-border-soft">
               <MapPin className="w-5 h-5" />
               <span className="text-base">{site.county}</span>
             </div>
@@ -392,7 +389,7 @@ export default function SiteDetailScreen() {
       {/* Right: last visit badge + Help button */}
       <div className="flex items-center gap-3">
         <div className="bg-white/10 px-6 py-2 rounded-full border border-white/20 text-center flex-shrink-0">
-          <div className="text-sm text-[#E4EBE4]">Last Visit</div>
+          <div className="text-sm text-border-soft">Last Visit</div>
           <div className="text-lg font-bold">{ageText}</div>
         </div>
         <UserNavBar onStartTutorial={handleStartTutorial} />
@@ -406,7 +403,7 @@ export default function SiteDetailScreen() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
 
         {stats.error ? (
-          <p role="alert" className="text-[#254431]">Report totals did not load.{' '}
+          <p role="alert" className="text-brand-deep">Report totals did not load.{' '}
             <button type="button" onClick={stats.refetch} className="min-h-11 font-semibold underline">Try again</button>
           </p>
         ) : stats.data ? (
@@ -418,7 +415,7 @@ export default function SiteDetailScreen() {
             condition={stats.data.text}
           />
         ) : (
-          <p role="status" className="text-[#254431]">Loading report totals…</p>
+          <p role="status" className="text-brand-deep">Loading report totals…</p>
         )}
 
         {average !== null && (
@@ -432,7 +429,7 @@ export default function SiteDetailScreen() {
         <div id="tutorial-new-report" className="mt-4">
           <button
             onClick={() => router.push(`/detail/${params.namesite}/new-report`)}
-            className="w-full flex items-center justify-center border-2 border-[#065F46] gap-2 bg-gradient-to-r from-[#356B43] to-[#254431] text-white font-bold py-4 px-6 rounded-2xl shadow-md hover:shadow-lg hover:scale-[1.01] active:scale-[0.99] transition-all"
+            className="w-full flex items-center justify-center border-2 border-success-ink gap-2 classic-action-gradient text-white font-bold py-4 px-6 rounded-2xl shadow-md hover:shadow-lg hover:scale-[1.01] active:scale-[0.99] transition-all"
           >
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="10" />
@@ -459,29 +456,29 @@ export default function SiteDetailScreen() {
         {/* ── VIEW BY DATE ── */}
         {viewMode === 'by-date' && (
           <div className="space-y-4">
-            <h2 className="text-lg sm:text-xl font-bold text-[#254431] flex items-center gap-2">
-              <FileText className="w-6 h-6 text-[#356B43]" />
+            <h2 className="text-lg sm:text-xl font-bold text-brand-deep flex items-center gap-2">
+              <FileText className="w-6 h-6 text-brand-primary" />
               Inspection Reports
             </h2>
 
             <ReportListFilters list={controls} />
             <ReportPageNav data={reports.error ? undefined : reports.data} updating={reports.updating} onPage={(page) => controls.set('page', String(page))} />
             {reports.error ? (
-              <p role="alert" className="text-[#254431]">Reports did not load.{' '}
+              <p role="alert" className="text-brand-deep">Reports did not load.{' '}
                 <button type="button" onClick={reports.refetch} className="min-h-11 font-semibold underline">Try again</button>
               </p>
             ) : !reports.data ? (
-              <p role="status" className="text-[#254431]">Loading inspection reports…</p>
+              <p role="status" className="text-brand-deep">Loading inspection reports…</p>
             ) : (
               <>
                 {reports.data.linkedReport && (
                   <section aria-label="Linked report">
-                    <h3 className="mb-2 font-semibold text-[#254431]">Linked report</h3>
+                    <h3 className="mb-2 font-semibold text-brand-deep">Linked report</h3>
                     {renderReport(reports.data.linkedReport)}
                   </section>
                 )}
                 {reports.data.items.length ? reports.data.items.map(renderReport) : (
-                  <p className="text-[#254431]">{controls.filtered ? 'No reports match your filters.' : 'No inspection reports recorded yet.'}</p>
+                  <p className="text-brand-deep">{controls.filtered ? 'No reports match your filters.' : 'No inspection reports recorded yet.'}</p>
                 )}
               </>
             )}
@@ -489,11 +486,11 @@ export default function SiteDetailScreen() {
         )}
         {viewMode === 'by-question' && (
           comparison.error ? (
-            <p role="alert" className="text-[#254431]">Report answers did not load.{' '}
+            <p role="alert" className="text-brand-deep">Report answers did not load.{' '}
               <button type="button" onClick={comparison.refetch} className="min-h-11 font-semibold underline">Try again</button>
             </p>
           ) : !comparison.data ? (
-            <p role="status" className="text-[#254431]">Loading report answers…</p>
+            <p role="status" className="text-brand-deep">Loading report answers…</p>
           ) : (
             <QuestionComparisonView
               inspections={comparison.data}

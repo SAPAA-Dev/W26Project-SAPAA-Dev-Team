@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { gpxTracksToLineFeatureCollection } from '@/lib/map/gpxTrack';
 import { createClient, createServerSupabase } from '@/utils/supabase/server';
-import { getGpxTracksForMap } from '@/utils/supabase/queries';
+import { getGpxTracksForMap } from '@/utils/supabase/tracks';
 import { saveGpxTrack } from '@/utils/gpx-track-actions';
 import { getPersonLabels } from '@/lib/personLabels';
 import type { SiteTrack, TrackCollection, TrackUpload } from '../types';

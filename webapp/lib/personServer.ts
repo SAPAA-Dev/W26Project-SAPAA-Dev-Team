@@ -450,7 +450,7 @@ export function emailRows(emails: EmailInput[]): Record<string, unknown>[] {
   const seen = new Set<string>();
   const rows = emails.map((entry) => {
     const email = typeof entry?.email === 'string' ? entry.email.trim() : '';
-    if (!validEmail(email)) throw new Invalid('Give a valid email address.');
+    if (!looksLikeEmail(email)) throw new Invalid('Give a valid email address.');
     if (seen.has(email.toLowerCase())) throw new Invalid('Each email address can be listed only once.');
     seen.add(email.toLowerCase());
     return { email, label: text(entry.label, 'Email label', 50) ?? null, is_primary: entry.isPrimary === true };

@@ -1,9 +1,9 @@
 jest.mock('next/server', () => ({ NextResponse: { json: (body: unknown, init?: { status: number }) => ({ status: init?.status ?? 200, json: async () => body }) } }));
 jest.mock('@/utils/supabase/server', () => ({ createClient: jest.fn(), createServerSupabase: jest.fn() }));
-jest.mock('@/utils/supabase/queries', () => ({ requireReportWriter: jest.fn() }));
+jest.mock('@/utils/supabase/reports', () => ({ requireReportWriter: jest.fn() }));
 import { PATCH } from '@/app/api/site-images/route';
 import { createClient, createServerSupabase } from '@/utils/supabase/server';
-import { requireReportWriter } from '@/utils/supabase/queries';
+import { requireReportWriter } from '@/utils/supabase/reports';
 
 let mockUser: { id: string; app_metadata: { authenticated: boolean; role: string } } | null;
 let mockPhoto: Record<string, unknown> | null;

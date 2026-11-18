@@ -2,14 +2,14 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Joyride, { CallBackProps, STATUS, Step, ACTIONS, EVENTS } from 'react-joyride';
+import { readCssColor } from '@/lib/styles';
 
 // ── Shared styling for all Joyride tooltips ──────────────────────────────────
 const joyrideStyles = {
   options: {
-    primaryColor: '#356B43',
-    backgroundColor: '#ffffff',
-    textColor: '#1E2520',
-    arrowColor: '#ffffff',
+    backgroundColor: 'var(--surface-white)',
+    textColor: 'var(--text-primary)',
+    arrowColor: 'var(--surface-white)',
     overlayColor: 'rgba(0, 0, 0, 0.55)',
     zIndex: 10000,
   },
@@ -17,33 +17,33 @@ const joyrideStyles = {
     borderRadius: '16px',
     padding: '24px',
     boxShadow: '0 20px 60px rgba(0,0,0,0.25)',
-    border: '2px solid #E4EBE4',
+    border: '2px solid var(--border-soft)',
   },
   tooltipTitle: {
     fontSize: '18px',
     fontWeight: '700',
-    color: '#254431',
+    color: 'var(--brand-deep)',
     marginBottom: '8px',
   },
   tooltipContent: {
     fontSize: '15px',
     lineHeight: '1.6',
-    color: '#374151',
+    color: 'var(--text-gray-strong)',
   },
   buttonNext: {
-    backgroundColor: '#356B43',
+    backgroundColor: 'var(--brand-primary)',
     borderRadius: '10px',
     padding: '10px 20px',
     fontSize: '14px',
     fontWeight: '600',
   },
   buttonBack: {
-    color: '#356B43',
+    color: 'var(--brand-primary)',
     fontWeight: '600',
     fontSize: '14px',
   },
   buttonSkip: {
-    color: '#9CA3AF',
+    color: 'var(--text-muted)',
     fontWeight: '500',
     fontSize: '14px',
   },
@@ -227,7 +227,14 @@ export default function TutorialOverlay({
       scrollToFirstStep
       scrollOffset={350}
       spotlightClicks={false}
-      styles={joyrideStyles}
+      styles={{
+        ...joyrideStyles,
+        options: {
+          ...joyrideStyles.options,
+          // Joyride parses this value as hex to draw the beacon.
+          ...(typeof document === 'undefined' ? {} : { primaryColor: readCssColor('--brand-primary') }),
+        },
+      }}
       locale={{
         back: '← Back',
         close: 'Close',

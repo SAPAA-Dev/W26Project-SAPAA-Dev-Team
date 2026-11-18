@@ -5,7 +5,7 @@ import { REPORT_PAGE_SIZE, readReportList } from '@/lib/reportList';
 import { readReportPage } from '@/lib/api/v1/server/reportList';
 import { listReportsPage } from '@/lib/api/v1/server/reports';
 import { createClient, createServerSupabase } from '@/utils/supabase/server';
-import { getAllSiteReportsPage, getSiteReportPage } from '@/utils/supabase/queries';
+import { getAllSiteReportsPage, getSiteReportPage } from '@/utils/supabase/reports';
 import type { Caller } from '@/lib/api/v1/server/auth';
 
 jest.mock('@/utils/supabase/server', () => ({ createClient: jest.fn(), createServerSupabase: jest.fn() }));

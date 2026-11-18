@@ -41,44 +41,44 @@ export default function PdfExportsDropdown({ onClose }: { onClose: () => void })
   }, []);
 
   return (
-    <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-xl border-2 border-[#E4EBE4] overflow-hidden z-20 max-h-96 overflow-y-auto">
-      <div className="px-4 py-3 border-b border-[#E4EBE4] flex items-center justify-between sticky top-0 bg-white">
-        <h3 className="text-sm font-bold text-[#254431] flex items-center gap-2">
-          <Clock className="w-4 h-4 text-[#356B43]" />
+    <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-xl border-2 border-border-soft overflow-hidden z-20 max-h-96 overflow-y-auto">
+      <div className="px-4 py-3 border-b border-border-soft flex items-center justify-between sticky top-0 bg-white">
+        <h3 className="text-sm font-bold text-brand-deep flex items-center gap-2">
+          <Clock className="w-4 h-4 text-brand-primary" />
           Recent Exports
         </h3>
         <button onClick={onClose} aria-label="Close recent exports">
-          <X className="w-4 h-4 text-[#5B655D]" />
+          <X className="w-4 h-4 text-text-muted" />
         </button>
       </div>
       {failed ? (
-        <p role="alert" className="p-4 text-sm text-[#B91C1C]">Exports could not be read. Close this and try again.</p>
+        <p role="alert" className="p-4 text-sm text-error">Exports could not be read. Close this and try again.</p>
       ) : loading ? (
-        <p className="p-4 text-sm text-[#5B655D]">Loading...</p>
+        <p className="p-4 text-sm text-text-muted">Loading...</p>
       ) : jobs.length === 0 ? (
-        <p className="p-4 text-sm text-[#5B655D]">No exports yet.</p>
+        <p className="p-4 text-sm text-text-muted">No exports yet.</p>
       ) : (
         jobs.map((job) => (
-          <div key={job.id} className="px-4 py-3 border-b border-[#F0EDE8] flex items-center justify-between">
+          <div key={job.id} className="px-4 py-3 border-b border-export-divider flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-[#254431] capitalize">
+              <p className="text-sm font-medium text-brand-deep capitalize">
                 {job.mode === 'site' && job.request_payload?.siteName
                   ? job.request_payload.siteName
                   : `${job.mode} export`}
               </p>
-              <p className="text-xs text-[#5B655D]">{formatDate(job.created_at, 'medium', { includeTime: true })}</p>
+              <p className="text-xs text-text-muted">{formatDate(job.created_at, 'medium', { includeTime: true })}</p>
             </div>
             {job.status === 'complete' && (
-              <PdfOpenLink jobId={job.id} className="inline-flex min-h-11 max-w-[60%] items-center text-sm font-semibold text-[#356B43] underline" />
+              <PdfOpenLink jobId={job.id} className="inline-flex min-h-11 max-w-[60%] items-center text-sm font-semibold text-brand-primary underline" />
             )}
             {job.status === 'failed' && (
-              <span className="max-w-[60%] text-xs text-[#B91C1C]">
+              <span className="max-w-[60%] text-xs text-error">
                 <span className="block font-semibold">Failed</span>
                 {job.error ?? 'The export failed. Try again.'}
               </span>
             )}
             {(job.status === 'pending' || job.status === 'processing') && (
-              <span className="text-xs text-[#5B655D]">Processing…</span>
+              <span className="text-xs text-text-muted">Processing…</span>
             )}
           </div>
         ))

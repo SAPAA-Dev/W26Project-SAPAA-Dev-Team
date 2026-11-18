@@ -137,7 +137,7 @@ export function CustomFieldInput({
             return (
               <label
                 key={o}
-                className={`press flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-[15px] font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--honey)] ${
+                className={`press flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-[15px] font-semibold focus-control ${
                   on ? 'border-transparent bg-[var(--accent)] text-[var(--on-accent)]' : 'border-[var(--line)] bg-[var(--surface)]'
                 }`}
               >
@@ -149,7 +149,7 @@ export function CustomFieldInput({
           {def.options.length === 0 && !def.allowOther && <p className="text-sm text-[var(--ink-2)]">No options yet.</p>}
           {def.allowOther && (
             <label
-              className={`press flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-[15px] font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--honey)] ${
+              className={`press flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-[15px] font-semibold focus-control ${
                 otherOn ? 'border-transparent bg-[var(--accent)] text-[var(--on-accent)]' : 'border-[var(--line)] bg-[var(--surface)]'
               }`}
             >

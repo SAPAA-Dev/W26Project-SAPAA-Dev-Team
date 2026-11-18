@@ -27,27 +27,25 @@ Some buttons open the **classic view** (the older pages). This guide tells you w
 
 ## 1. Create an account
 
-1. Go to the SAPAA sign-in page and select **Create one**.
-2. Type your email address in **Email Address**.
-3. Type a password in **Password**. Use a strong password. The bar under the field shows the strength.
-4. Type the same password in **Confirm Password**.
-5. Select **Create Account**.
+1. On the SAPAA sign-in page, select **Create one**.
+2. Enter your full name and email address.
+3. Choose a reason for access. If you select **Other**, enter details.
+4. Enter and confirm your password. The bar under **Password** shows its strength.
+5. Read and accept both access terms. Then select **Create Account**.
 
-   You can also select **Continue with Google** or **Continue with Microsoft**.
+   You can also select **Continue with Google** or **Continue with Microsoft**. The app asks for
+   your access request after you sign in with that provider.
 
-![The Create Account form with an email address and a password filled in](../images/user-guide/steward/01-sign-up.png)
+![Email sign-up form with a reason selected and both access terms unchecked](../images/user-guide/steward/01-sign-up.png)
 
-6. Read the **One more step to go** message. It shows the three steps: account created, verify
-   your email, admin approval.
-7. Open the email from SAPAA and select the confirmation link.
-
-![The "One more step to go" message after sign-up, with the three steps to get access](../images/user-guide/steward/02-sign-up-next-steps.png)
-
-8. Sign in. **Awaiting Admin Approval** appears while your account is waiting. Select **Check status**
-   to see the latest decision. A rejection appears on the same screen. If you think the decision
-   is a mistake, contact SAPAA. When your account is approved, the app opens **Sites**.
-
-![The Awaiting Admin Approval screen with a Sign Out button](../images/user-guide/steward/03-awaiting-approval.png)
+6. Open the verification email from SAPAA and select the link. Sign in if prompted.
+7. The app sends your request after verification. If the terms have changed, review the new
+   terms, select both checkboxes, then select **Send access request**. If a send failed earlier,
+   check your saved answers before you send them again.
+8. When you see **Your request is waiting for review**, an administrator has yet to decide.
+   Select **Check status** to see the latest decision. If your request is rejected and you
+   think the decision is a mistake, contact SAPAA. After approval, the app opens **Sites**.
+   Edit your profile to add contact details.
 
 ## 2. Sign in
 
@@ -321,6 +319,9 @@ The edit form opens in the **classic view**.
    your five most recent contributions that still count.
    Dates use Alberta time. Archiving a report, making its site unavailable, or deleting a
    contribution removes its points. Editing the report or photo details keeps them.
+   Your points do not reset. They are an all-time total. The **Season goal** is separate: it
+   counts your visits in the current calendar year and starts again on January 1. This release has
+   no download for the points. See [Activity points and the gamification questions](activity-points.md).
 4. Read **Steward of**. It shows your sites and their status. Select a site to open it.
 5. Read **Inspection history**. Select **See all** to show all your reports.
    When you open a different profile or return to **You**, the history starts on page one.

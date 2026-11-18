@@ -41,12 +41,12 @@ export default function TagPicker({ label, values, options, onChange }: {
   }
 
   return (
-    <fieldset className="text-sm font-semibold text-[#254431]">
+    <fieldset className="text-sm font-semibold text-brand-deep">
       <legend>{label}</legend>
       {values.length > 0 && (
         <ul className="mt-1 flex flex-wrap gap-2" aria-label={`Chosen ${label.toLowerCase()}`}>
           {values.map((value) => (
-            <li key={value} className="inline-flex items-center gap-1 rounded-full bg-[#E4EBE4] px-3 py-1 font-normal">
+            <li key={value} className="inline-flex items-center gap-1 rounded-full bg-border-soft px-3 py-1 font-normal">
               {value}
               <button
                 type="button"
@@ -69,7 +69,7 @@ export default function TagPicker({ label, values, options, onChange }: {
           if (event.target.value === OTHER) setOtherOpen(true);
           else if (event.target.value) add(event.target.value);
         }}
-        className="mt-1 block w-full rounded-lg border border-[#B9C8BC] px-3 py-2 font-normal"
+        className="mt-1 block w-full rounded-lg border border-input-border px-3 py-2 font-normal"
       >
         <option value="">{full ? `Up to ${MAX_PROFILE_TAGS} ${label.toLowerCase()}` : 'Select…'}</option>
         {available.map((option) => <option key={option} value={option}>{option}</option>)}
@@ -87,9 +87,9 @@ export default function TagPicker({ label, values, options, onChange }: {
                 // Enter adds the value. It must not submit the whole profile form.
                 if (event.key === 'Enter') { event.preventDefault(); add(typed); }
               }}
-              className="block w-full rounded-lg border border-[#B9C8BC] px-3 py-2 font-normal"
+              className="block w-full rounded-lg border border-input-border px-3 py-2 font-normal"
             />
-            <button type="button" onClick={() => add(typed)} disabled={!typed.trim()} className="rounded-lg bg-[#356B43] px-3 font-semibold text-white disabled:opacity-60">
+            <button type="button" onClick={() => add(typed)} disabled={!typed.trim()} className="rounded-lg bg-brand-primary px-3 font-semibold text-white disabled:opacity-60">
               Add
             </button>
           </div>

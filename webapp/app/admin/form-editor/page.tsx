@@ -305,9 +305,9 @@ export default function FormEditorPage() {
   if (loading) {
     return (
       <ProtectedRoute requireAdmin>
-        <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA] flex flex-col items-center justify-center gap-4">
-          <Loader2 className="w-12 h-12 text-[#356B43] animate-spin" />
-          <p className="text-[#5B655D] font-medium">Loading form editor...</p>
+        <div className="min-h-screen classic-page-gradient flex flex-col items-center justify-center gap-4">
+          <Loader2 className="w-12 h-12 text-brand-primary animate-spin" />
+          <p className="text-text-muted font-medium">Loading form editor...</p>
         </div>
       </ProtectedRoute>
     );
@@ -316,13 +316,13 @@ export default function FormEditorPage() {
   // ─── Render ──────────────────────────────────────────────────────
   return (
     <ProtectedRoute requireAdmin>
-    <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA]">
-      <div className="bg-gradient-to-r from-[#254431] to-[#356B43] text-white px-4 sm:px-6 py-4 shadow-lg">
+    <div className="min-h-screen classic-page-gradient">
+      <div className="classic-header-gradient text-white px-4 sm:px-6 py-4 shadow-lg">
           <div className="max-w-7xl mx-auto">
             {/* Back button */}
             <button
               onClick = {handleBack}
-              className="flex items-center gap-1.5 text-[#86A98A] hover:text-white transition-colors mb-4 group"
+              className="flex items-center gap-1.5 text-on-brand hover:text-white transition-colors mb-4 group"
             >
               <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
               <span className="text-sm font-medium">Back</span>
@@ -341,7 +341,7 @@ export default function FormEditorPage() {
                 />
                 <div>
                   <h1 className="text-2xl sm:text-3xl font-bold mt-1 sm:mt-3 leading-tight">Form Editor</h1>
-                  <p className="text-[#E4EBE4] text-sm sm:text-base mt-0.5 max-w-md">
+                  <p className="text-border-soft text-sm sm:text-base mt-0.5 max-w-md">
                     Manage inspection form sections and questions
                   </p>
                 </div>
@@ -357,7 +357,7 @@ export default function FormEditorPage() {
         {/* Alerts */}
         {error && (
           <div className="max-w-7xl mx-auto px-6 pt-4">
-            <div className="bg-[#FEE2E2] border-2 border-[#FECACA] text-[#B91C1C] px-4 py-3 rounded-xl flex items-center gap-3">
+            <div className="bg-error-surface border-2 border-error-border text-error px-4 py-3 rounded-xl flex items-center gap-3">
               <AlertCircle className="w-5 h-5 flex-shrink-0" />
               <span className="text-sm font-medium">{error}</span>
               <button onClick={() => setError(null)} className="ml-auto">
@@ -368,7 +368,7 @@ export default function FormEditorPage() {
         )}
         {successMessage && (
           <div className="max-w-7xl mx-auto px-6 pt-4">
-            <div className="bg-[#DCFCE7] border-2 border-[#BBF7D0] text-[#166534] px-4 py-3 rounded-xl flex items-center gap-3">
+            <div className="bg-positive-surface border-2 border-positive-border text-positive-ink px-4 py-3 rounded-xl flex items-center gap-3">
               <span className="text-sm font-medium">{successMessage}</span>
             </div>
           </div>
@@ -384,9 +384,9 @@ export default function FormEditorPage() {
           <div className="flex gap-8 min-h-[calc(100vh-260px)]">
             {/* ── Sidebar: Sections ── */}
             <div className="w-[220px] flex-shrink-0">
-              <div className="bg-white rounded-2xl border-2 border-[#E4EBE4] p-4">
+              <div className="bg-white rounded-2xl border-2 border-border-soft p-4">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-sm font-bold text-[#254431] uppercase tracking-wide">
+                  <h3 className="text-sm font-bold text-brand-deep uppercase tracking-wide">
                     Sections
                   </h3>
                 </div>
@@ -421,11 +421,11 @@ export default function FormEditorPage() {
               {/* Section Header + Toolbar */}
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h2 className="text-xl font-bold text-[#254431]">
+                  <h2 className="text-xl font-bold text-brand-deep">
                     {currentSection?.title ?? "Select a section"}
                   </h2>
                   {currentSection?.description && (
-                    <MarkdownText content={currentSection.description} className="text-sm text-[#5B655D] mt-1" />
+                    <MarkdownText content={currentSection.description} className="text-sm text-text-muted mt-1" />
                   )}
                 </div>
                 <div className="flex gap-2">
@@ -434,7 +434,7 @@ export default function FormEditorPage() {
                       setShowAddQuestion(true);
                       setEditingQuestion(null);
                     }}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[#356B43] to-[#254431] text-white text-sm font-semibold rounded-xl hover:shadow-lg transition-all"
+                    className="flex items-center gap-2 px-4 py-2.5 classic-action-gradient text-white text-sm font-semibold rounded-xl hover:shadow-lg transition-all"
                   >
                     <Plus className="w-4 h-4" />
                     Add Question
@@ -452,12 +452,12 @@ export default function FormEditorPage() {
                   return (
                     <div
                       key={type.value}
-                      className="flex items-center gap-1.5 px-3 py-1.5 border-2 border-[#E4EBE4] rounded-lg text-xs font-medium text-[#5B655D] bg-white"
+                      className="flex items-center gap-1.5 px-3 py-1.5 border-2 border-border-soft rounded-lg text-xs font-medium text-text-muted bg-white"
                     >
                       <Icon className="w-3.5 h-3.5" />
                       {type.label}
                       {count > 0 && (
-                        <span className="bg-[#E4EBE4] text-[#254431] px-1.5 py-0.5 rounded-full text-[10px] font-bold">
+                        <span className="bg-border-soft text-brand-deep px-1.5 py-0.5 rounded-full text-[10px] font-bold">
                           {count}
                         </span>
                       )}
@@ -483,14 +483,14 @@ export default function FormEditorPage() {
 
               {/* Questions List */}
               {currentQuestions.length === 0 && !showAddQuestion ? (
-                <div className="text-center py-16 bg-white rounded-2xl border-2 border-dashed border-[#E4EBE4]">
-                  <FileText className="w-12 h-12 text-[#E4EBE4] mx-auto mb-3" />
-                  <p className="text-[#5B655D] font-medium">
+                <div className="text-center py-16 bg-white rounded-2xl border-2 border-dashed border-border-soft">
+                  <FileText className="w-12 h-12 text-border-soft mx-auto mb-3" />
+                  <p className="text-text-muted font-medium">
                     No questions in this section yet.
                   </p>
                   <button
                     onClick={() => setShowAddQuestion(true)}
-                    className="mt-4 text-sm text-[#356B43] font-semibold hover:underline"
+                    className="mt-4 text-sm text-brand-primary font-semibold hover:underline"
                   >
                     + Add a question
                   </button>
@@ -536,14 +536,14 @@ export default function FormEditorPage() {
 
             {/* ── Right: Preview Panel ── */}
             <div className="w-[340px] flex-shrink-0 hidden lg:block">
-              <div className="bg-[#F7F2EA] rounded-2xl border-2 border-[#E4EBE4] p-5 sticky top-6">
+              <div className="bg-page-cream rounded-2xl border-2 border-border-soft p-5 sticky top-6">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-xs font-bold text-[#5B655D] uppercase tracking-wider">
+                  <h3 className="text-xs font-bold text-text-muted uppercase tracking-wider">
                     Preview
                   </h3>
                   {/* Badge to show user they are looking at the 'Add Question' draft */}
                   {selectedQuestion?.id === -1 && (
-                    <span className="text-[10px] bg-[#356B43] text-white px-2 py-0.5 rounded-full font-bold animate-pulse">
+                    <span className="text-[10px] bg-brand-primary text-white px-2 py-0.5 rounded-full font-bold animate-pulse">
                       LIVE DRAFT
                     </span>
                   )}
@@ -553,8 +553,8 @@ export default function FormEditorPage() {
                   <PreviewPanel question={selectedQuestion} />
                 ) : (
                   <div className="text-center py-12">
-                    <Eye className="w-10 h-10 text-[#E4EBE4] mx-auto mb-3" />
-                    <p className="text-sm text-[#5B655D]">
+                    <Eye className="w-10 h-10 text-border-soft mx-auto mb-3" />
+                    <p className="text-sm text-text-muted">
                       Select a question or start adding one to see a preview
                     </p>
                   </div>
@@ -589,8 +589,8 @@ function SectionButton({
       data-testid={dataTestId}
       className={`w-full text-left px-3 py-3 rounded-xl text-sm font-medium transition-all flex items-center justify-between ${
         isActive
-          ? "bg-[#EEF5EF] text-[#356B43] border-2 border-[#356B43]"
-          : "text-[#5B655D] border-2 border-[#E4EBE4] hover:border-[#86A98A]"
+          ? "bg-success-surface-soft text-brand-primary border-2 border-brand-primary"
+          : "text-text-muted border-2 border-border-soft hover:border-brand-sage"
       }`}
     >
       <span className="truncate">
@@ -599,8 +599,8 @@ function SectionButton({
       <span
         className={`text-xs px-2 py-0.5 rounded-full flex-shrink-0 ${
           isActive
-            ? "bg-[#356B43] text-white"
-            : "bg-[#E4EBE4] text-[#5B655D]"
+            ? "bg-brand-primary text-white"
+            : "bg-border-soft text-text-muted"
         }`}
         data-testid={`section-count-${section.id}`}
       >
@@ -675,8 +675,8 @@ function SortableQuestionCard({
         isDragging ? "shadow-lg scale-[1.02]" : ""
       } ${
         isSelected
-          ? "border-[#356B43] shadow-sm"
-          : "border-[#E4EBE4] hover:border-[#86A98A]"
+          ? "border-brand-primary shadow-sm"
+          : "border-border-soft hover:border-brand-sage"
       } ${
         !question.is_active ? "opacity-60 bg-gray-50/50 border-dashed" : "" // Visual changes for hidden questions
       }`}
@@ -685,24 +685,24 @@ function SortableQuestionCard({
         <button
           {...attributes}
           {...listeners}
-          className="touch-none flex-shrink-0 cursor-grab active:cursor-grabbing p-0.5 rounded hover:bg-[#E4EBE4] transition-colors"
+          className="touch-none flex-shrink-0 cursor-grab active:cursor-grabbing p-0.5 rounded hover:bg-border-soft transition-colors"
           onClick={(e) => e.stopPropagation()}
         >
-          <GripVertical className="w-4 h-4 text-[#5B655D]" />
+          <GripVertical className="w-4 h-4 text-text-muted" />
         </button>
         <div
           className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
             !question.is_active 
             ? "bg-gray-200 text-gray-500" // Dimmed icon background
             : isSelected
-              ? "bg-[#356B43] text-white"
-              : "bg-[#E4EBE4] text-[#356B43]"
+              ? "bg-brand-primary text-white"
+              : "bg-border-soft text-brand-primary"
           }`}
         >
           {React.createElement(getTypeIcon(question.question_type), { className: "w-4 h-4" })}
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-[#254431] truncate">
+          <p className="text-sm font-semibold text-brand-deep truncate">
             {question.form_question || "Untitled Question"}
           </p>
           {!question.is_active && (
@@ -711,11 +711,11 @@ function SortableQuestionCard({
             </span>
           )}
           <div className="flex items-center gap-2 mt-0.5">
-            <span className="text-xs text-[#5B655D]">
+            <span className="text-xs text-text-muted">
               {getTypeLabel(question.question_type)}
             </span>
             {question.is_required && (
-              <span className="text-[10px] px-1.5 py-0.5 bg-[#FEE2E2] text-[#B91C1C] rounded-full font-semibold">
+              <span className="text-[10px] px-1.5 py-0.5 bg-error-surface text-error rounded-full font-semibold">
                 Required
               </span>
             )}
@@ -729,7 +729,7 @@ function SortableQuestionCard({
             e.stopPropagation();
             onEdit();
           }}
-          className="w-7 h-7 rounded-lg flex items-center justify-center text-[#356B43] hover:bg-[#EEF5EF] transition-all"
+          className="w-7 h-7 rounded-lg flex items-center justify-center text-brand-primary hover:bg-success-surface-soft transition-all"
           title="Edit"
           data-testid="edit-question-button"
         >
@@ -742,7 +742,7 @@ function SortableQuestionCard({
           }}
           className={`p-1.5 rounded-md transition-colors ${
             question.is_active 
-              ? "text-[#5B655D] hover:text-[#254431] hover:bg-[#F7F2EA]"
+              ? "text-text-muted hover:text-brand-deep hover:bg-page-cream"
               : "text-amber-600 bg-amber-50 hover:bg-amber-100"
           }`}
           title={question.is_active ? "Hide Question" : "Show Question"}
@@ -776,12 +776,12 @@ function EditQuestionForm({
   const titleValid = isValidQuestionTitle(question.form_question || "");
 
   return (
-    <div className="bg-white border-2 border-[#356B43] rounded-xl p-5 shadow-md">
-      <h4 className="text-sm font-bold text-[#254431] mb-4">Edit Question</h4>
+    <div className="bg-white border-2 border-brand-primary rounded-xl p-5 shadow-md">
+      <h4 className="text-sm font-bold text-brand-deep mb-4">Edit Question</h4>
 
       <div className="space-y-4">
         <div>
-          <label className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide">
+          <label className="text-xs font-semibold text-text-muted uppercase tracking-wide">
             Question Title
           </label>
           <input
@@ -794,7 +794,7 @@ function EditQuestionForm({
             className={`w-full mt-1 px-3 py-2.5 border-2 rounded-xl text-sm focus:outline-none transition-colors ${
               (question.form_question || "").trim() && !titleValid
                 ? "border-red-500 focus:border-red-500"
-                : "border-[#E4EBE4] focus:border-[#356B43]"
+                : "border-border-soft focus:border-brand-primary"
             }`}
           />
           {(question.form_question || "").trim() && !titleValid && (
@@ -806,7 +806,7 @@ function EditQuestionForm({
         </div>
 
         <div>
-          <label className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide">
+          <label className="text-xs font-semibold text-text-muted uppercase tracking-wide">
             Description / Subtext
           </label>
           <RichTextEditor
@@ -820,7 +820,7 @@ function EditQuestionForm({
 
         <div className="flex gap-4">
           <div className="flex-1">
-            <label className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide">
+            <label className="text-xs font-semibold text-text-muted uppercase tracking-wide">
               Question Type
             </label>
             <div className="grid grid-cols-5 gap-2 opacity-60 cursor-not-allowed">
@@ -832,8 +832,8 @@ function EditQuestionForm({
                     key={type.value}
                     className={`flex flex-col items-center gap-1 p-1 rounded-xl border-2 transition-all ${
                       isSelected
-                        ? "border-[#356B43] bg-[#356B43]/5 text-[#356B43]"
-                        : "border-[#E4EBE4] text-[#5B655D]"
+                        ? "border-brand-primary bg-brand-primary/5 text-brand-primary"
+                        : "border-border-soft text-text-muted"
                     }`}
                   >
                     <Icon size={15} />
@@ -844,16 +844,16 @@ function EditQuestionForm({
             </div>
           </div>
           <div className="flex items-end">
-            <label className="flex items-center gap-2 px-3 py-2.5 border-2 border-[#E4EBE4] rounded-xl cursor-pointer hover:border-[#86A98A] transition-colors">
+            <label className="flex items-center gap-2 px-3 py-2.5 border-2 border-border-soft rounded-xl cursor-pointer hover:border-brand-sage transition-colors">
               <input
                 type="checkbox"
                 checked={question.is_required}
                 onChange={(e) =>
                   onChange({ ...question, is_required: e.target.checked })
                 }
-                className="w-4 h-4 text-[#356B43] rounded focus:ring-[#356B43]"
+                className="w-4 h-4 text-brand-primary rounded focus:ring-brand-primary"
               />
-              <span className="text-sm font-medium text-[#254431]">
+              <span className="text-sm font-medium text-brand-deep">
                 Required
               </span>
             </label>
@@ -863,7 +863,7 @@ function EditQuestionForm({
         {/* Options Editor */}
         {needsOptions && (
           <div>
-            <label className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide">
+            <label className="text-xs font-semibold text-text-muted uppercase tracking-wide">
               Options
             </label>
             <div className="mt-2 space-y-2">
@@ -877,7 +877,7 @@ function EditQuestionForm({
                       newOpts[i] = { ...opt, option_text: e.target.value };
                       onChange({ ...question, options: newOpts });
                     }}
-                    className="flex-1 px-3 py-2 border-2 border-[#E4EBE4] rounded-lg text-sm focus:outline-none focus:border-[#356B43] transition-colors"
+                    className="flex-1 px-3 py-2 border-2 border-border-soft rounded-lg text-sm focus:outline-none focus:border-brand-primary transition-colors"
                   />
                   <button
                     onClick={() => {
@@ -886,7 +886,7 @@ function EditQuestionForm({
                       );
                       onChange({ ...question, options: newOpts });
                     }}
-                    className="w-8 h-8 rounded-lg flex items-center justify-center text-[#B91C1C] hover:bg-[#FEE2E2] transition-all"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-error hover:bg-error-surface transition-all"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -902,7 +902,7 @@ function EditQuestionForm({
                     ],
                   })
                 }
-                className="text-sm text-[#356B43] font-semibold hover:underline flex items-center gap-1"
+                className="text-sm text-brand-primary font-semibold hover:underline flex items-center gap-1"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add option
@@ -912,11 +912,11 @@ function EditQuestionForm({
         )}
       </div>
 
-      <div className="flex gap-2 mt-5 pt-4 border-t-2 border-[#E4EBE4]">
+      <div className="flex gap-2 mt-5 pt-4 border-t-2 border-border-soft">
         <button
           onClick={() => titleValid && onSave()}
           disabled={saving || !titleValid}
-          className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[#356B43] to-[#254431] text-white text-sm font-semibold rounded-xl disabled:opacity-50 hover:shadow-lg transition-all"
+          className="flex items-center gap-2 px-4 py-2.5 classic-action-gradient text-white text-sm font-semibold rounded-xl disabled:opacity-50 hover:shadow-lg transition-all"
           data-testid="save-question-button"
         >
           {saving ? (
@@ -928,7 +928,7 @@ function EditQuestionForm({
         </button>
         <button
           onClick={onCancel}
-          className="px-4 py-2.5 border-2 border-[#E4EBE4] text-[#5B655D] text-sm font-semibold rounded-xl hover:bg-[#E4EBE4] transition-all"
+          className="px-4 py-2.5 border-2 border-border-soft text-text-muted text-sm font-semibold rounded-xl hover:bg-border-soft transition-all"
           data-testid="cancel-button"
         >
           Cancel
@@ -991,14 +991,14 @@ function AddQuestionForm({
 }, [title, subtext, type, required, options, sectionId, onUpdate]);
 
   return (
-    <div className="bg-white border-2 border-[#356B43] rounded-xl p-5 shadow-md mb-4">
-      <h4 className="text-sm font-bold text-[#254431] mb-4">
+    <div className="bg-white border-2 border-brand-primary rounded-xl p-5 shadow-md mb-4">
+      <h4 className="text-sm font-bold text-brand-deep mb-4">
         New Question
       </h4>
 
       <div className="space-y-4">
         <div>
-          <label className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide">
+          <label className="text-xs font-semibold text-text-muted uppercase tracking-wide">
             Question Title
           </label>
           <input
@@ -1007,10 +1007,10 @@ function AddQuestionForm({
             title="add-question-title"
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Must be in this format -> Question Test (Q70)"
-            className={`w-full mt-1 px-3 py-2.5 border-2 rounded-xl text-sm focus:outline-none transition-colors placeholder:text-[#5B655D] ${
+            className={`w-full mt-1 px-3 py-2.5 border-2 rounded-xl text-sm focus:outline-none transition-colors placeholder:text-text-muted ${
               (title.trim() && !titleValid) || (titleValid && keyValid && !qMatch)
                 ? "border-red-500 focus:border-red-500"
-                : "border-[#E4EBE4] focus:border-[#356B43]"
+                : "border-border-soft focus:border-brand-primary"
             }`}
             data-testid="add-question-title"
           />
@@ -1029,7 +1029,7 @@ function AddQuestionForm({
         </div>
 
         <div>
-          <label className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide">
+          <label className="text-xs font-semibold text-text-muted uppercase tracking-wide">
             Description / Subtext
           </label>
           <RichTextEditor
@@ -1043,7 +1043,7 @@ function AddQuestionForm({
         </div>
 
         <div>
-          <label className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide">
+          <label className="text-xs font-semibold text-text-muted uppercase tracking-wide">
             Question Key
           </label>
           <input
@@ -1052,10 +1052,10 @@ function AddQuestionForm({
             value={questionKey}
             onChange={(e) => setQuestionKey(e.target.value)}
             placeholder="Q70_QuestionTest (letters and numbers only after underscore)"
-            className={`w-full mt-1 px-3 py-2.5 border-2 rounded-xl text-sm focus:outline-none transition-colors placeholder:text-[#5B655D] ${
+            className={`w-full mt-1 px-3 py-2.5 border-2 rounded-xl text-sm focus:outline-none transition-colors placeholder:text-text-muted ${
               questionKey.trim() && (!keyValid || (titleValid && keyValid && !qMatch))
                 ? "border-red-500 focus:border-red-500"
-                : "border-[#E4EBE4] focus:border-[#356B43]"
+                : "border-border-soft focus:border-brand-primary"
             }`}
             data-testid="add-question-key"
           />
@@ -1075,7 +1075,7 @@ function AddQuestionForm({
 
         <div className="flex gap-4">
           <div className="flex-1">
-            <label className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide">
+            <label className="text-xs font-semibold text-text-muted uppercase tracking-wide">
               Type
             </label>
             <div className="flex flex-wrap gap-2 mt-2">
@@ -1087,8 +1087,8 @@ function AddQuestionForm({
                     onClick={() => setType(t.value)}
                     className={`flex items-center gap-1.5 px-3 py-2 border-2 rounded-lg text-xs font-medium transition-all ${
                       type === t.value
-                        ? "border-[#356B43] bg-[#EEF5EF] text-[#356B43]"
-                        : "border-[#E4EBE4] text-[#5B655D] hover:border-[#86A98A]"
+                        ? "border-brand-primary bg-success-surface-soft text-brand-primary"
+                        : "border-border-soft text-text-muted hover:border-brand-sage"
                     }`}
                     data-testid={`question-type-${t.label}`}
                   >
@@ -1106,9 +1106,9 @@ function AddQuestionForm({
             type="checkbox"
             checked={required}
             onChange={(e) => setRequired(e.target.checked)}
-            className="w-4 h-4 text-[#356B43] rounded focus:ring-[#356B43]"
+            className="w-4 h-4 text-brand-primary rounded focus:ring-brand-primary"
           />
-          <span className="text-sm font-medium text-[#254431]">
+          <span className="text-sm font-medium text-brand-deep">
             Required question
           </span>
         </label>
@@ -1116,7 +1116,7 @@ function AddQuestionForm({
         {/* Options */}
         {needsOptions && (
           <div>
-            <label className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide">
+            <label className="text-xs font-semibold text-text-muted uppercase tracking-wide">
               Answer Options
             </label>
             <div className="mt-2 space-y-2">
@@ -1131,14 +1131,14 @@ function AddQuestionForm({
                       setOptions(newOpts);
                     }}
                     placeholder={`Option ${i + 1}`}
-                    className="flex-1 px-3 py-2 border-2 border-[#E4EBE4] rounded-lg text-sm focus:outline-none focus:border-[#356B43] transition-colors placeholder:text-[#5B655D]"
+                    className="flex-1 px-3 py-2 border-2 border-border-soft rounded-lg text-sm focus:outline-none focus:border-brand-primary transition-colors placeholder:text-text-muted"
                   />
                   {options.length > 2 && (
                     <button
                       onClick={() =>
                         setOptions(options.filter((_, idx) => idx !== i))
                       }
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-[#B91C1C] hover:bg-[#FEE2E2] transition-all"
+                      className="w-8 h-8 rounded-lg flex items-center justify-center text-error hover:bg-error-surface transition-all"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1147,7 +1147,7 @@ function AddQuestionForm({
               ))}
               <button
                 onClick={() => setOptions([...options, ""])}
-                className="text-sm text-[#356B43] font-semibold hover:underline flex items-center gap-1"
+                className="text-sm text-brand-primary font-semibold hover:underline flex items-center gap-1"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add option
@@ -1157,7 +1157,7 @@ function AddQuestionForm({
         )}
       </div>
 
-      <div className="flex gap-2 mt-5 pt-4 border-t-2 border-[#E4EBE4]">
+      <div className="flex gap-2 mt-5 pt-4 border-t-2 border-border-soft">
         <button
           onClick={() =>
             canSubmit &&
@@ -1171,7 +1171,7 @@ function AddQuestionForm({
             })
           }
           disabled={saving || !canSubmit}
-          className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[#356B43] to-[#254431] text-white text-sm font-semibold rounded-xl disabled:opacity-50 hover:shadow-lg transition-all"
+          className="flex items-center gap-2 px-4 py-2.5 classic-action-gradient text-white text-sm font-semibold rounded-xl disabled:opacity-50 hover:shadow-lg transition-all"
           data-testid="save-new-question"
         >
           {saving ? (
@@ -1183,7 +1183,7 @@ function AddQuestionForm({
         </button>
         <button
           onClick={onCancel}
-          className="px-4 py-2.5 border-2 border-[#E4EBE4] text-[#5B655D] text-sm font-semibold rounded-xl hover:bg-[#E4EBE4] transition-all"
+          className="px-4 py-2.5 border-2 border-border-soft text-text-muted text-sm font-semibold rounded-xl hover:bg-border-soft transition-all"
         >
           Cancel
         </button>
@@ -1197,25 +1197,25 @@ function PreviewPanel({ question }: { question: FormQuestion }) {
   const questionType = question.question_type.trim();
 
   return (
-    <div className="bg-white rounded-xl border-2 border-[#E4EBE4] p-5">
+    <div className="bg-white rounded-xl border-2 border-border-soft p-5">
       {/* Question Header */}
       <div className="flex items-start gap-3 mb-4">
-        <span className="flex-shrink-0 w-8 h-8 rounded-lg bg-[#F7F2EA] text-[#356B43] flex items-center justify-center font-bold text-sm">
+        <span className="flex-shrink-0 w-8 h-8 rounded-lg bg-page-cream text-brand-primary flex items-center justify-center font-bold text-sm">
           Q
         </span>
         <div>
-          <h4 className="font-bold text-[#254431] text-sm leading-tight">
+          <h4 className="font-bold text-brand-deep text-sm leading-tight">
             {question.form_question || "Untitled Question"}
           </h4>
           {question.subtext && (
-            <MarkdownText content={question.subtext} className="text-xs text-[#5B655D] mt-1" />
+            <MarkdownText content={question.subtext} className="text-xs text-text-muted mt-1" />
           )}
           <div className="flex items-center gap-2 mt-2">
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#F7F2EA] text-[#5B655D] font-medium">
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-page-cream text-text-muted font-medium">
               {getTypeLabel(questionType)}
             </span>
             {question.is_required && (
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#FEE2E2] text-[#B91C1C] font-semibold">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-error-surface text-error font-semibold">
                 Required
               </span>
             )}
@@ -1229,9 +1229,9 @@ function PreviewPanel({ question }: { question: FormQuestion }) {
           question.options.map((opt, i) => (
             <div
               key={i}
-              className="flex items-center gap-3 px-3 py-2.5 border-2 border-[#E4EBE4] rounded-xl text-sm text-[#254431]"
+              className="flex items-center gap-3 px-3 py-2.5 border-2 border-border-soft rounded-xl text-sm text-brand-deep"
             >
-              <div className="w-5 h-5 border-2 border-[#E4EBE4] rounded-full flex-shrink-0" />
+              <div className="w-5 h-5 border-2 border-border-soft rounded-full flex-shrink-0" />
               {opt.option_text}
             </div>
           ))}
@@ -1240,31 +1240,31 @@ function PreviewPanel({ question }: { question: FormQuestion }) {
           question.options.map((opt, i) => (
             <div
               key={i}
-              className="flex items-center gap-3 px-3 py-2.5 border-2 border-[#E4EBE4] rounded-xl text-sm text-[#254431]"
+              className="flex items-center gap-3 px-3 py-2.5 border-2 border-border-soft rounded-xl text-sm text-brand-deep"
             >
-              <div className="w-5 h-5 border-2 border-[#E4EBE4] rounded flex-shrink-0" />
+              <div className="w-5 h-5 border-2 border-border-soft rounded flex-shrink-0" />
               {opt.option_text}
             </div>
           ))}
 
         {(questionType === "text" || questionType === "text\n") && (
-          <div className="w-full h-20 border-2 border-[#E4EBE4] rounded-xl bg-[#F7F2EA]/30 flex items-start p-3">
-            <span className="text-xs text-[#5B655D]">
+          <div className="w-full h-20 border-2 border-border-soft rounded-xl bg-page-cream/30 flex items-start p-3">
+            <span className="text-xs text-text-muted">
               Text response area...
             </span>
           </div>
         )}
 
         {questionType === "date" && (
-          <div className="w-full px-3 py-2.5 border-2 border-[#E4EBE4] rounded-xl text-sm text-[#5B655D]">
+          <div className="w-full px-3 py-2.5 border-2 border-border-soft rounded-xl text-sm text-text-muted">
             mm/dd/yyyy
           </div>
         )}
 
         {questionType === "image" && (
-          <div className="border-2 border-dashed border-[#E4EBE4] rounded-xl p-6 text-center bg-[#F7F2EA]/30">
-            <ImageIcon className="w-8 h-8 text-[#E4EBE4] mx-auto mb-2" />
-            <p className="text-xs text-[#5B655D]">
+          <div className="border-2 border-dashed border-border-soft rounded-xl p-6 text-center bg-page-cream/30">
+            <ImageIcon className="w-8 h-8 text-border-soft mx-auto mb-2" />
+            <p className="text-xs text-text-muted">
               Drag and drop or click to upload
             </p>
           </div>

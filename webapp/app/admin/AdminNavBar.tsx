@@ -13,17 +13,17 @@ export default function AdminNavBar() {
   const { signOut, error: signOutError } = useSignOut(() => navigate("/login"));
 
   const navItems = [
-    { name: "Dashboard", href: "/admin/dashboard", icon: <LayoutDashboard className="w-4 h-4 text-[#555]" />, description: "View analytics and stats" },
-    { name: "Account Management", href: "/admin/account-management", icon: <Users className="w-4 h-4 text-[#555]" />, description: "Manage user accounts" },
-    { name: "Sites", href: "/admin/sites", icon: <MapPin className="w-4 h-4 text-[#555]" />, description: "View and edit all sites" },
-    { name: "Reports", href: "/reports", icon: <ClipboardList className="w-4 h-4 text-[#555]" />, description: "View all inspection reports" },
-    { name: "Archived Reports", href: "/admin/reports/archived", icon: <Archive className="w-4 h-4 text-[#555]" />, description: "Restore or delete reports" },
-    { name: "Form Editor", href: "/admin/form-editor", icon: <FileEdit className="w-4 h-4 text-[#555]" />, description: "Edit inspection forms" },
-    { name: "Access terms", href: "/admin/access-terms", icon: <ShieldCheck className="w-4 h-4 text-[#555]" />, description: "Edit access terms" },
+    { name: "Dashboard", href: "/admin/dashboard", icon: <LayoutDashboard className="w-4 h-4 text-menu-icon" />, description: "View analytics and stats" },
+    { name: "Account Management", href: "/admin/account-management", icon: <Users className="w-4 h-4 text-menu-icon" />, description: "Manage user accounts" },
+    { name: "Sites", href: "/admin/sites", icon: <MapPin className="w-4 h-4 text-menu-icon" />, description: "View and edit all sites" },
+    { name: "Reports", href: "/reports", icon: <ClipboardList className="w-4 h-4 text-menu-icon" />, description: "View all inspection reports" },
+    { name: "Archived Reports", href: "/admin/reports/archived", icon: <Archive className="w-4 h-4 text-menu-icon" />, description: "Restore or delete reports" },
+    { name: "Form Editor", href: "/admin/form-editor", icon: <FileEdit className="w-4 h-4 text-menu-icon" />, description: "Edit inspection forms" },
+    { name: "Access terms", href: "/admin/access-terms", icon: <ShieldCheck className="w-4 h-4 text-menu-icon" />, description: "Edit access terms" },
   ];
 
   return (
-    <nav className="bg-gradient-to-r from-[#254431] to-[#356B43] text-white px-6 py-4 flex items-center justify-between gap-2 relative">
+    <nav className="classic-header-gradient text-white px-6 py-4 flex items-center justify-between gap-2 relative">
       {/* Left side - Home button */}
       <Link
         href="/sites"
@@ -74,15 +74,15 @@ export default function AdminNavBar() {
                   key={item.href}
                   href={item.href}
                   onClick={() => setMenuOpen(false)}
-                  className={`w-full flex items-center gap-3 px-4 py-2.5 hover:bg-[#f5f5f3] transition-colors ${
-                    pathname === item.href ? 'bg-[#f0efeb]' : ''
+                  className={`w-full flex items-center gap-3 px-4 py-2.5 hover:bg-menu-hover transition-colors ${
+                    pathname === item.href ? 'bg-menu-surface' : ''
                   }`}
                 >
-                  <span className="w-8 h-8 rounded-lg bg-[#f0efeb] flex items-center justify-center flex-shrink-0">
+                  <span className="w-8 h-8 rounded-lg bg-menu-surface flex items-center justify-center flex-shrink-0">
                     {item.icon}
                   </span>
                   <div className="text-left">
-                    <span className={`text-sm text-[#1a1a1a] ${pathname === item.href ? 'font-semibold' : 'font-medium'}`}>
+                    <span className={`text-sm text-input-ink ${pathname === item.href ? 'font-semibold' : 'font-medium'}`}>
                       {item.name}
                     </span>
                     <p className="text-xs text-black/40">{item.description}</p>
@@ -96,15 +96,15 @@ export default function AdminNavBar() {
                 onClick={async () => {
                   if (await signOut()) setMenuOpen(false);
                 }}
-                className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-[#fdf0f0] transition-colors"
+                className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-error-surface-soft transition-colors"
               >
-                <span className="w-8 h-8 rounded-lg bg-[#fdf0f0] flex items-center justify-center flex-shrink-0">
-                  <LogOut className="w-4 h-4 text-[#c0392b]" />
+                <span className="w-8 h-8 rounded-lg bg-error-surface-soft flex items-center justify-center flex-shrink-0">
+                  <LogOut className="w-4 h-4 text-signout" />
                 </span>
-                <span className="text-sm font-medium text-[#c0392b]">Logout</span>
+                <span className="text-sm font-medium text-signout">Logout</span>
               </button>
               {signOutError && (
-                <p role="alert" className="px-4 pb-2 text-xs text-[#c0392b]">{signOutError}</p>
+                <p role="alert" className="px-4 pb-2 text-xs text-signout">{signOutError}</p>
               )}
             </div>
 

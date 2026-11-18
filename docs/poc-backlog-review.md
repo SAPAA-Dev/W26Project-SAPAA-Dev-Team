@@ -1,5 +1,17 @@
 # v4.0 Proof of Concept: Backlog Review and Sprint Plan (draft)
 
+**Source update, November 16, 2026:** this page preserves the earlier backlog review and proposed
+assignments. The [source register](poc-source-register.md) now covers Frank's full folder and the
+supplied transcript. The [requirements and app check](poc-client-requirements.md) records later
+decisions, app gaps, and conflicts. The current field test is **Sunday, November 29**, at Riverlot
+56, with the time to be confirmed. The older November 28 plan below is historical. Current sprint
+status is in [Project Management](project-management.md#sprint-status-update-november-16-2026).
+
+**Planning decision, November 16:** the user deferred all ten recorded app-gap items to **Sprint 5**.
+See the [gap table](poc-client-requirements.md#what-does-not-match-the-app) and
+[Sprint 5 tasks](project-management.md#sprint-5). Related decisions remain open; the earlier draft
+priorities below do not override this deferral.
+
 This review checks [poc-backlog-polished.md](poc-backlog-polished.md) against two sources:
 
 * The client's document, [SIR-SAPAA V4 PoC.pdf](assets/SIR-SAPAA%20V4%20PoC.pdf) (Frank Potter, November 1, 2026).
@@ -23,7 +35,8 @@ The PoC has to give the 7 panel organizations a moment of "aha". Frank described
 
 Frank called this "really the core business process" (W9 757). The field test walks the same path:
 
-* **Date and place:** Saturday, November 28, 2026, 10:00 to 14:00, at Riverlot 56 (W9 968, 975).
+* **Earlier date and place:** Saturday, November 28, 2026, 10:00 to 14:00, at Riverlot 56 (W9 968, 975).
+  S03 and the later supplied transcript move the test to Sunday, November 29; the final time is open.
 * **Walkthrough:** the gate has 2 of its 3 signs. A volunteer reports this, then the team runs a work
   party with a "cardboard chainsaw" and takes photos (W9 761-773).
 
@@ -92,7 +105,7 @@ The Must Have stories are the field test path from the report to the closed work
 
 * **Sprint 4 (to the November 15 code freeze):** all Must Have stories, 64 points. This is about
   9 points a person, which is in line with the team's re-estimate of 57 points a sprint.
-* **Sprint 5 (to the November 28 field test):** Should Have, then Could Have stories as the panel
+* **Sprint 5 (earlier plan, to the November 28 field test):** Should Have, then Could Have stories as the panel
   asks for them. Scope stops growing on November 20.
 
 ### Teams (rough draft)
@@ -150,6 +163,11 @@ What Team A's branch leaves for the other teams:
   project. It must not run in production.
 
 ## Questions for Frank (after the review)
+
+These are the earlier questions. The transcript now answers the volunteer-signup direction and
+chooses nearest leap year for approximate age. It does not settle all sensitive demographic
+fields, accepted certificate equivalents, or data-environment policy. Use the
+[current open decisions](poc-client-requirements.md#source-conflicts-and-open-decisions) when planning follow-up work.
 
 * May the PoC hold a copy of production data, or only sites and demo people? (See the header row.)
 * Do you want a mean and median age (exact birth year) or an age range?

@@ -1,7 +1,7 @@
 import { boundaryBounds, type GeoJsonMultiPolygon } from '@/lib/map/boundaries';
 import type { SiteAbout } from '@/lib/sapaa/siteAbout';
 import { SITE_PAGE_FIELDS } from '@/lib/sitePageFields';
-import { getSiteLinks } from '@/utils/supabase/queries';
+import { getSiteLinks } from '@/utils/supabase/sites';
 import { statusForDays, type SiteDetail, type SiteLink, type SiteSummary } from '../types';
 import { HttpError, type Caller } from './auth';
 import { daysSince, db, fetchAll, naturalnessOf, naturalnessQuestionIds, reportDate } from './db';

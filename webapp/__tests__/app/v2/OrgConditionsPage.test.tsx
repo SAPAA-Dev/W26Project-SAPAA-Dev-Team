@@ -35,6 +35,7 @@ const condition = (over: Partial<SiteCondition> = {}): SiteCondition => ({
   latitude: 53.5,
   longitude: -113.5,
   photoUrl: 'https://s/a.jpg',
+  resolvedPhotoUrl: null,
   reporterName: 'Ann',
   observedAt: '2026-10-30T12:00:00Z',
   inspectionOrderId: null,
@@ -63,6 +64,15 @@ it('(US 10.0.3) shows the matching conditions with pin, photo and status for the
   expect(screen.getByText('Severity: High')).toBeInTheDocument();
   expect(screen.getByText('53.50000, -113.50000')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Open in a map' })).toHaveAttribute('href', expect.stringContaining('mlat=53.5&mlon=-113.5'));
+});
+
+it('(US 11.0.4 AT2) links the after photo of a resolved condition', async () => {
+  (api.conditions as jest.Mock).mockResolvedValue([
+    condition({ id: 3, status: 'resolved', resolvedPhotoUrl: 'https://s/after' }),
+  ]);
+  render(<OrgConditionsPage />);
+
+  expect(await screen.findByRole('link', { name: 'See the after photo' })).toHaveAttribute('href', 'https://s/after');
 });
 
 it('(US 10.0.3) puts a changed filter in the URL (AT1)', async () => {

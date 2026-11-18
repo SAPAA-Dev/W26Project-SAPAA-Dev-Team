@@ -4,7 +4,7 @@ import MainContent, { type LocalImage, type ResponseValue } from "../../app/deta
 
 const mockGetQuestionsOnline = jest.fn();
 
-jest.mock("@/utils/supabase/queries", () => ({
+jest.mock("@/utils/supabase/forms", () => ({
   getQuestionsOnline: (...args: unknown[]) => mockGetQuestionsOnline(...args),
 }));
 

@@ -3,9 +3,11 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { CalendarPlus } from 'lucide-react';
+import { CalendarPlus, Check, Loader2, Pencil, UserPlus } from 'lucide-react';
 import { ApiError, api } from '@/lib/api/v1/client';
-import type { NewWorkOrderInput, WorkOrder, WorkParty } from '@/lib/api/v1/types';
+import type { NewWorkOrderInput, UpdateWorkOrderInput, WorkOrder, WorkOrderAssignment, WorkParty } from '@/lib/api/v1/types';
+import type { PersonSummary } from '@/lib/personTypes';
+import { listPeople } from '@/utils/person-actions';
 import { groupWorkParties } from '@/lib/poc/workParties';
 import { invalidate, useApi } from '@/app/v2/_lib/useApi';
 import { formatDate } from '@/app/v2/_components/flows/format';
@@ -19,10 +21,14 @@ import {
   SectionTitle,
   btn,
   card,
+  chip,
   fieldAria,
   inputCls,
+  SearchField,
+  Sheet,
   tabBarPadding,
 } from '@/app/v2/_components/flows/ui';
+import { Confirm } from '@/app/v2/_components/admin/shared';
 
 const KIND_LABEL: Record<WorkOrder['kind'], string> = {
   repair: 'Repair',
@@ -33,13 +39,42 @@ const KIND_LABEL: Record<WorkOrder['kind'], string> = {
 const categoryLabel = (category: string) =>
   category.charAt(0).toUpperCase() + category.slice(1).replace(/_/g, ' ');
 
+type StatusFilter = 'all' | 'open' | 'closed';
+type PickedFilter = 'all' | 'picked' | 'unpicked';
+const STATUS_FILTERS: [StatusFilter, string][] = [
+  ['all', 'All'],
+  ['open', 'Open'],
+  ['closed', 'Completed'],
+];
+const PICKED_FILTERS: [PickedFilter, string][] = [
+  ['all', 'All'],
+  ['picked', 'Picked up'],
+  ['unpicked', 'Not picked up'],
+];
+const hasPicked = (order: WorkOrder) => order.assignments.some((person) => person.assignedBy === null);
+
 /** US 10.0.4: an organization admin plans a repair or a standing inspection order (US 10.0.1). ?site=&conditions=1,2 prefill the form (from the conditions page). */
 export default function WorkOrdersPage() {
   const orders = useApi('org-work-orders', () => api.workOrders());
   const workParties = useApi('work-parties:organization', api.organizationWorkParties);
+  // The admin People source, not the members roster: it finds every person, with or without a membership.
+  const directory = useApi('admin:people:active', () => listPeople(undefined, false));
+  const [picking, setPicking] = useState<number | null>(null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [pickedFilter, setPickedFilter] = useState<PickedFilter>('all');
+  const refreshOrders = () => {
+    invalidate('org-work-orders');
+    orders.refetch();
+  };
   const savedPartyId = Number(useSearchParams().get('scheduled'));
   const partiesByOrder = groupWorkParties(workParties.data?.parties);
   const schedulable = new Set(workParties.data?.schedulableOrderIds);
+  const visibleOrders = (orders.data ?? []).filter((order) => {
+    if (statusFilter !== 'all' && order.status !== statusFilter) return false;
+    if (pickedFilter === 'picked') return hasPicked(order);
+    if (pickedFilter === 'unpicked') return !hasPicked(order);
+    return true;
+  });
   return (
     <>
       <PageHeader
@@ -52,6 +87,37 @@ export default function WorkOrdersPage() {
         <NewOrderForm />
         <section aria-labelledby="orders-h">
           <SectionTitle id="orders-h">Work orders</SectionTitle>
+          <div className="mt-3 space-y-2">
+            <div role="group" aria-label="Filter by status" className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold text-[var(--ink-2)]">Status</span>
+              {STATUS_FILTERS.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={statusFilter === value}
+                  onClick={() => setStatusFilter(value)}
+                  className={chip(statusFilter === value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div role="group" aria-label="Filter by pickup" className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold text-[var(--ink-2)]">Pickup</span>
+              {PICKED_FILTERS.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={pickedFilter === value}
+                  onClick={() => setPickedFilter(value)}
+                  className={chip(pickedFilter === value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="text-sm text-[var(--ink-2)]">Picked up means a person chose the order themselves. An admin assignment does not count.</p>
+          </div>
           {workParties.error && (
             <ErrorState title="Work parties did not load" error={workParties.error} onRetry={workParties.refetch} />
           )}
@@ -62,18 +128,253 @@ export default function WorkOrdersPage() {
               <ListSkeleton label="Loading work orders" rows={3} />
             ) : orders.data.length === 0 ? (
               <EmptyState title="No work orders yet" body="Save the form above to create the first one." />
+            ) : visibleOrders.length === 0 ? (
+              <EmptyState title="No work orders match these filters" body="Change the filters to see the other work orders." />
             ) : (
               <ul className="space-y-3">
-                {orders.data.map((order) => (
+                {visibleOrders.map((order) => (
                   <OrderCard key={order.id} order={order} parties={partiesByOrder.get(order.id) ?? []}
-                    canSchedule={schedulable.has(order.id)} savedPartyId={savedPartyId} />
+                    canSchedule={schedulable.has(order.id)} savedPartyId={savedPartyId}
+                    onAssign={() => setPicking(order.id)} onChanged={refreshOrders} />
                 ))}
               </ul>
             )}
           </div>
         </section>
       </main>
+      {picking !== null && (
+        <AssignPeopleSheet
+          order={orders.data?.find((order) => order.id === picking) ?? null}
+          people={directory.data}
+          peopleError={directory.error}
+          onRetryPeople={directory.refetch}
+          onChanged={refreshOrders}
+          onClose={() => setPicking(null)}
+        />
+      )}
     </>
+  );
+}
+
+const ASSIGNMENT_LABEL: Record<WorkOrderAssignment['status'], string> = {
+  assigned: 'Assigned',
+  reported_done: 'Reported done',
+  confirmed: 'Confirmed',
+};
+
+function AssignPeopleSheet({
+  order, people, peopleError, onRetryPeople, onChanged, onClose,
+}: {
+  order: WorkOrder | null;
+  people: PersonSummary[] | undefined;
+  peopleError: Error | null;
+  onRetryPeople: () => void;
+  onChanged: () => void;
+  onClose: () => void;
+}) {
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState<number | null>(null);
+  const [audienceBusy, setAudienceBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const term = q.trim().toLowerCase();
+  const assigned = order?.assignments ?? [];
+  const selected = new Set(assigned.map((person) => person.personId));
+  const restricted = order?.audience === 'assigned';
+  const list = (people ?? []).filter((person) =>
+    !term || [person.displayName, person.memberNo, ...person.logins.map((login) => login.email ?? '')]
+      .some((value) => (value ?? '').toLowerCase().includes(term)),
+  );
+
+  const toggle = async (person: PersonSummary) => {
+    if (!order) return;
+    setBusy(person.id);
+    setError(null);
+    try {
+      if (selected.has(person.id)) await api.unassignWorkOrderPerson(order.id, person.id);
+      else await api.assignWorkOrderPerson(order.id, person.id);
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'The assignment was not saved. Try again.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const setAudience = async (value: boolean) => {
+    if (!order) return;
+    setAudienceBusy(true);
+    setError(null);
+    try {
+      await api.setWorkOrderAudience(order.id, value ? 'assigned' : 'everyone');
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'The visibility was not saved. Try again.');
+    } finally {
+      setAudienceBusy(false);
+    }
+  };
+
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={order ? `Assign people to #${order.id}` : 'Assign people'}
+      description={order?.title}
+    >
+      <div className="flex flex-col gap-4">
+        <SearchField label="Search members" placeholder="Name, email or member number" value={q} onChange={setQ} />
+        <label className="flex min-h-11 items-center gap-2 text-[15px] font-semibold">
+          <input
+            type="checkbox"
+            className="size-5"
+            checked={restricted}
+            disabled={audienceBusy}
+            onChange={(event) => void setAudience(event.target.checked)}
+          />
+          Only the assigned people see this order
+        </label>
+        {error && <p role="alert" className="text-sm font-semibold text-[var(--clay-ink)]">{error}</p>}
+        {peopleError ? (
+          <div className="rounded-[var(--radius-m)] border border-[var(--line)] p-3 text-sm">
+            <p role="alert">The people did not load.</p>
+            <button type="button" onClick={onRetryPeople} className="mt-2 font-semibold underline">Try again</button>
+          </div>
+        ) : !people ? (
+          <p role="status" className="text-sm text-[var(--ink-2)]">Loading people.</p>
+        ) : (
+          <ul className="max-h-80 divide-y divide-[var(--line)] overflow-y-auto rounded-[var(--radius-m)] border border-[var(--line)]">
+            {list.map((person) => (
+              <li key={person.id}>
+                <button
+                  type="button"
+                  aria-pressed={selected.has(person.id)}
+                  disabled={busy !== null}
+                  onClick={() => void toggle(person)}
+                  className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left hover:bg-[var(--bg)] disabled:opacity-60"
+                >
+                  <span
+                    aria-hidden
+                    className={`grid size-6 shrink-0 place-items-center rounded-full border ${
+                      selected.has(person.id)
+                        ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
+                        : 'border-[var(--line)]'
+                    }`}
+                  >
+                    {busy === person.id ? <Loader2 size={14} className="animate-spin" /> : selected.has(person.id) && <Check size={14} />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{person.displayName}</span>
+                    <span className="block text-sm text-[var(--ink-2)]">
+                      {person.memberNo}
+                      {' · '}
+                      {person.logins.find((login) => login.email)?.email ?? 'No login'}
+                    </span>
+                  </span>
+                  {selected.has(person.id) && (() => {
+                    const assignment = assigned.find((entry) => entry.personId === person.id);
+                    if (!assignment) return null;
+                    return (
+                      <span className="text-xs font-semibold text-[var(--ink-2)]">
+                        {assignment.assignedBy === null ? 'Picked up' : 'Assigned'} · {ASSIGNMENT_LABEL[assignment.status]}
+                      </span>
+                    );
+                  })()}
+                </button>
+              </li>
+            ))}
+            {!list.length && <li className="p-3 text-sm text-[var(--ink-2)]">No person matches.</li>}
+          </ul>
+        )}
+        <button type="button" onClick={onClose} className={btn.primary}>Done</button>
+      </div>
+    </Sheet>
+  );
+}
+
+function EditOrderSheet({ order, onClose, onSaved }: {
+  order: WorkOrder;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const standing = order.kind === 'standing';
+  const assets = useApi(!standing ? `site-assets:${order.siteSlug}` : null, () => api.siteAssets(order.siteSlug));
+  const [title, setTitle] = useState(order.title);
+  const [where, setWhere] = useState(order.locationNote);
+  const [date, setDate] = useState(order.targetDate ?? '');
+  const [hours, setHours] = useState(order.estimatedHours === null ? '' : String(order.estimatedHours));
+  const [skills, setSkills] = useState(order.skillsNeeded.join(', '));
+  const [assetId, setAssetId] = useState(order.assetId === null ? '' : String(order.assetId));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    if (!title.trim()) return setError('Enter what to do.');
+    if (!standing && !date) return setError('Choose a target date.');
+    if (!standing && hours !== '' && (!Number.isFinite(Number(hours)) || Number(hours) < 0)) {
+      return setError('Enter 0 or more hours.');
+    }
+    setBusy(true);
+    try {
+      const input: UpdateWorkOrderInput = {
+        title,
+        locationNote: where,
+        ...(standing ? {} : {
+          targetDate: date,
+          estimatedHours: hours === '' ? null : Number(hours),
+          skillsNeeded: skills.split(',').map((skill) => skill.trim()).filter(Boolean),
+          assetId: assetId ? Number(assetId) : null,
+        }),
+      };
+      await api.updateWorkOrder(order.id, input);
+      onSaved();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'The work order was not saved.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet open onClose={onClose} title={`Edit work order #${order.id}`} description={order.siteName}>
+      <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-4">
+        <Field id="edit-title" label="What to do" required>
+          <input id="edit-title" className={`${inputCls} h-12`} value={title} maxLength={500} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
+        <Field id="edit-where" label="Where">
+          <input id="edit-where" className={`${inputCls} h-12`} value={where} maxLength={500} onChange={(e) => setWhere(e.target.value)} />
+        </Field>
+        {!standing && (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field id="edit-date" label="Target date" required>
+                <input id="edit-date" type="date" className={`${inputCls} h-12`} value={date} onChange={(e) => setDate(e.target.value)} />
+              </Field>
+              <Field id="edit-hours" label="Estimated hours">
+                <input id="edit-hours" type="number" min={0} step="0.25" inputMode="decimal" className={`${inputCls} h-12`} value={hours} onChange={(e) => setHours(e.target.value)} />
+              </Field>
+            </div>
+            <Field id="edit-skills" label="Skills needed" hint="Separate skills with commas.">
+              <input id="edit-skills" className={`${inputCls} h-12`} value={skills} onChange={(e) => setSkills(e.target.value)} />
+            </Field>
+            <Field id="edit-asset" label="Asset">
+              <select id="edit-asset" className={`${inputCls} h-12`} value={assetId} onChange={(e) => setAssetId(e.target.value)}>
+                <option value="">No asset</option>
+                {(assets.data ?? []).map((asset) => (
+                  <option key={asset.id} value={asset.id}>{asset.name || asset.kind}</option>
+                ))}
+              </select>
+            </Field>
+          </>
+        )}
+        <p className="text-sm text-[var(--ink-2)]">The site, order type and linked tasks cannot change.</p>
+        {error && <p role="alert" className="text-sm font-semibold text-[var(--clay-ink)]">{error}</p>}
+        <button type="submit" disabled={busy} className={btn.primary}>
+          {busy ? 'Saving' : 'Save work order'}
+        </button>
+      </form>
+    </Sheet>
   );
 }
 
@@ -83,13 +384,48 @@ function AssetName({ slug, id }: { slug: string; id: number }) {
   return <>{asset ? asset.name || asset.kind : `Asset ${id}`}</>;
 }
 
-function OrderCard({ order: o, parties, canSchedule, savedPartyId }: {
+function OrderCard({ order: o, parties, canSchedule, savedPartyId, onAssign, onChanged }: {
   order: WorkOrder; parties: WorkParty[]; canSchedule: boolean; savedPartyId: number;
+  onAssign: () => void; onChanged: () => void;
 }) {
   const standing = o.kind === 'standing';
+  const people = o.assignments ?? [];
   const saved = parties.some((party) => party.id === savedPartyId);
   const notice = useRef<HTMLParagraphElement>(null);
+  const [closing, setClosing] = useState(false);
+  const [closeError, setCloseError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   useEffect(() => { if (saved) notice.current?.focus(); }, [saved]);
+
+  const changeStatus = async (action: 'close' | 'reopen') => {
+    setClosing(true);
+    setCloseError(null);
+    try {
+      if (action === 'close') await api.closeWorkOrder(o.id);
+      else await api.reopenWorkOrder(o.id);
+      onChanged();
+    } catch (e) {
+      setCloseError(e instanceof Error ? e.message : 'The status was not changed. Try again.');
+    } finally {
+      setClosing(false);
+    }
+  };
+
+  const remove = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await api.deleteWorkOrder(o.id);
+      onChanged();
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : 'The work order was not deleted.');
+    } finally {
+      setDeleting(false);
+    }
+  };
   return (
     <li id={`work-order-${o.id}`} tabIndex={-1} className={`${card} scroll-mt-4 p-4`}>
       <p className="text-[17px] font-bold">{o.title}</p>
@@ -122,8 +458,107 @@ function OrderCard({ order: o, parties, canSchedule, savedPartyId }: {
           </>
         )}
         <dt className="text-[var(--ink-2)]">Status</dt>
-        <dd>{o.status}</dd>
+        <dd>{o.status === 'closed' ? 'Completed' : o.status}</dd>
       </dl>
+      <section aria-label={`People assigned to work order ${o.id}`} className="mt-3 border-t border-[var(--line)] pt-3">
+        <h3 className="text-sm font-bold">Assigned people</h3>
+        {people.length ? (
+          <ul className="mt-1.5 space-y-1.5">
+            {people.map((person) => (
+              <li key={person.id} className="rounded-[var(--radius-m)] bg-[var(--bg-sunken)] px-3 py-2 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold">{person.displayName || person.memberNo}</span>
+                  <span className="shrink-0 text-xs font-semibold text-[var(--ink-2)]">
+                    {person.assignedBy === null ? 'Picked up' : 'Assigned'} · {ASSIGNMENT_LABEL[person.status]}
+                  </span>
+                </div>
+                {(person.status === 'reported_done' || person.status === 'confirmed') && (
+                  <div className="mt-1 space-y-0.5 text-[var(--ink-2)]">
+                    <p>{person.reportNote || 'No note.'}</p>
+                    {person.completedConditionIds.length > 0 && (
+                      <p>Tasks done: {person.completedConditionIds.map((id) => `#${id}`).join(', ')}</p>
+                    )}
+                    {person.reportedAt && <p>Reported {formatDate(person.reportedAt, 'medium', { includeTime: true })}</p>}
+                    {person.photoUrl && (
+                      <a href={person.photoUrl} target="_blank" rel="noreferrer" className="font-semibold underline">
+                        See the after photo
+                      </a>
+                    )}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-[var(--ink-2)]">No one is assigned.</p>
+        )}
+        <p className="mt-1 text-sm text-[var(--ink-2)]">
+          {o.audience === 'assigned' ? 'Only the assigned people see this order.' : 'Open to all approved users.'}
+        </p>
+        {o.status === 'open' && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" onClick={onAssign} className={`${btn.secondary} min-h-11 px-4 text-[15px]`}>
+              <UserPlus size={16} aria-hidden />
+              Assign people
+            </button>
+            <button type="button" onClick={() => setEditing(true)} className={`${btn.secondary} min-h-11 px-4 text-[15px]`}>
+              <Pencil size={16} aria-hidden />
+              Edit work order
+            </button>
+          </div>
+        )}
+      </section>
+      <section aria-label={`Completion of work order ${o.id}`} className="mt-3 border-t border-[var(--line)] pt-3">
+        <h3 className="text-sm font-bold">Completion</h3>
+        <p className="mt-1 text-sm text-[var(--ink-2)]">
+          {o.status === 'closed'
+            ? 'This order is completed.'
+            : people.some((person) => person.status === 'reported_done')
+              ? 'A person reported the work done. Check the work, then confirm and close.'
+              : 'The assigned people report the work done. An admin confirms and closes.'}
+        </p>
+        {o.status === 'open' && people.filter((person) => person.status === 'assigned').length > 0 && (
+          <p className="mt-1 text-sm text-[var(--ink-2)]">
+            {people.filter((person) => person.status === 'assigned').length} assigned people have not reported yet.
+          </p>
+        )}
+        {closeError && <p role="alert" className="mt-2 text-sm font-semibold text-[var(--clay-ink)]">{closeError}</p>}
+        {o.status === 'open' ? (
+          <button type="button" disabled={closing} onClick={() => void changeStatus('close')} className={`${btn.primary} mt-2 min-h-11 px-4 text-[15px]`}>
+            {closing && <Loader2 size={16} aria-hidden className="animate-spin" />}
+            Confirm and close
+          </button>
+        ) : o.status === 'closed' ? (
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" disabled={closing} onClick={() => void changeStatus('reopen')} className={`${btn.secondary} min-h-11 px-4 text-[15px]`}>
+              {closing && <Loader2 size={16} aria-hidden className="animate-spin" />}
+              Reopen
+            </button>
+            <button type="button" onClick={() => setConfirmDelete(true)} className={`${btn.secondary} min-h-11 px-4 text-[15px] text-[var(--clay-ink)]`}>
+              Delete for good
+            </button>
+          </div>
+        ) : null}
+      </section>
+      {editing && (
+        <EditOrderSheet
+          order={o}
+          onClose={() => setEditing(false)}
+          onSaved={() => { setEditing(false); onChanged(); }}
+        />
+      )}
+      {confirmDelete && (
+        <Confirm
+          open
+          onClose={() => { if (!deleting) setConfirmDelete(false); }}
+          title={`Delete work order #${o.id}?`}
+          description="This removes the order from the lists for good. Its recorded volunteer hours stay in the reports."
+          confirmLabel={deleting ? 'Deleting' : 'Delete for good'}
+          busy={deleting}
+          error={deleteError}
+          onConfirm={() => void remove()}
+        />
+      )}
       {!standing && o.conditionIds.length > 0 && <OrderTasks order={o} />}
       {standing && <InspectionVisits order={o} />}
       {(canSchedule || parties.length > 0) && (
@@ -186,6 +621,11 @@ function OrderTasks({ order: o }: { order: WorkOrder }) {
             >
               Pin {c.latitude.toFixed(5)}, {c.longitude.toFixed(5)}
             </a>
+            {c.resolvedPhotoUrl && (
+              <a href={c.resolvedPhotoUrl} target="_blank" rel="noreferrer" className="ml-2 font-semibold underline">
+                After photo
+              </a>
+            )}
           </span>
         </li>
       ))}

@@ -116,13 +116,13 @@ export default function RichTextEditor({
   }
 
   const toolbarBtnClass =
-    "px-2 py-0.5 rounded text-[#254431] hover:bg-[#E4EBE4] transition-colors";
+    "px-2 py-0.5 rounded text-brand-deep hover:bg-border-soft transition-colors";
 
   return (
     <div
-      className={`border-2 border-[#E4EBE4] rounded-lg focus-within:border-[#356B43] transition-colors ${className ?? ""}`}
+      className={`border-2 border-border-soft rounded-lg focus-within:border-brand-primary transition-colors ${className ?? ""}`}
     >
-      <div className="flex items-center gap-1 border-b border-[#E4EBE4] bg-[#F7F2EA] rounded-t-lg px-2 py-1">
+      <div className="flex items-center gap-1 border-b border-border-soft bg-page-cream rounded-t-lg px-2 py-1">
         <button
           type="button"
           title="Bold (Ctrl+B)"

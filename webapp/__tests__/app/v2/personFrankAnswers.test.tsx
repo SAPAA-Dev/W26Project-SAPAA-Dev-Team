@@ -14,6 +14,7 @@ import type { CustomFieldDefinition, CustomFieldScalar, MembershipDashboard, Mem
 /* US 1.0.7, Frank's answers (Nov 9): the screens for FA-1 to FA-10. Groups are switched off here, as in production. */
 
 let mockRole = 'admin';
+jest.mock('@/app/v2/_components/people/Certificates', () => ({ Certificates: () => null }));
 let mockGroups = false;
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }), usePathname: () => '/v2/admin/people', useSearchParams: () => new URLSearchParams() }));
 jest.mock('@/app/v2/_components/sites/PhotoHero', () => ({ __esModule: true, default: ({ children }: React.PropsWithChildren) => <div>{children}</div> }));

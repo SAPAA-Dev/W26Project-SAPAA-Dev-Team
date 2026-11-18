@@ -10,6 +10,7 @@ import { useApi } from '../../_lib/useApi';
 import { fmtDate, HEADING, TNUM, toDate } from '../sites/ui';
 import { NaturalBar, naturalColor } from './Naturalness';
 import { MetaLine } from '../sites/SiteRow';
+import { btn } from '../flows/ui';
 import { AdminReportActions } from '../admin/lazy';
 import { monthLabel } from '../flows/format';
 import { HiddenTag } from '../flows/HiddenTag';
@@ -48,7 +49,7 @@ export function Retry({ what, onRetry }: { what: string; onRetry: () => void }) 
       <button
         type="button"
         onClick={onRetry}
-        className="press mt-3 h-11 rounded-full bg-[var(--forest)] px-5 text-[15px] font-bold text-[var(--birch)]"
+        className={`${btn.primaryCompact} mt-3`}
       >
         Try again
       </button>

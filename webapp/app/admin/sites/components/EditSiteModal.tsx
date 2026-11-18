@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { X, MapPin, Save, Pencil, Search, Eye, EyeOff } from "lucide-react";
-import { County, ProtectedAreaChoice } from "@/utils/supabase/queries";
+import { County, ProtectedAreaChoice } from "@/utils/supabase/sites";
 import ProtectedAreaField from "./ProtectedAreaField";
 
 interface EditSiteModalProps {
@@ -68,9 +68,9 @@ export default function EditSiteModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 backdrop-blur-sm p-4">
-      <div data-testid="edit-site-modal" className="bg-white rounded-2xl shadow-2xl w-[500px] max-w-[95vw] max-h-[90vh] overflow-y-auto border-2 border-[#E4EBE4] animate-in fade-in zoom-in duration-200">
+      <div data-testid="edit-site-modal" className="bg-white rounded-2xl shadow-2xl w-[500px] max-w-[95vw] max-h-[90vh] overflow-y-auto border-2 border-border-soft animate-in fade-in zoom-in duration-200">
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#254431] to-[#356B43] text-white px-6 py-5">
+        <div className="classic-header-gradient text-white px-6 py-5">
           <div className="flex items-center justify-between">
             <h2 className="text-2xl font-bold flex items-center gap-2">
               <Pencil className="w-6 h-6" />
@@ -90,14 +90,14 @@ export default function EditSiteModal({
         <div className="p-6 space-y-5">
           {/* Site Name */}
           <div>
-            <label className="block text-sm font-semibold text-[#254431] mb-2 flex items-center gap-2">
-              <Pencil className="w-4 h-4 text-[#356B43]" />
+            <label className="block text-sm font-semibold text-brand-deep mb-2 flex items-center gap-2">
+              <Pencil className="w-4 h-4 text-brand-primary" />
               Site Name
             </label>
             <input
               data-testid="edit-site-name-input"
               type="text"
-              className="w-full px-4 py-3 bg-[#F7F2EA] border-2 border-[#86A98A] rounded-xl text-[#1E2520] placeholder:text-[#5B655D] focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-[#356B43] transition-all"
+              className="w-full px-4 py-3 bg-page-cream border-2 border-brand-sage rounded-xl text-text-primary placeholder:text-text-muted classic-field-focus focus:border-brand-primary transition-all"
               placeholder="Enter site name"
               value={namesite}
               onChange={(e) => setNamesite(e.target.value)}
@@ -107,8 +107,8 @@ export default function EditSiteModal({
 
           {/* County - searchable dropdown */}
           <div>
-            <label className="block text-sm font-semibold text-[#254431] mb-2 flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-[#356B43]" />
+            <label className="block text-sm font-semibold text-brand-deep mb-2 flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-brand-primary" />
               County
             </label>
             {selectedCounty ? (
@@ -131,7 +131,7 @@ export default function EditSiteModal({
                 <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                 <input
                   data-testid="edit-site-county-search"
-                  className="w-full pl-8 pr-3 py-2 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:border-[#1e4d2b] focus:bg-white transition-colors placeholder:text-gray-300 text-gray-700"
+                  className="w-full pl-8 pr-3 py-2 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:border-brand-primary focus:bg-white transition-colors placeholder:text-gray-300 text-gray-700"
                   placeholder="Search by county..."
                   value={countySearch}
                   onChange={(e) => {
@@ -177,16 +177,16 @@ export default function EditSiteModal({
 
           {/* Site Visibility Toggle */}
           <div>
-            <label className="block text-sm font-semibold text-[#254431] mb-2 flex items-center gap-2">
-              {isActive ? <Eye className="w-4 h-4 text-[#356B43]" /> : <EyeOff className="w-4 h-4 text-gray-400" />}
+            <label className="block text-sm font-semibold text-brand-deep mb-2 flex items-center gap-2">
+              {isActive ? <Eye className="w-4 h-4 text-brand-primary" /> : <EyeOff className="w-4 h-4 text-gray-400" />}
               Site Visibility
             </label>
-            <div className="flex items-center justify-between px-4 py-3 bg-[#F7F2EA] border-2 border-[#86A98A] rounded-xl">
+            <div className="flex items-center justify-between px-4 py-3 bg-page-cream border-2 border-brand-sage rounded-xl">
               <div>
-                <p className={`text-sm font-medium ${isActive ? 'text-[#254431]' : 'text-gray-500'}`}>
+                <p className={`text-sm font-medium ${isActive ? 'text-brand-deep' : 'text-gray-500'}`}>
                   {isActive ? 'Active' : 'Inactive'}
                 </p>
-                <p className="text-xs text-[#5B655D]">
+                <p className="text-xs text-text-muted">
                   {isActive ? 'Visible to all users' : 'Hidden from users'}
                 </p>
               </div>
@@ -197,8 +197,8 @@ export default function EditSiteModal({
                 aria-checked={isActive}
                 onClick={() => setIsActive(!isActive)}
                 disabled={saving}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:ring-offset-2 disabled:opacity-50 ${
-                  isActive ? 'bg-[#356B43]' : 'bg-gray-300'
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out classic-field-focus focus:ring-offset-2 disabled:opacity-50 ${
+                  isActive ? 'bg-brand-primary' : 'bg-gray-300'
                 }`}
               >
                 <span
@@ -214,7 +214,7 @@ export default function EditSiteModal({
         {/* Footer */}
         <div className="px-6 pb-6 flex items-center justify-end gap-3">
           <button
-            className="px-6 py-3 bg-[#E4EBE4] text-[#254431] rounded-xl font-semibold hover:bg-[#d4d4d4] transition-all"
+            className="px-6 py-3 bg-border-soft text-brand-deep rounded-xl font-semibold hover:bg-neutral-hover transition-all"
             onClick={onClose}
             disabled={saving}
           >
@@ -222,7 +222,7 @@ export default function EditSiteModal({
           </button>
           <button
             data-testid="edit-site-save-button"
-            className="px-6 py-3 bg-gradient-to-r from-[#356B43] to-[#254431] text-white rounded-xl font-semibold hover:shadow-lg transition-all flex items-center gap-2 disabled:opacity-50"
+            className="px-6 py-3 classic-action-gradient text-white rounded-xl font-semibold hover:shadow-lg transition-all flex items-center gap-2 disabled:opacity-50"
             onClick={handleSave}
             disabled={saving}
           >

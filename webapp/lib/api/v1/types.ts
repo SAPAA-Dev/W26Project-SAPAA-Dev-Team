@@ -258,6 +258,46 @@ export interface OrganizationCertificationTypes extends Organization {
   types: CertificationType[];
 }
 
+export interface CertificateEntry {
+  id: number;
+  typeId: number;
+  typeName: string;
+  organizationName: string;
+  organizationId: number;
+  expiryRequired: boolean;
+  issuer: string;
+  issueDate: string;
+  expiryDate: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  originalFileName: string;
+  createdAt: string;
+  canReview: boolean;
+  reviewedBy: string | null;
+  reviewerName: string | null;
+  reviewedAt: string | null;
+  reviewNotes: string | null;
+}
+
+export interface CertificateReviewEntry extends CertificateEntry {
+  memberName: string;
+}
+
+export interface CertificateReviewInput {
+  status: 'approved' | 'rejected';
+  notes: string;
+}
+
+export type CertificateReviewResult = Omit<CertificateEntry, 'typeName' | 'organizationName' | 'organizationId' | 'expiryRequired'>;
+
+export interface NewCertificateInput {
+  typeId: number;
+  issuer: string;
+  issueDate: string;
+  expiryDate: string | null;
+  path: string;
+  originalFileName: string;
+}
+
 export interface NewCertificationTypeInput {
   organizationId: number;
   name: string;
@@ -351,6 +391,8 @@ export interface SiteCondition {
   latitude: number;
   longitude: number;
   photoUrl: string | null;
+  /** The after photo from the report that closed the linked work order (US 11.0.4). */
+  resolvedPhotoUrl: string | null;
   reporterName: string;
   /** The reporting login as "Display Name · SAPAA-000123" (1.0.7). Set by the site list only. */
   reportedBy?: string | null;
@@ -394,6 +436,34 @@ export interface ConditionReviewInput {
 export type WorkOrderKind = 'repair' | 'standing' | 'education';
 export type WorkOrderStatus = 'open' | 'closed' | 'combined';
 
+/** Who sees an open order: every approved user, or only the people assigned to it. */
+export type WorkOrderAudience = 'everyone' | 'assigned';
+
+/** The person reports the work done, then an admin confirms it and closes the order. */
+export type WorkOrderAssignmentStatus = 'assigned' | 'reported_done' | 'confirmed';
+
+export interface WorkOrderAssignment {
+  id: number;
+  personId: number;
+  memberNo: string;
+  displayName: string;
+  /** Null when the person picked the order up themselves; the admin id when an admin assigned them. */
+  assignedBy: string | null;
+  status: WorkOrderAssignmentStatus;
+  completedConditionIds: number[];
+  reportNote: string | null;
+  photoUrl: string | null;
+  reportedAt: string | null;
+  confirmedAt: string | null;
+}
+
+/** One condition linked to the order, for the person's report-done checklist. */
+export interface WorkOrderTask {
+  id: number;
+  category: ConditionCategory;
+  description: string;
+}
+
 /** US 10.0.1: one condition logged during an inspection visit on a standing order. */
 export interface WorkOrderInspectionVisit {
   id: number;
@@ -415,7 +485,10 @@ export interface WorkOrder {
   estimatedHours: number | null;
   skillsNeeded: string[];
   status: WorkOrderStatus;
+  audience: WorkOrderAudience;
   conditionIds: number[];
+  /** The people the admin assigned to this order, with their completion reports. */
+  assignments: WorkOrderAssignment[];
   /** US 10.0.1: visits logged on a standing inspection order, newest first. Empty for other kinds. */
   inspectionVisits: WorkOrderInspectionVisit[];
   createdAt: string;
@@ -434,6 +507,16 @@ export interface NewWorkOrderInput {
   conditionIds?: number[];
 }
 
+/** The site, order type and linked tasks do not change after creation. */
+export interface UpdateWorkOrderInput {
+  title: string;
+  locationNote?: string;
+  targetDate?: string | null;
+  estimatedHours?: number | null;
+  skillsNeeded?: string[];
+  assetId?: number | null;
+}
+
 export type WorkPartyRoleKey = 'leader' | 'first_aider' | 'chainsaw_operator' | 'general_labourer';
 
 export type WorkPartyCertificate = Pick<CertificationType, 'id' | 'name'>;
@@ -447,10 +530,18 @@ export interface WorkParty {
   hazardBriefing: string;
   roles: {
     role: WorkPartyRoleKey;
-    /** The full scheduled capacity until US 11.0.2 records sign-ups. */
+    /** The scheduled spots minus the sign-ups (US 11.0.2). */
     openSpots: number;
+    /** True when the caller holds this role. */
+    signedUp?: boolean;
     certificates: WorkPartyCertificate[];
   }[];
+}
+
+export interface WorkPartySignUp {
+  partyId: number;
+  role: WorkPartyRoleKey;
+  signedUp: true;
 }
 
 export interface OrganizationWorkParties {
@@ -470,6 +561,12 @@ export interface NewWorkPartyInput {
   meetingPoint: string;
   hazardBriefing: string;
   roles: { role: WorkPartyRoleKey; spots: number; certificateTypeIds: number[] }[];
+}
+
+/** Another person on an open order. The volunteer list does not send their report details. */
+export interface WorkOrderParticipant {
+  personId: number;
+  displayName: string;
 }
 
 /** US 11.0.3: one clock-in and clock-out by one user on one work order. */
@@ -495,6 +592,20 @@ export interface ClockedWorkOrder {
   runningEntry: WorkOrderClockEntry | null;
   /** The caller's completed minutes on this order. */
   totalMinutes: number;
+  audience: WorkOrderAudience;
+  /** The conditions linked to the order, for the report-done checklist. */
+  tasks: WorkOrderTask[];
+  /** Everyone who picked up or was assigned to the order. Only their names are sent to a volunteer. */
+  assignments: WorkOrderParticipant[];
+  /** The caller's own assignment, with their report details, or null. */
+  myAssignment: WorkOrderAssignment | null;
+}
+
+export interface ReportWorkOrderDoneInput {
+  completedConditionIds?: number[];
+  note?: string;
+  /** From uploadConditionPhoto, after the browser put the photo in the bucket. */
+  photoPath?: string | null;
 }
 
 interface VolunteerHoursContribution {

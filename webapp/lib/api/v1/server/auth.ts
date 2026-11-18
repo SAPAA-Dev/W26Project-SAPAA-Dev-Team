@@ -4,8 +4,8 @@ import { createClient } from '@/utils/supabase/server';
 import { isRateLimited } from '@/lib/rateLimit';
 import { db } from './db';
 
-// The same rule as middleware and requireApprovedCaller in utils/supabase/queries.ts (not
-// exported there): a signed-in user whose app_metadata.authenticated is true. Every /api/v1
+// The same rule as middleware and requireApprovedCaller in utils/auth-checks.ts:
+// a signed-in user whose app_metadata.authenticated is true. Every /api/v1
 // handler runs this before it touches the service-role client.
 
 export class HttpError extends Error {
@@ -20,6 +20,10 @@ export interface Caller {
   isAdmin: boolean;
   /** Set when the caller came in with a personal access token (US 6.0.2). Such a caller is a read-only Admin. */
   token?: { id: number; name: string; expiresAt: string };
+}
+
+export function requireAdmin(caller: Caller): void {
+  if (!caller.isAdmin) throw new HttpError(403, 'Only an organization admin can do this.');
 }
 
 export const TOKEN_PREFIX = 'sapaa_pat_';

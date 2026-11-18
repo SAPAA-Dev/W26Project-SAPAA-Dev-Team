@@ -1,4 +1,4 @@
-import type { SiteDeleteImpact } from '@/utils/supabase/queries';
+import type { SiteDeleteImpact } from '@/utils/supabase/sites';
 
 export const INCOMPLETE_SITE_DELETE_IMPACT = 'Deletion stopped. Ask an administrator to apply the site delete impact migration.';
 

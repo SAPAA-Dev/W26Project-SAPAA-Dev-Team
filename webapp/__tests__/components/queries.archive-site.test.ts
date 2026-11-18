@@ -7,7 +7,7 @@ import {
   type SiteArchiveResult,
   type SiteDeleteImpact,
   type SiteRestoreResult,
-} from '../../utils/supabase/queries';
+} from '../../utils/supabase/sites';
 import {
   createClient,
   createServerSupabase,

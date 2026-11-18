@@ -61,8 +61,8 @@ export default function ApiTokensView() {
     return (
       <main className="mx-auto max-w-md px-5 pt-24 text-center" style={tabBarPadding}>
         <EmptyState title="Only admins manage API tokens" body="Ask a SAPAA admin if you need data access for an outside group.">
-          <Link href="/v2/me/settings" className={btn.secondary}>
-            Back to settings
+          <Link href="/v2/me" className={btn.secondary}>
+            Back to your profile
           </Link>
         </EmptyState>
       </main>
@@ -75,7 +75,7 @@ export default function ApiTokensView() {
         title="API tokens"
         sub="Read-only data access for outside groups"
         back={
-          <Link href="/v2/me/settings" aria-label="Back to settings" className={`${btn.onPhoto} -ml-1`}>
+          <Link href="/v2/manage" aria-label="Back to manage" className={`${btn.onPhoto} -ml-1`}>
             <ArrowLeft size={22} aria-hidden />
           </Link>
         }
@@ -289,7 +289,7 @@ function TokenRow({ token, onRevoke }: { token: ApiToken; onRevoke: () => void }
         </p>
       </div>
       <span
-        className="shrink-0 rounded-full bg-[var(--bg-sunken)] px-2.5 py-1 text-[13px] font-semibold"
+        className="shrink-0 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[13px] font-semibold"
         style={{ color: STATUS_INK[status] }}
       >
         {status}

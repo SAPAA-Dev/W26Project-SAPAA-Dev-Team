@@ -1,5 +1,6 @@
 import { defineConfig } from "cypress";
 import { createServerSupabase } from './utils/supabase/server';
+import { createLocalTaskClient } from './cypress/tasks/localDatabase';
 import * as dotenv from "dotenv";
 import * as path from "path";
 
@@ -10,10 +11,15 @@ export default defineConfig({
   e2e: {
     // Set by the E2E workflow: the deployed site for a hand run, or the chosen local port.
     baseUrl: process.env.CYPRESS_BASE_URL || "http://localhost:3000",
-    setupNodeEvents(on) {
+    setupNodeEvents(on, config) {
+      const localSupabase = () => createLocalTaskClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL,
+        config.env.SUPABASE_URL,
+        createServerSupabase,
+      );
       on('task', {
         async cleanupTestQuestion(questionText: string) {
-          const supabase = createServerSupabase();
+          const supabase = localSupabase();
           const { data: question } = await supabase
             .from("questions")
             .select("id, question_key_id")
@@ -26,7 +32,7 @@ export default defineConfig({
           return null;
         },
         async restoreSite({ namesite, originalName, originalCountyId, originalIsActive }: { namesite: string; originalName: string; originalCountyId: number | null; originalIsActive?: boolean }) {
-          const supabase = createServerSupabase();
+          const supabase = localSupabase();
           const { data: site } = await supabase
             .from("sites_pa")
             .select("id")
@@ -43,7 +49,7 @@ export default defineConfig({
           return null;
         },
         async getSiteInfo(namesite: string) {
-          const supabase = createServerSupabase();
+          const supabase = localSupabase();
           const { data } = await supabase
             .from("sites_pa")
             .select("id, namesite, ab_county, is_active, protected_area_id")
@@ -52,7 +58,7 @@ export default defineConfig({
           return data;
         },
         async setSiteActive({ namesite, is_active }: { namesite: string; is_active: boolean }) {
-          const supabase = createServerSupabase();
+          const supabase = localSupabase();
           const { data: site } = await supabase
             .from("sites_pa")
             .select("id")
@@ -68,12 +74,12 @@ export default defineConfig({
         },
         // Cleanup for sites a spec creates (add_site, deactivate_site). Only names that start with "E2E Added".
         async deleteAddedSites() {
-          const supabase = createServerSupabase();
+          const supabase = localSupabase();
           await supabase.from("sites_pa").delete().like("namesite", "E2E Added%");
           return null;
         },
         async getReport(inspectionNo: string) {
-          const supabase = createServerSupabase();
+          const supabase = localSupabase();
           const { data } = await supabase
             .from("form_responses")
             .select("id, site_id, is_active, archived_at, answers(count)")
@@ -82,7 +88,7 @@ export default defineConfig({
           return data;
         },
         async restoreReport(inspectionNo: string) {
-          const supabase = createServerSupabase();
+          const supabase = localSupabase();
           await supabase.from("form_responses").update({ archived_at: null, is_active: true }).eq("inspection_no", inspectionNo);
           return null;
         },

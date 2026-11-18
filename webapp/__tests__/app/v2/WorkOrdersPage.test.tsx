@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import WorkOrdersPage from '@/app/v2/org/work-orders/page';
 import { ApiError, api } from '@/lib/api/v1/client';
 import type { WorkOrder, WorkParty } from '@/lib/api/v1/types';
@@ -17,6 +17,7 @@ jest.mock('@/app/v2/_lib/useApi', () => ({
     return { data: key ? data : undefined, error: null, loading: !data, refetch: jest.fn() };
   },
 }));
+jest.mock('@/utils/person-actions', () => ({ listPeople: jest.fn(() => Promise.resolve([])) }));
 jest.mock('@/lib/api/v1/client', () => ({
   ApiError: class ApiError extends Error {
     constructor(public status: number, message: string) {
@@ -42,7 +43,9 @@ const order = (over: Partial<WorkOrder> = {}): WorkOrder => ({
   estimatedHours: 4.5,
   skillsNeeded: ['carpentry', 'ladder'],
   status: 'open',
+  audience: 'everyone',
   conditionIds: [],
+  assignments: [],
   inspectionVisits: [],
   createdAt: '2026-11-02T00:00:00Z',
   ...over,
@@ -61,6 +64,44 @@ beforeEach(() => {
   ]);
   (api.workOrders as jest.Mock).mockResolvedValue([order()]);
   (api.organizationWorkParties as jest.Mock).mockResolvedValue({ schedulableOrderIds: [], parties: [] });
+});
+
+it('filters by status and by whether a person picked the order up', async () => {
+  const picked = order({
+    id: 5,
+    assignments: [{
+      id: 41,
+      personId: 9,
+      memberNo: 'M-1',
+      displayName: 'Pat Steward',
+      assignedBy: null,
+      status: 'assigned',
+      completedConditionIds: [],
+      reportNote: null,
+      photoUrl: null,
+      reportedAt: null,
+      confirmedAt: null,
+    }],
+  });
+  const completed = order({ id: 6, title: 'Old repair', status: 'closed' });
+  (api.workOrders as jest.Mock).mockResolvedValue([picked, completed]);
+  render(<WorkOrdersPage />);
+  await screen.findByText('Replace the gate sign');
+
+  const statusGroup = screen.getByRole('group', { name: 'Filter by status' });
+  fireEvent.click(within(statusGroup).getByRole('button', { name: 'Completed' }));
+  expect(screen.queryByText('Replace the gate sign')).not.toBeInTheDocument();
+  expect(screen.getByText('Old repair')).toBeInTheDocument();
+
+  fireEvent.click(within(statusGroup).getByRole('button', { name: 'All' }));
+  const pickupGroup = screen.getByRole('group', { name: 'Filter by pickup' });
+  fireEvent.click(within(pickupGroup).getByRole('button', { name: 'Picked up' }));
+  expect(screen.getByText('Replace the gate sign')).toBeInTheDocument();
+  expect(screen.queryByText('Old repair')).not.toBeInTheDocument();
+
+  fireEvent.click(within(pickupGroup).getByRole('button', { name: 'Not picked up' }));
+  expect(screen.queryByText('Replace the gate sign')).not.toBeInTheDocument();
+  expect(screen.getByText('Old repair')).toBeInTheDocument();
 });
 
 it('(11.0.1 AT1) links a schedulable order to its form and shows the saved party on return', async () => {

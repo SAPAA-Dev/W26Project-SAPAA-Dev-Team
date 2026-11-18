@@ -35,8 +35,10 @@ Once a year, every member agrees to the SAPAA terms and conditions.
 2. Read the terms. The link is in **Settings** > **Terms and conditions**.
 3. Select **Accept**.
 
-The banner goes away. If you agreed on paper or by email, an admin can record it for you. For a
-household or an organization, the person who set up the account accepts the terms for everyone.
+The banner goes away. For a household or an organization, the person who set up the account
+accepts the terms for everyone. Frank's supplied transcript asks members to click Accept each
+year. The app also has an admin action to record acceptance; whether that action remains is an
+[open decision](../poc-client-requirements.md#source-conflicts-and-open-decisions).
 
 A new membership is **Pending** until an admin approves it, and an admin approves it only after
 this year's terms are accepted.
@@ -55,6 +57,10 @@ your type, your membership level and the date it expires. The emergency contact 
 Once a required detail is set, you cannot clear it. The app says, for example,
 "Email is required." Change it to the new value instead.
 
+This is the current app rule. Frank called the address optional in the supplied transcript.
+The [source review](../poc-client-requirements.md#source-conflicts-and-open-decisions) records
+that difference with the earlier Annex. The rule has not changed as part of the docs update.
+
 ## Edit my details
 
 1. Select **You**, then **Edit my details**.
@@ -69,11 +75,12 @@ Once a required detail is set, you cannot clear it. The app says, for example,
     * **Biography**: what you want other members to know, at most 500 characters.
     * **Photo**: a JPEG, PNG or WebP file, at most 5 MB, so other members can find you in the
       field. Select **Remove photo** to delete it.
-3. Select **Save**. To stop without a change, select **Cancel**.
+3. Select **Save changes**. To stop without a change, select **Close**.
 4. If the sheet has **More details** at the bottom, fill in those fields and select
    **Save details**. These are extra fields that SAPAA asks members to keep up to date, for example
    **Important to me**, **Volunteer interests** and **Certificates**. Only the fields that an admin
    lets members edit show here. A required field must be filled in.
+   **T-shirt size** has these choices: XS, S, M, L, XL, 2XL and 3XL. An admin must first add the field.
 5. If none of the choices fits, tick **Other** and type your own answer, at most 80 characters.
    An empty Other is not saved.
 
@@ -82,6 +89,15 @@ asks. Until November 9, 2026 there was a switch to hide them; it is gone. Your a
 emergency contact are never shown to other members.
 
 You can do this from any of your logins. All your logins open the same details.
+
+To change your display name, select **Edit profile**. Edit my details has no display name field.
+T-shirt size is the only new form field for US 9.0.1.
+
+The **You** page shows your saved display name, contact emails, phone numbers, T-shirt size and
+emergency contact below the membership card. A blank detail shows **Not set**. T-shirt size shows
+only when its custom field is active. The emergency contact shows only on your own page.
+After a save, open the page again to check the stored details. If an email has an invalid format,
+the app refuses the save and marks the email field with an error. Correct it, then save again.
 
 ## Find other members
 

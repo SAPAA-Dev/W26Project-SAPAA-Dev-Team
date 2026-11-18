@@ -73,7 +73,7 @@ export default function SitePriority({ siteId, isAdmin }: { siteId: number; isAd
   }
 
   return (
-    <div className="mt-1 text-[#E4EBE4]" data-testid="site-priority">
+    <div className="mt-1 text-border-soft" data-testid="site-priority">
       <div className="flex items-center gap-2 text-base">
         <Gauge className="w-5 h-5" />
         {data?.priority != null ? (
@@ -111,7 +111,7 @@ export default function SitePriority({ siteId, isAdmin }: { siteId: number; isAd
       )}
 
       {data?.needsReassessment && (
-        <p className="ml-7 flex items-center gap-1 text-sm font-semibold text-[#FFE9A8]" data-testid="site-priority-reminder">
+        <p className="ml-7 flex items-center gap-1 text-sm font-semibold text-reminder-ink" data-testid="site-priority-reminder">
           <TriangleAlert className="w-4 h-4" />
           These points were saved more than a year ago. Reassess them.
         </p>
@@ -126,7 +126,7 @@ export default function SitePriority({ siteId, isAdmin }: { siteId: number; isAd
       )}
 
       {isAdmin && editing && (
-        <form onSubmit={save} className="mt-2 bg-white text-[#254431] rounded-xl p-3 shadow-lg max-w-sm space-y-2">
+        <form onSubmit={save} className="mt-2 bg-white text-brand-deep rounded-xl p-3 shadow-lg max-w-sm space-y-2">
           {SCORE_KEYS.map((key) => (
             <label key={key} className="flex items-center justify-between gap-3 text-sm">
               {PRIORITY_SCORE_LABELS[key]}
@@ -138,7 +138,7 @@ export default function SitePriority({ siteId, isAdmin }: { siteId: number; isAd
                 step={1}
                 value={draft[key]}
                 onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-                className="w-16 border border-[#E4EBE4] rounded-lg px-2 py-1 text-sm"
+                className="w-16 border border-border-soft rounded-lg px-2 py-1 text-sm"
                 data-testid={`site-priority-input-${key}`}
               />
             </label>

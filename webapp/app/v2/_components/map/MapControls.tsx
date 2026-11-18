@@ -216,7 +216,7 @@ export function MapKey({
             ))}
             <li className="flex items-center gap-3 border-t border-[var(--line)] pt-3">
               <span className="grid w-5 place-items-center">
-                <span aria-hidden className="size-4 rounded-[3px] border border-[#a7a08b] bg-[#8f8c78]/20" />
+                <span aria-hidden className="size-4 rounded-[3px] border border-boreal-map-boundary-border bg-boreal-map-boundary-fill/20" />
               </span>
               <span className="text-[13px] leading-tight text-[var(--ink-2)]">
                 Protected area with no SAPAA site. Tinted areas take their site&apos;s colour.

@@ -16,6 +16,7 @@ import { SEASON_GOAL, formatDate, initials, seasonVisits, siteHref } from '@/app
 import { ErrorState, SectionTitle, Toast, btn, card, heroTitle, raised, tabBarPadding, useToast } from '@/app/v2/_components/flows/ui';
 import { EditProfileSheet, type Profile } from './EditProfileSheet';
 import MyMembership from './MyMembership';
+import { Certificates } from '@/app/v2/_components/people/Certificates';
 
 interface ProfilePayload {
   profile: Profile;
@@ -213,6 +214,7 @@ function ProfileView({ person, editParameter }: { person: string | null; editPar
           </section>
         )}
         {own && <MyMembership />}
+        {(own || (me.data?.role === 'admin' && pid !== undefined)) && <Certificates key={own ? 'mine' : pid} personId={own ? undefined : Number(pid)} />}
 
         {own && profile.error && (
           <div className="mt-5">
@@ -394,6 +396,7 @@ function ProfileView({ person, editParameter }: { person: string | null; editPar
             setPatch((cur) => ({ ...cur, ...saved }));
             invalidate('me');
             invalidate('profile');
+            invalidate('my-person');
             if (done) {
               closeEditor();
               setToast('Profile saved');

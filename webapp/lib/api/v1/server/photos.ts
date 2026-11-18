@@ -4,6 +4,7 @@ import type { Photo } from '../types';
 import type { Caller } from './auth';
 import { db, fetchAll } from './db';
 import { visibleSites } from './sites';
+import { imageResponseHeaders } from '@/utils/media/imageResponseHeaders';
 
 // Same S3 setup and one-hour GET links as app/api/sites/[siteId]/gallery and app/api/homepage-images.
 // Locally, AWS_ENDPOINT_URL_S3 (set by scripts/local_s3.js) points the SDK at LocalStack.
@@ -21,6 +22,7 @@ interface PhotoRow {
   id: number;
   site_id: number | null;
   storage_key: string;
+  content_type: string | null;
   caption: string | null;
   identifier: string | null;
   photographer: string | null;
@@ -41,7 +43,7 @@ interface AttachmentRow extends PhotoRow {
   form_responses: ReportVisibility | ReportVisibility[] | null;
 }
 
-const COLUMNS = 'id, site_id, storage_key, caption, identifier, photographer, date';
+const COLUMNS = 'id, site_id, storage_key, content_type, caption, identifier, photographer, date';
 
 /**
  * Report photos (active, non-archived reports, like the site gallery) and homepage uploads on
@@ -83,7 +85,7 @@ export async function listPhotos(caller: Caller, siteId?: number, includeInactiv
   const photos = await Promise.all(
     tagged.map(async ({ row, kind, hidden, date, canEdit }): Promise<Photo | null> => {
       try {
-        const url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: BUCKET, Key: row.storage_key }), { expiresIn: 3600 });
+        const url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: BUCKET, Key: row.storage_key, ...imageResponseHeaders(row.content_type) }), { expiresIn: 3600 });
         return {
           id: row.id,
           kind,

@@ -2,7 +2,7 @@
 const mockSite = jest.fn();
 const mockType = jest.fn();
 
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/sites', () => ({
   setSiteBoundaryColor: (...a: unknown[]) => mockSite(...a),
   setSiteTypeBoundaryColor: (...a: unknown[]) => mockType(...a),
 }));

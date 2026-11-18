@@ -94,20 +94,20 @@ export default function BoundaryUpload({ slug }: { slug: string }) {
         {hasBoundary ? 'A boundary is saved. A new file replaces it.' : 'Upload a GeoJSON or KML polygon in WGS84 to show the site area on the map.'}
       </p>
 
-      <label htmlFor={inputId} className={`${btn.secondary} mt-3 w-full cursor-pointer`}>
+      <label htmlFor={inputId} className={`${btn.secondary} file-picker mt-3 w-full cursor-pointer`}>
+        <input
+          ref={picker}
+          id={inputId}
+          type="file"
+          accept=".geojson,.json,.kml"
+          className="sr-only"
+          aria-invalid={refusal ? true : undefined}
+          aria-describedby={refusal ? `${inputId}-msg` : undefined}
+          onChange={(e) => void choose(e.target.files?.[0])}
+        />
         <Upload size={18} aria-hidden />
         Choose a .geojson, .json or .kml file
       </label>
-      <input
-        ref={picker}
-        id={inputId}
-        type="file"
-        accept=".geojson,.json,.kml"
-        className="sr-only"
-        aria-invalid={refusal ? true : undefined}
-        aria-describedby={refusal ? `${inputId}-msg` : undefined}
-        onChange={(e) => void choose(e.target.files?.[0])}
-      />
 
       {refusal && (
         <p id={`${inputId}-msg`} role="alert" className="mt-3 flex items-start gap-1.5 text-sm font-semibold text-[var(--clay-ink)]">

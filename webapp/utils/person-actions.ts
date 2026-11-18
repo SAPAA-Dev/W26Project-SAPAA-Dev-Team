@@ -1109,6 +1109,9 @@ export async function getMyProfile(): Promise<{
 export async function updateMyProfile(patch: Omit<PersonProfileInput, 'personType'>): Promise<PersonActionResult> {
   const gate = await asMember();
   if ('error' in gate) return { success: false, error: gate.error };
+  if (patch?.firstName !== undefined || patch?.lastName !== undefined || patch?.otherNames !== undefined) {
+    return { success: false, error: 'Only an admin can change first, last and other names. You can change your display name.' };
+  }
   // A member never changes their own type; that is the society's record.
   // A member may fill details one at a time, but cannot empty a required detail that is already set (1.0.7 FA-8).
   return attempt('updateMyProfile', () => writeProfile(gate.admin, gate.personId, { ...patch, personType: undefined }, { keepRequired: true }));

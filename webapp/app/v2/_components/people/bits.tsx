@@ -33,8 +33,8 @@ export const LEVEL_COLOUR: Record<LevelColour, string> = {
   sage: 'var(--moss)',
   honey: 'var(--honey)',
   clay: 'var(--clay)',
-  sky: '#4a6fa5', // a calm blue, 4.9:1 on the paper surface
-  stone: '#85847a',
+  sky: 'var(--level-sky)', // a calm blue, 4.9:1 on the paper surface
+  stone: 'var(--level-stone)',
 };
 export const LEVEL_COLOURS = Object.keys(LEVEL_COLOUR) as LevelColour[];
 export const LEVEL_COLOUR_NAME: Record<LevelColour, string> = { forest: 'Forest', sage: 'Sage', honey: 'Honey', clay: 'Clay', sky: 'Sky', stone: 'Stone' };

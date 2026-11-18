@@ -1,25 +1,23 @@
 import {
   addSiteInspectionReport,
   completeSiteInspectionSubmission,
-  getCurrentSiteId,
-  getDateOfVisitQuestionId,
   getFormResponseById,
   getFormResponsesBySite,
   getInspectionDetailsOnline,
-  getLastInspectionDate,
-  getQuestionResponseType,
-  getQuestionsOnline,
   getResponseOwnerId,
-  getSiteByName,
   getSiteIdForResponse,
-  getTotalInspectionCount,
-  isSteward,
+  uploadSiteInspectionAnswers,
+  updateSiteInspectionAnswers,
+} from '../../utils/supabase/reports';
+import { getCurrentSiteId, getSiteByName } from '../../utils/supabase/sites';
+import { getDateOfVisitQuestionId, getQuestionResponseType, getQuestionsOnline } from '../../utils/supabase/forms';
+import { getLastInspectionDate, getTotalInspectionCount } from '../../utils/supabase/statistics';
+import { isSteward } from '../../utils/supabase/users';
+import {
   insertHomepageImageUpload,
   insertInspectionAttachments,
-  uploadSiteInspectionAnswers,
   updateAttachmentMetadata,
-  updateSiteInspectionAnswers,
-} from '../../utils/supabase/queries';
+} from '../../utils/supabase/media';
 import { createClient, createServerSupabase } from '../../utils/supabase/server';
 import { deleteObjectsByKeys } from '../../utils/media/s3Delete';
 
@@ -124,7 +122,7 @@ describe('report write server actions', () => {
     });
 
     it('is not exported, so the browser cannot call it as a server action', async () => {
-      const queries: Record<string, unknown> = await import('../../utils/supabase/queries');
+      const queries: Record<string, unknown> = await import('../../utils/supabase/reports');
       expect(queries.getNextFormInspectionNumber).toBeUndefined();
     });
   });

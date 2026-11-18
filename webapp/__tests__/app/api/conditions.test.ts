@@ -86,6 +86,18 @@ describe('(US 10.0.2) report a site condition', () => {
     expect(list.map((c) => [c.category, c.latitude, c.photoUrl])).toEqual([['fallen_tree', 53.5005, 'u-b'], ['missing_sign', 53.5, 'u-a']]);
   });
 
+  it('(US 11.0.4 AT2) signs the after photo of a resolved condition', async () => {
+    const rows = [row(2, { status: 'resolved', resolved_photo_path: 'user-1/after.jpg' })];
+    setup(
+      { site_conditions: query({ data: rows, error: null }) },
+      { createSignedUrls: jest.fn(async () => ({ data: [{ path: 'user-1/after.jpg', signedUrl: 'u-after' }], error: null })) },
+    );
+
+    const list = await listSiteConditions(caller, 'Riverlot 56');
+
+    expect(list[0]).toMatchObject({ status: 'resolved', resolvedPhotoUrl: 'u-after' });
+  });
+
   it('(1.0.7 MA-connect) lists the reporter as the person, and null for a login with no person or a failed lookup', async () => {
     const rows = [row(2, { reporter_user_id: 'user-1' }), row(1, { reporter_user_id: 'user-9' }), row(3)];
     setup({ site_conditions: query({ data: rows, error: null }) }, { createSignedUrls: jest.fn(async () => ({ data: [], error: null })) });

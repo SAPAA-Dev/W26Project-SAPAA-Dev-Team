@@ -331,6 +331,8 @@ erDiagram
         uuid created_by FK
         timestamptz created_at
         timestamptz closed_at
+        text audience
+        timestamptz deleted_at
     }
 
     site_conditions["WEB site_conditions"] {
@@ -353,6 +355,7 @@ erDiagram
         uuid reviewed_by FK
         timestamptz reviewed_at
         timestamptz created_at
+        text resolved_photo_path
     }
 
     access_terms["WEB access_terms"] {
@@ -566,6 +569,40 @@ erDiagram
         bigint certification_type_id PK, FK
     }
 
+    work_order_assignments["WEB work_order_assignments"] {
+        bigint id PK
+        bigint work_order_id FK "unique (work_order_id, person_id)"
+        bigint person_id FK "unique (work_order_id, person_id)"
+        uuid assigned_by FK
+        timestamptz assigned_at
+        text status
+        bigint[] completed_condition_ids
+        text report_note
+        text photo_path
+        timestamptz reported_at
+        timestamptz confirmed_at
+        uuid confirmed_by FK
+    }
+
+    volunteer_certificates["WEB volunteer_certificates"] {
+        bigint id PK
+        uuid user_id FK
+        bigint certification_type_id FK
+        text issuer
+        date issue_date
+        date expiry_date
+        text status
+        text original_file_name
+        text storage_path UK
+        text content_type
+        bigint file_size
+        timestamptz created_at
+        uuid reviewed_by FK
+        text reviewer_name
+        timestamptz reviewed_at
+        text review_notes
+    }
+
     ab_counties |o--o{ sites_pa : "ab_county"
     protected_areas |o--o| sites_pa : "protected_area_id"
     auth_users |o--o{ sites_pa : "priority_saved_by"
@@ -648,8 +685,15 @@ erDiagram
     work_parties ||--o{ work_party_roles : "work_party_id"
     work_party_roles ||--o{ work_party_role_certificates : "work_party_role_id"
     certification_types ||--o{ work_party_role_certificates : "certification_type_id"
+    work_orders ||--o{ work_order_assignments : "work_order_id"
+    people ||--o{ work_order_assignments : "person_id"
+    auth_users |o--o{ work_order_assignments : "assigned_by"
+    auth_users |o--o{ work_order_assignments : "confirmed_by"
+    auth_users ||--o{ volunteer_certificates : "user_id"
+    certification_types ||--o{ volunteer_certificates : "certification_type_id"
+    auth_users |o--o{ volunteer_certificates : "reviewed_by"
 
-    class ab_counties,sites_pa,form_sections,question_keys,questions,question_options,form_responses,answers,attachments,homepage_image_uploads,S26_pdf_jobs,people,site_stewards,protected_areas,socials,site_page_fields,gpx_tracks,export_jobs,organizations,site_assets,work_orders,site_conditions,access_terms,access_requests,work_order_time_entries,api_tokens,person_logins,person_identity_log,person_emails,person_phones,person_terms_acceptances,person_report_credits,membership_levels,person_field_definitions,person_field_values,person_groups,person_group_members,person_notes,organization_admins,certification_types,work_parties,work_party_roles,work_party_role_certificates web
+    class ab_counties,sites_pa,form_sections,question_keys,questions,question_options,form_responses,answers,attachments,homepage_image_uploads,S26_pdf_jobs,people,site_stewards,protected_areas,socials,site_page_fields,gpx_tracks,export_jobs,organizations,site_assets,work_orders,site_conditions,access_terms,access_requests,work_order_time_entries,api_tokens,person_logins,person_identity_log,person_emails,person_phones,person_terms_acceptances,person_report_credits,membership_levels,person_field_definitions,person_field_values,person_groups,person_group_members,person_notes,organization_admins,certification_types,work_parties,work_party_roles,work_party_role_certificates,work_order_assignments,volunteer_certificates web
     class luperson shared
     %% END GENERATED: er
 

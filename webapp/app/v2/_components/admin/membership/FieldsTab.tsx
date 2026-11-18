@@ -314,7 +314,7 @@ function FieldSheet({ def, onClose }: { def: CustomFieldDefinition | null; onClo
             {VISIBILITY.map(({ value, title, body, Icon }) => (
               <label
                 key={value}
-                className={`press flex min-h-14 cursor-pointer items-center gap-3 rounded-[var(--radius-m)] border px-3.5 py-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--honey)] ${
+                className={`press flex min-h-14 cursor-pointer items-center gap-3 rounded-[var(--radius-m)] border px-3.5 py-2 focus-control ${
                   visibility === value ? 'border-[var(--forest)] bg-[var(--bg-sunken)]' : 'border-[var(--line)] bg-[var(--surface)]'
                 }`}
               >
@@ -345,7 +345,7 @@ function FieldSheet({ def, onClose }: { def: CustomFieldDefinition | null; onClo
             <legend className="mb-1.5 text-[15px] font-semibold">Applies to</legend>
             <div className="flex flex-wrap gap-2">
               {PERSON_TYPES.map((t) => (
-                <label key={t} className={`press flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-[15px] font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--honey)] ${types.includes(t) ? 'border-transparent bg-[var(--accent)] text-[var(--on-accent)]' : 'border-[var(--line)] bg-[var(--surface)]'}`}>
+                <label key={t} className={`press flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-[15px] font-semibold focus-control ${types.includes(t) ? 'border-transparent bg-[var(--accent)] text-[var(--on-accent)]' : 'border-[var(--line)] bg-[var(--surface)]'}`}>
                   <input type="checkbox" checked={types.includes(t)} onChange={() => setTypes(types.includes(t) ? types.filter((x) => x !== t) : [...types, t])} className="sr-only" />
                   {TYPE_LABEL[t]}
                 </label>

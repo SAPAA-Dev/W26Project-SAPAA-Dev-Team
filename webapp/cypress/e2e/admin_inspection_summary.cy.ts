@@ -1,6 +1,11 @@
 /// <reference types="cypress" />
 
-export {};
+import { requireLocalSeed, signInWithLocalSeed } from '../support/organizationSites';
+
+function expectCount(caption: string, category: string, count: number) {
+  cy.contains('caption', caption).closest('table').contains('tbody th', category)
+    .closest('tr').find('td').should('have.text', String(count));
+}
 
 beforeEach(() => {
   cy.viewport(1280, 1000);
@@ -11,16 +16,13 @@ beforeEach(() => {
     };
   });
 
-  cy.clearCookies();
-  cy.visit("/");
-  cy.get("#email").type(Cypress.env("ADMIN_EMAIL"));
-  cy.get("#password").type(Cypress.env("ADMIN_PASSWORD"), { log: false });
-  cy.get("button.font-bold").click();
-  cy.url().should("include", "/sites");
+  signInWithLocalSeed();
   cy.visit("/admin/dashboard");
 });
 
 describe("Admin active SIR summary (US 7.0.3)", () => {
+  before(requireLocalSeed);
+
   it("(7.0.3 AT1) shows all required active SIR groups", () => {
     cy.contains("h2", "Active SIR Overview").should("be.visible");
     cy.contains("Total Reports").should("be.visible");
@@ -33,6 +35,9 @@ describe("Admin active SIR summary (US 7.0.3)", () => {
     cy.contains("Active SIRs by Steward Name").should("be.visible");
     cy.contains("Active SIRs by Q42 Visit Reason").should("be.visible");
     cy.contains("Active SIR Q31 Naturalness Spread").should("be.visible");
+    expectCount('Active SIR counts by Site', 'Quackberry Duck Park', 51);
+    expectCount('Active SIR counts by steward name', 'Donald Quack', 1);
+    expectCount('Active SIR counts by Q42 visit reason', 'Routine monitoring', 14);
   });
 
   it("(7.0.3 AT2) includes the seeded reports on both date boundaries", () => {
@@ -52,8 +57,13 @@ describe("Admin active SIR summary (US 7.0.3)", () => {
 
     cy.get('[data-testid="active-sir-total"]').should("have.text", "3");
     cy.get('[data-testid="active-site-total"]').should("have.text", "1");
-    cy.get('section[aria-labelledby="active-sir-summary-title"]')
-      .contains("tr", "Quackberry Duck Park").find("td").should("have.text", "3");
+    expectCount('Active SIR counts by Site', 'Quackberry Duck Park', 3);
+    expectCount('Active SIR counts by steward name', 'Donald Quack', 1);
+    expectCount('Active SIR counts by steward name', 'Duck Norris', 1);
+    expectCount('Active SIR counts by Q42 visit reason', 'Routine monitoring', 1);
+    expectCount('Active SIR counts by Q42 visit reason', 'Wildlife survey', 1);
+    expectCount('Active SIR Q31 naturalness score counts', 'Excellent', 1);
+    cy.get('section[aria-labelledby="active-sir-summary-title"]').should('not.contain.text', 'Sir Quacksalot');
     cy.get('[data-testid="overview-active-records"]').should(($total) => {
       expect(Number($total.text())).to.be.greaterThan(3);
     });

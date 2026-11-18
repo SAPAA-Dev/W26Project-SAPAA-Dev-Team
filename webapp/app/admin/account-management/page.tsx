@@ -10,12 +10,18 @@ import AdminNavBar from "../../admin/AdminNavBar";
 import ProtectedRoute from "../../../components/ProtectedRoute";
 import Image from 'next/image';
 
+function accountStatus(user: User): "pending" | "approved" | "rejected" {
+  if (user.authenticated) return "approved";
+  return user.accessRejected ? "rejected" : "pending";
+}
+
 export default function AccountManagementPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [addModalVisible, setAddModalVisible] = useState(false);
   const [editUser, setEditUser] = useState<User | null>(null);
-  const [statusFilter, setStatusFilter] = useState<"pending" | "approved" | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"pending" | "approved" | "rejected" | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [roleFilter, setRoleFilter] = useState<"steward" | "admin" | null>(null);
   const [sortOrder, setSortOrder] = useState<"emailAsc" | "emailDesc" | null>(null);
   const [sortModalVisible, setSortModalVisible] = useState(false);
@@ -25,8 +31,12 @@ export default function AccountManagementPage() {
 
   const loadUsers = async () => {
     setLoading(true);
-    const fetchedUsers = await getAllUsers();
-    setUsers(fetchedUsers);
+    setLoadError(null);
+    try {
+      setUsers(await getAllUsers());
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Accounts could not load. Try again.");
+    }
     setLoading(false);
   };
 
@@ -38,7 +48,7 @@ export default function AccountManagementPage() {
   // Filter
   const displayedUsers = users.filter((u) =>
     u.email.toLowerCase().includes(searchQuery.toLowerCase()) &&
-    (statusFilter === null || u.authenticated === (statusFilter === "approved")) &&
+    (statusFilter === null || accountStatus(u) === statusFilter) &&
     (roleFilter === null || u.role === roleFilter)
   );
 
@@ -65,11 +75,15 @@ export default function AccountManagementPage() {
       email: data.email,
       role: data.role,
       authenticated: data.authenticated ?? editUser.authenticated,
+      accessRejected: data.accessRejected ?? false,
       ...(data.password && { password: data.password }),
     };
 
     const result = await updateUser(payload);
-    if (!result.success) return alert(result.error || "Failed to update user");
+    if (!result.success) {
+      loadUsers();
+      return alert(result.error || "Failed to update user");
+    }
 
     setEditUser(null);
     loadUsers();
@@ -87,6 +101,7 @@ export default function AccountManagementPage() {
     const labels = [
       statusFilter === "pending" && "Pending Approvals",
       statusFilter === "approved" && "Approved Users",
+      statusFilter === "rejected" && "Rejected Users",
       roleFilter === "steward" && "Stewards Only",
       roleFilter === "admin" && "Admins Only",
       sortOrder === "emailAsc" && "Email (A-Z)",
@@ -99,13 +114,13 @@ export default function AccountManagementPage() {
 
   return (
     <ProtectedRoute requireAdmin={true}>
-    <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA]">
-      <div className="bg-gradient-to-r from-[#254431] to-[#356B43] text-white px-4 sm:px-6 py-4 shadow-lg">
+    <div className="min-h-screen classic-page-gradient">
+      <div className="classic-header-gradient text-white px-4 sm:px-6 py-4 shadow-lg">
           <div className="max-w-7xl mx-auto">
             {/* Back button */}
             <button
               onClick = {handleBack}
-              className="flex items-center gap-1.5 text-[#86A98A] hover:text-white transition-colors mb-4 group"
+              className="flex items-center gap-1.5 text-on-brand hover:text-white transition-colors mb-4 group"
             >
               <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
               <span className="text-sm font-medium">Back</span>
@@ -124,7 +139,7 @@ export default function AccountManagementPage() {
                 />
               <div>
                 <h1 className="text-2xl sm:text-3xl font-bold mt-1 sm:mt-3 leading-tight">Account Management</h1>
-                <p className="text-[#E4EBE4] text-sm sm:text-base mt-0.5 max-w-md">
+                <p className="text-border-soft text-sm sm:text-base mt-0.5 max-w-md">
                   Manage user accounts and permissions
                 </p>
               </div>
@@ -134,7 +149,7 @@ export default function AccountManagementPage() {
             <div className="flex items-center gap-3 mt-2.5">
               <button
                 onClick={() => setAddModalVisible(true)}
-                className="bg-white text-[#356B43] px-6 py-3 rounded-xl font-semibold hover:shadow-lg transition-all flex items-center gap-2"
+                className="bg-white text-brand-primary px-6 py-3 rounded-xl font-semibold hover:shadow-lg transition-all flex items-center gap-2"
               >
                 <UserPlus className="w-5 h-5" />
                 Add User
@@ -152,54 +167,54 @@ export default function AccountManagementPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
           {/* Stats Bar */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
-            <div className="bg-white rounded-2xl p-6 border-2 border-[#E4EBE4] shadow-sm">
+            <div className="bg-white rounded-2xl p-6 border-2 border-border-soft shadow-sm">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-gradient-to-br from-[#356B43] to-[#254431] rounded-xl flex items-center justify-center">
+                <div className="w-12 h-12 classic-icon-gradient rounded-xl flex items-center justify-center">
                   <Users className="w-6 h-6 text-white" />
                 </div>
                 <div>
-                  <div className="text-sm font-semibold text-[#5B655D] uppercase tracking-wide">Total Users</div>
-                  <div className="text-3xl font-bold text-[#254431]">{users.length}</div>
+                  <div className="text-sm font-semibold text-text-muted uppercase tracking-wide">Total Users</div>
+                  <div className="text-3xl font-bold text-brand-deep">{users.length}</div>
                 </div>
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl p-6 border-2 border-[#E4EBE4] shadow-sm">
+            <div className="bg-white rounded-2xl p-6 border-2 border-border-soft shadow-sm">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-gradient-to-br from-[#ff9800] to-[#f57c00] rounded-xl flex items-center justify-center">
+                <div className="w-12 h-12 bg-gradient-to-br from-status-orange to-status-orange-deep rounded-xl flex items-center justify-center">
                   <Clock className="w-6 h-6 text-white" />
                 </div>
                 <div>
-                  <div className="text-sm font-semibold text-[#5B655D] uppercase tracking-wide">Pending</div>
-                  <div className="text-3xl font-bold text-[#254431]">
-                    {users.filter(u => !u.authenticated).length}
+                  <div className="text-sm font-semibold text-text-muted uppercase tracking-wide">Pending</div>
+                  <div className="text-3xl font-bold text-brand-deep">
+                    {users.filter(u => accountStatus(u) === 'pending').length}
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl p-6 border-2 border-[#E4EBE4] shadow-sm">
+            <div className="bg-white rounded-2xl p-6 border-2 border-border-soft shadow-sm">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-gradient-to-br from-[#4caf50] to-[#2e7d32] rounded-xl flex items-center justify-center">
+                <div className="w-12 h-12 bg-gradient-to-br from-status-green to-status-green-deep rounded-xl flex items-center justify-center">
                   <CheckCircle className="w-6 h-6 text-white" />
                 </div>
                 <div>
-                  <div className="text-sm font-semibold text-[#5B655D] uppercase tracking-wide">Approved</div>
-                  <div className="text-3xl font-bold text-[#254431]">
+                  <div className="text-sm font-semibold text-text-muted uppercase tracking-wide">Approved</div>
+                  <div className="text-3xl font-bold text-brand-deep">
                     {users.filter(u => u.authenticated).length}
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl p-6 border-2 border-[#E4EBE4] shadow-sm">
+            <div className="bg-white rounded-2xl p-6 border-2 border-border-soft shadow-sm">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-gradient-to-br from-[#2196f3] to-[#1565c0] rounded-xl flex items-center justify-center">
+                <div className="w-12 h-12 bg-gradient-to-br from-status-blue to-status-blue-deep rounded-xl flex items-center justify-center">
                   <Shield className="w-6 h-6 text-white" />
                 </div>
                 <div>
-                  <div className="text-sm font-semibold text-[#5B655D] uppercase tracking-wide">Admins</div>
-                  <div className="text-3xl font-bold text-[#254431]">
+                  <div className="text-sm font-semibold text-text-muted uppercase tracking-wide">Admins</div>
+                  <div className="text-3xl font-bold text-brand-deep">
                     {users.filter(u => u.role === 'admin').length}
                   </div>
                 </div>
@@ -208,13 +223,16 @@ export default function AccountManagementPage() {
           </div>
 
           {/* Search and Filter */}
-          <div className="bg-white rounded-2xl p-6 border-2 border-[#E4EBE4] shadow-sm mb-6">
+          <div className="bg-white rounded-2xl p-6 border-2 border-border-soft shadow-sm mb-6">
             <div className="flex flex-col sm:flex-row gap-4">
               <div className="flex-1 relative">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#5B655D]" />
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
                 <input
-                  className="w-full pl-12 pr-4 py-3.5 bg-[#F7F2EA] border-2 border-[#86A98A] rounded-xl text-[#1E2520] placeholder:text-[#5B655D] focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-[#356B43] transition-all"
+                  className="w-full pl-12 pr-4 py-3.5 bg-page-cream border-2 border-brand-sage rounded-xl text-text-primary placeholder:text-text-muted classic-field-focus focus:border-brand-primary transition-all"
                   placeholder="Search by email..."
+                  aria-label="Search by email"
+                  type="search"
+                  autoComplete="off"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -222,7 +240,7 @@ export default function AccountManagementPage() {
 
               <button
                 onClick={() => setSortModalVisible(true)}
-                className="px-6 py-3.5 bg-[#F7F2EA] border-2 border-[#86A98A] rounded-xl text-[#254431] font-semibold hover:bg-[#E4EBE4] transition-all flex items-center gap-2"
+                className="px-6 py-3.5 bg-page-cream border-2 border-brand-sage rounded-xl text-brand-deep font-semibold hover:bg-border-soft transition-all flex items-center gap-2"
               >
                 <Filter className="w-5 h-5" />
                 {getSortLabel()}
@@ -232,22 +250,27 @@ export default function AccountManagementPage() {
           </div>
 
           {/* User List */}
-          <div className="bg-white rounded-2xl border-2 border-[#E4EBE4] shadow-sm overflow-hidden">
+          <div className="bg-white rounded-2xl border-2 border-border-soft shadow-sm overflow-hidden">
             <div className="p-6">
-              <h2 className="text-xl font-bold text-[#254431] mb-4 flex items-center gap-2">
+              <h2 className="text-xl font-bold text-brand-deep mb-4 flex items-center gap-2">
                 <Users className="w-6 h-6" />
                 User Accounts
               </h2>
               
-              {loading ? (
+              {loadError && !loading ? (
+                <div role="alert" className="text-center py-12">
+                  <p className="text-error text-lg font-semibold">{loadError}</p>
+                  <button onClick={loadUsers} className="mt-3 font-semibold text-brand-primary underline">Try again</button>
+                </div>
+              ) : loading ? (
                 <div className="flex items-center justify-center py-12">
-                  <div className="w-12 h-12 border-4 border-[#E4EBE4] border-t-[#356B43] rounded-full animate-spin"></div>
+                  <div className="w-12 h-12 border-4 border-border-soft border-t-brand-primary rounded-full animate-spin"></div>
                 </div>
               ) : displayedUsers.length === 0 ? (
                 <div className="text-center py-12">
-                  <Users className="w-16 h-16 text-[#E4EBE4] mx-auto mb-4" />
-                  <p className="text-[#5B655D] text-lg">No users found</p>
-                  <p className="text-[#5B655D] text-sm">Try adjusting your search or filters</p>
+                  <Users className="w-16 h-16 text-border-soft mx-auto mb-4" />
+                  <p className="text-text-muted text-lg">No users found</p>
+                  <p className="text-text-muted text-sm">Try adjusting your search or filters</p>
                 </div>
               ) : (
                 <div className="space-y-3 max-h-[600px] overflow-y-auto pr-2">
@@ -255,38 +278,43 @@ export default function AccountManagementPage() {
                     <div
                       key={u.id}
                       onClick={() => setEditUser(u)}
-                      className="p-5 bg-[#F7F2EA] rounded-xl border-2 border-[#E4EBE4] cursor-pointer hover:border-[#356B43] hover:shadow-md transition-all group"
+                      className="p-5 bg-page-cream rounded-xl border-2 border-border-soft cursor-pointer hover:border-brand-primary hover:shadow-md transition-all group"
                     >
                       <div className="flex items-center justify-between">
                       <div className="flex items-center gap-4">
                           <div className={`w-12 h-12 rounded-full flex items-center justify-center text-white font-bold text-lg ${
                             u.role === 'admin'
-                              ? 'bg-gradient-to-br from-[#356B43] to-[#254431]'
-                              : 'bg-gradient-to-br from-[#2196f3] to-[#1565c0]'
+                              ? 'classic-icon-gradient'
+                              : 'bg-gradient-to-br from-status-blue to-status-blue-deep'
                           }`}>
                             {u.email.charAt(0).toUpperCase()}
                           </div>
                           <div>
-                            <p className="font-semibold text-[#254431] text-lg">{u.email}</p>
+                            <p className="font-semibold text-brand-deep text-lg">{u.email}</p>
                             <div className="flex items-center gap-2 mt-1">
                               <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
                                 u.role === 'admin'
-                                  ? 'bg-[#356B43] text-white'
-                                  : 'bg-[#2196f3] text-white'
+                                  ? 'bg-brand-primary text-white'
+                                  : 'bg-status-blue-deep text-white'
                               }`}>
                                 {u.role === 'admin' ? '👑 Admin' : '📝 Steward'}
                               </span>
                               <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                                u.authenticated
-                                  ? 'bg-[#4caf50] text-white'
-                                  : 'bg-[#ff9800] text-white'
+                                accountStatus(u) === 'approved'
+                                  ? 'bg-success text-white'
+                                  : accountStatus(u) === 'rejected'
+                                    ? 'bg-error text-white'
+                                    : 'bg-warning-ink text-white'
                               }`}>
-                                {u.authenticated ? '✓ Approved' : '⏳ Pending'}
+                                {accountStatus(u) === 'approved' ? '✓ Approved' : accountStatus(u) === 'rejected' ? '✕ Rejected' : '⏳ Pending'}
                               </span>
                             </div>
+                            {u.request && !u.authenticated && (
+                              <p className="mt-1 text-sm text-text-muted">{u.request.fullName} · {u.request.reason}</p>
+                            )}
                           </div>
                         </div>
-                        <div className="text-[#5B655D] group-hover:text-[#356B43] transition-colors">
+                        <div className="text-text-muted group-hover:text-brand-primary transition-colors">
                           <ChevronDown className="w-5 h-5 rotate-[-90deg]" />
                         </div>
                       </div>
@@ -326,10 +354,10 @@ export default function AccountManagementPage() {
             onClick={() => setSortModalVisible(false)}
           >
             <div
-              className="bg-white rounded-2xl shadow-2xl w-[400px] max-w-[90vw] border-2 border-[#E4EBE4] overflow-hidden"
+              className="bg-white rounded-2xl shadow-2xl w-[400px] max-w-[90vw] border-2 border-border-soft overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="bg-gradient-to-r from-[#254431] to-[#356B43] text-white px-6 py-4">
+              <div className="classic-header-gradient text-white px-6 py-4">
                 <h3 className="text-xl font-bold flex items-center gap-2">
                   <Filter className="w-5 h-5" />
                   Filter & Sort Options
@@ -340,8 +368,8 @@ export default function AccountManagementPage() {
                 <button
                   className={`w-full text-left px-4 py-3 rounded-xl font-medium transition-all ${
                     statusFilter === null && roleFilter === null && sortOrder === null
-                      ? 'bg-[#356B43] text-white'
-                      : 'hover:bg-[#F7F2EA] text-[#254431]'
+                      ? 'choice-selected'
+                      : 'hover:bg-page-cream text-brand-deep'
                   }`}
                   onClick={() => {
                     setStatusFilter(null);
@@ -352,13 +380,13 @@ export default function AccountManagementPage() {
                   All Users
                 </button>
 
-                <div className="border-t border-[#E4EBE4] pt-2 mt-2">
-                  <p className="text-xs font-semibold text-[#5B655D] uppercase px-4 py-1">Approval Status</p>
+                <div className="border-t border-border-soft pt-2 mt-2">
+                  <p className="text-xs font-semibold text-text-muted uppercase px-4 py-1">Approval Status</p>
                   <button
                     className={`w-full text-left px-4 py-3 rounded-xl font-medium transition-all ${
                       statusFilter === 'pending'
-                        ? 'bg-[#ff9800] text-white'
-                        : 'hover:bg-[#F7F2EA] text-[#254431]'
+                        ? 'choice-selected'
+                        : 'hover:bg-page-cream text-brand-deep'
                     }`}
                     onClick={() => {
                       setStatusFilter((current) => (current === "pending" ? null : "pending"));
@@ -370,8 +398,8 @@ export default function AccountManagementPage() {
                   <button
                     className={`w-full text-left px-4 py-3 rounded-xl font-medium transition-all ${
                       statusFilter === 'approved'
-                        ? 'bg-[#4caf50] text-white'
-                        : 'hover:bg-[#F7F2EA] text-[#254431]'
+                        ? 'choice-selected'
+                        : 'hover:bg-page-cream text-brand-deep'
                     }`}
                     onClick={() => {
                       setStatusFilter((current) => (current === "approved" ? null : "approved"));
@@ -379,15 +407,28 @@ export default function AccountManagementPage() {
                   >
                     ✓ Approved Users
                   </button>
+
+                  <button
+                    className={`w-full text-left px-4 py-3 rounded-xl font-medium transition-all ${
+                      statusFilter === 'rejected'
+                        ? 'bg-error text-white'
+                        : 'hover:bg-page-cream text-brand-deep'
+                    }`}
+                    onClick={() => {
+                      setStatusFilter((current) => (current === "rejected" ? null : "rejected"));
+                    }}
+                  >
+                    ✕ Rejected Users
+                  </button>
                 </div>
 
-                <div className="border-t border-[#E4EBE4] pt-2 mt-2">
-                  <p className="text-xs font-semibold text-[#5B655D] uppercase px-4 py-1">Sorting</p>
+                <div className="border-t border-border-soft pt-2 mt-2">
+                  <p className="text-xs font-semibold text-text-muted uppercase px-4 py-1">Sorting</p>
                   <button
                     className={`w-full text-left px-4 py-3 rounded-xl font-medium transition-all ${
                       sortOrder === 'emailAsc'
-                        ? 'bg-[#356B43] text-white'
-                        : 'hover:bg-[#F7F2EA] text-[#254431]'
+                        ? 'choice-selected'
+                        : 'hover:bg-page-cream text-brand-deep'
                     }`}
                     onClick={() => {
                       setSortOrder((current) => (current === "emailAsc" ? null : "emailAsc"));
@@ -399,8 +440,8 @@ export default function AccountManagementPage() {
                   <button
                     className={`w-full text-left px-4 py-3 rounded-xl font-medium transition-all ${
                       sortOrder === 'emailDesc'
-                        ? 'bg-[#356B43] text-white'
-                        : 'hover:bg-[#F7F2EA] text-[#254431]'
+                        ? 'choice-selected'
+                        : 'hover:bg-page-cream text-brand-deep'
                     }`}
                     onClick={() => {
                       setSortOrder((current) => (current === "emailDesc" ? null : "emailDesc"));
@@ -410,13 +451,13 @@ export default function AccountManagementPage() {
                   </button>
                 </div>
 
-                <div className="border-t border-[#E4EBE4] pt-2 mt-2">
-                  <p className="text-xs font-semibold text-[#5B655D] uppercase px-4 py-1">Role</p>
+                <div className="border-t border-border-soft pt-2 mt-2">
+                  <p className="text-xs font-semibold text-text-muted uppercase px-4 py-1">Role</p>
                   <button
                     className={`w-full text-left px-4 py-3 rounded-xl font-medium transition-all ${
                       roleFilter === 'steward'
-                        ? 'bg-[#356B43] text-white'
-                        : 'hover:bg-[#F7F2EA] text-[#254431]'
+                        ? 'choice-selected'
+                        : 'hover:bg-page-cream text-brand-deep'
                     }`}
                     onClick={() => {
                       setRoleFilter((current) => (current === "steward" ? null : "steward"));
@@ -428,8 +469,8 @@ export default function AccountManagementPage() {
                   <button
                     className={`w-full text-left px-4 py-3 rounded-xl font-medium transition-all ${
                       roleFilter === 'admin'
-                        ? 'bg-[#356B43] text-white'
-                        : 'hover:bg-[#F7F2EA] text-[#254431]'
+                        ? 'choice-selected'
+                        : 'hover:bg-page-cream text-brand-deep'
                     }`}
                     onClick={() => {
                       setRoleFilter((current) => (current === "admin" ? null : "admin"));
@@ -442,7 +483,7 @@ export default function AccountManagementPage() {
 
               <div className="px-4 pb-4">
                 <button
-                  className="w-full px-4 py-3 bg-[#E4EBE4] text-[#254431] rounded-xl font-semibold hover:bg-[#d4d4d4] transition-all"
+                  className="w-full px-4 py-3 bg-border-soft text-brand-deep rounded-xl font-semibold hover:bg-neutral-hover transition-all"
                   onClick={() => setSortModalVisible(false)}
                 >
                   OK

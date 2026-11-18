@@ -30,16 +30,15 @@ function makeRequest(body: unknown): NextRequest {
 
 describe('POST /api/pdf', () => {
   const mockGetUser = jest.fn();
-  // Session client: S26_pdf_jobs insert chain
   const mockJobSingle = jest.fn();
   const mockJobSelect = jest.fn(() => ({ single: mockJobSingle }));
   const mockJobInsert = jest.fn(() => ({ select: mockJobSelect }));
-  const mockSessionFrom = jest.fn(() => ({ insert: mockJobInsert }));
-  // Service-role client: form_responses ownership lookup chain
+  const mockSessionFrom = jest.fn();
   const mockResponseMaybeSingle = jest.fn();
   const mockResponseEq = jest.fn(() => ({ maybeSingle: mockResponseMaybeSingle }));
   const mockResponseSelect = jest.fn(() => ({ eq: mockResponseEq }));
-  const mockServiceFrom = jest.fn(() => ({ select: mockResponseSelect }));
+  const mockServiceFrom = jest.fn((table: string) => table === 'S26_pdf_jobs'
+    ? { insert: mockJobInsert } : { select: mockResponseSelect });
 
   const stewardUser = { id: 'u1', app_metadata: { role: 'steward', authenticated: true } };
 
@@ -158,6 +157,7 @@ describe('POST /api/pdf', () => {
     expect(res.status).toBe(403);
     expect(body.error).toMatch(/admin/i);
     expect(mockSessionFrom).not.toHaveBeenCalled();
+    expect(createServerSupabase).not.toHaveBeenCalled();
   });
 
   // ── Request Validation Tests (unchanged — parseRequest logic didn't change) ──
@@ -242,7 +242,7 @@ describe('POST /api/pdf', () => {
 
   // ── Job Creation Tests (replaces the old "returns PDF" tests) ──
 
-  it('creates a job and returns 202 with jobId for valid single mode request', async () => {
+  it('(7.0.1 AT1) creates a pending job with the service role for an approved admin', async () => {
     mockGetUser.mockResolvedValue({
       data: { user: { id: 'u1', app_metadata: { role: 'admin', authenticated: true } } },
       error: null,
@@ -253,7 +253,8 @@ describe('POST /api/pdf', () => {
 
     expect(res.status).toBe(202);
     expect(body).toEqual({ jobId: 'job-123' });
-    expect(mockSessionFrom).toHaveBeenCalledWith('S26_pdf_jobs');
+    expect(mockServiceFrom).toHaveBeenCalledWith('S26_pdf_jobs');
+    expect(mockSessionFrom).not.toHaveBeenCalled();
     expect(mockJobInsert).toHaveBeenCalledWith(
       expect.objectContaining({
         status: 'pending',
@@ -281,6 +282,25 @@ describe('POST /api/pdf', () => {
         request_payload: expect.objectContaining({ siteName: 'Elk Island' }),
       })
     );
+  });
+
+  it.each(['steward', 'admin'])('(7.0.1 AT1, AT2) ignores client job fields for an approved %s', async (role) => {
+    mockGetUser.mockResolvedValue({ data: { user: {
+      id: 'u1', app_metadata: { role, authenticated: true },
+    } } });
+
+    const response = await POST(makeRequest({
+      mode: 'single', responseId: 42, created_by: 'other-user', status: 'complete',
+      storage_path: 'inspections/hidden/photo.jpg', error: 'client message',
+    }));
+
+    expect(response.status).toBe(202);
+    expect(mockSessionFrom).not.toHaveBeenCalled();
+    expect(mockServiceFrom).toHaveBeenCalledWith('S26_pdf_jobs');
+    expect(mockJobInsert).toHaveBeenCalledWith({
+      status: 'pending', mode: 'single', created_by: 'u1',
+      request_payload: { mode: 'single', responseId: 42, options: expect.any(Object) },
+    });
   });
 
   it('(7.0.6 AT1, AT3) creates a job for a valid Admin multi-site request', async () => {

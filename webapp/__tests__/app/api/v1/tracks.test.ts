@@ -21,8 +21,10 @@ jest.mock('@/utils/supabase/server', () => ({
   createClient: async () => sessionClient,
   createServerSupabase: () => ({ storage: { from: () => ({ createSignedUploadUrl: (p: string) => mockSignedUpload(p) }) } }),
 }));
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/tracks', () => ({
   getGpxTracksForMap: () => mockGetTracksForMap(),
+}));
+jest.mock('@/utils/supabase/sites', () => ({
   setSiteBoundaryColor: jest.fn(),
   setSiteTypeBoundaryColor: jest.fn(),
 }));

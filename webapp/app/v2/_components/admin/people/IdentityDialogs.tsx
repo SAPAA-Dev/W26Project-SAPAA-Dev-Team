@@ -191,7 +191,7 @@ function MergeConfirm({ first, second, onClose, onDone }: { first: PersonSummary
                         return (
                           <label
                             key={s}
-                            className={`press flex min-h-14 cursor-pointer items-start gap-2.5 rounded-[var(--radius-m)] border px-3 py-2.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--honey)] ${
+                            className={`press flex min-h-14 cursor-pointer items-start gap-2.5 rounded-[var(--radius-m)] border px-3 py-2.5 focus-control ${
                               on ? 'border-[var(--forest)] bg-[var(--bg-sunken)] shadow-[inset_0_0_0_1px_var(--forest)]' : 'border-[var(--line)] bg-[var(--surface)]'
                             }`}
                           >

@@ -64,9 +64,9 @@ export default function ExportAllFilesButton() {
   }
 
   return (
-    <section className="bg-white rounded-2xl p-4 sm:p-6 border-2 border-[#E4EBE4] shadow-sm" data-testid="export-all-files">
-      <h2 className="text-lg font-bold text-[#254431]">Export all files</h2>
-      <p className="mt-1 text-sm text-[#5B655D]">
+    <section className="bg-white rounded-2xl p-4 sm:p-6 border-2 border-border-soft shadow-sm" data-testid="export-all-files">
+      <h2 className="text-lg font-bold text-brand-deep">Export all files</h2>
+      <p className="mt-1 text-sm text-text-muted">
         Puts every stored image, GPX track and finished PDF export in one ZIP file for backup.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -74,19 +74,19 @@ export default function ExportAllFilesButton() {
           type="button"
           onClick={() => void start()}
           disabled={state.phase === 'running'}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#356B43] px-4 py-2.5 font-semibold text-white disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-xl bg-brand-primary px-4 py-2.5 font-semibold text-white disabled:opacity-60"
         >
           {state.phase === 'running' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}
           {state.phase === 'running' ? 'Preparing the ZIP…' : 'Export all files'}
         </button>
         {state.phase === 'ready' && (
-          <a href={state.downloadUrl} download className="font-semibold text-[#356B43] underline" data-testid="export-download">
+          <a href={state.downloadUrl} download className="font-semibold text-brand-primary underline" data-testid="export-download">
             Download the ZIP
           </a>
         )}
       </div>
       {state.phase === 'running' && (
-        <p role="status" className="mt-2 text-sm text-[#5B655D]">This can take a few minutes. Keep this page open.</p>
+        <p role="status" className="mt-2 text-sm text-text-muted">This can take a few minutes. Keep this page open.</p>
       )}
       {state.phase === 'failed' && (
         <p role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{state.message}</p>

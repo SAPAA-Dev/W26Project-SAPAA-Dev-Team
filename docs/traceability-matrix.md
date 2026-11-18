@@ -1,5 +1,100 @@
 # Requirements Traceability Matrix (Fall 2026)
 
+## Sprint 4 and Sprint 5 acceptance evidence
+
+Reviewed **November 17, 2026 (Edmonton time)** against [`9da2055`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/commit/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a).
+The table covers the 27 pointed stories in the [current story map](project-management.md#current-story-map).
+The detailed rows account for **167 distinct story and AT pairs** in that scope, including gaps.
+The scenarios describe what a user should observe. The linked tests may exercise one part of
+the scenario.
+
+- **Local Jest:** Node 22 at `9da2055` passed 4,132 tests in 252 suites, with 289 skipped tests in
+  18 suites and zero failures. This run used no database URL.
+- **Isolated PostgreSQL:** All 41 cases in three opt-in suites passed. They cover access terms,
+  access decisions, certified role sign-up, last-spot concurrency and a single open clock for
+  a person holding two roles. Two of the 41 cases check the connection guard.
+- **GitHub and browser:** CI passed at `6554459` and was queued at `9da2055` when checked.
+  Nov 13 local E2E evidence covers the original US 8.0.2 cases at `896f542`. No new Cypress
+  run was made for this review. Historical Pass rows carry their own revision and scope.
+- **Deployed:** Public pages and signed-out redirects passed. Signed-in browser and live
+  database checks remain open. See the [execution record](test-plan.md#november-17-execution-record).
+- **Labels:** Use each detailed story and AT label to match the assertion to the requirement.
+  Some older tests use AT numbers under a story description or inherited IDs.
+
+| Story and AT scope | Success to verify | Ordinary failure to verify | Existing automation and remaining gap |
+| --- | --- | --- | --- |
+| [US 1.0.5 AT1–3](user-stories.md#us-105-earn-points-for-inspection-activity-story-points-5) | See the right points and most recent contributions after an eligible report or photo. | An ineligible or deleted contribution gives no points. Editing details does not give extra points. | [`activityPoints.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/lib/activityPoints.test.ts). No deployed contribution check. |
+| [US 1.0.7 AT1–45](user-stories.md#us-107-keep-one-person-record-per-volunteer-story-points-8) | Two approved logins read the same member number. A correctly matched merge shows the combined record and history. | Keep separately named or same-name people distinct. A non-Super-User cannot merge. Undo restores the moved records. | [`PeopleView.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/PeopleView.test.tsx), [`PeopleMembershipAdmin.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/PeopleMembershipAdmin.test.tsx), [`myMembership.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/myMembership.test.tsx). AT18 GoA staff and Invited guest checks passed in [`decide-access-requests.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/db/decide-access-requests.test.ts). Browser and client acceptance remain open. Detailed AT1–45 below. |
+| [US 5.0.5 AT1–13](user-stories.md#us-505-request-access-during-email-sign-up-story-points-8) | Submit both terms and verify email. See one pending request with the accepted version and the linked name. | Refuse incomplete input or stale terms. Keep the draft after a retryable error and do not create a second request. | [`Signup.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/pages/Signup.test.tsx), [`signup-request.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/signup-request.test.ts), [`accessRequestSubmission.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/lib/accessRequestSubmission.test.ts). AT11 version 2 and stale-term refusals passed in [`access-terms.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/db/access-terms.test.ts). Verify the deployed wording and email flow. |
+| [US 5.0.6 AT1–10](user-stories.md#us-506-complete-an-access-request-with-google-or-microsoft-story-points-5) | An approved provider account enters Sites. A new provider account sees an access request. | Cancel OAuth or leave required terms unchecked. No new request is saved. | [`auth-callback.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/auth-callback.test.ts), [`AccessRequest.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/pages/AccessRequest.test.tsx), [`access-request.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/api/access-request.test.ts). Browser exists, run not verified for this head: [`access_request.cy.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/cypress/e2e/access_request.cy.ts). Actual provider login needs approved test identities. The browser spec does not authenticate with providers. |
+| [US 5.0.7 AT1–11](user-stories.md#us-507-review-and-decide-access-requests-story-points-8) | An admin approves a pending request and sees the result and audit time. Rejecting leaves access disabled. | An ordinary steward cannot open the private request or decide it. A failed update leaves the prior state. | [`AccountsView.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/AccountsView.test.tsx), [`AccountDetailsModal.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/components/AccountDetailsModal.test.tsx), [`admin-actions.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/lib/admin-actions.test.ts). Isolated [`decide-access-requests.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/db/decide-access-requests.test.ts) passed approval, refusal and atomic decision cases. Browser decision requires isolated data. |
+| [US 5.0.8 AT1–9](user-stories.md#us-508-manage-access-terms-story-points-5) | An admin saves both terms. New applicants see the new version and previous requests keep their original version. | An empty term or an ordinary steward cannot save. The prior active terms stay in place. | [`AccessTermsEditor.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/components/AccessTermsEditor.test.tsx), [`access-terms-route.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/access-terms-route.test.ts), [`access-terms-actions.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/lib/access-terms-actions.test.ts). Local [`access-terms.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/db/access-terms.test.ts) passed versioning and stale-edit checks. Verify the active deployment version. |
+| [US 5.0.9 AT1–7](user-stories.md#us-509-view-my-access-request-status-story-points-3) | A pending applicant can read their own status and a rejected applicant sees Rejected. | A signed-out visitor and another applicant cannot read the private status. | [`accessRequestPage.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/accessRequestPage.test.tsx), [`middleware.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/middleware.test.ts). Browser exists, run not verified for this head: [`authorized_check.cy.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/cypress/e2e/authorized_check.cy.ts). A browser result with designated pending and rejected accounts is open. [PR #508](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/508) expands browser AT1–AT7 with success and refusal cases; its Cypress run is pending. |
+| [US 6.0.2 AT1–7](user-stories.md#us-602-read-sapaa-data-through-the-api-with-a-personal-access-token-story-points-8) | Read and page through the synthetic dataset with a valid read-only token. Personal fields remain hidden. | Use an expired or revoked synthetic token on a read. Expect refusal. Verify blocked writes in route or isolated tests. | [`ApiTokensView.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/ApiTokensView.test.tsx), [`apiTokens.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/api/v1/apiTokens.test.ts), [`apiV1Reports.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/lib/apiV1Reports.test.ts). Storage and database deployment verification remains open. Using a token can update its last-used time. |
+| [US 6.0.3 AT1–6](user-stories.md#us-603-read-sapaa-data-from-a-command-line-tool-story-points-5) | List sites and export a synthetic paginated dataset with the CLI. | An expired token produces a clear message and nonzero exit status. | [`sapaa.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/cli/sapaa.test.ts). Jest uses a fixture server. The deployed CLI and a synthetic token were not exercised. |
+| [US 7.0.3 AT1–3](user-stories.md#us-703-see-all-inspections-in-one-view-story-points-5) | Admin sees active SIR totals and groupings. Dates at both filter boundaries are included. | An invalid or empty range gives feedback or an empty result without changing reports. A steward cannot use the admin page. | [`queries.sir-summary.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/components/queries.sir-summary.test.ts), [`AdminDashboard.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/pages/AdminDashboard.test.tsx). AT1 and AT2 passed in Chrome with isolated local Supabase. Cypress spec `cypress/e2e/admin_inspection_summary.cy.ts` is registered for local CI. The deployed check remains open. |
+| [US 8.0.2 AT1–3](user-stories.md#us-802-add-a-site-that-is-not-in-the-government-data-story-points-2) | An organization admin saves a named site and reopens it under the organization. | A blank name leaves the organization list unchanged. | [`OrgSitesPage.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/OrgSitesPage.test.tsx), [`orgSites.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/api/v1/orgSites.test.ts). Browser exists, run not verified for this head: [`org_sites.cy.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/cypress/e2e/org_sites.cy.ts). Original run: [#452](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/452) (closed; original AT1–AT3 passed at `896f542`). Browser follow-up: `cypress/e2e/org_sites.cy.ts`; expanded cases written, not run. |
+| [US 8.0.3 AT1–3](user-stories.md#us-803-upload-a-geojson-or-kml-site-boundary-story-points-5) | Preview and save a polygon. It appears on the Maps tab. | A point or line file is refused and the saved boundary stays in place. | [`BoundaryUpload.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/BoundaryUpload.test.tsx), [`orgSites.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/api/v1/orgSites.test.ts), [`boundaryFile.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/lib/poc/boundaryFile.test.ts). Browser exists, run not verified for this head: [`org_boundary_upload.cy.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/cypress/e2e/org_boundary_upload.cy.ts). Open browser run [#453](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/453). Browser follow-up: `cypress/e2e/org_boundary_upload.cy.ts`; expanded cases written, not run. |
+| [US 8.0.6 AT1–3](user-stories.md#us-806-record-fixed-site-assets-story-points-3) | Save a named gate or sign with a supported type and read it on the site. | A missing type or unauthorized role cannot save the asset. | [`SiteAssets.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/SiteAssets.test.tsx), [`assets.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/api/v1/assets.test.ts). Browser case pending in [#454](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/454). Browser follow-up: `cypress/e2e/org_assets.cy.ts`; expanded cases written, not run. |
+| [US 9.0.1 AT1–3](poc-backlog-polished.md#us-901-contact-and-emergency-details-story-points-3) | The volunteer saves contact details and T-shirt size, then sees the changed emergency contact number after reopening their own profile. | An email without @ marks the field and leaves saved details in place. | [`myMembership.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/myMembership.test.tsx), [`personProfileActions.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/lib/personProfileActions.test.ts), [`membershipActions.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/lib/membershipActions.test.ts). Actual field configuration and browser persistence are pending. See contact AT rows below. |
+| [US 9.0.4 AT1–3](poc-backlog-polished.md#us-904-certification-types-story-points-3) | An assigned organization admin adds a type and sees it in the role form. | A blank or duplicate type name is refused. Other organizations cannot edit it. | [`CertificationTypesPage.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/CertificationTypesPage.test.tsx), [`certificationTypes.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/api/v1/certificationTypes.test.ts). Uniqueness DB test skipped. Browser check open. |
+| [US 9.0.6 AT1–3](poc-backlog-polished.md#us-906-upload-my-certificate-story-points-3) | Upload an allowed fixture certificate and read Waiting for review. | Reject an invalid PDF or missing required expiry without creating an upload record. | [`Certificates.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/Certificates.test.tsx), [`certificates.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/api/v1/certificates.test.ts). Real certificate DB and object storage were not exercised in this run. |
+| [US 9.0.7 AT1–3](poc-backlog-polished.md#us-907-approve-a-certificate-story-points-3) | An assigned reviewer opens the fixture certificate and records an approval. | Review by another organization is refused. Reject without a reason leaves the entry unchanged. | [`CertificateReviews.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/CertificateReviews.test.tsx), [`certificateReviews.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/api/v1/certificateReviews.test.ts). Authorization and persistence still need isolated deployed acceptance. |
+| [US 10.0.1 AT1–3](user-stories.md#us-1001-standing-work-order-story-points-3) | Create a standing order and see two visits without closing the order. | Submitting without a site does not create an order. | [`WorkOrdersPage.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/WorkOrdersPage.test.tsx), [`workOrders.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/api/v1/workOrders.test.ts). Browser confirmation still open. |
+| [US 10.0.2 AT1–3](user-stories.md#us-1002-report-a-site-condition-with-a-pin-and-photo-story-points-5) | Report a missing sign with a pin. Its card and pin are visible. | Missing coordinates or a failed photo upload does not report a successful save. | [`SiteConditions.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/SiteConditions.test.tsx), [`conditions.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/api/conditions.test.ts). Browser case pending in [#455](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/455). Browser follow-up: `cypress/e2e/condition_reporting.cy.ts`; expanded cases written, not run. |
+| [US 10.0.3 AT1–3](user-stories.md#us-1003-review-site-conditions-story-points-3) | Find the affected site, set severity and mark a condition Reviewed. | An invalid status move preserves the previous state and shows a message. | [`OrgConditionsPage.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/OrgConditionsPage.test.tsx), [`orgConditions.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/api/v1/orgConditions.test.ts). Browser case pending in [#456](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/456). Browser follow-up: `cypress/e2e/condition_review.cy.ts`; expanded cases written, not run. |
+| [US 10.0.4 AT1–3](user-stories.md#us-1004-create-a-work-order-story-points-3) | Save a repair order with a site, target date and a linked condition. | A past target date is refused. No order or status change is saved. | [`WorkOrdersPage.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/WorkOrdersPage.test.tsx), [`workOrders.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/api/v1/workOrders.test.ts). [`work_order_creation.cy.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/cypress/e2e/work_order_creation.cy.ts) is present and needs local workflow registration or a human-run result for the case in [#457](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/457). |
+| [US 10.0.5 AT1–3](user-stories.md#us-1005-combine-nearby-conditions-into-one-work-order-story-points-5) | Select two conditions on one site and find both on the saved order. | Reject a condition from another site without changing the order. | [`OrgConditionsPage.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/OrgConditionsPage.test.tsx), [`WorkOrdersPage.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/WorkOrdersPage.test.tsx), [`workOrders.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/api/v1/workOrders.test.ts). [`work_order_combine_conditions.cy.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/cypress/e2e/work_order_combine_conditions.cy.ts) is present and needs local workflow registration or a human-run result for the case in [#458](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/458). |
+| [US 11.0.1 AT1–3](poc-backlog-polished.md#us-1101-schedule-a-work-party-story-points-5) | Schedule an open repair order’s party and read its location, role and spots. | Refuse an end before the start or a missing required certificate selection. | [`ScheduleWorkPartyPage.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/ScheduleWorkPartyPage.test.tsx), [`workParties.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/api/v1/workParties.test.ts). AT1 to AT3 passed in Chrome with isolated local Supabase, including the saved details after reload. Cypress spec `cypress/e2e/work_party_schedule.cy.ts` is registered for local CI. The deployed check remains open. |
+| [US 11.0.2 AT1–4](poc-backlog-polished.md#us-1102-sign-up-only-for-roles-i-am-certified-for-story-points-5) | An eligible volunteer reserves an available role and sees the recorded assignment. | An expired certificate or full role leaves capacity unchanged. | [`workPartySignup.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/workPartySignup.test.tsx), [`workParties.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/api/v1/workParties.test.ts), [`work-parties-signup.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/db/work-parties-signup.test.ts). The local SQL cases include contention for the last spot. Confirm migration and browser acceptance. |
+| [US 11.0.3 AT1–4](user-stories.md#us-1103-clock-in-and-out-on-a-work-order-story-points-5) | Clock in once and later clock out to see an updated total. | A failed clock-out leaves the running clock visible. Another user cannot change it. | [`WorkClockPage.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/WorkClockPage.test.tsx), [`workClock.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/api/v1/workClock.test.ts). AT2 passed in [`work-parties-signup.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/db/work-parties-signup.test.ts): two roles share one open entry. The signed-in browser flow remains open. |
+| [US 11.0.4 AT1–3](poc-backlog-polished.md#us-1104-close-a-work-order-with-an-after-photo-story-points-5) | The admin closes a reported order with an after photo and linked conditions show Resolved. | An open clock or missing completion evidence prevents closing. Status and time remain intact. | [`workOrderAssignments.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/api/v1/workOrderAssignments.test.ts), [`OrgConditionsPage.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/OrgConditionsPage.test.tsx). AT1 to AT3 passed in Chrome with isolated local Supabase and Storage. Cypress spec `cypress/e2e/work_order_completion.cy.ts` is registered for local CI. The deployed check remains open. |
+| [US 13.0.1 AT1–3](user-stories.md#us-1301-volunteer-hours-report-story-points-3) | An organization admin sees completed and still-running hours in separate lists for the date range. | An invalid date range or disallowed organization cannot return the report. | [`VolunteerHoursPage.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/v2/VolunteerHoursPage.test.tsx), [`volunteerHours.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055f86a10c7ce8cc7b30e1fa0add2a79312a/webapp/__tests__/app/api/v1/volunteerHours.test.ts). Browser comparison with known synthetic clock records is open. |
+
+See the [deployed test plan](test-plan.md#deployed-acceptance-plan) for how to complete the
+remaining runs. The detailed rows below cover [People](#1-people-management),
+[Access](#5-access-and-accounts), [Data](#6-data-and-places), [Inspections](#7-inspections-and-media),
+the [proof of concept](#proof-of-concept-sprint-4) and [contact details](#current-contact-story-rows).
+Their component and route tests use mocks where described. Live results are recorded in the execution record.
+
+### US 5.0.9 review fixes — November 17, 2026
+
+- AT4: `scripts/e2e_seed.js` creates separate pending and rejected request fixtures and exports
+  their user IDs. `__tests__/e2eSeed.test.ts` checks distinct saved statuses, repeat setup,
+  missing accounts/terms and failed reads/writes. `authorized_check.cy.ts` checks each real
+  own row, refuses the other real row through RLS, and supplies the other ID to the status page.
+- AT6: `authorized_check.cy.ts` checks the signed-out API middleware redirect without following
+  it. `__tests__/middleware.test.ts` guards redirects for both `/access-request` and `/api/v1/me`.
+- Mocked regression and type checks do not establish a Cypress or database pass. The revised
+  browser and permission cases remain pending human execution.
+
+## Browser acceptance follow-up — November 17, 2026
+
+Merged PR #513 adds or extends the following local-seed-only
+browser cases. Supabase and the condition-photo bucket are real disposable local services;
+only specified error responses are intercepted. No new Cypress run was made by this change.
+`AGENTS.md` requires a human to execute Cypress.
+
+| Story | ATs | Browser spec | Evidence and remaining work |
+| --- | --- | --- | --- |
+| US 8.0.2 | AT1–AT3, success and failure | `cypress/e2e/org_sites.cy.ts` | All three original cases passed on November 13 at `896f542` in [run 43502270803](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/43502270803). This completes #452 for that revision. Added server-refusal, missing-site and corrected-name cases need a fresh run. |
+| US 8.0.3 | AT1–AT3, success and failure | `cypress/e2e/org_boundary_upload.cy.ts` | The same run failed before the boundary checks at the new site's heading. A cold site read and current map search selector replace the old navigation. Save refusal, cancelled preview and unchanged saved geometry are covered. #453 stays open until a run passes. |
+| US 8.0.6 | AT1–AT3, success and failure | `cypress/e2e/org_assets.cy.ts` | Type and location, three child signs and lock, reload, invalid location, failed read, missing type and correction. AT2 failure first saves and displays the gate and all three signs, then checks that a failed reload shows an error without the saved summary. #454 remains open. |
+| US 10.0.2 | AT1–AT3, success and failure | `cypress/e2e/condition_reporting.cy.ts` | Missing sign with asset, photo and inspection-order link. Both pins have different saved coordinates. Covers invalid input, failed second save and failed photo upload with no completed report. #455 remains open. |
+| US 10.0.3 | AT1–AT3, success and failure | `cypress/e2e/condition_review.cy.ts` | Combined and empty filters, photo and pin, saved review, failed update, and a refused backwards status transition. #456 remains open. |
+
+#457 and #458 remain open. Their work order creation and combination specs are in source, and
+need local workflow registration or a recorded manual local run. The full November 13 workflow
+failed in other specs. Its US 8.0.2 result applies to that local seed and revision.
+
+## Historical coverage notes
+
+**Client-source update, November 16, 2026:** the [source register](poc-source-register.md) covers
+all of Frank's supplied folder and transcript. The [requirements and app check](poc-client-requirements.md)
+maps those sources to existing or candidate stories and records the missing work. Its source IDs
+are not AT numbers or test results. This documentation review does not change the pass/fail or
+pending-browser evidence in the rows below.
+
 This page links each acceptance test (AT) in [User Stories](user-stories.md) to the automated tests
 that check it. Status is as of **October 13, 2026**, the Sprint 2 release, on `main` at `ceb5188`
 (merged in [#284](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/284)). That is `main`
@@ -34,6 +129,85 @@ The browser checks use the real app with local Supabase and local SMTP. The offl
 uses the real browser cache and MapLibre with controlled tile responses. These are local
 results, not production acceptance. See [release checks](sprint-3-release.md) for the evidence,
 steps, open checks and final CI status. A covered AT does not make the full suite green.
+
+## Query module split (#379)
+
+Checks on `fix/split-queries-file-by-domain`, November 16, 2026. This is a code refactor from
+the Sprint 3 TA feedback. There is no UI change and no new Cypress test. Supabase and S3 are
+mocked in the Jest tests. No live database checks are required.
+
+Webapp callers and their test mocks use the domain files directly. The module split test keeps
+the old import to check that open branches can still use it during the first sprint after merge.
+
+| Issue | Acceptance check | Tests and evidence | Status |
+|---|---|---|---|
+| #379 | AT1: one module for each domain; old imports still work | `webapp/__tests__/components/queries.modules.test.ts`: each domain re-exports the same function objects; private helpers and constants stay out of the public exports | Jest pass, success and failure checks |
+| #379 | AT2: no behavior change; tests, type check and lint pass | `webapp/__tests__/components/queries.modules.test.ts`: successful reads and media writes, database and session errors, unapproved callers and another report owner; existing `webapp/__tests__/components/queries*.test.ts` suites | Jest pass; type check and lint pass |
+| #379 | AT3: diagrams use the domain modules and are regenerated | `tools/diagrams/test/diagrams.test.mjs`: domain classes have their functions; a class that still uses the old re-export module produces a warning; diagram check detects source and SVG drift | Regenerated; diagram tests, lint and check pass |
+| #379 | AT4: plan the merge with the other teams | [Merge plan](project-management.md#query-module-split-379): open-branch list, merge order, shared-file conflict steps and one sprint of re-exports | Plan written; team agreement and review pending; no automated test can confirm team agreement |
+## Export storage access checks (November 12, 2026)
+
+Issue [#409](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/409) is combined with
+[#410](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/410) on
+`fix/api-storage-security` for one PR into `sprint-4`. 
+
+These checks supplement the story ATs. API and archive tests mock Supabase and S3. The database
+tests use local PostgreSQL transactions and roll back each change. They reproduce a forged
+completed job under the old grants and check that the migration blocks it. No production
+database or S3 object is used. This fix has no UI change, so it needs no new Cypress test.
+
+| Story | AT and check | Test path (relative to `webapp/`) | Status |
+|---|---|---|---|
+| US 7.0.1 | AT1: an approved steward or admin creates a pending job with the service role; client status, creator and key fields are ignored | `__tests__/app/api/pdf.test.ts`, `__tests__/db/pdf-job-inserts.test.ts` | Pass; valid insert and refused direct insert |
+| US 7.0.1 | AT2: other users' files, photos and ZIP keys cannot be signed through a forged PDF job; unapproved callers are refused | `__tests__/app/api/pdf-status.test.ts`, `__tests__/db/pdf-job-inserts.test.ts` | Pass; valid owner download and refused keys; local migration applied twice; the test guard rejects a `hostaddr` override in a URL query or fragment |
+| US 3.0.3 | AT1: valid ZIP downloads work; keys outside the job creator's folder and unapproved callers are refused | `__tests__/app/api/export.test.ts` | Pass; valid download for another approved Admin and refused keys |
+| US 3.0.3 | AT2: valid completed PDFs are included; forged PDF paths are excluded from the Admin archive | `__tests__/lib/processExportJob.test.ts` | Pass; valid PDF and refused keys |
+
+## v2 contrast audit fix (November 11, 2026)
+
+These AT numbers refer to the four acceptance checks in the contrast issue. They do not
+add a user story. Paths are relative to `webapp/`.
+
+| Task | AT | Check | Test file | S/F | Status |
+|---|---|---|---|---|---|
+| v2 contrast | AT1 | A focus band reaches 3:1 on all palette backgrounds; borders reach 3:1 in both themes; search and sort use the rounded outer label; old honey and bark failures are detected | `__tests__/app/v2/focusRing.test.ts`, `__tests__/app/v2/siteControls.test.tsx`, `cypress/e2e/map_filter.cy.ts` | S+F | Jest pass; Cypress not run |
+| #368 | AT1: selection during focus | Selected site rows and account filters keep the selection bar while the keyboard focus bands are visible. Unselected controls have no bar. | `__tests__/app/v2/focusRing.test.ts`, `__tests__/app/v2/siteControls.test.tsx`, `__tests__/app/v2/AccountsView.test.tsx`, `cypress/e2e/primary_actions.cy.ts` | S+F | Jest pass; Cypress not run |
+| v2 contrast | AT1: admin row clipping | All six buttons keep both ring bands inside their bounds at scroll edges; Tab order is kept; old outside geometry is detected | `__tests__/app/v2/focusRing.test.ts`, `__tests__/app/v2/adminGoLive.test.tsx`, `cypress/e2e/v2_site_picker_scroll.cy.ts` | S+F | Jest pass; Cypress not run |
+| v2 contrast | AT2 | Placeholders reach 4.5:1 in both themes at full opacity; old lichen fails | `__tests__/app/v2/focusRing.test.ts` | S+F | Pass (local Jest) |
+| v2 contrast | AT3 | Tab reaches the file input inside its focus label; leaving clears focus; no save occurs | `__tests__/app/v2/BoundaryUpload.test.tsx`, `cypress/e2e/org_boundary_upload.cy.ts` | S+F | Jest pass; Cypress not run |
+| v2 contrast | AT4 | Section 5.3 has the new colours and computed ratios; old failed v2 rows are absent | `__tests__/app/v2/focusRing.test.ts` | S+F | Pass (local Jest) |
+
+The Cypress check uses native Tab and checks the visible label's outline and inner band,
+then checks that the outline clears. A human must run it. Repository rules prohibit agent
+Cypress runs. The Jest tests check colour values, CSS rules and Tab order; they do not prove
+browser rendering. Human visual checks on the map and photo backgrounds remain pending. The search and sort follow-up adds arrival and departure checks, detects local honey search styles and verifies space for the ring in the scrolling control row. The browser check verifies the ring colour, roundness and absence of a second inner ring.
+
+## H4 primary actions #371 and remaining contrast fixes (November 11, 2026)
+
+These ATs follow the three checks in issue #371. Paths are relative to `webapp/`.
+
+| Task | AT | Check | Tests | S/F | Status |
+|---|---|---|---|---|---|
+| #371 | AT1 | Primary actions share green CSS. Only the selected role, approval or site view option uses the v2 selected colours. Changing account options does not save and invalid account data is refused. | `__tests__/pages/PrimaryActions.test.tsx`, `__tests__/pages/Signup.test.tsx`, `__tests__/pages/Sites.test.tsx`, `__tests__/pages/AdminSites.map.test.tsx`, `__tests__/pages/SiteDetails.test.tsx`, `__tests__/pages/AdminSiteDetails.test.tsx`, `__tests__/lib/styles.test.ts`, `cypress/e2e/primary_actions.cy.ts` | S+F | Jest pass; Cypress not run |
+| #371 | AT2 | Primary, hover and selected text reach 4.5:1. Birch borders reach 3:1 on dark surfaces. The old orange text and green-only dark boundary fail. | `__tests__/app/v2/focusRing.test.ts`, `__tests__/lib/styles.test.ts`, `cypress/e2e/primary_actions.cy.ts` | S+F | Jest pass; Cypress not run |
+| #371 | AT3 | The H4 row in `docs/ui-design.md` describes the shared primary and selected styles. The test fails if the row or either style is missing. | `__tests__/app/v2/focusRing.test.ts` | S+F | Pass (local Jest) |
+| v2 contrast | AT1, AT2 | Choice and profile focus use both bands; the old honey, token-badge and border failures are detected; corrected badges and borders pass | `__tests__/app/v2/focusRing.test.ts`, `__tests__/app/v2/ApiTokensView.test.tsx` | S+F | Pass (local Jest) |
+
+The browser spec checks public primary actions, account selection, keyboard focus, the classic
+Admin Sites toggle and the site hero. It closes the account editor without saving. Repository rules prohibit agent Cypress runs. A human must check the light and
+night themes, the profile row rings and the small-screen layouts before final acceptance.
+
+## TA feedback #380: shared colour tokens
+
+| Task | AT | Check | Test file | S/F | Status |
+|---|---|---|---|---|---|
+| #380 | AT1 | Global and Tailwind tokens keep the palette; v2 uses the shared definitions; missing drawing tokens fail | `__tests__/lib/styles.test.ts` | S+F | Pass (local, November 8, 2026) |
+| #380 | AT2 | Repeated colours use tokens. One-time hex values and inline CSS are allowed; the test rejects repeated hex colours only | `__tests__/lib/styles.test.ts` | S+F | Pass (local, November 16, 2026) |
+| #380 | AT3 | Compiled colours, opacity, gradients and focus styles match. Drawing tools read current tokens. The report fill is 0% for zero answers and increases with the answer count. | `__tests__/lib/styles.test.ts`, `__tests__/pages/AdminDashboard.test.tsx`, `__tests__/pages/SiteInspectionReport.test.tsx` | S+F | Automated checks pass (local); human visual review pending |
+
+No Cypress test is added for this CSS refactor. It adds no user flow. Repository rules prohibit
+agent Cypress runs. The CSS checks do not replace a human visual review of classic pages and
+the v2 light and night themes.
 
 ## Export regression checks — issue #358 (November 8, 2026)
 
@@ -100,7 +274,7 @@ cancel. Issue #369 changes a permission check, so a local browser result is not 
 
 ## How to read this page
 
-- There is one table for each feature area. Each row is one AT of one user story.
+- There is one table for each feature area. Story rows map existing ATs. Standalone bug rows use issue numbers and do not add ATs to closed stories.
 - **Test file(s)** are relative to `webapp/`. Jest tests are in `__tests__/`. Cypress (E2E) tests
   are in `cypress/e2e/`. A number after a colon is the line of the test, for example
   `ProfilePage.test.tsx:141`.
@@ -119,22 +293,14 @@ cancel. Issue #369 changes a permission check, so a local browser result is not 
   example `(5.0.4 AT2)` or `US 2.0.6 AT3:`. **Yes** means that a test of the row has the story ID
   and the AT number of the row in its name. **No** means that no test name of the row has that
   label.
-- **Status** comes from a full local run of `npm test` on this Sprint 3 source: 131 suites
-  passed and 4 skipped, 1895 tests passed, 36 skipped, 0 failed (the database rule suites skip
-  without a local Supabase). These are local results.
-  GitHub Actions has not run since October 10, because the account's Actions payments failed. CI
-  did not run on the commits from `e39cc8f` (PR #243) onward, on any fix branch, or on #284 and
-  #285, which were merged with an admin bypass. The last CI run that ran the tests is
-  [run 38092728953](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/38092728953)
-  on `2cf69c6` (October 10: 96 suites, 1235 tests, all passed). When CI runs again, take the
-  status from the CI run of `main` and remove this note.
-- **Cypress.** `.github/workflows/e2e.yaml` runs ten specs against a local Supabase on PRs into
-  `main` and `release`, and by hand: `logout`, `profile`, `authorized_check`, `add_site`,
-  `archive_report`, `deactivate_site`, `map_filter`, `map_site_popup`, `edit_own_report` and
-  `password_reset_wrong_code`. The last three are the Sprint 3 specs; they are in the CI list and
-  have not been run locally. The Cypress results on this page come from the earlier seven specs
-  run the same way on a local machine (local run, October 12, 2026, commit `23aada5`: 7 specs,
-  29 tests, 29 passed).
+- **Status** refers to the recorded checks for each row. The [current execution record](test-plan.md#november-17-execution-record)
+  distinguishes local, CI and deployed results by revision. The earlier Sprint 3 local run had
+  1,895 tests passed, 36 skipped and zero failures. Its CI evidence has a separate date in the
+  [Sprint 3 release check](sprint-3-release.md#acceptance-evidence).
+- **Cypress.** At `9da2055`, local workflow mode runs seven shared specs and 15 local-only specs
+  on a disposable stack. The deployed mode uses the shared list, which still includes some
+  writes. See the [deployed acceptance plan](test-plan.md#deployed-acceptance-plan) before selecting
+  a target. The October 12 local run at `23aada5` passed all 29 cases in its seven specs.
 - **Database rules.** `__tests__/db/rls.test.ts` (`npm run test:db`) checks the row level security
   policies and function grants against a local Supabase. Local run, October 12, 2026: 5 tests, 5
   passed. CI does not run it.
@@ -201,7 +367,7 @@ cancel. Issue #369 changes a permission check, so a local browser result is not 
 | US 1.0.7 | AT15 | Membership type and expiry give the state Current, Due soon, Overdue, Lapsed, Waived, Lifetime, Pending or No membership | `__tests__/lib/personProfileActions.test.ts:448,472,482`, `__tests__/app/v2/PeopleProfile.test.tsx:399,415`, `__tests__/app/v2/myMembership.test.tsx:44,55` | Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
 | US 1.0.7 | AT16 | One terms acceptance per year, by the member or recorded by an Admin | `__tests__/db/person-profile.test.ts:239`, `__tests__/lib/personProfileActions.test.ts:506,520,776`, `__tests__/app/v2/PeopleProfile.test.tsx:454`, `__tests__/app/v2/myMembership.test.tsx:92,106,114,128`, `__tests__/app/v2/PeopleMembershipAdmin.test.tsx:802` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
 | US 1.0.7 | AT17 | The person sheet shows login approval and the SIR role (Member, Administrator or Super-User) derived from the logins | `__tests__/lib/personProfileActions.test.ts:605,615`, `__tests__/app/v2/PeopleProfile.test.tsx:339,348`, `__tests__/lib/personFrankAnswers.test.ts:260`, `__tests__/app/v2/personFrankAnswers.test.tsx:212` | Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
-| US 1.0.7 | AT18 | Membership types GoA staff and Invited guest; access still goes through the access request | `__tests__/lib/personProfileActions.test.ts:622,630` | Unit | S+F | Yes | Partial: the two membership types are tested. The access-request half is not tested here, because it belongs to the access-request stories (US 5.0.5 to 5.0.7), which this story does not change. | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
+| US 1.0.7 | AT18 | Membership types GoA staff and Invited guest; access still goes through the access request | `__tests__/lib/personProfileActions.test.ts:622,630` and (US 1.0.7 AT18), `__tests__/db/decide-access-requests.test.ts` (US 1.0.7 AT18) | Unit | S+F | Yes | Pass: GoA staff and Invited guest get no app access until the access request is approved; a rejected or missing request keeps access off (Jest and local database, November 17, 2026) | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
 | US 1.0.7 | AT19 | Reports (with credits), steward sites, points, membership and terms show together on the person sheet | `__tests__/lib/personProfileActions.test.ts:636`, `__tests__/app/v2/PeopleProfile.test.tsx:428,442`, `__tests__/app/v2/myMembership.test.tsx:72,82`, `__tests__/lib/apiV1Reports.test.ts:282,291`, `__tests__/app/api/profile.test.ts:208`, `__tests__/lib/personActions.test.ts:509` | Unit, API, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
 | US 1.0.7 | AT20 | Approved members read the roster; unapproved callers get no rows (contact for every member since November 9, AT42) | `__tests__/db/person-profile.test.ts:629,665,678`, `__tests__/lib/personProfileActions.test.ts:793,816,826`, `__tests__/app/v2/MembersRoster.test.tsx:32,84,97,104`, `__tests__/db/person-review-fixes.test.ts:114,130,147,158,285` | DB, Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
 | US 1.0.7 | AT21 | Admins export the roster as a CSV that is safe for a spreadsheet; others are refused | `__tests__/lib/personProfileActions.test.ts:682,704`, `__tests__/app/v2/PeopleProfile.test.tsx:496,507` | Unit, UI | S+F | Yes | Pass | [#443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) |
@@ -325,11 +491,11 @@ Notes:
 | US 2.0.3 | AT1 | Toggle a site between active and inactive | `__tests__/components/queries.disable.test.ts:124,135,152`, `__tests__/pages/AdminSites.disable.test.tsx:41,55,87,108,237`, `cypress/e2e/deactivate_site.cy.ts:72` | Unit, Component, E2E | S+F | Yes | Pass | - |
 | US 2.0.3 | AT2 | An inactive site is not in site pickers or search results | `__tests__/components/queries.sitesOnline.test.ts:72`, `__tests__/components/queries.report-writes.test.ts:122,129`, `__tests__/components/queries.boundaries.test.ts:221`, `cypress/e2e/deactivate_site.cy.ts:83` | Unit, E2E | S+F | Yes | Pass | - |
 | US 2.0.3 | AT3 | A reactivated site appears again | `__tests__/pages/AdminSites.disable.test.tsx:143,186`, `cypress/e2e/deactivate_site.cy.ts:89,97` | Component, E2E | S+F | Yes | Pass | - |
-| US 2.0.3 | AT4 | The inspections of an inactive site can still be viewed | `__tests__/pages/AdminSiteDetails.test.tsx:1156`, `__tests__/components/queries.admin.test.ts:67`, `cypress/e2e/deactivate_site.cy.ts:109` | Page, Unit, E2E | S+F | Yes | Pass (partial) | - |
+| US 2.0.3 | AT4 | The inspections of an inactive site can still be viewed | `__tests__/pages/AdminSiteDetails.test.tsx:1156`, `__tests__/components/queries.admin.test.ts:67`, `__tests__/lib/apiV1Reports.test.ts`, `cypress/e2e/deactivate_site.cy.ts` | Page, Unit, E2E | S+F | Yes | Jest pass. Human browser run pending for the expanded spec. | [#57](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/57), [PR #509](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/509) |
 | US 2.0.3 | AT5 | A new site is active by default | `__tests__/components/queries.createSite.test.ts:54`, `cypress/e2e/deactivate_site.cy.ts:118` | Unit, E2E | S | Yes | Pass | - |
 | US 2.0.4 | AT1 | The Admin confirms before a site is deleted | `__tests__/pages/AdminSites.archive.test.tsx:158,212,224,273`, `__tests__/pages/AdminSites.archived.test.tsx:168,284,313` | Page | S+F | Yes | Pass | - |
 | US 2.0.4 | AT2 | The confirmation names how many records are affected | `__tests__/pages/AdminSites.archive.test.tsx:158,173,195,258`, `__tests__/pages/AdminSites.archived.test.tsx:189,211,229,250,269`, `__tests__/app/v2/adminSitesBar.test.tsx:49,71,93,107`, `__tests__/components/queries.archive-site.test.ts:86`, `__tests__/db/migration-safety.test.ts:283,305,314` | Page, Unit, DB | S+F | Yes | Pass | [#418](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/418) |
-| US 2.0.4 | AT3 | The agreed cascade applies to inspections, images and visit counts | `__tests__/components/queries.archive-site.test.ts:150,228`, `__tests__/pages/Reports.test.tsx:105,126`, `__tests__/pages/SiteDetails.test.tsx:163`, `__tests__/db/migration-safety.test.ts:322,396` | Unit, Page, DB | S+F | Yes | Pass (partial) | [#418](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/418) |
+| US 2.0.4 | AT3 | The agreed cascade applies to inspections, images and visit counts | `__tests__/components/queries.archive-site.test.ts:150,228`, `__tests__/pages/Reports.test.tsx:105,126`, `__tests__/pages/SiteDetails.test.tsx:163`, `__tests__/app/api/profile.test.ts:366`, `__tests__/db/migration-safety.test.ts:322,396` | Unit, Page, API, DB | S+F | Yes | Pass | [#418](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/418) |
 | US 2.0.4 | AT4 | A failed cascade rejects the delete and changes nothing | `__tests__/components/queries.archive-site.test.ts:169,247`, `__tests__/pages/AdminSites.archive.test.tsx:241`, `__tests__/pages/AdminSites.archived.test.tsx:296`, `__tests__/db/migration-safety.test.ts:322,404` | Unit, Page, DB | S+F | Yes | Pass | [#418](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/418) |
 | US 2.0.5 | AT1 | An Admin enters edit mode on a site page | `__tests__/pages/SiteDetails.test.tsx:210`, `__tests__/components/SitePageEditor.test.tsx:27`, `__tests__/lib/availableProtectedAreas.test.ts:18` | Page, Component, Unit | S | Yes | Pass | - |
 | US 2.0.5 | AT2 | A non-admin cannot enter edit mode | `__tests__/pages/SiteDetails.test.tsx:218`, `__tests__/components/queries.sitePageFields.test.ts:35` | Page, Unit | F | Yes | Pass | - |
@@ -378,16 +544,28 @@ Notes:
   boundaries leave out an inactive site for a Steward. The Cypress test checks the user sites page.
 - 2.0.3 AT3: when the server refuses or fails the reactivation, the site keeps its Inactive badge,
   the edit dialog stays open and the error shows in an alert (`AdminSites.disable.test.tsx:186`).
-- 2.0.3 AT4: the tests cover the admin view only. `deactivate_site.cy.ts:109` deactivates a site
-  and opens one of its reports as an admin. No test opens the reports of an inactive site as a
-  Steward.
+- 2.0.3 browser follow-up (November 17, 2026), branch
+  `test/site-activation-acceptance`: `deactivate_site.cy.ts` now has AT1–AT5 success and
+  refusal/cancellation cases, an inactive-site steward report read, and a missing-report case.
+  The whole spec requires the disposable local seed before any task runs. The earlier six cases
+  passed in [E2E run 43502270803](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/43502270803).
+  The new steward AT4 case checks the retained report in v2 after deactivation.
+  Mocked report tests cover the detail query, hidden answers and a 404 for a missing report.
+  A human must run the expanded browser spec. The deployed workflow excludes specs that call
+  local database tasks.
+  `__tests__/cypress/localDatabase.test.ts` checks the Node task connection guard with mocks:
+  matching local targets can create a client; remote, missing or mismatched targets cannot.
+  All seven registered tasks refuse a remote Node target before constructing a client, even
+  with local browser settings. These checks do not establish a browser or database pass.
 - 2.0.4: the story is built as two steps, archive (hide, with restore) and delete for good from the
   archived sites page ([PR #160](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/160)). Jest page tests mock the database functions. The regression for #418 uses React Testing Library for both dialogs. The repository agent rules prohibit running Cypress because its tasks can write to production.
   `queries.archive-site.test.ts` also checks that a Steward, an unapproved admin and a signed-out
   caller are refused before any RPC runs.
 - 2.0.4 AT3: local PostgreSQL tests run the delete function and check that inspection data stays
   and that the site and all counted dependents are removed. Page tests check that reports of an
-  archived or deleted site show as plain text. Visit count coverage is still partial.
+  archived or deleted site show as plain text. `profile.test.ts` checks the visit counts: an
+  archived site still counts, and a report whose site was permanently deleted is not a distinct
+  site. The profile route leaves a null site out of the distinct site count.
 - 2.0.5 AT1 and AT2: `SiteDetails.test.tsx` renders the site page: an approved Admin sees the edit
   button and opens edit mode, and a Steward sees no edit button. `queries.sitePageFields.test.ts`
   shows that `updateSitePageFields` refuses a Steward on the server. `AdminSites.edit.test.tsx` and
@@ -435,8 +613,8 @@ Notes:
 
 | US | AT | Acceptance test (short) | Test file(s) | Test type | S/F | Labelled in test name | Status | PR |
 |---|---|---|---|---|---|---|---|---|
-| US 4.0.6 | AT1 | A SIR with an empty Identifier submits | `__tests__/pages/FormSubmissionPrevention.test.tsx:370,469`, `__tests__/pages/UserEditSiteInspectionForm.test.tsx:752`, `__tests__/app/api/s3-presign.test.ts:637` | Page, API | S+F | Yes | Pass | - |
-| US 4.0.6 | AT2 | No "required" note beside the Identifier field | `__tests__/pages/FormSubmissionPrevention.test.tsx:506` | Page | S | Yes | Pass | - |
+| US 4.0.6 | AT1 | A SIR with an empty Identifier submits | `__tests__/pages/FormSubmissionPrevention.test.tsx:531,630`, `__tests__/pages/UserEditSiteInspectionForm.test.tsx:752`, `__tests__/app/api/s3-presign.test.ts:637` | Page, API | S+F | Yes | Pass | - |
+| US 4.0.6 | AT2 | No "required" note beside the Identifier field | `__tests__/pages/FormSubmissionPrevention.test.tsx:667` | Page | S | Yes | Pass | - |
 | US 4.0.2 | AT1 | Download a map area for offline use and see its download status | `__tests__/components/OfflineSavePanel.test.tsx:218,291` | Component | S+F | Yes | Pass | [#293](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/293), [#299](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/299) |
 | US 4.0.2 | AT2 | Offline, downloaded tiles render and the map pans and zooms inside the area | [Local browser cache and zoom check](sprint-3-release.md#acceptance-evidence), `__tests__/components/SiteMap.test.tsx:1243`, `__tests__/lib/map/offline/tileCache.test.ts:324` | Browser, Component, Unit | S | Yes | Pass | [#293](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/293) |
 | US 4.0.2 | AT3 | Offline, missing tiles outside the area are indicated | [Local missing-tile check](sprint-3-release.md#acceptance-evidence), `__tests__/components/SiteMap.test.tsx:1230,1294` | Browser, Component | S+F | Yes | Pass | [#293](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/293) |
@@ -444,7 +622,7 @@ Notes:
 | US 4.0.4 | AT1 | The author opens a past SIR and enters edit mode | `__tests__/pages/UserEditSiteInspectionForm.test.tsx:618,643`, `cypress/e2e/edit_own_report.cy.ts` | Page, E2E | S | Yes | Pass | [#300](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/300) |
 | US 4.0.4 | AT2 | Another steward cannot enter edit mode or change the SIR | `__tests__/components/queries.report-writes.test.ts:157`, `__tests__/pages/UserEditSiteInspectionForm.test.tsx:625`; [local browser check](sprint-3-release.md#acceptance-evidence); `cypress/e2e/edit_own_report.cy.ts` | Unit, Page, Browser, E2E | F | Yes | Pass | [#300](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/300) |
 | US 4.0.4 | AT3 | Clearing a required answer blocks submit and lists the missing questions | `__tests__/components/queries.report-writes.test.ts:200,212`, `__tests__/pages/UserEditSiteInspectionForm.test.tsx:725` | Unit, Page | S+F | Yes | Pass | [#300](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/300) |
-| US 4.0.4 | AT4 | Saved edits show everywhere the report is rendered | `__tests__/pages/UserEditSiteInspectionForm.test.tsx`, `__tests__/pages/AdminSiteDetails.test.tsx`, `__tests__/lib/reportEditReadback.test.ts`, `__tests__/lib/inspectionReport.test.tsx`, `__tests__/components/PdfExportModal.test.tsx` (4.0.4 AT4) | Page, Integration, Component | S+F | Yes | CI pending | [#298](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/298), [#300](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/300), issue [#332](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/332) |
+| US 4.0.4 | AT4 | Saved edits show everywhere the report is rendered | `__tests__/pages/UserEditSiteInspectionForm.test.tsx`, `__tests__/pages/AdminSiteDetails.test.tsx`, `__tests__/lib/reportEditReadback.test.ts`, `__tests__/lib/inspectionReport.test.tsx`, `__tests__/components/PdfExportModal.test.tsx` (4.0.4 AT4) | Page, Integration, Component | S+F | Yes | CI pending: [run 44167498284](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/44167498284) is the run for head `793a632e` on `test/finish-acceptance-tests`. Record the result when it ends. | [#298](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/298), [#300](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/300), issue [#332](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/332) |
 Notes:
 
 - 4.0.6 AT1: 'submits a report whose image has an empty Identifier' saves `identifier: null`. The
@@ -472,35 +650,56 @@ Notes:
 | US 5.0.2 | AT2 | Verify a code before setting a new password | [Local email, code and password check](sprint-3-release.md#acceptance-evidence); `__tests__/pages/ResetPassword.test.tsx`, `__tests__/app/password-reset-verify-code.test.ts` | Browser, API, Page | S+F | Yes | Pass | [#295](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/295) |
 | US 5.0.2 | AT3 | Sign in with the new password and not with the old one | [Local email, code and password check](sprint-3-release.md#acceptance-evidence); `__tests__/pages/ResetPassword.test.tsx`, `__tests__/app/password-reset-verify-code.test.ts` | Browser, API, Page | S+F | Yes | Pass | [#295](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/295) |
 | US 5.0.2 | AT4 | Reset the password without admin intervention | [Local email, code and password check](sprint-3-release.md#acceptance-evidence); `__tests__/pages/ResetPassword.test.tsx`, `__tests__/app/password-reset-verify-code.test.ts` | Browser, API, Page | S+F | Yes | Pass | [#295](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/295) |
+| US 5.0.7 | AT1 | Pending, approved and rejected are separate states on both account pages | `__tests__/app/v2/AccountsView.test.tsx`, `__tests__/pages/AdminAccountManagement.test.tsx`, `__tests__/components/UserApprovalWorkflow.test.tsx` | Component, Page | S+F | Yes | Pass (local Jest) | [#493](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/493) |
+| US 5.0.7 | AT2 | A request shows name, email, phone, reason, other details, both accepted terms, acceptance and request dates | `__tests__/lib/admin-actions.test.ts`, `__tests__/app/v2/AccountsView.test.tsx`, `__tests__/components/AccountDetailsModal.test.tsx`, `__tests__/pages/AdminAccountManagement.test.tsx` | Unit, Component | S+F | Yes | Pass (local Jest) | [#493](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/493) |
+| US 5.0.7 | AT3 | An admin approves a pending request | `__tests__/lib/admin-actions.test.ts`, `__tests__/app/v2/AccountsView.test.tsx`, `__tests__/components/AccountDetailsModal.test.tsx`, `__tests__/db/decide-access-requests.test.ts` | Unit, Component, DB | S+F | Yes | Pass (Jest); local database rerun passed on November 17, 2026 (`decide-access-requests.test.ts`, 14 of 14) | [#493](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/493) |
+| US 5.0.7 | AT4 | Approval changes the request status and the account flag together | `__tests__/lib/admin-actions.test.ts`, `__tests__/app/v2/AccountsView.test.tsx`, `__tests__/db/decide-access-requests.test.ts` | Unit, Component, DB | S+F | Yes | Pass (Jest); local database rerun passed on November 17, 2026 (`decide-access-requests.test.ts`, 14 of 14) | [#493](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/493) |
+| US 5.0.7 | AT5 | An admin rejects a pending request; an admin cannot reject their own account | `__tests__/lib/admin-actions.test.ts`, `__tests__/components/AccountDetailsModal.test.tsx`, `__tests__/db/decide-access-requests.test.ts` | Unit, Component, DB | S+F | Yes | Pass (Jest); local database rerun passed on November 17, 2026 (`decide-access-requests.test.ts`, 14 of 14) | [#493](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/493) |
+| US 5.0.7 | AT6 | Rejection keeps application access disabled | `__tests__/db/decide-access-requests.test.ts` | DB | S+F | Yes | Pass: local database rerun passed on November 17, 2026 (`decide-access-requests.test.ts`, 14 of 14) | [#493](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/493) |
+| US 5.0.7 | AT7 | The admin and the time of each decision are recorded and shown | `__tests__/lib/admin-actions.test.ts`, `__tests__/app/v2/AccountsView.test.tsx`, `__tests__/components/AccountDetailsModal.test.tsx`, `__tests__/db/decide-access-requests.test.ts` | Unit, Component, DB | S+F | Yes | Pass (Jest); local database rerun passed on November 17, 2026 (`decide-access-requests.test.ts`, 14 of 14) | [#493](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/493) |
+| US 5.0.7 | AT8 | A repeated decision creates no duplicate and keeps the first decision time | `__tests__/lib/admin-actions.test.ts`, `__tests__/db/decide-access-requests.test.ts` | Unit, DB | S+F | Yes | Pass (Jest); local database rerun passed on November 17, 2026 (`decide-access-requests.test.ts`, 14 of 14) | [#493](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/493) |
+| US 5.0.7 | AT9 | A non-admin cannot list requests, read details, approve or reject | `__tests__/lib/admin-actions.test.ts`, `__tests__/db/decide-access-requests.test.ts` | Unit, DB | S+F | Yes | Pass (Jest); local database rerun passed on November 17, 2026 (`decide-access-requests.test.ts`, 14 of 14) | [#493](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/493) |
+| US 5.0.7 | AT10 | A failed decision or load reports the error and reloads the real state | `__tests__/lib/admin-actions.test.ts`, `__tests__/app/v2/AccountsView.test.tsx`, `__tests__/pages/AdminAccountManagement.test.tsx`, `__tests__/db/decide-access-requests.test.ts` | Unit, Component, Page, DB | S+F | Yes | Pass (Jest); local database rerun passed on November 17, 2026 (`decide-access-requests.test.ts`, 14 of 14) | [#493](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/493) |
+| US 5.0.7 | AT11 | Legacy accounts without a request stay visible and can be decided | `__tests__/lib/admin-actions.test.ts`, `__tests__/app/v2/AccountsView.test.tsx`, `__tests__/components/AccountDetailsModal.test.tsx`, `__tests__/db/decide-access-requests.test.ts` | Unit, Component, DB | S+F | Yes | Pass (Jest); local database rerun passed on November 17, 2026 (`decide-access-requests.test.ts`, 14 of 14) | [#493](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/493) |
 | US 5.0.8 | AT1 | An admin views and edits both terms | `__tests__/pages/AccessTermsPage.test.tsx`, `__tests__/components/AccessTermsEditor.test.tsx`, `__tests__/lib/access-terms-actions.test.ts` | Page, Component, Unit | S+F | Yes | Pass (Jest). Live database pending the migration | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
 | US 5.0.8 | AT2 | Neither term can be empty or longer than 20,000 characters; invalid fields get focus and clear errors on change | `__tests__/components/AccessTermsEditor.test.tsx`, `__tests__/lib/access-terms-actions.test.ts`, `__tests__/db/access-terms.test.ts` | Component, Unit, DB | S+F | Yes | Pass (Jest and local database) | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
 | US 5.0.8 | AT3 | Saved terms become active for new requests | `__tests__/lib/access-terms-actions.test.ts`, `__tests__/app/access-terms-route.test.ts`, `__tests__/pages/AccessRequestPage.test.tsx`, `__tests__/db/access-terms.test.ts` | Unit, API, Page, DB | S+F | Yes | Pass (Jest and local database) | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
 | US 5.0.8 | AT4 | Each request keeps the accepted version | `__tests__/lib/accessRequestSubmission.test.ts`, `__tests__/app/api/access-request.test.ts`, `__tests__/pages/AccessRequest.test.tsx`, `__tests__/db/access-terms.test.ts` | Unit, API, Component, DB | S+F | Yes | Pass (Jest and local database) | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
 | US 5.0.8 | AT5 | With version 2 active, an approved user who accepted version 1 continues without new terms and the request keeps version 1; a new applicant sees version 2 | `__tests__/pages/AccessRequestPage.test.tsx`, `__tests__/db/access-terms.test.ts` | Page, DB | S+F | Yes | Pass (Jest and local database) | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
 | US 5.0.8 | AT6 | Record the editor and update time | `__tests__/lib/access-terms-actions.test.ts`, `__tests__/pages/AccessTermsPage.test.tsx`, `__tests__/db/access-terms.test.ts` | Unit, Page, DB | S+F | Yes | Pass (Jest and local database). The page shows the editor name or email and Edmonton time, and refreshes after a save | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
-| US 5.0.8 | AT7 | A non-admin cannot open the editor or save | `__tests__/lib/access-terms-actions.test.ts`, `__tests__/pages/AccessTermsPage.test.tsx`, `__tests__/db/access-terms.test.ts` | Unit, Page, DB | S+F | Yes | Partial: full browser check pending | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
+| US 5.0.8 | AT7 | A non-admin cannot open the editor or save | `__tests__/lib/access-terms-actions.test.ts`, `__tests__/pages/AccessTermsPage.test.tsx`, `__tests__/db/access-terms.test.ts` | Unit, Page, DB, Browser | S+F | Yes | Pass. Local browser check, November 17, 2026: the seed steward opening `/admin/access-terms` is sent to `/v2/sites`, and a direct `publish_access_terms` call with the steward session gets 403 `permission denied` | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
 | US 5.0.8 | AT8 | A failed update keeps the active terms | `__tests__/lib/access-terms-actions.test.ts`, `__tests__/components/AccessTermsEditor.test.tsx`, `__tests__/db/access-terms.test.ts` | Unit, Component, DB | S+F | Yes | Pass (Jest and local database) | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
-| US 5.0.8 | AT9 | Sign-up and OAuth forms show active terms | `__tests__/app/access-terms-route.test.ts`, `__tests__/pages/AccessRequestPage.test.tsx`, `__tests__/pages/AccessRequest.test.tsx` | API, Page, Component | S+F | Yes | Partial: OAuth form uses active terms; email sign-up has no request flow yet | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
-| US 5.0.5 | AT1 | Registration does not show or require a phone number | `__tests__/pages/AccessRequest.test.tsx`, `__tests__/app/api/access-request.test.ts`, `__tests__/lib/accessRequestSubmission.test.ts` | Component, API, Unit | S+F | Yes | Pass (Jest) | [#474](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/474) |
-| US 5.0.5 | AT12 | The form tells the applicant to add contact details on the profile after approval | `__tests__/pages/AccessRequest.test.tsx` | Component | S+F | Yes | Pass (Jest), success and failure | [#474](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/474) |
+| US 5.0.8 | AT9 | Sign-up and OAuth forms show active terms | `__tests__/app/access-terms-route.test.ts`, `__tests__/pages/AccessRequestPage.test.tsx`, `__tests__/pages/AccessRequest.test.tsx`, `__tests__/pages/Signup.test.tsx` | API, Page, Component | S+F | Yes | Pass (Jest): the email and OAuth forms read the active terms; a newly published version replaces the old text, and a failed read, no active terms or an empty term blocks sign-up | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
+| US 5.0.5 | AT1 | The sign-up page shows full name, email, reason, other details and both passwords. Registration has no phone field | `__tests__/pages/Signup.test.tsx`, `__tests__/pages/AccessRequest.test.tsx`, `__tests__/app/api/access-request.test.ts`, `__tests__/lib/accessRequestSubmission.test.ts` | Component, API, Unit | S+F | Yes | Pass (Jest) | [#474](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/474) |
+| US 5.0.5 | AT2 | Both access terms are visible and unchecked; sign-up is blocked when the terms cannot load | `__tests__/pages/Signup.test.tsx` | Component | S+F | Yes | Pass (local Jest) | - |
+| US 5.0.5 | AT3 | Create Account stays disabled until both terms are accepted | `__tests__/pages/Signup.test.tsx` | Component | S+F | Yes | Pass (local Jest) | - |
+| US 5.0.5 | AT4 | Missing name, reason and Other details show clear errors and do not sign up | `__tests__/pages/Signup.test.tsx` | Component | F | Yes | Pass (local Jest) | - |
+| US 5.0.5 | AT5 | Sign-up creates an unapproved account with the saved answers; the first sign-in sends the pending request | `__tests__/pages/Signup.test.tsx`, `__tests__/components/auth.test.ts`, `__tests__/app/accessRequestPage.test.tsx`, `__tests__/pages/AccessRequest.test.tsx` | Component, Unit, Page | S+F | Yes | Pass (local Jest). The request is created at the first sign-in after email verification, not at sign-up | - |
+| US 5.0.5 | AT6 | Send the server acceptance time after delayed verification and request fresh consent for changed terms | `__tests__/app/signup-request.test.ts`, `__tests__/lib/accessRequestSubmission.test.ts`, `__tests__/pages/AccessRequest.test.tsx`, `__tests__/db/access-request-email-policy.test.ts` | API, Unit, Component, DB | S+F | Yes | Pass (Jest and local Supabase). The database keeps the original acceptance time after a duplicate submission | - |
+| US 5.0.5 | AT7 | The success message explains email verification and admin approval | `__tests__/pages/Signup.test.tsx` | Component | S | Yes | Pass (local Jest) | - |
+| US 5.0.5 | AT8 | A failure keeps the answers. Reload restores corrections and waits for manual retry | `__tests__/pages/Signup.test.tsx`, `__tests__/pages/AccessRequest.test.tsx`, `__tests__/lib/accessRequestSubmission.test.ts` | Component, Unit | S+F | Yes | Pass (Jest) | - |
+| US 5.0.5 | AT9 | Private details stay private and the server clears sign-up metadata after a confirmed request | `__tests__/lib/accessRequestSubmission.test.ts`, `__tests__/db/access-request-email-policy.test.ts` | Unit, DB | S+F | Yes | Pass (Jest and local Supabase). The database refused private reads by a steward and another applicant | - |
+| US 5.0.5 | AT10 | Existing accounts and accounts without saved answers are not changed | `__tests__/app/accessRequestPage.test.tsx`, `__tests__/pages/AccessRequest.test.tsx` | Page, Component | S+F | Yes | Pass (local Jest) | - |
+| US 5.0.5 | AT11 | The client's confidentiality terms from the SAPAA post | `__tests__/pages/AccessRequest.test.tsx:125,158`, `__tests__/db/access-terms.test.ts:159`, migration `20261116190000_publish_client_access_terms.sql` | Page, DB | S+F | Yes | Pass (Jest, success and failure); DB test needs a local Supabase | [#306](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/306) |
+| US 5.0.5 | AT12 | The form tells the applicant to add contact details on the profile after approval | `__tests__/pages/AccessRequest.test.tsx`, `__tests__/pages/Signup.test.tsx` | Component | S+F | Yes | Pass (Jest), success and failure | [#474](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/474) |
 | US 5.0.5 | AT13 | The submitted name is saved to the applicant's linked person and not to another person | `__tests__/db/access-request-name.test.ts:53,62,71,83,96` | DB | S+F | Yes | Pass (local DB, reviewer run on 12 November 2026). Covers the linked person, an unrelated person, a long name, a missing link, and a duplicate submit that loses the insert | [#474](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/474) |
 | US 5.0.6 | AT1 | Google and Microsoft buttons remain available | `__tests__/pages/Login.test.tsx:56,84,93`, `__tests__/pages/Signup.test.tsx`, `cypress/e2e/access_request.cy.ts` | Unit, E2E | S+F | Yes | Pass (local) | - |
 | US 5.0.6 | AT2 | An unapproved OAuth user without a request goes to the form | `__tests__/app/auth-callback.test.ts`, `__tests__/pages/AccessRequest.test.tsx` | Unit, Component | S+F | Yes | Pass (local) | - |
-| US 5.0.6 | AT3 | The form uses the provider name and email | `__tests__/pages/AccessRequest.test.tsx` | Component | S+F | Yes | Pass (local) | - |
+| US 5.0.6 | AT3 | The form uses the provider name and email; the database binds the saved email to the account | `__tests__/pages/AccessRequest.test.tsx`, `__tests__/db/access-request-email-policy.test.ts` | Component, DB | S+F | Yes | Pass. Four DB cases cover refused direct inserts, a refused account/email mismatch and a valid server submission | - |
 | US 5.0.6 | AT4 | The applicant enters a reason and accepts both terms | `__tests__/app/api/access-request.test.ts`, `__tests__/pages/AccessRequest.test.tsx`, `cypress/e2e/access_request.cy.ts` | API, Component, E2E | S+F | Yes | Pass (local) | - |
-| US 5.0.6 | AT5 | Phone and other details are optional | `__tests__/app/api/access-request.test.ts`, `__tests__/pages/AccessRequest.test.tsx` | API, Component | S+F | Yes | Pass (local) | - |
+| US 5.0.6 | AT5 | Other details are optional. The current request form omits the phone field. | `__tests__/app/api/access-request.test.ts`, `__tests__/pages/AccessRequest.test.tsx` | API, Component | S+F | Yes | Pass (local) | - |
 | US 5.0.6 | AT6 | No protected page before the request and approval | `__tests__/middleware.test.ts`, `cypress/e2e/access_request.cy.ts` | Unit, E2E | S+F | Yes | Pass (local) | - |
 | US 5.0.6 | AT7 | The applicant can leave the form and return | `__tests__/pages/AccessRequest.test.tsx`, `cypress/e2e/access_request.cy.ts` | Component, E2E | S+F | Yes | Pass (local) | - |
 | US 5.0.6 | AT8 | An approved OAuth user continues normally | `__tests__/app/auth-callback.test.ts`, `__tests__/app/api/access-request.test.ts` | Unit, API | S+F | Yes | Pass (local) | - |
 | US 5.0.6 | AT9 | An existing pending account is not auto-approved or rejected | `__tests__/app/api/access-request.test.ts`, `__tests__/pages/AccessRequest.test.tsx` | API, Component | S+F | Yes | Pass (local) | - |
 | US 5.0.6 | AT10 | A failed or cancelled OAuth sign-in creates no request | `__tests__/app/auth-callback.test.ts` | Unit | F | Yes | Pass (local) | - |
-| US 5.0.9 | AT1 | Sign-in stays on the approval screen with Check status. A failed status read shows a retry action. Both entry points show the approval screen if the request table is missing. | `__tests__/middleware.test.ts`, `__tests__/pages/AccessRequest.test.tsx`, `__tests__/app/accessRequestPage.test.tsx`, `cypress/e2e/authorized_check.cy.ts` | Routing, Component, Server page, E2E | S+F | Yes | Pass (Jest). Cypress run pending. | - |
-| US 5.0.9 | AT2 | Check status shows a saved rejection on the same screen. An approved admin can reject an account without deleting it or requiring a form. | `__tests__/app/accessRequestPage.test.tsx`, `__tests__/app/v2/AccountsView.test.tsx`, `__tests__/lib/admin-actions.test.ts`, `__tests__/app/api/access-request.test.ts`, `cypress/e2e/authorized_check.cy.ts` | Component, Server page, Server action, API, E2E | S+F | Yes | Pass (Jest). Cypress run pending. | - |
-| US 5.0.9 | AT3 | Approved accounts enter the app. An approved request row alone cannot grant access. | `__tests__/app/accessRequestPage.test.tsx`, `__tests__/middleware.test.ts`, `__tests__/pages/AccessRequest.test.tsx` | Server page, Routing, Component | S+F | Yes | Pass (local) | - |
-| US 5.0.9 | AT4 | An applicant can read only their own status, including with a direct database query. | `__tests__/app/accessRequestPage.test.tsx`, `__tests__/db/migration-safety.test.ts` | Server page, Database | S+F | Yes | Pass (local) | - |
-| US 5.0.9 | AT5 | The status page and the database keep administrator decision fields private. | `__tests__/app/accessRequestPage.test.tsx`, `__tests__/db/migration-safety.test.ts` | Server page, Database | S+F | Yes | Pass (local) | - |
-| US 5.0.9 | AT6 | A signed-in applicant can read their own status. A signed-out visitor goes to sign-in. The anonymous role cannot read a status. | `__tests__/app/accessRequestPage.test.tsx`, `__tests__/middleware.test.ts`, `__tests__/db/migration-safety.test.ts` | Server page, Routing, Database | S+F | Yes | Pass (Jest). Database checks were not rerun for this revision. | - |
-| US 5.0.9 | AT7 | Approved accounts bypass request and terms reads. An unapproved applicant who opens a new request sees both terms. | `__tests__/app/accessRequestPage.test.tsx`, `__tests__/pages/AccessRequest.test.tsx`, `__tests__/middleware.test.ts` | Server page, Component, Routing | S+F | Yes | Pass (Jest) | - |
+| US 5.0.9 | AT1 | Sign-in stays on the approval screen with Check status. A failed status read shows a retry action. Both entry points show the approval screen if the request table is missing. | `__tests__/middleware.test.ts`, `__tests__/pages/AccessRequest.test.tsx`, `__tests__/app/accessRequestPage.test.tsx`, `cypress/e2e/authorized_check.cy.ts` | Routing, Component, Server page, E2E | S+F | Yes | Jest coverage exists; expanded Cypress cases written November 17, 2026, not run | - |
+| US 5.0.9 | AT2 | Check status shows a saved rejection on the same screen. An approved admin can reject an account without deleting it or requiring a form. | `__tests__/app/accessRequestPage.test.tsx`, `__tests__/app/v2/AccountsView.test.tsx`, `__tests__/lib/admin-actions.test.ts`, `__tests__/app/api/access-request.test.ts`, `cypress/e2e/authorized_check.cy.ts` | Component, Server page, Server action, API, E2E | S+F | Yes | Jest coverage exists; expanded Cypress cases written November 17, 2026, not run | - |
+| US 5.0.9 | AT3 | Approved accounts enter the app. An approved request row alone cannot grant access. | `__tests__/app/accessRequestPage.test.tsx`, `__tests__/middleware.test.ts`, `__tests__/pages/AccessRequest.test.tsx`, `cypress/e2e/authorized_check.cy.ts` | Server page, Routing, Component, E2E | S+F | Yes | Jest coverage exists; expanded Cypress cases written November 17, 2026, not run | - |
+| US 5.0.9 | AT4 | An applicant can read only their own status, including with a direct database query. | `__tests__/app/accessRequestPage.test.tsx`, `__tests__/db/migration-safety.test.ts`, `cypress/e2e/authorized_check.cy.ts` | Server page, Database, E2E | S+F | Yes | Jest coverage exists; expanded Cypress cases written November 17, 2026, not run | - |
+| US 5.0.9 | AT5 | The status page and the database keep administrator decision fields private. | `__tests__/app/accessRequestPage.test.tsx`, `__tests__/db/migration-safety.test.ts`, `cypress/e2e/authorized_check.cy.ts` | Server page, Database, E2E | S+F | Yes | Jest coverage exists; expanded Cypress cases written November 17, 2026, not run | - |
+| US 5.0.9 | AT6 | A signed-in applicant can read their own status. A signed-out visitor goes to sign-in. The anonymous role cannot read a status. | `__tests__/app/accessRequestPage.test.tsx`, `__tests__/middleware.test.ts`, `__tests__/db/migration-safety.test.ts`, `cypress/e2e/authorized_check.cy.ts` | Server page, Routing, Database, E2E | S+F | Yes | Jest coverage exists; expanded Cypress cases written November 17, 2026, not run | - |
+| US 5.0.9 | AT7 | Approved accounts bypass request and terms reads. An unapproved applicant who opens a new request sees both terms. | `__tests__/app/accessRequestPage.test.tsx`, `__tests__/pages/AccessRequest.test.tsx`, `__tests__/middleware.test.ts`, `cypress/e2e/authorized_check.cy.ts` | Server page, Component, Routing, E2E | S+F | Yes | Jest coverage exists; expanded Cypress cases written November 17, 2026, not run | - |
 
 Notes:
 
@@ -599,32 +798,24 @@ Notes:
 
 ## 7 - Inspections and Media
 
-| US | AT | Acceptance test (short) | Test file(s) | Test type | S/F | Labelled in test name | Status | PR |
+| US / issue | AT / check | Acceptance test or regression check (short) | Test file(s) | Test type | S/F | Labelled in test name | Status | PR |
 |---|---|---|---|---|---|---|---|---|
 | US 7.0.1 | AT1 | A Steward exports a PDF of their own SIR | `__tests__/app/api/pdf.test.ts:311`, `__tests__/components/SirPdfExportButton.test.tsx:32,41,84` | API, Component | S+F | Yes | Pass | - |
 | US 7.0.1 | AT2 | A Steward's request for another person's SIR is refused | `__tests__/app/api/pdf.test.ts:333,346,372,384,395`, `__tests__/app/api/pdf-status.test.ts:69`, `__tests__/components/SirPdfExportButton.test.tsx:68` | API, Component | F | Yes | Pass | - |
-| US 7.0.1 | AT3 | The PDF has the same answers and photos as the SIR page | `__tests__/components/SirPdfExportButton.test.tsx:41`, `__tests__/lib/pdfDataFetcher.test.ts:575,731`, `__tests__/lib/inspectionReport.test.tsx:53` | Component, Unit | S+F | Yes | Pass (partial) | - |
-| US 7.0.3 | AT1 | The Admin dashboard shows active SIR counts by Site, steward name and Q42 reason, and the Q31 spread | `__tests__/components/queries.sir-summary.test.ts:108,135,150`, `__tests__/pages/AdminDashboard.test.tsx:102,122,133,205`, `cypress/e2e/admin_inspection_summary.cy.ts:24` | Unit, Page, E2E | S+F | Yes | Jest pass; E2E not run | [#445](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/445) |
-| US 7.0.3 | AT2 | An inclusive date range recalculates every filtered-summary figure; the retained overview still covers all dates, including when the filter is empty or fails | `__tests__/components/queries.sir-summary.test.ts:159,168`, `__tests__/pages/AdminDashboard.test.tsx:143,173,188,219`, `cypress/e2e/admin_inspection_summary.cy.ts:38,62,80` | Unit, Page, E2E | S+F | Yes | Jest pass; E2E not run | [#445](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/445) |
+| US 7.0.1 | AT3 | The PDF has the same answers and photos as the SIR page | `__tests__/lib/pdfRendering.test.ts`, `__tests__/lib/pdfDataFetcher.test.ts` | Integration, Unit | S+F | Yes | Pass. The rendered PDF contains the same answers, captions and JPEG bytes. A missing photo produces an omission notice. | - |
+| US 7.0.3 | AT1 | The Admin dashboard shows active SIR counts by Site, steward name and Q42 reason, and the Q31 spread | `__tests__/components/queries.sir-summary.test.ts:108,135,150`, `__tests__/pages/AdminDashboard.test.tsx:102,122,133,205`, `cypress/e2e/admin_inspection_summary.cy.ts:26` | Unit, Page, E2E | S+F | Yes | Jest and local Chrome pass. Cypress spec pending. | [#445](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/445) |
+| US 7.0.3 | AT2 | An inclusive date range recalculates every filtered-summary figure; the retained overview still covers all dates, including when the filter is empty or fails | `__tests__/components/queries.sir-summary.test.ts:159,168`, `__tests__/pages/AdminDashboard.test.tsx:143,173,188,219`, `cypress/e2e/admin_inspection_summary.cy.ts:43,72,90` | Unit, Page, E2E | S+F | Yes | Jest and local Chrome pass. Cypress spec pending. | [#445](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/445) |
 | US 7.0.3 | AT3 | A direct Steward request for the summary is refused | `__tests__/components/queries.sir-summary.test.ts:178,187` | Unit | S+F | Yes | Pass | [#445](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/445) |
-
-For PR #445, run the E2E workflow by hand before merge. Select the PR branch and leave the deployed
-URL blank to use the disposable local stack. The dashboard test reads the SQL seed. The Site Picker
-scroll test substitutes a long list of Sites and does not check the database seed.
-
-Site Picker scroll fault [#459](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/459):
-`cypress/e2e/v2_site_picker_scroll.cy.ts:77,82` checks mobile and desktop overflow and last-row
-visibility. Browser execution is pending.
-| US 7.0.5 | AT1 | A deleted image is gone from the site gallery and reports | `__tests__/pages/AdminGallery.test.tsx:200,215`, `__tests__/app/api/site-images-delete.test.ts:172,245`, `__tests__/components/DeleteImageButton.test.tsx:34,66` | Page, API, Component | S+F | Yes | Pass (partial) | - |
+| US 7.0.5 | AT1 | A deleted image is gone from the site gallery and reports | `__tests__/pages/AdminGallery.test.tsx:200,215`, `__tests__/app/api/site-images-delete.test.ts:176,239,302`, `__tests__/components/DeleteImageButton.test.tsx:34,66` | Page, API, Component | S+F | Yes | Pass | - |
 | US 7.0.5 | AT2 | Non-admins see no delete control and the server refuses them | `__tests__/app/api/site-images-delete.test.ts:98,113,128`, `__tests__/pages/SiteDetailsImageGallery.test.tsx:221` | API, Page | F | Yes | Pass | - |
-| US 7.0.5 | AT3 | The S3 file of a deleted image is gone | `__tests__/app/api/site-images-delete.test.ts:172,190,245`, `__tests__/lib/s3Delete.test.ts:19` | API, Unit | S+F | Yes | Pass (partial) | - |
+| US 7.0.5 | AT3 | The S3 file of a deleted image is gone | `__tests__/app/api/site-images-delete.test.ts:176,194,214,227,403`, `__tests__/lib/s3Delete.test.ts:19` | API, Unit | S+F | Yes | Pass (Jest, mocked S3); live bucket check pending | - |
 | US 7.0.5 | AT4 | A deactivated SIR keeps its S3 files | `__tests__/components/queries.archive-report.test.ts:154` | Unit | S | Yes | Pass | - |
-| US 7.0.5 | AT5 | A rolled-back SIR submission removes its S3 files | `__tests__/components/queries.rollback.test.ts:59,82,94`, `__tests__/pages/FormSubmissionPrevention.test.tsx:304` | Unit, Page | S+F | Yes | Pass | - |
+| US 7.0.5 | AT5 | A rolled-back SIR submission removes its S3 files | `__tests__/components/queries.rollback.test.ts:59,82,94`, `__tests__/pages/FormSubmissionPrevention.test.tsx:379` | Unit, Page | S+F | Yes | Pass | - |
 | US 7.0.6 | AT1 | An export of more than 50 SIRs has each selected SIR | `__tests__/app/api/pdf.test.ts:267`, `__tests__/lib/pdfDataFetcher.test.ts:452,466,490,500`, `__tests__/components/queries.exportPaging.test.ts:40,57,89,97` | API, Unit | S+F | Yes | Pass | - |
 | US 7.0.6 | AT2 | Each exported SIR has the same answers as its page | `__tests__/components/queries.exportPaging.test.ts:105,152,167`, `__tests__/lib/pdfDataFetcher.test.ts:339,510` | Unit | S+F | Yes | Pass | - |
 | US 7.0.6 | AT3 | A Steward's bulk export request is refused | `__tests__/app/api/pdf.test.ts:96,282,372,384` | API | F | Yes | Pass | - |
 | US 7.0.6 | AT4 | A failed export leaves the stored SIRs unchanged | `__tests__/lib/processPdfJob.test.tsx:99` | Unit | F | Yes | Pass | - |
-| US 7.0.7 | AT1 | Fields selected to hide are marked for the export | `__tests__/components/PdfExportModal.test.tsx:277,293,331` | Component | S | Yes | Pass | - |
+| US 7.0.7 | AT1 | Fields selected to hide are marked for the export | `__tests__/components/PdfExportModal.test.tsx:482,498,536` | Component | S | Yes | Pass | - |
 | US 7.0.7 | AT2 | Hidden fields are absent and the other fields are present | `__tests__/lib/pdfDataFetcher.test.ts:302,361,370,378,673`, `__tests__/app/api/pdf.test.ts:541` | Unit, API | S+F | Yes | Pass | - |
 | US 7.0.7 | AT3 | The stored answers stay after an export with hidden fields | `__tests__/lib/pdfDataFetcher.test.ts:317` | Unit | S | Yes | Pass | - |
 | US 7.0.7 | AT4 | A Steward's export request with hidden fields is refused | `__tests__/app/api/pdf.test.ts:358` | API | F | Yes | Pass | - |
@@ -634,18 +825,52 @@ visibility. Browser execution is pending.
 | US 7.0.8 | AT3 | The images of a deleted SIR are no longer shown | `__tests__/components/queries.archive-report.test.ts:139,146,176`, `__tests__/app/api/gallery.test.ts:131`, `__tests__/app/api/site-images.test.ts:89`, `__tests__/app/api/sites-siteId-gallery.test.ts:104`, `__tests__/app/api/user-gallery-sir-upload.test.ts:207`, `cypress/e2e/archive_report.cy.ts:96` | Unit, API, E2E | S+F | Yes | Pass | - |
 | US 7.0.8 | AT4 | A Steward's delete request is refused and the SIR stays | `__tests__/components/queries.archive-report.test.ts:60`, `__tests__/components/queries.rollback.test.ts:108,119,135`, `cypress/e2e/archive_report.cy.ts:118` | Unit, E2E | F | Yes | Pass | - |
 | US 7.0.8 | AT5 | A failed delete shows an error and the SIR stays | `__tests__/pages/AdminReports.archived.test.tsx:125`, `__tests__/pages/ArchiveReportModal.test.tsx:71`, `__tests__/components/queries.archive-report.test.ts:207`, `cypress/e2e/archive_report.cy.ts:150` | Page, Unit, E2E | F | Yes | Pass | - |
+| #366 | Bug fix | The PDF export opens in the native modal layer, stays open under React Strict Mode and closes when requested. Both footer buttons can be reached and used with the keyboard, including after an error. At 568 × 320, the full panel scrolls and both buttons remain reachable after `Failed to create export job`. Local test setup creates a missing Q42 fixture and keeps existing definitions. | `__tests__/components/PdfExportModal.test.tsx:207,238,256,276`, `__tests__/e2eSeed.test.ts`, `cypress/e2e/pdf_export_dialog.cy.ts:129` | Unit, Component, E2E | S+F | Issue #366; no story AT | Pass (Jest, Chromium fixture); Cypress rerun pending | - |
+| #422 | Bug fix | Submission failures show an alert before rollback ends and keep the answers and draft. Retry waits for cleanup; a successful retry clears the alert and draft. | `__tests__/pages/FormSubmissionPrevention.test.tsx:444,468,676` | Page | S+F | Yes (`#422`) | Pass (local Jest); browser checks pending | - |
+
+For PR #445, run the E2E workflow by hand before merge. Select the PR branch and leave the deployed
+URL blank to use the disposable local stack. The dashboard test reads the SQL seed. The Site Picker
+scroll test substitutes a long list of Sites and does not check the database seed.
+
+Site Picker scroll fault [#459](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/459):
+`cypress/e2e/v2_site_picker_scroll.cy.ts:77,82` checks mobile and desktop overflow and last-row
+visibility. Browser execution is pending.
 
 Notes:
 
+- #366 is a standalone bug fix with no user story attached. The export story stays closed,
+  with no new ATs. Component tests do not measure browser clipping. The Cypress spec checks
+  desktop and phone widths, plus the error at 568 × 320. The short-screen case checks a real
+  scroll range and user-scrollable overflow on the full panel, then checks that both footer
+  buttons fit inside the panel and viewport and are not covered. It also checks keyboard
+  focus on Cancel and Export PDF after the error. The export request is mocked so no PDF
+  job is created. The spec is in `E2E_LOCAL_SPECS`. All 7 local Cypress
+  tests passed on November 11, 2026, before the Strict Mode fix. The rerun is pending.
+  A Next.js development fixture with mocked PDF responses passed in Chromium at 320 × 568,
+  390 × 700, 1280 × 900 and 568 × 320 after the fix. It checked dialog layering, focus return,
+  footer scrolling and retry after an error, and two Escape presses during a pending request.
+  The Cypress checks cover dialog layering, footer bounds and hit targets, Escape, Tab order,
+  keyboard retry and cancellation, focus return and full-panel scrolling after an error.
+  After an error, the test starts from a known body control because disabling Export during
+  the request can clear focus. This is a local browser result, not a production test run.
+  The local E2E setup also has five mocked Jest checks for a missing Q42 fixture, repeated
+  runs, unchanged existing definitions, a failed read and a failed insert. A reused local
+  database can lack Q42 because the guarded SQL seed skips databases with other data.
+- #422 tests cover duplicate inspection numbers (`23505`), failed answers, S3 uploads,
+  attachments, slow rollback and failed rollback, plus successful retry. Supabase and S3 are mocked.
 - 7.0.1 AT1: the PDF job (`processPdfJob`) is mocked in `pdf.test.ts` and
   `SirPdfExportButton.test.tsx`.
-- 7.0.1 AT3: a single SIR export includes every photo, past the bulk cap, and a WebP photo is
-  converted to JPEG ([PR #237](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/237)). No test compares the rendered PDF with the SIR page.
+- 7.0.1 AT3: the test renders the classic SIR answers and gallery, then checks the text and JPEG
+  bytes in a real PDF from the single-report data fetcher. Supabase and S3 use fixtures. The
+  separate data tests cover WebP conversion and photos above the bulk export cap.
 - 7.0.5 AT1: `AdminGallery.test.tsx` deletes an image in the admin gallery and checks that it
   leaves the gallery and that the other images stay. When the server refuses, the image stays. The
-  other tests check the row delete and the `onDeleted` callback. No test renders the site gallery
-  or a report after a delete, so the status is partial.
-- 7.0.5 AT3: the S3 client is mocked.
+  other tests check the row delete and the `onDeleted` callback. `site-images-delete.test.ts`
+  calls the DELETE route and then reads the response-scoped image list, the site gallery route and
+  `getAttachmentsByResponseId` over the same rows. The deleted image is absent from all three.
+- 7.0.5 AT3: the S3 client is mocked, as the repository rules require. The tests check the exact
+  key, the successful cleanup, the cleanup warning after a failed S3 delete, and that the file
+  is not deleted when the row delete fails. A live bucket check remains for the release run.
 - 7.0.6: the 50-site cap was removed before Fall 2026, in commit `dde6ccb` (July 22, 2026, Winter
   2026 team). [PR #237](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/237) added paging, so the report and photo queries of an export
   read past the PostgREST limit of 1000 rows, and added the 7.0.6 tests. `getSitesByNames` is not
@@ -689,44 +914,54 @@ US 10.0.1 is in review in [PR #428](https://github.com/UAlberta-CMPUT401/F26proj
 
 | US | AT | Acceptance test (short) | Test file(s) | Test type | S/F | Labelled in test name | Status | PR |
 |---|---|---|---|---|---|---|---|---|
-| US 8.0.2 | AT1 | A site saved with a name and the organization shows in the organization's site list | `__tests__/app/api/v1/orgSites.test.ts:51,60`, `__tests__/app/v2/OrgSitesPage.test.tsx:27,41`, `cypress/e2e/org_sites.cy.ts` | API, Component, E2E | S+F | Yes | Pass (Jest); E2E pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356), [#452](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/452) |
-| US 8.0.2 | AT2 | A created site keeps its details without a government ID | `__tests__/app/api/v1/orgSites.test.ts` (8.0.2 AT2), `cypress/e2e/org_sites.cy.ts` | API, E2E | S+F | Yes | Pass (Jest); E2E pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356), [#452](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/452) |
-| US 8.0.2 | AT3 | No name: no site is created and the name field is marked | `__tests__/app/v2/OrgSitesPage.test.tsx:48,58`, `cypress/e2e/org_sites.cy.ts` | Component, E2E | F | Yes | Pass (Jest); E2E pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356), [#452](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/452) |
-| US 8.0.3 | AT1 | A valid polygon shows a preview and can be saved | `__tests__/lib/poc/boundaryFile.test.ts:20,24,37`, `__tests__/app/v2/BoundaryUpload.test.tsx:34`, `__tests__/app/api/v1/orgSites.test.ts:106`, `cypress/e2e/org_boundary_upload.cy.ts` | Unit, Component, API, E2E | S | Yes | Jest passes. E2E pending. | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356), [#453](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/453) |
-| US 8.0.3 | AT2 | The map shows the saved site boundary and the protected area search finds it | `__tests__/app/api/v1/orgSites.test.ts:106`, `__tests__/app/api/v1/boundaries.test.ts` (8.0.3 AT2), `__tests__/app/v2/mapCanvas.test.tsx` (8.0.3 AT2), `cypress/e2e/org_boundary_upload.cy.ts` | API, Component, E2E | S+F | Yes | Pass (Jest); E2E pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356), [#364](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/364), [#453](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/453) |
-| US 8.0.3 | AT3 | A file that is not valid is refused with a reason and the old boundary stays | `__tests__/lib/poc/boundaryFile.test.ts:58`, `__tests__/app/v2/BoundaryUpload.test.tsx:47,57,65,75`, `__tests__/app/api/v1/orgSites.test.ts:117,125`, `cypress/e2e/org_boundary_upload.cy.ts` | Unit, Component, API, E2E | F | Yes | Jest passes. E2E pending. | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356), [#453](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/453) |
-| US 8.0.6 | AT1 | An asset added with its type and location shows in the site's asset list | `__tests__/app/api/v1/assets.test.ts:55,74`, `__tests__/app/v2/SiteAssets.test.tsx:52` | API, Component | S | Yes | Pass | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
-| US 8.0.6 | AT2 | The gate shows its three signs and its lock status | `__tests__/app/api/v1/assets.test.ts:55,94,103`, `__tests__/app/v2/SiteAssets.test.tsx:38,73` | API, Component | S+F | Yes | Pass | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
-| US 8.0.6 | AT3 | No asset type: the asset is refused and the type field is marked | `__tests__/app/v2/SiteAssets.test.tsx:92` | Component | F | Yes | Pass | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
+| US 8.0.2 | AT1 | A site saved with a name and the organization shows in the organization's site list | `__tests__/app/api/v1/orgSites.test.ts:51,60`, `__tests__/app/v2/OrgSitesPage.test.tsx:27,41`, `cypress/e2e/org_sites.cy.ts` | API, Component, E2E | S+F | Yes | Original browser AT1–AT3 passed in the November 13 local CI run; expanded cases not run | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356), [#452](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/452) |
+| US 8.0.2 | AT2 | A created site keeps its details without a government ID | `__tests__/app/api/v1/orgSites.test.ts` (8.0.2 AT2), `cypress/e2e/org_sites.cy.ts` | API, E2E | S+F | Yes | Original browser AT1–AT3 passed in the November 13 local CI run; expanded cases not run | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356), [#452](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/452) |
+| US 8.0.2 | AT3 | No name: no site is created and the name field is marked | `__tests__/app/v2/OrgSitesPage.test.tsx:48,58`, `cypress/e2e/org_sites.cy.ts` | Component, E2E | S+F | Yes | Original browser AT1–AT3 passed in the November 13 local CI run; expanded cases not run | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356), [#452](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/452) |
+| US 8.0.3 | AT1 | A valid polygon shows a preview and can be saved | `__tests__/lib/poc/boundaryFile.test.ts:20,24,37`, `__tests__/app/v2/BoundaryUpload.test.tsx:34`, `__tests__/app/api/v1/orgSites.test.ts:106`, `cypress/e2e/org_boundary_upload.cy.ts` | Unit, Component, API, E2E | S+F | Yes | Existing Jest coverage; browser cases written November 17, 2026, human run pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356), [#453](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/453) |
+| US 8.0.3 | AT2 | The map shows the saved site boundary and the protected area search finds it | `__tests__/app/api/v1/orgSites.test.ts:106`, `__tests__/app/api/v1/boundaries.test.ts` (8.0.3 AT2), `__tests__/app/v2/mapCanvas.test.tsx` (8.0.3 AT2), `cypress/e2e/org_boundary_upload.cy.ts` | API, Component, E2E | S+F | Yes | Existing Jest coverage; browser cases written November 17, 2026, human run pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356), [#364](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/364), [#453](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/453) |
+| US 8.0.3 | AT3 | A file that is not valid is refused with a reason and the old boundary stays | `__tests__/lib/poc/boundaryFile.test.ts:58`, `__tests__/app/v2/BoundaryUpload.test.tsx:47,57,65,75`, `__tests__/app/api/v1/orgSites.test.ts:117,125`, `cypress/e2e/org_boundary_upload.cy.ts` | Unit, Component, API, E2E | S+F | Yes | Existing Jest coverage; browser cases written November 17, 2026, human run pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356), [#453](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/453) |
+| US 8.0.6 | AT1 | An asset added with its type and location shows in the site's asset list | `__tests__/app/api/v1/assets.test.ts:55,74`, `__tests__/app/v2/SiteAssets.test.tsx:52`, `cypress/e2e/org_assets.cy.ts` | API, Component, E2E | S+F | Yes | Existing Jest coverage; browser cases written November 17, 2026, human run pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
+| US 8.0.6 | AT2 | The gate shows its three signs and its lock status | `__tests__/app/api/v1/assets.test.ts:55,94,103`, `__tests__/app/v2/SiteAssets.test.tsx:38,73`, `cypress/e2e/org_assets.cy.ts` | API, Component, E2E | S+F | Yes | Existing Jest coverage; browser cases written November 17, 2026, human run pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
+| US 8.0.6 | AT3 | No asset type: the asset is refused and the type field is marked | `__tests__/app/v2/SiteAssets.test.tsx:92`, `cypress/e2e/org_assets.cy.ts` | Component, E2E | S+F | Yes | Existing Jest coverage; browser cases written November 17, 2026, human run pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
 | US 10.0.1 | AT1 | A standing inspection order with no end date is created, and a visit can be logged on it | `__tests__/app/api/v1/workOrders.test.ts:263,284,289`, `__tests__/app/api/conditions.test.ts:172,182`, `__tests__/app/v2/WorkOrdersPage.test.tsx:167,195` | API, Component | S+F | Yes | Pass | [#428](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/428) |
 | US 10.0.1 | AT2 | Two visits on different days are on the open standing order, and it stays open | `__tests__/app/api/v1/workOrders.test.ts:304,327`, `__tests__/app/v2/WorkOrdersPage.test.tsx:207,233` | API, Component | S+F | Yes | Pass | [#428](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/428) |
 | US 10.0.1 | AT3 | No site: no standing order is created and the site field is marked | `__tests__/app/api/v1/workOrders.test.ts:263,338`, `__tests__/app/v2/WorkOrdersPage.test.tsx:167,240,254` | API, Component | S+F | Yes | Pass | [#428](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/428) |
-| US 10.0.2 | AT1 | A report with a pin, a severity and a photo is linked to the inspection | `__tests__/app/api/conditions.test.ts:42,58,150`, `__tests__/app/v2/SiteConditions.test.tsx:73,94` | API, Component | S | Yes | Pass | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
-| US 10.0.2 | AT2 | Two reports of one inspection show as separate pins | `__tests__/app/api/conditions.test.ts:66`, `__tests__/app/v2/SiteConditions.test.tsx:106` | API, Component | S | Yes | Pass | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
-| US 10.0.2 | AT3 | A failed photo upload is shown and the report is not saved | `__tests__/app/api/conditions.test.ts:84,164`, `__tests__/app/v2/SiteConditions.test.tsx:123` | API, Component | F | Yes | Pass | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
-| US 10.0.3 | AT1 | A filter by site, severity or status shows the matching conditions with pin, photo and status | `__tests__/app/api/v1/orgConditions.test.ts:59,77,84`, `__tests__/app/v2/OrgConditionsPage.test.tsx:53,68,143` | API, Component | S+F | Yes | Pass | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
-| US 10.0.3 | AT2 | A new condition gets a severity and moves to Reviewed | `__tests__/app/api/v1/orgConditions.test.ts:94`, `__tests__/app/v2/OrgConditionsPage.test.tsx:75` | API, Component | S | Yes | Pass | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
-| US 10.0.3 | AT3 | A Resolved condition cannot move back, and its status stays | `__tests__/app/api/v1/orgConditions.test.ts:107,116,129`, `__tests__/app/v2/OrgConditionsPage.test.tsx:87,98` | API, Component | F | Yes | Pass | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
-| US 10.0.4 | AT1 | A work order shows what to do, where, the target date, the hours and the skills | `__tests__/app/api/v1/workOrders.test.ts:67,118,124,147,153`, `__tests__/app/v2/WorkOrdersPage.test.tsx:69` | API, Component | S+F | Yes | Pass | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
-| US 10.0.4 | AT2 | A linked condition shows on the order, and the condition shows the link | `__tests__/app/api/v1/workOrders.test.ts:162,179,211,220`, `__tests__/app/v2/WorkOrdersPage.test.tsx:97,116`, `__tests__/app/v2/OrgConditionsPage.test.tsx:107` | API, Component | S+F | Yes | Pass | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
-| US 10.0.4 | AT3 | A target date in the past is refused | `__tests__/app/api/v1/workOrders.test.ts:99,112`, `__tests__/app/v2/WorkOrdersPage.test.tsx:122` | API, Component | F | Yes | Pass | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
-| US 10.0.5 | AT1 | One work order has both tasks with their pins and photos | `__tests__/app/v2/WorkOrdersPage.test.tsx:140` | Component | S | Yes | Pass | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
-| US 10.0.5 | AT2 | Both conditions link to the same order, and no second order is made | `__tests__/app/v2/WorkOrdersPage.test.tsx:140` | Component | S | Yes | Pass | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
-| US 10.0.5 | AT3 | Conditions from two sites cannot be combined, and the message says why | `__tests__/app/api/v1/workOrders.test.ts:192`, `__tests__/app/v2/OrgConditionsPage.test.tsx:125` | API, Component | F | Yes | Pass | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
-| US 9.0.4 | AT1 | Add separate types and pick them for a role | `__tests__/app/api/v1/certificationTypes.test.ts`, `__tests__/app/v2/CertificationTypesPage.test.tsx`, `__tests__/app/api/v1/workParties.test.ts`, `__tests__/app/v2/ScheduleWorkPartyPage.test.tsx` | API, Component | S+F | Yes | Pass with fixtures. PoC browser check pending. | [#406](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/406), [#400](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/400) |
+| US 10.0.2 | AT1 | A report with a pin, a severity and a photo is linked to the inspection | `__tests__/app/api/conditions.test.ts:42,58,150`, `__tests__/app/v2/SiteConditions.test.tsx:73,94`, `cypress/e2e/condition_reporting.cy.ts` | API, Component, E2E | S+F | Yes | Existing Jest coverage; browser cases written November 17, 2026, human run pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
+| US 10.0.2 | AT2 | Two reports of one inspection show as separate pins | `__tests__/app/api/conditions.test.ts:66`, `__tests__/app/v2/SiteConditions.test.tsx:106`, `cypress/e2e/condition_reporting.cy.ts` | API, Component, E2E | S+F | Yes | Existing Jest coverage; browser cases written November 17, 2026, human run pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
+| US 10.0.2 | AT3 | A failed photo upload is shown and the report is not saved | `__tests__/app/api/conditions.test.ts:84,164`, `__tests__/app/v2/SiteConditions.test.tsx:123`, `cypress/e2e/condition_reporting.cy.ts` | API, Component, E2E | S+F | Yes | Existing Jest coverage; browser cases written November 17, 2026, human run pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
+| US 10.0.3 | AT1 | A filter by site, severity or status shows the matching conditions with pin, photo and status | `__tests__/app/api/v1/orgConditions.test.ts:59,77,84`, `__tests__/app/v2/OrgConditionsPage.test.tsx:53,68,143`, `cypress/e2e/condition_review.cy.ts` | API, Component, E2E | S+F | Yes | Existing Jest coverage; browser cases written November 17, 2026, human run pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
+| US 10.0.3 | AT2 | A new condition gets a severity and moves to Reviewed | `__tests__/app/api/v1/orgConditions.test.ts:94`, `__tests__/app/v2/OrgConditionsPage.test.tsx:75`, `cypress/e2e/condition_review.cy.ts` | API, Component, E2E | S+F | Yes | Existing Jest coverage; browser cases written November 17, 2026, human run pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
+| US 10.0.3 | AT3 | A Resolved condition cannot move back, and its status stays | `__tests__/app/api/v1/orgConditions.test.ts:107,116,129`, `__tests__/app/v2/OrgConditionsPage.test.tsx:87,98`, `cypress/e2e/condition_review.cy.ts` | API, Component, E2E | S+F | Yes | Existing Jest coverage; browser cases written November 17, 2026, human run pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) |
+| US 10.0.4 | AT1 | A work order shows what to do, where, the target date, the hours and the skills | `__tests__/app/api/v1/workOrders.test.ts:67,118,124,147,153`, `__tests__/app/v2/WorkOrdersPage.test.tsx:69`, `cypress/e2e/work_order_creation.cy.ts` | API, Component, Browser | S+F | Yes | Pass (API, component); browser run pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356), [#457](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/457) |
+| US 10.0.4 | AT2 | A linked condition shows on the order, and the condition shows the link | `__tests__/app/api/v1/workOrders.test.ts:162,179,211,220`, `__tests__/app/v2/WorkOrdersPage.test.tsx:97,116`, `__tests__/app/v2/OrgConditionsPage.test.tsx:107`, `cypress/e2e/work_order_creation.cy.ts` | API, Component, Browser | S+F | Yes | Pass (API, component); browser run pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356), [#457](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/457) |
+| US 10.0.4 | AT3 | A target date in the past is refused | `__tests__/app/api/v1/workOrders.test.ts:99,112`, `__tests__/app/v2/WorkOrdersPage.test.tsx:122`, `cypress/e2e/work_order_creation.cy.ts` | API, Component, Browser | F | Yes | Pass (API, component); browser run pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356), [#457](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/457) |
+| US 10.0.5 | AT1 | One work order has both tasks with their pins and photos | `__tests__/app/v2/WorkOrdersPage.test.tsx:140`, `cypress/e2e/work_order_combine_conditions.cy.ts` | Component, Browser | S | Yes | Pass (component); browser run pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356), [#458](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/458) |
+| US 10.0.5 | AT2 | Both conditions link to the same order, and no second order is made | `__tests__/app/v2/WorkOrdersPage.test.tsx:140`, `cypress/e2e/work_order_combine_conditions.cy.ts` | Component, Browser | S | Yes | Pass (component); browser run pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356), [#458](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/458) |
+| US 10.0.5 | AT3 | Conditions from two sites cannot be combined, and the message says why | `__tests__/app/api/v1/workOrders.test.ts:192`, `__tests__/app/v2/OrgConditionsPage.test.tsx:125`, `cypress/e2e/work_order_combine_conditions.cy.ts` | API, Component, Browser | F | Yes | Pass (API, component); browser run pending | [#356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356), [#458](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/458) |
+| US 9.0.4 | AT1 | Add separate types and pick them for a role | `__tests__/app/api/v1/certificationTypes.test.ts`, `__tests__/app/v2/CertificationTypesPage.test.tsx`, `__tests__/app/api/v1/workParties.test.ts`, `__tests__/app/v2/ScheduleWorkPartyPage.test.tsx` | API, Component, Browser | S+F | Yes | Pass. Local browser check, November 17, 2026: the seed admin added Chainsaw Level 3 and Standard First Aid, then scheduled a work party with them on Chainsaw Operator and First Aider; the database stored both on their roles | [#406](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/406), [#400](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/400) |
+
 | US 9.0.4 | AT2 | Edit a type's description and issuer | `__tests__/app/api/v1/certificationTypes.test.ts`, `__tests__/app/v2/CertificationTypesPage.test.tsx` | Unit, Component | S+F | Yes | Pass | [#406](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/406) |
 | US 9.0.4 | AT3 | Refuse a duplicate name in the organization | `__tests__/app/api/v1/certificationTypes.test.ts`, `__tests__/app/v2/CertificationTypesPage.test.tsx`, `__tests__/db/certification-types.test.ts` | Unit, Component, DB | S+F | Yes | Pass | [#406](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/406) |
-| US 11.0.1 | AT1 | Save and show the start, end, meeting point and briefing. Refuse missing details, an unavailable order, a caller without access or a second party on the same Edmonton date. | `__tests__/app/api/v1/workParties.test.ts`, `__tests__/app/v2/ScheduleWorkPartyPage.test.tsx`, `__tests__/app/v2/WorkOrdersPage.test.tsx`, `__tests__/db/work-parties.test.ts` | API, Component, DB | S+F | Yes | Pass with fixtures and local database. PoC browser check pending. | [#484](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/484) |
-| US 11.0.1 | AT2 | Show the four roles, open spots and required certificates. Refuse invalid spots, a missing First Aider or a certificate type from another organization. | `__tests__/app/api/v1/workParties.test.ts`, `__tests__/app/v2/ScheduleWorkPartyPage.test.tsx`, `__tests__/app/v2/WorkClockPage.test.tsx` | API, Component | S+F | Yes | Pass with fixtures. PoC browser check pending. | [#400](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/400) |
-| US 11.0.1 | AT3 | Accept a later end. Refuse an equal or earlier end and mark the End field. | `__tests__/app/api/v1/workParties.test.ts`, `__tests__/app/v2/ScheduleWorkPartyPage.test.tsx` | API, Component | S+F | Yes | Pass with fixtures. PoC browser check pending. | [#400](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/400) |
-| US 11.0.2 | AT1 | Sign up with an approved, valid certificate | `__tests__/lib/poc/workPartyCertification.test.ts` | Unit | S+F | No | Partial: eligibility only; sign-up not connected | [#408](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/408) |
-| US 11.0.2 | AT2 | Refuse a missing, expired or unapproved certificate and name it | `__tests__/lib/poc/workPartyCertification.test.ts` | Unit | S+F | No | Partial: eligibility only; sign-up not connected | [#408](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/408) |
-| US 11.0.2 | AT3 | Hold two qualified roles | `__tests__/lib/poc/workPartyCertification.test.ts` | Unit | - | No | Partial: eligibility only; role assignment not connected | [#408](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/408) |
-| US 11.0.2 | AT4 | Refuse sign-up to a full role | - | - | - | No | Not tested | [#408](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/408) |
+| US 9.0.6 | AT1 | Upload proof and dates; show Waiting for review; modal, preview and confirmed-delete follow-ups | `__tests__/app/api/v1/certificates.test.ts`, `__tests__/app/v2/Certificates.test.tsx`, `__tests__/app/v2/CertificationTypesPage.test.tsx`, `__tests__/app/v2/profileHistory.test.tsx`, `__tests__/db/certificates.test.ts`, `__tests__/scripts/localOrganizationAdmin.test.ts`, `__tests__/lib/certificatePreviewClient.test.ts` | API, Component, DB | S+F | Yes | Pass (Jest); merged into `sprint-4` in [#499](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/499) on November 16 | [Upload API](api-documentation.md#certificate-uploads-us-906) |
+| US 9.0.6 | AT2 | A renewal is a new entry; keep the old approval | `__tests__/app/api/v1/certificates.test.ts`, `__tests__/app/v2/Certificates.test.tsx`, `__tests__/db/certificates.test.ts` | API, Component, DB | S+F | Yes | Pass (Jest); merged into `sprint-4` in [#499](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/499) on November 16 | [Upload API](api-documentation.md#certificate-uploads-us-906) |
+| US 9.0.6 | AT3 | Refuse expiry before issue; enforce the saved expiry rule | `__tests__/app/api/v1/certificates.test.ts`, `__tests__/app/v2/Certificates.test.tsx`, `__tests__/db/certificates.test.ts` | API, Component, DB | S+F | Yes | Pass (Jest); merged into `sprint-4` in [#499](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/499) on November 16 | [Upload API](api-documentation.md#certificate-uploads-us-906) |
+| US 9.0.7 | AT1 | Approve a pending certificate; show reviewer, time and expiry; share the review dialog; save with one checked database call and immediate busy text | `__tests__/app/api/v1/certificateReviews.test.ts`, `__tests__/app/v2/CertificateReviews.test.tsx`, `__tests__/lib/certificatePreviewClient.test.ts`, `__tests__/db/certificates.test.ts` | API, Component, DB | S+F | Yes | Pass (Jest); merged into `sprint-4` in [#499](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/499) on November 16 | [Review API](api-documentation.md#certificate-review-us-907) |
+| US 9.0.7 | AT2 | Require a rejection reason; show it to the owner; exclude rejected proof from role eligibility | `__tests__/app/api/v1/certificateReviews.test.ts`, `__tests__/app/v2/CertificateReviews.test.tsx`, `__tests__/db/certificates.test.ts` | API, Component, DB | S+F | Yes | Pass (Jest); merged into `sprint-4` in [#499](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/499) on November 16 | [Review API](api-documentation.md#certificate-review-us-907) |
+| US 9.0.7 | AT3 | Block approval and name a missing required expiry date; allow no expiry for optional types | `__tests__/app/api/v1/certificateReviews.test.ts`, `__tests__/app/v2/CertificateReviews.test.tsx`, `__tests__/db/certificates.test.ts` | API, Component, DB | S+F | Yes | Pass (Jest); merged into `sprint-4` in [#499](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/499) on November 16 | [Review API](api-documentation.md#certificate-review-us-907) |
+| US 11.0.1 | AT1 | Save and show the start, end, meeting point and briefing. Refuse missing details, an unavailable order, a caller without access or a second party on the same Edmonton date. | `__tests__/app/api/v1/workParties.test.ts`, `__tests__/app/v2/ScheduleWorkPartyPage.test.tsx`, `__tests__/app/v2/WorkOrdersPage.test.tsx`, `__tests__/db/work-parties.test.ts`, `cypress/e2e/work_party_schedule.cy.ts` | API, Component, DB, E2E | S+F | Yes | Pass with fixtures and local database. Local Chrome pass. Cypress spec pending. | [#484](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/484) |
+| US 11.0.1 | AT2 | Show the four roles, open spots and required certificates. Refuse invalid spots, a missing First Aider or a certificate type from another organization. | `__tests__/app/api/v1/workParties.test.ts`, `__tests__/app/v2/ScheduleWorkPartyPage.test.tsx`, `__tests__/app/v2/WorkClockPage.test.tsx`, `cypress/e2e/work_party_schedule.cy.ts` | API, Component, E2E | S+F | Yes | Pass with fixtures. Local Chrome pass. Cypress spec pending. | [#400](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/400) |
+| US 11.0.1 | AT3 | Accept a later end. Refuse an equal or earlier end and mark the End field. | `__tests__/app/api/v1/workParties.test.ts`, `__tests__/app/v2/ScheduleWorkPartyPage.test.tsx`, `cypress/e2e/work_party_schedule.cy.ts` | API, Component, E2E | S+F | Yes | Pass with fixtures. Local Chrome pass. Cypress spec pending. | [#400](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/400) |
+| US 11.0.2 | AT1 | Sign up with an approved, valid certificate | `__tests__/app/api/v1/workParties.test.ts`, `__tests__/app/v2/workPartySignup.test.tsx`, `__tests__/db/work-parties-signup.test.ts`, `__tests__/lib/poc/workPartyCertification.test.ts` | Unit, API, Component, DB | S+F | Yes | Pass (Jest and local database, November 17, 2026). PoC browser check pending. | [#511](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/511) |
+| US 11.0.2 | AT2 | Refuse a missing, expired or unapproved certificate and name it | `__tests__/app/api/v1/workParties.test.ts`, `__tests__/app/v2/workPartySignup.test.tsx`, `__tests__/db/work-parties-signup.test.ts`, `__tests__/lib/poc/workPartyCertification.test.ts` | Unit, API, Component, DB | F | Yes | Pass (Jest and local database, November 17, 2026). PoC browser check pending. | [#511](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/511) |
+| US 11.0.2 | AT3 | Hold two qualified roles | `__tests__/app/api/v1/workParties.test.ts`, `__tests__/app/v2/workPartySignup.test.tsx`, `__tests__/db/work-parties-signup.test.ts`, `__tests__/lib/poc/workPartyCertification.test.ts` | Unit, API, Component, DB | S | Yes | Pass (Jest and local database, November 17, 2026). PoC browser check pending. | [#511](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/511) |
+| US 11.0.2 | AT4 | Refuse sign-up to a full role | `__tests__/app/api/v1/workParties.test.ts`, `__tests__/app/v2/workPartySignup.test.tsx`, `__tests__/db/work-parties-signup.test.ts` (includes a race on the last spot) | API, Component, DB | F | Yes | Pass (Jest and local database, November 17, 2026). PoC browser check pending. | [#511](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/511) |
 | US 11.0.3 | AT1 | A clock-in at 10:15 and a clock-out at 11:45 save one 90-minute entry; all entry pages count toward the total, fresh data shows it, and a closed order, an archived or inactive site, a missing clock or a failed entry page is refused | `__tests__/app/api/v1/workClock.test.ts` (AT1), `__tests__/app/v2/WorkClockPage.test.tsx` (AT1) | API, Component | S+F | Yes | Pass | [#429](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/429) |
-| US 11.0.3 | AT2 | The entry has no role, so two roles on one work party cannot make two entries; a race on the unique index returns the open entry (partial) | `__tests__/app/api/v1/workClock.test.ts` (AT2) | API | S+F | Yes | Pass (partial) | [#429](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/429) |
+| US 11.0.3 | AT2 | The entry has no role, so two roles on one work party cannot make two entries; a race on the unique index returns the open entry | `__tests__/db/work-parties-signup.test.ts` (11.0.3 AT2), `__tests__/app/api/v1/workClock.test.ts` (AT2) | API, DB | S+F | Yes | Pass: a volunteer who holds two roles gets one open clock entry (local database, November 17, 2026) | [#429](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/429), [#511](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/511) |
 | US 11.0.3 | AT3 | A second clock-in returns the running entry, inserts nothing and shows the running clock; fresh data replaces a cached clock and keeps keyboard focus, and a running entry past the first 1000 entries is found | `__tests__/app/api/v1/workClock.test.ts` (AT3), `__tests__/app/v2/WorkClockPage.test.tsx` (AT3) | API, Component | S+F | Yes | Pass | [#429](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/429) |
 | US 11.0.3 | AT4 | A failed clock-out answers 500 and the page says "The time was not saved." and keeps the running clock | `__tests__/app/api/v1/workClock.test.ts` (AT4), `__tests__/app/v2/WorkClockPage.test.tsx` (AT4) | API, Component | S+F | Yes | Pass | [#429](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/429) |
+| US 11.0.4 | AT1 | Check off the tasks and add an after photo; the order shows each task done, the photo and the time. A report without a photo, or with a key for a missing file, is refused. Other people's report details stay private. | `__tests__/app/api/v1/workOrderAssignments.test.ts` (report done, no photo, missing file), `__tests__/app/api/v1/workClock.test.ts` (names only), `__tests__/app/v2/WorkClockPage.test.tsx` (photo required), `cypress/e2e/work_order_completion.cy.ts` | API, Component, E2E | S+F | Yes | Jest and local Chrome pass. Cypress spec pending. | [#496](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/496) |
+| US 11.0.4 | AT2 | Close with all tasks done and a stored photo; the order is completed and both conditions show Resolved with the after photo. A close with no report, an unchecked task or a missing photo is refused, and a failed write leaves the order open. | `__tests__/app/api/v1/workOrderAssignments.test.ts` (close, no report, unchecked task, missing photo, failed write), `__tests__/app/api/conditions.test.ts` and `__tests__/app/api/v1/orgConditions.test.ts` (resolved photo), `__tests__/app/v2/OrgConditionsPage.test.tsx` (link), `cypress/e2e/work_order_completion.cy.ts` | API, Component, E2E | S+F | Yes | Jest and local Chrome pass. Cypress spec pending. | [#496](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/496) |
+| US 11.0.4 | AT3 | A volunteer is still clocked in; the close is blocked and the message names the volunteer. Closure succeeds after clock-out. A simultaneous clock-in cannot pass the lock, and a removed assignee keeps clock-out. | `__tests__/app/api/v1/workOrderAssignments.test.ts` (close refused, concurrent close), `__tests__/app/api/v1/workClock.test.ts` (clock-out after assignment removal), `cypress/e2e/work_order_completion.cy.ts` | API, E2E | S+F | Yes | Jest and local Chrome pass. Cypress spec pending. | [#496](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/496) |
 | US 13.0.1 | AT1 | A volunteer's 90 and 30 minutes across two orders total 2 hours in separate rows. A shift that crosses the range end counts in full if it starts in range. An empty range shows zero. | `__tests__/app/api/v1/volunteerHours.test.ts` (AT1), `__tests__/app/v2/VolunteerHoursPage.test.tsx` (AT1) | API, Component | S+F | Yes | Pass | This PR |
 | US 13.0.1 | AT2 | A running clock started in the range shows elapsed minutes separately. After clock-out, rerun the report to include that shift in the total. A 403 or 500 shows an error and hides the old results. | `__tests__/app/api/v1/volunteerHours.test.ts` (AT2), `__tests__/app/v2/VolunteerHoursPage.test.tsx` (AT2) | API, Component | S+F | Yes | Pass | This PR |
 | US 13.0.1 | AT3 | Missing, invalid or reversed dates are refused. A corrected range or a single Edmonton day is accepted. | `__tests__/app/api/v1/volunteerHours.test.ts` (AT3), `__tests__/app/v2/VolunteerHoursPage.test.tsx` (AT3) | API, Component | S+F | Yes | Pass | This PR |
@@ -736,6 +971,14 @@ Notes:
 - The API and component tests from PR #356 use mocks. The
   [browser test tasks](project-management.md#poc-browser-test-tasks) track one open check per story.
   Run those checks with the PoC migration and fixtures in a test Supabase.
+- 10.0.4 and 10.0.5: `cypress/e2e/work_order_creation.cy.ts` and
+  `cypress/e2e/work_order_combine_conditions.cy.ts` run the browser checks for #457 and #458.
+  `scripts/e2e_seed.js` creates the North gate asset and five reported conditions with pins.
+  It uploads `cypress/fixtures/test-image.jpg` to separate paths in the `site-condition-photos`
+  bucket for the fallen tree and the missing sign. The combined work-order spec checks that
+  both photos load. Each spec has its own conditions and calculates its target date from the
+  day of the run. Run the seed before the specs. Both specs require a local app and Supabase.
+  A human still needs to run the browser checks and record the results here.
 - 8.0.2: the local-stack Cypress spec checks the selected organization's list, opens the saved site
   again without a government ID, and checks that a blank name leaves the list as it was. The browser
   result is pending. The AT2 Jest test reads the site back and checks that a failed read returns an error.
@@ -745,33 +988,39 @@ Notes:
 - 8.0.3: the upload also reads KML (`boundaryFile.test.ts:37`). US 8.0.4 (KML) has no rows of its own.
 - 10.0.2: the story and AT labels are split between the `describe` name (`(US 10.0.2)`) and the
   test name (`(AT1)`).
-- 10.0.1: the UI tests name the story and the AT in the test name. [PR #428](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/428)
-  is in review and is not merged.
+- 10.0.1: the merged UI tests in [PR #428](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/428)
+  name the story and the AT in the test name.
 - 10.0.1: there is no Cypress test for the standing work order flow.
-- 11.0.1: the scheduling and volunteer flows use component and API tests with fixtures.
-  The local database test runs the [work party migration](proposed-work-party-schema.md)
-  and checks the duplicate-date rule. The Cypress project lacks the work party schema.
-  Verify the browser flow in the PoC project after the migration is applied.
-- 11.0.3: AT2 is partial. The work party of US 11.0.1 and the sign-up of US 11.0.2 are not merged,
-  so the test proves the entry has no role dimension and a race cannot make two open entries. The
-  full two-role test waits for US 11.0.2.
-- 11.0.3: there is no Cypress test. The new migration `20261106010000_create_work_order_time_entries.sql`
-  is not applied to the Supabase project that Cypress uses, the same reason as the other PoC screens.
+- 11.0.1: the scheduling flow passed in local Chrome with the Sprint 4 migrations. The browser
+  check saves the party, reloads the order, checks four role counts and refuses equal or earlier
+  end times. The [work party database test](proposed-work-party-schema.md) checks duplicate dates.
+- 11.0.3 AT2 passed on isolated PostgreSQL at `9da2055`. With two roles the user gets one open
+  entry and a second insert is refused. The route tests also check a repeated clock-in. A
+  complete browser start and stop for a volunteer holding two roles remains open.
+- 11.0.4: local Chrome verified the flow in PR #496 against an isolated Supabase. An assigned
+  volunteer files the report. An admin sees both completed tasks, the report time and the photo.
+  The order remains open while the volunteer has a running clock. After clock-out, the admin
+  closes the order and both conditions link to the uploaded photo. The Cypress spec is registered
+  only for the local E2E stack.
 - 13.0.1: Cypress was omitted. The API and component tests use fixture shifts and open clocks.
   A browser check with actual shifts needs the PoC time-entry migration and test work orders.
 
 - 9.0.4: the API and page tests mock the database. AT3 has a server check that ignores letter case
   before the insert, and `__tests__/db/certification-types.test.ts` checks the unique index of the PoC
   migration `20261110010000_create_certification_types.sql` on a local Supabase. The role picker
-  is covered by the US 11.0.1 component and API tests. No Cypress test covers the new page. The PoC migration is not applied to
-  the Supabase project that Cypress uses. See the [schema notes](proposed-certification-schema.md).
-- 11.0.2 has an isolated certificate check. No signup endpoint, capacity check, certificate
-  approval integration or role assignment exists yet. A final sign-up must recheck the certificate
-  and capacity as part of the same atomic database operation; the isolated check does not do that.
-  The work-party-date rule is still marked for client confirmation in the PoC backlog.
-- 11.0.2: the tests are named "(11.0.2 eligibility helper)" and carry no AT label, because there is
-  no sign-up path yet. AT3 only checks eligibility for each role; no test holds two roles. The
-  helper's `expiryRequired` flag maps to `expiry_required` in the PR #406 schema proposal.
+  is covered by the US 11.0.1 component and API tests. A browser run for the certification types
+  page remains open. See the [schema notes](proposed-certification-schema.md).
+- 11.0.2 adds a role endpoint, UI and database migration in PR #511. The function checks the
+  certificate on the party date and reserves capacity in one transaction. The helper tests
+  cover eligibility rules. The labelled database tests cover a saved role, two roles,
+  refusals and a race for the last spot. The client date-rule confirmation remains open.
+- 11.0.2 sign-up: an assigned-only work order is refused unless the caller's person is on its
+  assignment list (`__tests__/db/work-parties-signup.test.ts`). The work party lists read an
+  aggregate count and the caller's own rows, so a role with more than 1,000 sign-ups keeps the
+  correct open spots and held state.
+- 11.0.2 AT4: the work party and PDF job database suites use the same loopback guard. The Jest
+  regression in `__tests__/db/work-parties-signup.test.ts` checks that a fragment with a
+  `hostaddr` override is refused before `psql` starts.
 
 ## Sprint 4 course stories
 
@@ -788,18 +1037,18 @@ has local status-page tests on `feat/access-request-status`. The ATs are in
 | US 1.0.7 | AT9 to AT22 | Pass on the story branch, AT18 partial (Project 2b, added November 8, 2026; rows in [1 - People Management](#1-people-management)) |  
 | US 1.0.7 | AT23 to AT35 | Pass on the story branch (membership administration, added November 8, 2026; rows in [1 - People Management](#1-people-management)) |  
 | US 1.0.7 | AT36 to AT45 | Pass on the story branch (Frank's answers, added November 9, 2026; rows in [1 - People Management](#1-people-management)) |  
-| US 5.0.5 | AT1, AT12, AT13 | AT1 and AT12 pass (Jest), success and failure. AT13 passes on a local database (reviewer run), including the duplicate-submit case. AT2 to AT11 stay in the email sign-up work, which the OAuth request form does not replace. |
+| US 5.0.5 | AT1 to AT13 | See [Access and Accounts](#5-access-and-accounts). AT8 passes in Jest. AT6 and AT9 pass on local Supabase. AT11 uses the client text in `20261116190000_publish_client_access_terms.sql`; the page test passes in Jest and the DB test needs a local Supabase. AT13 passes on a local database (reviewer run). |
 | US 5.0.6 | AT1 to AT10 | Tested (Jest and API; the Cypress spec is written but not run; provider sign-in is manual) |
-| US 5.0.7 | AT1 to AT11 | Not yet tested |
+| US 5.0.7 | AT1 to AT11 | Pass (local Jest) on `feat/decide-access-requests`, success and failure for each AT. The database test for `20261113000000_decide_access_requests.sql` passed on a local Supabase on November 13; the review fixes (repeated decision after Pending, Pending decision, admin check) need a rerun (rows in [5 - Access and Accounts](#5-access-and-accounts)) |
 | US 5.0.8 | AT1 to AT9 | See [Access and Accounts](#5-access-and-accounts) | [#407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) |
 | US 5.0.9 | AT1 to AT7 | Pass (local Jest). Cypress cases for the pending and rejected screens await a run. The database permission tests were not rerun for this revision. Component tests cover Edit account. US 5.0.7 tracks formal request review. |
-| US 7.0.3 | AT1 to AT3 | Jest pass on the story branch; the E2E specs are not run yet ([#445](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/445)) |
+| US 7.0.3 | AT1 to AT3 | Jest pass. AT1 and AT2 also pass in local Chrome with the E2E seed. The Cypress spec is registered for local CI. |
 
 Add one row for each AT to the table of the story's area when the story's PR adds its tests.
 
 The access-terms editor and OAuth request flow need `20261110020000_manage_access_terms.sql`. Its
 database test ran on a local Supabase only; production needs the migration. The email sign-up
-request flow belongs to US 5.0.5. No Cypress test covers the editor: the repository rules prohibit
+request flow (US 5.0.5) saves the answers at sign-up and sends the request at the first sign-in. No Cypress test covers the editor: the repository rules prohibit
 running Cypress here, and the Cypress database does not have the migration.
 
 ## Sprint 4 dev tasks
@@ -823,6 +1072,53 @@ running Cypress here, and the Cypress database does not have the migration.
 |---|---|---|---|
 | AT3 | Reopen the form after a save in the same page session and see the saved visibility. | `__tests__/app/v2/adminSiteReportTools.test.tsx`, `cypress/e2e/f006_site_tools.cy.ts` | Jest reproduces the failure before the fix. Regression passes. Local Cypress retest pending. |
 | AT4 | Save a different URL and keep the saved visibility. A refused save keeps the draft available for retry. | `__tests__/app/v2/adminSiteReportTools.test.tsx`, `cypress/e2e/f006_site_tools.cy.ts` | Jest pass. Local Cypress retest pending. |
+
+Issue [#410](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/410) uses the
+`upload-audit AT1` and `upload-audit AT2` test names below. Its changes and the #409 changes
+are committed on `fix/api-storage-security` for one PR into `sprint-4`.
+
+| Upload audit | Acceptance check | Test path (under `webapp/`) | Status |
+|---|---|---|---|
+| upload-audit AT1 | An approved user gets an upload URL with the exact positive size, up to 10 MiB. Missing or invalid sizes, unapproved users, invalid site IDs and unsafe generated keys are refused before signing. The real SDK URL has no checksum of an empty body. | `__tests__/app/api/s3-presign-homepage-images.test.ts`, `__tests__/lib/s3Client.test.ts` | Jest pass. Size, approval and key cases failed before the fix. The checksum case failed before the shared client fix. Local browser validation and signed-header checks passed; see the record below. |
+| upload-audit AT2 | Each browser image URL sets an allowed image response type for JPEG, PNG and WebP. HTML, SVG and missing types use a binary attachment. PDF and ZIP job links set their expected type and attachment disposition. | `__tests__/app/api/image-response-security.test.ts`, `__tests__/app/api/pdf-status.test.ts`, `__tests__/app/api/export.test.ts` | Jest pass. All eight image URL paths failed before the fix. Local JPEG browser display and header checks passed; see the record below. |
+
+These are server API tests with mocked Supabase and S3. No Cypress test was added: this fix
+changes server signing rules and adds no UI controls. The repository rules prohibit a Cypress run.
+
+**Upload audit browser checks (November 12, 2026).** all listed local
+browser checks passed. The supplied upload URL points to LocalStack at `127.0.0.1:4566`.
+
+| Check | Expected result | Result |
+|---|---|---|
+| Request an upload URL with a valid size of 100 bytes, then 1 byte | HTTP 200 with `uploadUrl` and `key` | Pass |
+| Omit `fileSize`, or send 0 or 10,485,761 bytes | HTTP 400 | Pass |
+| Send `../other` as the site ID or date | HTTP 400 | Pass |
+| Read `X-Amz-SignedHeaders` from the 1-byte upload URL | Includes `content-length` | Pass |
+| Open a gallery JPEG in a new tab and inspect its URL and response headers | JPEG displays; response type is `image/jpeg` and disposition is `inline` | Pass |
+
+The F7 and F8 labels below refer to the requested photo upload and PDF accessibility fixes.
+The photo dialog also covers F25 in the audit attachment; the PDF dialog covers F26.
+
+| Audit task | Acceptance check | Test path (under `webapp/`) | Status |
+|---|---|---|---|
+| F7 AT1 | Enter and Space open the empty photo picker. A cancelled choice or a non-image file leaves Upload disabled. | `__tests__/components/UploadImages.test.tsx` | Jest pass, success and failure cases. |
+| F7 AT2 | Arrow keys and Enter select a Site. An unmatched search, Escape, Tab or Clear site leaves the required Site unset. Next and Previous keep focus when they reach the ends of the photo list. Activating an unavailable arrow keeps the same photo in view. | `__tests__/components/UploadImages.test.tsx` | Jest pass. Chromium fixture check passed for Site selection and both ends of the list. |
+| F7 AT3 | Photo upload has a named native modal and returns focus on close. After repeated Escape during upload, the form stays available and a failed request permits retry or close. | `__tests__/components/UploadImages.test.tsx` | Jest and Chromium fixture checks passed. |
+| F8 AT1 | PDF export has a named native modal and Close button, initial focus and focus return. After repeated Escape during export, the form stays available, even if the request fails before the close event arrives. A queued close event leaves an already open dialog in place. An idle native close dismisses the dialog. | `__tests__/components/PdfExportModal.test.tsx` | Jest and Chromium fixture checks passed. |
+
+On November 12, 2026, the nine new checks failed against the original components at `601a422c`.
+After the fix, all 50 tests in the two component suites passed. Type checking and lint passed.
+The full web suite passed: 223 suites and 3,395 tests; 14 suites and 212 tests were skipped.
+The documentation build passed.
+
+### Photo upload checksum follow-up (F7 AT4)
+
+| Audit task | Acceptance check | Test path (under `webapp/`) | Status |
+|---|---|---|---|
+| F7 AT4 | The form computes CRC32 from the photo bytes. The route signs the file length and the supplied CRC32. Invalid checksum input is refused. An S3 failure keeps the form and does not save metadata. | `__tests__/utils/fileChecksum.test.ts`, `__tests__/app/api/s3-presign-homepage-images.test.ts`, `__tests__/components/UploadImages.test.tsx`, `__tests__/lib/s3Client.test.ts` | Jest pass, success and failure cases. The real SDK signs the length in both cases and omits the checksum when a caller omits the field. |
+
+The 40 targeted tests, type check, lint and documentation build pass. An offline check with the
+real AWS SDK confirms the signed CRC32 matches the file bytes.
 
 | Issue #419 | Acceptance check | Test path (under `webapp/`) | Status |
 |---|---|---|---|
@@ -877,7 +1173,7 @@ Sprint 2 stories, as of October 12, 2026, with the local Cypress and database ru
 | US 3.0.2 | Alpha | 4 | AT1 to AT4 | - | - |
 | US 4.0.6 | Beta | 2 | AT1, AT2 | - | - |
 | US 5.0.4 | Alpha | 3 | AT1 to AT3 | - | - |
-| US 7.0.1 | Gamma | 3 | AT1, AT2 | AT3 | - |
+| US 7.0.1 | Gamma | 3 | AT1 to AT3 | - | - |
 | US 7.0.5 | Beta | 5 | AT2, AT4, AT5 | AT1, AT3 | - |
 | US 7.0.6 | Gamma | 4 | AT1 to AT4 | - | - |
 | US 7.0.7 | Beta | 5 | AT1 to AT5 | - | - |
@@ -1119,3 +1415,28 @@ field, not the control. A human retest with the client is the remaining check.
 | #374 AT2 | Site, steward, search and date filters have matching and empty results. Both sort directions work. The count follows the filters. The previous page stays visible until the new page loads. | `webapp/__tests__/lib/reportList.test.ts:79`, `webapp/__tests__/lib/reportList.test.ts:136`, `webapp/__tests__/pages/Reports.test.tsx:172`, `webapp/cypress/e2e/report_list_pagination.cy.ts:34` | Jest passes. Cypress pending. |
 | #374 AT3 | The URL restores the controls and page. Filter or sort changes return to page one and keep a report link. Invalid parameters use safe values. | `webapp/__tests__/lib/reportList.test.ts:201`, `webapp/__tests__/pages/Reports.test.tsx:226`, `webapp/__tests__/pages/SiteDetails.test.tsx:787`, `webapp/cypress/e2e/report_list_pagination.cy.ts:34` | Jest passes. Cypress pending. |
 | #374 AT4 | A filter with no matches shows an empty list. A hidden steward name can match for the owner or an admin. It produces an empty result for another steward. | `webapp/__tests__/lib/reportList.test.ts:106`, `webapp/cypress/e2e/report_list_pagination.cy.ts:34` | Jest passes. Cypress pending. |
+
+## US 9.0.1: Contact and emergency details (November 14, 2026)
+
+Paths are relative to `webapp/`. Each new test name contains `9.0.1` and its AT number.
+All checks below use mock data. They do not confirm a production database write.
+
+| AT | Success and failure cases | Test paths | Status |
+|---|---|---|---|
+| AT1 | Show the saved display name, emails, phones, T-shirt size and emergency contact. Save edits, then read them on a new page. Display name saves through Edit profile. T-shirt size is the only new form field. A failed save keeps the stored details. The size control has seven choices; the server refuses an unknown size and an unapproved caller. First, last and other names stay with admins. | `__tests__/app/v2/myMembership.test.tsx`, `__tests__/app/v2/profileHistory.test.tsx`, `__tests__/lib/personProfileActions.test.ts`, `__tests__/lib/membershipActions.test.ts` | Mock tests pass; field setup and human acceptance pending |
+| AT2 | Change the emergency phone, save, then open a new profile page and editor. Both read the new stored number. A failed save keeps the old number. The server action tests also read the value back from mock storage. | `__tests__/app/v2/myMembership.test.tsx`, `__tests__/lib/personProfileActions.test.ts` | Mock tests pass; human acceptance pending |
+| AT3 | An email with no `@` stops all profile writes and has `aria-invalid` plus a linked error message. A corrected address saves. The server also refuses invalid contact email formats before it writes. | `__tests__/app/v2/myMembership.test.tsx`, `__tests__/lib/personProfileActions.test.ts` | Mock tests pass; human acceptance pending |
+
+No Cypress test was added or run. `AGENTS.md` prohibits Cypress because its tasks can write to
+production. React interaction tests cover the controls. A human must apply the T-shirt field
+setup and run AT1 to AT3 in a browser before this story is called done. See
+[the field setup and acceptance steps](person-management.md#us-901-contact-and-emergency-details).
+
+
+### Current contact story rows
+
+| US | AT | User observation | Current test files | Type | Scenario | Label | November 17 result |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| US 9.0.1 | AT1 | The volunteer sees their saved name, email, phone, T-shirt size and emergency contact. The server refuses an invalid shirt size. | [`myMembership.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/563d031e7cfa065e6bae9ae35d5520083b63482d/webapp/__tests__/app/v2/myMembership.test.tsx), [`membershipActions.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/563d031e7cfa065e6bae9ae35d5520083b63482d/webapp/__tests__/lib/membershipActions.test.ts) | Component and action | S+F | Story and AT in tests | Jest evidence passed. Field setup and browser pending. |
+| US 9.0.1 | AT2 | The volunteer reopens their profile after a save and sees the new emergency contact number. A failed save keeps the old number. | [`myMembership.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/563d031e7cfa065e6bae9ae35d5520083b63482d/webapp/__tests__/app/v2/myMembership.test.tsx), [`personProfileActions.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/563d031e7cfa065e6bae9ae35d5520083b63482d/webapp/__tests__/lib/personProfileActions.test.ts) | Component and action | S+F | Story and AT in tests | Jest evidence passed. Deployed persistence pending. |
+| US 9.0.1 | AT3 | An email with no @ is refused and marked. A corrected address can be saved. | [`myMembership.test.tsx`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/563d031e7cfa065e6bae9ae35d5520083b63482d/webapp/__tests__/app/v2/myMembership.test.tsx), [`personProfileActions.test.ts`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/563d031e7cfa065e6bae9ae35d5520083b63482d/webapp/__tests__/lib/personProfileActions.test.ts) | Component and action | S+F | Story and AT in tests | Jest evidence passed. Browser pending. |

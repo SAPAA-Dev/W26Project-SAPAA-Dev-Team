@@ -5,7 +5,7 @@ import { getSiteDeleteRows, INCOMPLETE_SITE_DELETE_IMPACT } from '@/lib/siteDele
 import {
   SiteDeleteImpact,
   SiteSummary,
-} from '@/utils/supabase/queries';
+} from '@/utils/supabase/sites';
 
 interface PermanentDeleteSiteModalProps {
   site: SiteSummary | null;

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { EyeOff, Image as ImageIcon, Loader2, Lock } from "lucide-react";
-import { getQuestionsOnline } from '@/utils/supabase/queries';
+import { getQuestionsOnline } from '@/utils/supabase/forms';
 import { edmontonToday } from '@/lib/dates';
 import MarkdownText from "@/components/MarkdownText";
 
@@ -306,7 +306,7 @@ export default function MainContent({
               return (
                 <label
                   key={index}
-                  className="flex items-center gap-3 p-4 border-2 border-[#E4EBE4] rounded-xl hover:border-[#356B43] cursor-pointer transition-all group"
+                  className="flex items-center gap-3 p-4 border-2 border-border-soft rounded-xl hover:border-brand-primary cursor-pointer transition-all group"
                 >
                   <input
                     type="radio"
@@ -314,9 +314,9 @@ export default function MainContent({
                     value={answerText}
                     checked={response === answerText}
                     onChange={(e) => handleResponse(question.id, e.target.value)}
-                    className="w-5 h-5 text-[#356B43] focus:ring-[#356B43] focus:ring-2"
+                    className="w-5 h-5 text-brand-primary focus:ring-brand-primary focus:ring-2"
                   />
-                  <span className="text-[#254431] font-medium group-hover:text-[#356B43] transition-colors">
+                  <span className="text-brand-deep font-medium group-hover:text-brand-primary transition-colors">
                     {answerText}
                   </span>
                 </label>
@@ -331,7 +331,7 @@ export default function MainContent({
                   delete newResponses[question.id];
                   onResponsesChange(newResponses);
                 }}
-                className="text-sm font-semibold text-[#5B655D] hover:text-[#B91C1C] transition-colors"
+                className="text-sm font-semibold text-text-muted hover:text-error transition-colors"
               >
                 ✕ Clear selection
               </button>
@@ -352,7 +352,7 @@ export default function MainContent({
                 return (
                   <label
                     key={index}
-                    className="flex items-center gap-3 p-4 border-2 border-[#E4EBE4] rounded-xl hover:border-[#356B43] cursor-pointer transition-all group"
+                    className="flex items-center gap-3 p-4 border-2 border-border-soft rounded-xl hover:border-brand-primary cursor-pointer transition-all group"
                   >
                     <input
                       type="checkbox"
@@ -372,9 +372,9 @@ export default function MainContent({
                           onResponsesChange(newResponses);
                         }
                       }}
-                      className="w-5 h-5 rounded border-2 border-[#E4EBE4] text-[#356B43] focus:ring-[#356B43] focus:ring-2"
+                      className="w-5 h-5 rounded border-2 border-border-soft text-brand-primary focus:ring-brand-primary focus:ring-2"
                     />
-                    <span className="text-[#254431] font-medium group-hover:text-[#356B43] transition-colors">
+                    <span className="text-brand-deep font-medium group-hover:text-brand-primary transition-colors">
                       {answerText}
                     </span>
                   </label>
@@ -383,8 +383,8 @@ export default function MainContent({
         
               {/* Other free-text - only when Other is checked */}
               {Array.isArray(response) && (response as string[]).includes('Other') && (
-                <div className="ml-2 pl-4 border-l-2 border-[#356B43]/30">
-                  <label className="block text-sm font-semibold text-[#254431] mb-1">
+                <div className="ml-2 pl-4 border-l-2 border-brand-primary/30">
+                  <label className="block text-sm font-semibold text-brand-deep mb-1">
                     Please specify &quot;Other&quot;:
                   </label>
                   <textarea
@@ -394,14 +394,14 @@ export default function MainContent({
                     }
                     placeholder='Describe what "Other" means here...'
                     rows={3}
-                    className="w-full px-4 py-3 border-2 border-[#E4EBE4] rounded-xl focus:border-[#356B43] focus:outline-none transition-colors text-[#254431] font-medium resize-none placeholder:text-[#5B655D]"
+                    className="w-full px-4 py-3 border-2 border-border-soft rounded-xl focus:border-brand-primary focus:outline-none transition-colors text-brand-deep font-medium resize-none placeholder:text-text-muted"
                   />
                 </div>
               )}
         
               {response && Array.isArray(response) && response.length > 0 && (
-                <div className="mt-3 p-3 bg-[#356B43]/10 rounded-lg">
-                  <p className="text-sm text-[#356B43] font-semibold">
+                <div className="mt-3 p-3 bg-brand-primary/10 rounded-lg">
+                  <p className="text-sm text-brand-primary font-semibold">
                     {response.length} option{response.length > 1 ? 's' : ''} selected
                   </p>
                 </div>
@@ -418,21 +418,21 @@ export default function MainContent({
             data-testid={`question-input-${question.id}`}
             placeholder="Enter your response here..."
             rows={4}
-            className="w-full px-4 py-3 border-2 border-[#E4EBE4] rounded-xl focus:border-[#356B43] focus:outline-none transition-colors text-[#254431] font-medium resize-none placeholder:text-[#5B655D]"
+            className="w-full px-4 py-3 border-2 border-border-soft rounded-xl focus:border-brand-primary focus:outline-none transition-colors text-brand-deep font-medium resize-none placeholder:text-text-muted"
           />
         );
 
       case 'agreement':
         return (
           <div className="space-y-3">
-            <label className="flex items-center gap-3 p-5 border-2 border-[#E4EBE4] rounded-xl hover:border-[#356B43] cursor-pointer transition-all bg-white">
+            <label className="flex items-center gap-3 p-5 border-2 border-border-soft rounded-xl hover:border-brand-primary cursor-pointer transition-all bg-white">
               <input
                 type="checkbox"
                 checked={response === true}
                 onChange={(e) => handleResponse(question.id, e.target.checked)}
-                className="w-6 h-6 rounded border-2 border-[#E4EBE4] text-[#356B43] focus:ring-[#356B43] focus:ring-2"
+                className="w-6 h-6 rounded border-2 border-border-soft text-brand-primary focus:ring-brand-primary focus:ring-2"
               />
-              <span className="text-[#254431] font-semibold">I agree to the terms</span>
+              <span className="text-brand-deep font-semibold">I agree to the terms</span>
             </label>
           </div>
         );
@@ -453,19 +453,19 @@ export default function MainContent({
                 }}
                 readOnly={isLockedSiteName}
                 placeholder="Start typing to search for a protected area..."
-                className={`w-full px-4 py-3 border-2 rounded-xl transition-colors font-medium placeholder:text-[#5B655D] ${
+                className={`w-full px-4 py-3 border-2 rounded-xl transition-colors font-medium placeholder:text-text-muted ${
                   isLockedSiteName
-                    ? 'border-[#E4EBE4] bg-[#F7F2EA] text-[#5B655D]'
-                    : 'border-[#E4EBE4] focus:border-[#356B43] focus:outline-none text-[#254431]'
+                    ? 'border-border-soft bg-page-cream text-text-muted'
+                    : 'border-border-soft focus:border-brand-primary focus:outline-none text-brand-deep'
                 }`}
               />
 
               {isLockedSiteName && (
-                <Lock className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5B655D]" />
+                <Lock className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
               )}
             </div>
 
-            <p className="text-xs text-[#5B655D]">
+            <p className="text-xs text-text-muted">
               {isLockedSiteName
                 ? 'This site name is automatically filled and cannot be changed.'
                 : 'Enter the name of the protected area you visited'}
@@ -482,9 +482,9 @@ export default function MainContent({
               value={(response as string) || ''}
               max={today}
               onChange={(e) => handleResponse(question.id, e.target.value)}
-              className="w-full px-4 py-3 border-2 border-[#E4EBE4] rounded-xl focus:border-[#356B43] focus:outline-none transition-colors text-[#254431] font-medium placeholder:text-[#5B655D]"
+              className="w-full px-4 py-3 border-2 border-border-soft rounded-xl focus:border-brand-primary focus:outline-none transition-colors text-brand-deep font-medium placeholder:text-text-muted"
             />
-            <p className="text-xs text-[#5B655D]">Enter the date you visited the site</p>
+            <p className="text-xs text-text-muted">Enter the date you visited the site</p>
           </div>
         );
 
@@ -545,10 +545,10 @@ export default function MainContent({
             {/* Upload zone */}
             {/* Drop zone */}
             <div
-              className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors bg-[#F7F2EA]/30 ${
+              className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors bg-page-cream/30 ${
                 draggingImageQuestionId === question.id
-                  ? "border-[#356B43] bg-green-50"
-                  : "border-[#E4EBE4] hover:border-[#356B43]"
+                  ? "border-brand-primary bg-green-50"
+                  : "border-border-soft hover:border-brand-primary"
               }`}
               onDragEnter={(e) => {
                 e.preventDefault();
@@ -584,15 +584,15 @@ export default function MainContent({
                 className="cursor-pointer flex flex-col items-center gap-3"
               >
                 <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm">
-                  <ImageIcon className="w-8 h-8 text-[#356B43]" />
+                  <ImageIcon className="w-8 h-8 text-brand-primary" />
                 </div>
                 <div>
-                  <p className="text-[#254431] font-bold text-lg">
+                  <p className="text-brand-deep font-bold text-lg">
                     {draggingImageQuestionId === question.id
                       ? "Drop images here"
                       : "Click to upload images"}
                   </p>
-                  <p className="text-sm text-[#5B655D] mt-1">
+                  <p className="text-sm text-text-muted mt-1">
                     PNG, JPG, WEBP up to 10MB each
                   </p>
                 </div>
@@ -600,9 +600,9 @@ export default function MainContent({
             </div>
 
             {totalCount > 0 && (
-              <div className="flex items-center gap-2 p-3 bg-[#356B43]/10 rounded-lg">
-                <ImageIcon className="w-5 h-5 text-[#356B43]" />
-                <span className="text-sm text-[#356B43] font-semibold">
+              <div className="flex items-center gap-2 p-3 bg-brand-primary/10 rounded-lg">
+                <ImageIcon className="w-5 h-5 text-brand-primary" />
+                <span className="text-sm text-brand-primary font-semibold">
                   {totalCount} image{totalCount > 1 ? 's' : ''} total
                   {persistedImages.length > 0 && ` (${persistedImages.length} previously uploaded)`}
                 </span>
@@ -614,10 +614,10 @@ export default function MainContent({
               {persistedImages.map((image) => (
                 <div
                   key={`existing-${image.id}`}
-                  className="flex gap-3 p-3 bg-white border-2 border-[#356B43]/40 rounded-xl"
+                  className="flex gap-3 p-3 bg-white border-2 border-brand-primary/40 rounded-xl"
                 >
                   {/* Preview */}
-                  <div className="w-20 h-20 rounded-lg overflow-hidden bg-[#F7F2EA] flex-shrink-0 relative">
+                  <div className="w-20 h-20 rounded-lg overflow-hidden bg-page-cream flex-shrink-0 relative">
                     {/* eslint-disable-next-line @next/next/no-img-element -- S3 presigned URL, not served via next/image */}
                     <img
                       src={image.previewUrl}
@@ -629,21 +629,21 @@ export default function MainContent({
                   <div className="flex-1 min-w-0">
                     {/* Lock badge */}
                     <div className="flex items-center gap-1 mb-1">
-                      <Lock className="w-3 h-3 text-[#5B655D]" />
-                      <span className="text-xs text-[#5B655D] font-medium truncate">
+                      <Lock className="w-3 h-3 text-text-muted" />
+                      <span className="text-xs text-text-muted font-medium truncate">
                         {image.filename ?? 'Uploaded image'}
                       </span>
                     </div>
 
-                    <div className="w-full px-3 py-2 border-2 border-[#E4EBE4] rounded-lg bg-[#F7F2EA] text-[#254431] text-sm">
+                    <div className="w-full px-3 py-2 border-2 border-border-soft rounded-lg bg-page-cream text-brand-deep text-sm">
                       {image.caption?.trim() || "No caption"}
                     </div>
 
-                    <div className="w-full mt-1 px-3 py-2 border-2 border-[#E4EBE4] rounded-lg bg-[#F7F2EA] text-[#254431] text-sm min-h-[60px] break-words">
+                    <div className="w-full mt-1 px-3 py-2 border-2 border-border-soft rounded-lg bg-page-cream text-brand-deep text-sm min-h-[60px] break-words">
                       {image.identifier?.trim() || "No identifier"}
                     </div>
 
-                    <p className="mt-1 text-xs text-[#5B655D] italic flex items-center gap-1">
+                    <p className="mt-1 text-xs text-text-muted italic flex items-center gap-1">
                       <Lock className="w-3 h-3" /> Previously uploaded — cannot be removed or edited
                     </p>
                   </div>
@@ -654,10 +654,10 @@ export default function MainContent({
               {localImages.map((image) => (
                 <div
                   key={image.id}
-                  className="p-4 bg-white border-2 border-[#E4EBE4] rounded-xl space-y-4"
+                  className="p-4 bg-white border-2 border-border-soft rounded-xl space-y-4"
                 >
                   <div className="flex gap-3">
-                    <div className="w-24 h-24 rounded-lg overflow-hidden bg-[#F7F2EA] flex-shrink-0">
+                    <div className="w-24 h-24 rounded-lg overflow-hidden bg-page-cream flex-shrink-0">
                       {/* eslint-disable-next-line @next/next/no-img-element -- local blob: object URL preview, not supported by next/image */}
                       <img
                         src={image.previewUrl}
@@ -667,10 +667,10 @@ export default function MainContent({
                     </div>
 
                     <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-[#254431] truncate text-sm">
+                      <p className="font-semibold text-brand-deep truncate text-sm">
                         {image.file.name}
                       </p>
-                      <p className="text-xs text-[#5B655D] mt-1">
+                      <p className="text-xs text-text-muted mt-1">
                         Site: {siteName || "Unknown site"}
                       </p>
                     </div>
@@ -678,7 +678,7 @@ export default function MainContent({
                     <button
                       type="button"
                       onClick={() => removeLocalImage(image.id)}
-                      className="text-sm font-semibold text-[#B91C1C] hover:underline self-start"
+                      className="text-sm font-semibold text-error hover:underline self-start"
                     >
                       Remove
                     </button>
@@ -686,20 +686,20 @@ export default function MainContent({
 
                   <div className="grid md:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-sm font-medium text-[#254431] mb-1">
-                        Caption <span className="text-[#B91C1C]">*</span>
+                      <label className="block text-sm font-medium text-brand-deep mb-1">
+                        Caption <span className="text-error">*</span>
                       </label>
                       <input
                         type="text"
                         value={image.caption ?? ''}
                         onChange={(e) => updateLocalField(image.id, 'caption', e.target.value)}
                         placeholder="Longer Description"
-                        className="w-full px-3 py-2 border-2 border-[#E4EBE4] rounded-lg focus:border-[#356B43] focus:outline-none transition-colors text-[#254431] text-sm"
+                        className="w-full px-3 py-2 border-2 border-border-soft rounded-lg focus:border-brand-primary focus:outline-none transition-colors text-brand-deep text-sm"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-sm font-medium text-[#254431] mb-1">
+                      <label className="block text-sm font-medium text-brand-deep mb-1">
                         Identifier
                       </label>
                       <input
@@ -708,9 +708,9 @@ export default function MainContent({
                         maxLength={20}
                         onChange={(e) => updateLocalField(image.id, 'identifier', e.target.value)}
                         placeholder="Short Description"
-                        className="w-full px-3 py-2 border-2 border-[#E4EBE4] rounded-lg focus:border-[#356B43] focus:outline-none transition-colors text-[#254431] text-sm"
+                        className="w-full px-3 py-2 border-2 border-border-soft rounded-lg focus:border-brand-primary focus:outline-none transition-colors text-brand-deep text-sm"
                       />
-                      <p className="mt-1 text-xs text-[#5B655D]">
+                      <p className="mt-1 text-xs text-text-muted">
                         {(image.identifier ?? '').replace(/\s/g, '').length}/20 characters
                       </p>
                     </div>
@@ -718,8 +718,8 @@ export default function MainContent({
 
                   <div className="grid md:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-sm font-medium text-[#254431] mb-1">
-                      Photographer <span className="text-[#B91C1C]">*</span>
+                    <label className="block text-sm font-medium text-brand-deep mb-1">
+                      Photographer <span className="text-error">*</span>
                     </label>
                     <input
                       type="text"
@@ -727,25 +727,25 @@ export default function MainContent({
                       maxLength={25}
                       onChange={(e) => updateLocalField(image.id, 'photographer', e.target.value)}
                       placeholder="Owner of digital file"
-                      className="w-full px-3 py-2 border-2 border-[#E4EBE4] rounded-lg focus:border-[#356B43] focus:outline-none transition-colors text-[#254431] text-sm"
+                      className="w-full px-3 py-2 border-2 border-border-soft rounded-lg focus:border-brand-primary focus:outline-none transition-colors text-brand-deep text-sm"
                     />
-                    <p className="mt-1 text-xs text-[#5B655D]">
+                    <p className="mt-1 text-xs text-text-muted">
                       {(image.photographer ?? "").replace(/\s/g, '').length}/25 characters
                     </p>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-[#254431] mb-1">
-                      Date <span className="text-[#B91C1C]">*</span>
+                    <label className="block text-sm font-medium text-brand-deep mb-1">
+                      Date <span className="text-error">*</span>
                     </label>
                     <input
                       type="date"
                       value={image.date ?? ''}
                       max = {today}
                       onChange={(e) => updateLocalField(image.id, 'date', e.target.value)}
-                      className="w-full px-3 py-2 border-2 border-[#E4EBE4] rounded-lg focus:border-[#356B43] focus:outline-none transition-colors text-[#254431] text-sm"
+                      className="w-full px-3 py-2 border-2 border-border-soft rounded-lg focus:border-brand-primary focus:outline-none transition-colors text-brand-deep text-sm"
                     />
-                    <p className="text-xs text-[#5B655D] mt-1">
+                    <p className="text-xs text-text-muted mt-1">
                       Enter the date when this image was taken (Date of Visit)
                     </p>
                   </div>
@@ -761,7 +761,7 @@ export default function MainContent({
 
       default:
         return (
-          <div className="p-4 bg-[#F7F2EA] rounded-lg text-[#5B655D] border border-[#E4EBE4]">
+          <div className="p-4 bg-page-cream rounded-lg text-text-muted border border-border-soft">
             <p className="text-sm">
               Unknown question type: <span className="font-mono">{questionType}</span>
             </p>
@@ -774,8 +774,8 @@ export default function MainContent({
     return (
       <main className="flex-1 max-w-7xl mx-auto w-full flex items-center justify-center p-8">
         <div className="flex flex-col items-center gap-4">
-          <Loader2 className="w-12 h-12 text-[#356B43] animate-spin" />
-          <p className="text-[#5B655D] font-medium">Loading questions...</p>
+          <Loader2 className="w-12 h-12 text-brand-primary animate-spin" />
+          <p className="text-text-muted font-medium">Loading questions...</p>
         </div>
       </main>
     );
@@ -783,7 +783,7 @@ export default function MainContent({
 
   return (
     <main className="flex-1 max-w-7xl mx-auto w-full flex flex-col md:flex-row">
-      <aside className="w-full md:w-64 bg-white md:bg-transparent p-4 md:py-8 border-b md:border-b-0 border-[#E4EBE4]">
+      <aside className="w-full md:w-64 bg-white md:bg-transparent p-4 md:py-8 border-b md:border-b-0 border-border-soft">
         <nav className="flex md:flex-col gap-2 overflow-x-auto no-scrollbar">
           {sections.map((sectionNum) => {
             const sectionQuestions = questionsBySection[sectionNum] || [];
@@ -799,14 +799,14 @@ export default function MainContent({
                 onClick={() => setActiveSection(sectionNum)}
                 className={`flex-shrink-0 flex items-center justify-between gap-3 px-4 py-3 rounded-xl font-medium transition-all ${
                   activeSection === sectionNum
-                    ? 'bg-[#356B43] text-white shadow-md'
-                    : 'text-[#5B655D] hover:bg-[#E4EBE4]'
+                    ? 'bg-brand-primary text-white shadow-md'
+                    : 'text-text-muted hover:bg-border-soft'
                 }`}
               >
                 <div className="flex items-center gap-3">
                   <span
                     className={`w-6 h-6 rounded-full flex items-center justify-center text-xs border ${
-                      activeSection === sectionNum ? 'border-white' : 'border-[#5B655D]'
+                      activeSection === sectionNum ? 'border-white' : 'border-text-muted'
                     }`}
                   >
                     {sectionNum}
@@ -815,7 +815,7 @@ export default function MainContent({
                 </div>
                 <div
                   className={`text-xs px-2 py-1 rounded-full ${
-                    activeSection === sectionNum ? 'bg-white/20' : 'bg-[#E4EBE4]'
+                    activeSection === sectionNum ? 'bg-white/20' : 'bg-border-soft'
                   }`}
                 >
                   {answeredCount}/{totalCount}
@@ -829,24 +829,24 @@ export default function MainContent({
       <div className="flex-1 flex flex-col">
         <section className="flex-1 p-4 md:p-8">
           <div className="mb-8">
-            <h2 className="text-2xl font-bold text-[#254431]">
+            <h2 className="text-2xl font-bold text-brand-deep">
               {sectionMetadata[activeSection ?? sections[0] ?? 1]?.title ?? `Section ${activeSection}`}
             </h2>
             {sectionMetadata[activeSection ?? sections[0] ?? 1]?.description && (
               <MarkdownText
                 content={sectionMetadata[activeSection ?? sections[0] ?? 1].description}
-                className="text-[#5B655D] mt-1"
+                className="text-text-muted mt-1"
               />
             )}
-            <p className="text-[#5B655D]">
+            <p className="text-text-muted">
               There are {currentQuestions.length} question{currentQuestions.length !== 1 ? 's' : ''} in this section.
             </p>
           </div>
 
           <div className="space-y-6">
             {currentQuestions.length === 0 ? (
-              <div className="text-center py-16 bg-white rounded-2xl border-2 border-dashed border-[#E4EBE4]">
-                <p className="text-[#5B655D] font-medium">No questions available for this section.</p>
+              <div className="text-center py-16 bg-white rounded-2xl border-2 border-dashed border-border-soft">
+                <p className="text-text-muted font-medium">No questions available for this section.</p>
               </div>
             ) : (
               currentQuestions.map((question, index) => {
@@ -879,51 +879,51 @@ export default function MainContent({
                     role="group"
                     aria-label={formattedTitle.trim()}
                     aria-invalid={showValidation && question.is_required === true && !isAnswered && (!editing || currentUser?.role !== 'admin') || undefined}
-                    className={`aria-invalid:border-[#B91C1C] bg-white p-6 rounded-2xl border-2 transition-all ${
-                      isAnswered ? 'border-[#356B43] shadow-md' : 'border-[#E4EBE4] shadow-sm'
+                    className={`aria-invalid:border-error bg-white p-6 rounded-2xl border-2 transition-all ${
+                      isAnswered ? 'border-brand-primary shadow-md' : 'border-border-soft shadow-sm'
                     }`}
                   >
                     <div className="mb-5">
                       <div className="flex items-start gap-3">
                         <span
                           className={`flex-shrink-0 w-12 h-10 rounded-lg flex items-center justify-center font-bold text-lg transition-colors ${
-                            isAnswered ? 'bg-[#356B43] text-white' : 'bg-[#F7F2EA] text-[#356B43]'
+                            isAnswered ? 'bg-brand-primary text-white' : 'bg-page-cream text-brand-primary'
                           }`}
                         >
                           {questionNumber}
                         </span>
                         <div className="flex-1">
-                          <h3 className="font-bold text-[#254431] text-lg leading-tight">
+                          <h3 className="font-bold text-brand-deep text-lg leading-tight">
                             <span
                               data-testid={`${question.title}-question-title`}>
                             </span>
                             {formattedTitle}</h3>
                           <MarkdownText
                             content={question.text}
-                            className="mt-1 text-sm text-[#254431]/70 leading-snug font-normal"
+                            className="mt-1 text-sm text-brand-deep/70 leading-snug font-normal"
                           />
                           <div className="flex items-center gap-2 mt-2">
-                            <span className="text-xs px-2 py-1 rounded-full bg-[#F7F2EA] text-[#5B655D] font-medium">
+                            <span className="text-xs px-2 py-1 rounded-full bg-page-cream text-text-muted font-medium">
                               {question.question_type.trim()}
                             </span>
                             {question.is_required === true && (!editing || currentUser?.role !== 'admin') && (
-                              <span className="text-xs px-2 py-1 rounded-full bg-[#FEE2E2] text-[#B91C1C] font-semibold">
+                              <span className="text-xs px-2 py-1 rounded-full bg-error-surface text-error font-semibold">
                                 {showValidation && !isAnswered ? 'Required — answer missing' : 'Required'}
                               </span>
                             )}
                             {isAnswered && (
-                              <span className="text-xs px-2 py-1 rounded-full bg-[#356B43] text-white font-medium flex items-center gap-1">
+                              <span className="text-xs px-2 py-1 rounded-full bg-brand-primary text-white font-medium flex items-center gap-1">
                                 <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
                                 Answered
                               </span>
                             )}
                           </div>
-                          <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#D7C48F] bg-[#FFF8DF] px-3 py-2 text-sm font-semibold text-[#6E5412]">
+                          <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-notice-border bg-notice-field-surface px-3 py-2 text-sm font-semibold text-notice-ink">
                             <input
                               type="checkbox"
                               checked={hiddenQuestionIds.has(question.id)}
                               onChange={(event) => setAnswerHidden(question.id, event.target.checked)}
-                              className="h-4 w-4 rounded border-[#D7C48F] text-[#6E5412] focus:ring-[#6E5412]"
+                              className="h-4 w-4 rounded border-notice-border text-notice-ink focus:ring-notice-ink"
                             />
                             <EyeOff className="h-4 w-4" />
                             Hide answer from other stewards

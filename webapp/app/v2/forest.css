@@ -2,21 +2,23 @@
    Every prototype shares these tokens; variants only change surfaces and navigation. */
 .v2 {
   /* Palette (deck hex values) */
-  --canopy: #122a1c;      /* deepest forest, hero scrims, dark chrome */
-  --forest: #1b3a2a;      /* primary surfaces, primary buttons */
-  --forest-2: #2a4a38;    /* hover / raised on dark */
-  --moss: #4f9d69;        /* recent, success */
-  --sage: #a9bfa3;        /* text on dark, borders on dark */
-  --lichen: #7f9a86;      /* muted labels */
-  --shale: #5b6b61;       /* secondary text on light (5.5:1 on birch) */
-  --birch: #f4f1e8;       /* paper, text on dark */
-  --birch-2: #ebe7da;     /* sunken paper */
-  --bark: #d9d5c7;        /* hairlines on birch */
-  --honey: #e9b44c;       /* accent: eyebrows, CTA on dark, due */
-  --clay: #d08a55;        /* overdue (fills) */
-  --clay-ink: #9a5a2b;    /* overdue as text on light */
-  --lake: #3fa9ae;        /* water, info */
-  --sky: #6c8cc4;
+  --canopy: var(--boreal-canopy);      /* deepest forest, hero scrims, dark chrome */
+  --forest: var(--boreal-forest);      /* primary surfaces, primary buttons */
+  --forest-2: var(--boreal-forest-2);    /* hover / raised on dark */
+  --moss: var(--boreal-moss);        /* recent, success */
+  --sage: var(--boreal-sage);        /* text on dark, borders on dark */
+  --lichen: var(--boreal-lichen);      /* muted labels */
+  --shale: var(--boreal-shale);       /* secondary text on light (5.0:1 on birch) */
+  --birch: var(--boreal-birch);       /* paper, text on dark */
+  --birch-2: var(--boreal-birch-2);     /* sunken paper */
+  --bark: var(--boreal-bark);        /* hairlines on birch */
+  --honey: var(--boreal-honey);       /* accent: eyebrows, CTA on dark, due */
+  --clay: var(--boreal-clay);        /* overdue (fills) */
+  --clay-ink: var(--boreal-clay-ink);    /* overdue as text on light */
+  --lake: var(--boreal-lake);        /* water, info */
+  --sky: var(--boreal-sky);
+  --level-sky: var(--boreal-level-sky);
+  --level-stone: var(--boreal-level-stone);
 
   /* Status (never colour alone: always paired with a label or icon) */
   --st-recent: var(--moss);
@@ -24,28 +26,29 @@
   --st-overdue: var(--clay);
   --st-never: var(--lichen);
   /* Status as TEXT on light surfaces (fills above are too light for 4.5:1) */
-  --st-recent-ink: #2f6b43;
-  --st-due-ink: #8a6210;
-  --st-overdue-ink: #9a5a2b;
-  --st-never-ink: #4f6155;
+  --st-recent-ink: var(--boreal-st-recent-ink);
+  --st-due-ink: var(--boreal-st-due-ink);
+  --st-overdue-ink: var(--clay-ink);
+  --st-never-ink: var(--boreal-st-never-ink);
 
   /* Naturalness 1 (poor) to 4 (excellent): one forest ramp, pale to deep. Never a status colour, so
      "Fair" can't read as "Due". Read it through NATURALNESS_COLOR in _components/site/Naturalness.tsx. */
-  --nat-1: #c2cfb9;
-  --nat-2: #8fab88;
-  --nat-3: #4f7d5d;
+  --nat-1: var(--boreal-nat-1);
+  --nat-2: var(--boreal-nat-2);
+  --nat-3: var(--boreal-nat-3);
   --nat-4: var(--forest);
 
   /* Semantic roles, light by default */
   --bg: var(--birch);
   --bg-sunken: var(--birch-2);
-  --surface: #fbfaf5;
+  --surface: var(--boreal-surface);
   --ink: var(--canopy);
   --ink-2: var(--shale);
-  --line: var(--bark);
+  --line: var(--boreal-line);
   --accent: var(--forest);
   --on-accent: var(--birch);
   --focus-ring: var(--forest);
+  --focus-ring-inner: var(--birch);
 
   --radius-s: 8px;
   --radius-m: 14px;
@@ -83,14 +86,13 @@
   --surface: var(--forest);
   --ink: var(--birch);
   --ink-2: var(--sage);
-  --line: #2f4d3c;
+  --line: var(--sage);
   --accent: var(--honey);
   --on-accent: var(--canopy);
-  --focus-ring: var(--honey);
   --clay-ink: #e3a274;
   --st-recent-ink: #7fc796;
   --st-due-ink: var(--honey);
-  --st-overdue-ink: #e3a274;
+  --st-overdue-ink: var(--clay-ink);
   --st-never-ink: var(--sage);
   color-scheme: dark;
 }
@@ -121,22 +123,36 @@
 .v2 :is(input, textarea, select)[class*='bg-'] { background-color: revert-layer !important; }
 .v2 :is(input, textarea, select)[class*='text-'] { color: revert-layer !important; }
 .v2 input::placeholder,
-.v2 textarea::placeholder { color: var(--lichen) !important; } /* lighter than any value, so it never reads as one */
+.v2 textarea::placeholder { color: var(--ink-2) !important; opacity: 1; }
 .v2 .work-party-form :is(input:not([type='checkbox']), textarea, select) { border-color: var(--ink-2); }
 .v2 .work-party-form :is(input, textarea, select)[aria-invalid='true'] { border-color: var(--clay-ink); }
 .v2 input:focus,
 .v2 textarea:focus { color: var(--ink) !important; }
 
-/* :where keeps this at zero specificity so Tailwind rounded-* utilities still shape the ring. */
-:where(.v2) :focus-visible {
+/* The inner band keeps focus visible when the forest outline meets a dark background. */
+:where(.v2) :is(:focus-visible, .file-picker:has(:focus-visible), .focus-field:has(> :is(input, select):focus-visible), .focus-control:has(:focus-visible)) {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+  --focus-band-shadow: 0 0 0 2px var(--focus-ring-inner);
+  box-shadow:
+    var(--focus-band-shadow),
+    var(--tw-inset-shadow, 0 0 #0000),
+    var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow, 0 0 #0000);
 }
 
-/* Dark surfaces (heroes, the main nav, the inspection finish screen, the photo viewer) keep the honey ring. */
-.v2 :is(.hero-timeline, nav[aria-label='Main'], .on-dark) {
-  --focus-ring: var(--honey);
+/* Composite fields show focus on their shaped label, not on the inner input box. */
+.v2 .focus-field > :is(input, select):focus-visible,
+.v2 .focus-control :is(input, select, textarea):focus-visible,
+.v2 .focus-inset .focus-control :is(input, select, textarea):focus-visible {
+  outline: none;
+  box-shadow: none;
 }
+
+.v2[data-theme='night'] .primary-action { border: 2px solid var(--boreal-birch); }
+
 .v2 button, .v2 a { touch-action: manipulation; cursor: pointer; }
 
 /* md+: the nav is a 56px pill floating max(16px, safe area) off the bottom edge; leave room for both plus a gap. */
@@ -243,7 +259,11 @@
    .cv-row on each <li> of a long list: off-screen rows skip layout and paint (cheap phones, 200+ sites).
    Paint containment would clip an outside focus ring, so rows draw theirs inside. */
 .v2 .cv-row { content-visibility: auto; contain-intrinsic-size: auto 89px; }
-.v2 .cv-row :focus-visible { outline-offset: -2px; }
+/* Scrolling containers can move a focused button against a clipped edge. */
+.v2 :is(.cv-row, .focus-inset) :is(:focus-visible, .focus-control:has(:focus-visible)) {
+  outline-offset: -4px;
+  --focus-band-shadow: inset 0 0 0 2px var(--focus-ring-inner);
+}
 
 /* ---------------------------------------------------------------- forest details (one per surface)
    .hairline-treeline  a 1px spruce skyline used as a section divider. Decorative: add aria-hidden. */

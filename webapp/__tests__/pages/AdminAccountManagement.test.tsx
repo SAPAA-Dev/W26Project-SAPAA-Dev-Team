@@ -538,4 +538,74 @@ describe('AccountManagementPage', () => {
       });
     });
   });
+
+  describe('access request states (5.0.7)', () => {
+    const users = [
+      { id: '1', email: 'waiting@example.com', role: 'steward', authenticated: false,
+        request: { fullName: 'Pat Steward', reason: 'Ministry Official' } },
+      { id: '2', email: 'rejected@example.com', role: 'steward', authenticated: false, accessRejected: true },
+      { id: '3', email: 'approved@example.com', role: 'steward', authenticated: true },
+    ];
+
+    beforeEach(() => {
+      (adminActions.getAllUsers as jest.Mock).mockResolvedValue(users);
+    });
+
+    const pick = async (option: RegExp) => {
+      fireEvent.click(screen.getByRole('button', { name: 'All Users' }));
+      fireEvent.click(screen.getByRole('button', { name: option }));
+      fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    };
+
+    it('(5.0.7 AT1) shows pending, approved and rejected as separate states', async () => {
+      render(<AccountManagementPage />);
+      await waitFor(() => expect(screen.getByText('waiting@example.com')).toBeInTheDocument());
+
+      expect(screen.getByText('⏳ Pending')).toBeInTheDocument();
+      expect(screen.getByText('✕ Rejected')).toBeInTheDocument();
+      expect(screen.getByText('✓ Approved')).toBeInTheDocument();
+    });
+
+    it('(5.0.7 AT1) filters rejected accounts apart from pending ones', async () => {
+      render(<AccountManagementPage />);
+      await waitFor(() => expect(screen.getByText('waiting@example.com')).toBeInTheDocument());
+
+      await pick(/Rejected Users/);
+
+      expect(screen.getByText('rejected@example.com')).toBeInTheDocument();
+      expect(screen.queryByText('waiting@example.com')).not.toBeInTheDocument();
+      expect(screen.queryByText('approved@example.com')).not.toBeInTheDocument();
+    });
+
+    it('(5.0.7 AT1) keeps rejected accounts out of pending approvals', async () => {
+      render(<AccountManagementPage />);
+      await waitFor(() => expect(screen.getByText('waiting@example.com')).toBeInTheDocument());
+
+      await pick(/Pending Approvals/);
+
+      expect(screen.getByText('waiting@example.com')).toBeInTheDocument();
+      expect(screen.queryByText('rejected@example.com')).not.toBeInTheDocument();
+    });
+
+    it('(5.0.7 AT2) shows the name and reason of a waiting request in the list', async () => {
+      render(<AccountManagementPage />);
+
+      expect(await screen.findByText('Pat Steward · Ministry Official')).toBeInTheDocument();
+    });
+
+    it('(5.0.7 AT10) shows an error and a retry when the accounts cannot load', async () => {
+      (adminActions.getAllUsers as jest.Mock).mockRejectedValueOnce(new Error('Access requests could not load. Try again.'));
+      render(<AccountManagementPage />);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Access requests could not load. Try again.');
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByText('waiting@example.com')).toBeInTheDocument();
+    });
+  });
+
+  it('keeps the browser from filling a saved email into the search box', async () => {
+    render(<AccountManagementPage />);
+
+    expect(await screen.findByRole('searchbox', { name: 'Search by email' })).toHaveAttribute('autocomplete', 'off');
+  });
 });

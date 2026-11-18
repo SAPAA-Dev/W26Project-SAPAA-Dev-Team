@@ -184,6 +184,11 @@ export default function SiteConditions({ slug }: { slug: string }) {
                     Reported{c.reportedBy && ` by ${c.reportedBy}`}{c.severity && ` · ${c.severity} severity`} · {when(c.observedAt)}
                   </p>
                   {c.description && <p className="mt-0.5 text-sm break-words">{c.description}</p>}
+                  {c.status === 'resolved' && c.resolvedPhotoUrl && (
+                    <a href={c.resolvedPhotoUrl} target="_blank" rel="noreferrer" className="mt-0.5 inline-block text-sm font-semibold underline">
+                      See the after photo
+                    </a>
+                  )}
                 </div>
               </li>
             ))}

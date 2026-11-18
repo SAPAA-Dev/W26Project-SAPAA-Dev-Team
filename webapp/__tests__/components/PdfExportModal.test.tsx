@@ -3,7 +3,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import PdfExportModal from '@/components/PdfExportModal';
-import { getQuestionsOnline, type FormResponse } from '@/utils/supabase/queries';
+import { getQuestionsOnline } from '@/utils/supabase/forms';
+import { type FormResponse } from '@/utils/supabase/reports';
 import { fetchFormQuestions } from '@/utils/form-actions';
 
 // Mock lucide-react icons to simple spans
@@ -21,7 +22,7 @@ jest.mock('lucide-react', () => {
   return mocks;
 });
 
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/forms', () => ({
   getQuestionsOnline: jest.fn(),
 }));
 // Every form question, inactive ones too, as the form editor reads them (F011).
@@ -124,6 +125,67 @@ describe('PdfExportModal', () => {
 
   // ── Rendering ──
 
+  it('(F8 AT1) opens a named modal and returns focus after Escape and a controlled close', async () => {
+    const user = userEvent.setup();
+    function ExportForm() {
+      const [open, setOpen] = React.useState(false);
+      return <>
+        <button onClick={() => setOpen(true)}>Open export</button>
+        <PdfExportModal open={open} onClose={() => setOpen(false)} mode="site" />
+      </>;
+    }
+    const { unmount } = render(<ExportForm />);
+    const trigger = screen.getByRole('button', { name: 'Open export' });
+    await user.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'Export PDF Report' });
+    expect(dialog).toHaveAttribute('open');
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByRole('button', { name: 'Close PDF export' })).toHaveFocus();
+    const showModal = jest.spyOn(dialog as HTMLDialogElement, 'showModal');
+    fireEvent(dialog, new Event('close'));
+    expect(showModal).not.toHaveBeenCalled();
+    expect(dialog).toBeVisible();
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    await user.click(trigger);
+    await user.click(screen.getByRole('button', { name: 'Close PDF export' }));
+    expect(trigger).toHaveFocus();
+    await user.click(trigger);
+    unmount();
+    expect(document.documentElement.style.overflow).not.toBe('hidden');
+  });
+
+  it('(F8 AT1) reopens after repeated Escape even if the export fails before close is delivered', async () => {
+    const user = userEvent.setup();
+    let finishRequest!: (value: unknown) => void;
+    global.fetch = jest.fn(() => new Promise((resolve) => { finishRequest = resolve; })) as jest.Mock;
+    render(<PdfExportModal open onClose={onClose} mode="single" responseId={1} />);
+    await user.click(screen.getByRole('button', { name: 'Export PDF' }));
+    const dialog = screen.getByRole('dialog');
+    const cancel = new Event('cancel', { bubbles: false, cancelable: true });
+    fireEvent(dialog, cancel);
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(screen.getByRole('button', { name: 'Close PDF export' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Close PDF export' }));
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent(dialog, new Event('cancel'));
+    (dialog as HTMLDialogElement).close();
+    finishRequest({ ok: false, json: async () => ({ error: 'Try again.' }) });
+    await screen.findByText('Try again.');
+    fireEvent(dialog, new Event('close'));
+
+    expect(dialog).toHaveAttribute('open');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText('Try again.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Export PDF' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Close PDF export' })).toBeEnabled();
+    (dialog as HTMLDialogElement).close();
+    fireEvent(dialog, new Event('close'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('returns null when open is false', () => {
     const { container } = render(
       <PdfExportModal open={false} onClose={onClose} mode="site" />
@@ -131,12 +193,112 @@ describe('PdfExportModal', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('renders modal when open is true', () => {
+  it('(#371 AT2) keeps the PDF dialog field colours inside the night theme', () => {
     render(
-      <PdfExportModal open={true} onClose={onClose} mode="site" siteName="Elk Island" />
+      <div className="v2" data-theme="night">
+        <PdfExportModal open={true} onClose={onClose} mode="site" siteName="Elk Island" />
+      </div>
     );
     expect(screen.getByText('Export PDF Report')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Export PDF Report' })).toHaveClass('classic-surface');
     expect(screen.getByText(/Elk Island/)).toBeInTheDocument();
+  });
+
+  it('opens in the native modal layer above the Site page panels and tab bar', () => {
+    const showModal = jest.spyOn(HTMLDialogElement.prototype, 'showModal');
+    const close = jest.spyOn(HTMLDialogElement.prototype, 'close');
+    const opener = document.createElement('button');
+    opener.textContent = 'Open export';
+    document.body.appendChild(opener);
+    opener.focus();
+    try {
+      const view = render(<PdfExportModal open={false} onClose={onClose} mode="site" siteName="Test" />);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(showModal).not.toHaveBeenCalled();
+
+      view.rerender(<PdfExportModal open onClose={onClose} mode="site" siteName="Test" />);
+      const dialog = screen.getByRole('dialog', { name: 'Export PDF Report' });
+      expect(dialog).toBeInstanceOf(HTMLDialogElement);
+      expect(showModal).toHaveBeenCalledTimes(1);
+      expect(dialog).toHaveAttribute('open');
+
+      fireEvent(dialog, new Event('cancel', { cancelable: true }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+      view.rerender(<PdfExportModal open={false} onClose={onClose} mode="site" siteName="Test" />);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(opener).toHaveFocus();
+    } finally {
+      showModal.mockRestore();
+      close.mockRestore();
+      opener.remove();
+    }
+  });
+
+  it('ignores a queued close event after Strict Mode reopens the dialog (#366)', () => {
+    render(
+      <PdfExportModal open onClose={onClose} mode="multi-site" siteNames={['Site A', 'Site B']} />,
+      { reactStrictMode: true },
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Export PDF Report' });
+
+    fireEvent(dialog, new Event('close'));
+
+    expect(dialog).toHaveAttribute('open');
+    expect(onClose).not.toHaveBeenCalled();
+
+    dialog.removeAttribute('open');
+    fireEvent(dialog, new Event('close'));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('reopens the native dialog if it closes while an export is pending', () => {
+    const showModal = jest.spyOn(HTMLDialogElement.prototype, 'showModal');
+    global.fetch = jest.fn(() => new Promise<Response>(() => {}));
+    try {
+      render(<PdfExportModal open onClose={onClose} mode="site" siteName="Test" inspections={mockInspections} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Export PDF' }));
+      const dialog = screen.getByRole('dialog', { name: 'Export PDF Report' });
+      expect(showModal).toHaveBeenCalledTimes(1);
+
+      dialog.removeAttribute('open');
+      fireEvent(dialog, new Event('close'));
+
+      expect(showModal).toHaveBeenCalledTimes(2);
+      expect(dialog).toHaveAttribute('open');
+      expect(onClose).not.toHaveBeenCalled();
+    } finally {
+      showModal.mockRestore();
+    }
+  });
+
+  it('reaches both footer buttons by keyboard and keeps them available after an export error', async () => {
+    const user = userEvent.setup();
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false, status: 500, json: async () => ({ error: 'Export test failure' }),
+    });
+    render(<PdfExportModal open onClose={onClose} mode="site" siteName="Test" inspections={mockInspections} />);
+
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    const exportButton = screen.getByRole('button', { name: 'Export PDF' });
+    const advanced = screen.getByRole('button', { name: /Advanced Options/i });
+    advanced.focus();
+    await user.tab();
+    expect(cancel).toHaveFocus();
+    expect(cancel).toBeVisible();
+    await user.tab();
+    expect(exportButton).toHaveFocus();
+    expect(exportButton).toBeVisible();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByText('Export test failure')).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(exportButton).toBeEnabled();
+    await user.tab({ shift: true });
+    expect(cancel).toHaveFocus();
+    await user.keyboard(' ');
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('displays correct mode label for single mode', () => {
@@ -306,7 +468,7 @@ describe('PdfExportModal', () => {
     render(<PdfExportModal open onClose={onClose} mode="site" siteName="Test" />);
     const modal = screen.getByRole('dialog', { name: 'Export PDF Report' });
     expect(modal).toHaveAttribute('open');
-    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close PDF export' })).toBeInTheDocument();
     fireEvent(modal, new Event('cancel', { cancelable: true }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });

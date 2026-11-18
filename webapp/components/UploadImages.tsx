@@ -1,9 +1,14 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback, useEffect, useId } from "react";
+import { useDialog } from '@/app/v2/_components/flows/ui';
+import { useListbox } from '@/hooks/useListbox';
 import { useRouter } from 'next/navigation';
 import { edmontonToday } from '@/lib/dates';
-import { getSitesOnline, getCurrentUserUid, insertHomepageImageUpload } from "@/utils/supabase/queries";
+import { fileChecksumCRC32 } from '@/utils/media/fileChecksum';
+import { getSitesOnline } from "@/utils/supabase/sites";
+import { getCurrentUserUid } from "@/utils/supabase/users";
+import { insertHomepageImageUpload } from "@/utils/supabase/media";
 import { Upload, X, Search, Trash2, Image as ImageIcon, ChevronLeft, ChevronRight, AlertCircle } from "lucide-react";
 
 interface Site {
@@ -46,14 +51,15 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const siteInputRef = useRef<HTMLInputElement>(null);
+  const clearSiteRef = useRef<HTMLButtonElement>(null);
+  const pendingFocusRef = useRef<'site' | 'clear' | null>(null);
+  const fieldId = useId();
+  const handleNativeClose = useDialog(dialogRef, isOpen);
 
   const today = edmontonToday();
   const router = useRouter();
-
-  useEffect(() => {
-    document.body.style.overflow = isOpen ? "hidden" : "";
-    return () => { document.body.style.overflow = ""; };
-  }, [isOpen]);
 
   const handleOpen = () => setModalOpen(true);
   useEffect(() => {
@@ -91,7 +97,9 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
   const addFiles = (newFiles: FileList | null) => {
     if (!newFiles) return;
     const imageFiles = Array.from(newFiles).filter((f) => f.type.startsWith("image/"));
+    if (imageFiles.length === 0) return;
     const newEntries = imageFiles.map(makeEntry);
+    pendingFocusRef.current = 'site';
     setFiles((prev) => {
       const updated = [...prev, ...newEntries];
       setCurrentIndex(prev.length);
@@ -132,6 +140,7 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
     filename: string;
     contentType: string;
     fileSize: number;
+    checksumCRC32: string;
     siteId: number;
     siteName: string;
     date: string;
@@ -195,6 +204,7 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
           filename: generatedFilename,
           contentType: file.type,
           fileSize: file.size,
+          checksumCRC32: await fileChecksumCRC32(file),
           siteId: entry.site!.id,
           caption: entry.caption,
           siteName: entry.site!.name,
@@ -254,12 +264,38 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
     f.caption.trim() !== "";
 
   const canUpload = files.length > 0 && files.every(isComplete);
+  const listbox = useListbox({
+    options: filteredSites,
+    open: current?.siteDropdownOpen ?? false,
+    onOpen: () => updateField('siteDropdownOpen', true),
+    onClose: () => updateField('siteDropdownOpen', false),
+    onPick: (site) => {
+      pendingFocusRef.current = 'clear';
+      updateField('site', site);
+      updateField('siteSearch', '');
+      updateField('siteDropdownOpen', false);
+    },
+  });
+
+  const activeSiteId = listbox.inputProps['aria-activedescendant'];
+  useEffect(() => {
+    if (activeSiteId) document.getElementById(activeSiteId)?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeSiteId]);
+  // Move focus only after a site pick, a clear or an added photo. Next, Previous and Remove
+  // change the current photo too, and must keep focus on their own control.
+  useEffect(() => {
+    const target = pendingFocusRef.current;
+    if (!target) return;
+    pendingFocusRef.current = null;
+    if (target === 'clear') clearSiteRef.current?.focus();
+    else siteInputRef.current?.focus();
+  });
 
   return (
     <>
       {open === undefined && <button
         onClick={handleOpen}
-        className="fixed bottom-8 right-8 z-50 flex items-center gap-2 px-5 py-3.5 bg-gradient-to-r from-[#356B43] to-[#254431] hover:from-[#254431] hover:to-[#356B43] text-white text-sm font-semibold rounded-full shadow-lg transition-all hover:-translate-y-0.5"
+        className="fixed bottom-8 right-8 z-50 flex items-center gap-2 px-5 py-3.5 classic-action-gradient hover:from-brand-deep hover:to-brand-primary text-white text-sm font-semibold rounded-full shadow-lg transition-all hover:-translate-y-0.5"
       >
         <Upload size={16} />
         Upload Images
@@ -267,21 +303,26 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
 
       {/* Modal */}
       {isOpen && (
-        <div
-          className="fixed inset-0 z-[200] flex items-center justify-center bg-[#254431]/60 backdrop-blur-md p-4"
+        <dialog
+          ref={dialogRef}
+          aria-modal="true"
+          aria-labelledby={`${fieldId}-title`}
+          onCancel={(event) => { event.preventDefault(); handleClose(); }}
+          onClose={handleNativeClose}
+          className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none border-0 bg-transparent p-4 backdrop:bg-brand-deep/60 backdrop:backdrop-blur-md open:flex items-center justify-center"
           onClick={(e) => e.target === e.currentTarget && handleClose()}
         >
-          <div className="bg-white rounded-2xl w-full max-w-5xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+          <div className="classic-surface bg-white rounded-2xl w-full max-w-5xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
 
             {/* Header */}
-            <div className="bg-gradient-to-r from-[#254431] to-[#356B43] px-4 sm:px-6 py-4 sm:py-5 flex items-center justify-between flex-shrink-0">
+            <div className="classic-header-gradient px-4 sm:px-6 py-4 sm:py-5 flex items-center justify-between flex-shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 sm:w-10 sm:h-10 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0">
                   <Upload className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
                 </div>
                 <div>
-                  <h2 className="text-lg sm:text-xl font-bold text-white">Upload Site Images</h2>
-                  <p className="text-xs sm:text-sm text-[#86A98A]">
+                  <h2 id={`${fieldId}-title`} className="text-lg sm:text-xl font-bold text-white">Upload Site Images</h2>
+                  <p className="text-xs sm:text-sm text-text-on-brand">
                     {files.length === 0
                       ? "Select images to upload"
                       : `${files.length} image${files.length !== 1 ? "s" : ""} selected · ${files.filter(isComplete).length} complete`}
@@ -289,8 +330,11 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
                 </div>
               </div>
               <button
+                type="button"
+                aria-label="Close photo upload"
+                disabled={isSubmitting}
                 onClick={handleClose}
-                className="text-white/60 hover:text-white transition-colors p-1"
+                className="text-white hover:text-white transition-colors p-1 focus-visible:outline-white"
               >
                 <X className="w-5 h-5 sm:w-6 sm:h-6" />
               </button>
@@ -301,11 +345,12 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
 
               {/* Drop zone */}
               {files.length === 0 && (
-                <div
-                  className={`border-2 border-dashed rounded-2xl p-8 sm:p-12 text-center cursor-pointer transition-colors ${
+                <button
+                  type="button"
+                  className={`w-full border-2 border-dashed rounded-2xl p-8 sm:p-12 text-center cursor-pointer transition-colors ${
                     dragging
-                      ? "border-[#356B43] bg-[#F7F2EA]"
-                      : "border-[#E4EBE4] bg-[#F7F2EA] hover:border-[#356B43]"
+                      ? "border-brand-primary bg-page-cream"
+                      : "border-border-soft bg-page-cream hover:border-brand-primary"
                   }`}
                   onDrop={handleDrop}
                   onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
@@ -314,25 +359,25 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
                 >
                   <ImageIcon
                     size={32}
-                    className={`mx-auto mb-3 ${dragging ? "text-[#356B43]" : "text-[#86A98A]"}`}
+                    className={`mx-auto mb-3 ${dragging ? "text-brand-primary" : "text-brand-sage"}`}
                   />
-                  <p className="text-sm text-[#5B655D]">
+                  <span className="block text-sm text-text-muted">
                     Drop images here or{" "}
-                    <span className="text-[#356B43] font-semibold underline underline-offset-2">
+                    <span className="text-brand-primary font-semibold underline underline-offset-2">
                       browse files
                     </span>
-                  </p>
-                  <p className="text-xs text-[#5B655D]/60 mt-1">JPEG, PNG, HEIC supported</p>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    className="hidden"
-                    onChange={(e) => addFiles(e.target.files)}
-                  />
-                </div>
+                  </span>
+                  <span className="block text-xs text-text-muted mt-1">JPEG, PNG, HEIC supported</span>
+                </button>
               )}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={(event) => { addFiles(event.target.files); event.target.value = ''; }}
+              />
 
               {/* Per-image editor */}
               {files.length > 0 && current && (
@@ -342,43 +387,41 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <button
-                        onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-                        disabled={currentIndex === 0}
+                        type="button"
+                        onClick={() => setCurrentIndex((index) => Math.max(0, index - 1))}
+                        aria-disabled={currentIndex === 0}
                         aria-label="Previous upload photo"
-                        className="w-7 h-7 flex items-center justify-center rounded-lg border-2 border-[#E4EBE4] text-[#254431] hover:bg-[#E4EBE4] disabled:opacity-30 transition-colors"
+                        className="w-7 h-7 flex items-center justify-center rounded-lg border-2 border-border-soft text-brand-deep aria-[disabled=false]:hover:bg-border-soft aria-disabled:text-brand-deep/30 transition-colors"
                       >
                         <ChevronLeft size={14} />
                       </button>
-                      <span className="text-xs font-bold uppercase tracking-wide text-[#254431]">
+                      <span className="text-xs font-bold uppercase tracking-wide text-brand-deep">
                         Image {currentIndex + 1} of {files.length}
                       </span>
                       <button
-                        onClick={() => setCurrentIndex((i) => Math.min(files.length - 1, i + 1))}
-                        disabled={currentIndex === files.length - 1}
+                        type="button"
+                        onClick={() => setCurrentIndex((index) => Math.min(files.length - 1, index + 1))}
+                        aria-disabled={currentIndex === files.length - 1}
                         aria-label="Next upload photo"
-                        className="w-7 h-7 flex items-center justify-center rounded-lg border-2 border-[#E4EBE4] text-[#254431] hover:bg-[#E4EBE4] disabled:opacity-30 transition-colors"
+                        className="w-7 h-7 flex items-center justify-center rounded-lg border-2 border-border-soft text-brand-deep aria-[disabled=false]:hover:bg-border-soft aria-disabled:text-brand-deep/30 transition-colors"
                       >
                         <ChevronRight size={14} />
                       </button>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
+                        type="button"
+                        aria-label="Add more photos"
                         onClick={() => fileInputRef.current?.click()}
-                        className="w-7 h-7 flex items-center justify-center rounded-lg border-2 border-[#E4EBE4] text-[#254431] hover:bg-[#E4EBE4] hover:border-[#356B43] hover:text-[#356B43] transition-colors text-base font-medium"
+                        className="w-7 h-7 flex items-center justify-center rounded-lg border-2 border-border-soft text-brand-deep hover:bg-border-soft hover:border-brand-primary hover:text-brand-primary transition-colors text-base font-medium"
                       >
                         +
                       </button>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        className="hidden"
-                        onChange={(e) => addFiles(e.target.files)}
-                      />
                       <button
+                        type="button"
+                        aria-label="Remove photo"
                         onClick={removeCurrentFile}
-                        className="w-7 h-7 flex items-center justify-center rounded-lg border-2 border-[#E4EBE4] text-[#254431] hover:text-[#B91C1C] hover:border-[#B91C1C] hover:bg-[#FEE2E2] transition-colors"
+                        className="w-7 h-7 flex items-center justify-center rounded-lg border-2 border-border-soft text-brand-deep hover:text-error hover:border-error hover:bg-error-surface transition-colors"
                       >
                         <Trash2 size={13} />
                       </button>
@@ -394,60 +437,64 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
                       <img
                         src={current.preview}
                         alt={current.file.name}
-                        className="w-full object-cover rounded-2xl border-2 border-[#E4EBE4]"
+                        className="w-full object-cover rounded-2xl border-2 border-border-soft"
                         style={{ maxHeight: '360px' }}
                       />
                     </div>
 
                     {/* Metadata fields */}
-                    <div className="flex-1 min-w-0 bg-[#F7F2EA] rounded-2xl border-2 border-[#E4EBE4] p-4 flex flex-col gap-2.5">
+                    <div className="flex-1 min-w-0 bg-page-cream rounded-2xl border-2 border-border-soft p-4 flex flex-col gap-2.5">
 
                       {/* Site selector */}
                       <div>
-                        <label className="block text-xs font-semibold uppercase tracking-wide text-[#5B655D] mb-1">
-                          Site <span className="text-[#B91C1C]">*</span>
+                        <label htmlFor={current.site ? undefined : `${fieldId}-site`} className="block text-xs font-semibold uppercase tracking-wide text-text-muted mb-1">
+                          Site <span className="text-error">*</span>
                         </label>
                         {current.site ? (
-                          <div className="flex items-center justify-between w-full px-3 py-2 text-sm border-2 border-[#356B43] rounded-xl bg-white text-[#254431]">
+                          <div className="flex items-center justify-between w-full px-3 py-2 text-sm border-2 border-brand-primary rounded-xl bg-white text-brand-deep">
                             <span className="font-medium">{current.site.name}</span>
                             <button
-                              onClick={() => { updateField("site", null); updateField("siteSearch", ""); }}
-                              className="text-[#5B655D] hover:text-[#254431] transition-colors ml-2 flex-shrink-0"
+                              ref={clearSiteRef}
+                              type="button"
+                              aria-label="Clear site"
+                              onClick={() => { pendingFocusRef.current = 'site'; updateField("site", null); updateField("siteSearch", ""); }}
+                              className="text-text-muted hover:text-brand-deep transition-colors ml-2 flex-shrink-0"
                             >
                               <X size={14} />
                             </button>
                           </div>
                         ) : (
                           <div data-testid="upload-modal" className="relative">
-                            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5B655D] pointer-events-none" />
+                            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
                             <input
-                              className="w-full pl-8 pr-3 py-2 text-sm border-2 border-[#E4EBE4] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-[#356B43] transition-colors placeholder:text-[#5B655D]/60 text-[#1E2520]"
+                              ref={siteInputRef}
+                              id={`${fieldId}-site`}
+                              required
+                              {...listbox.inputProps}
+                              className="w-full pl-8 pr-3 py-2 text-sm border-2 border-input-border-strong rounded-xl bg-white classic-field-focus focus:border-brand-primary transition-colors placeholder:text-text-muted text-text-primary"
                               placeholder="Search by site name or county..."
                               value={current.siteSearch}
                               onChange={(e) => {
+                                listbox.resetActive();
                                 updateField("siteSearch", e.target.value);
                                 updateField("siteDropdownOpen", true);
                               }}
                               onFocus={() => updateField("siteDropdownOpen", true)}
-                              onBlur={() => setTimeout(() => updateField("siteDropdownOpen", false), 150)}
+                              onBlur={() => { updateField('siteDropdownOpen', false); listbox.resetActive(); }}
                             />
                             {current.siteDropdownOpen && (
-                              <div className="absolute top-full mt-1 left-0 right-0 bg-white border-2 border-[#E4EBE4] rounded-xl shadow-lg z-10 max-h-36 overflow-y-auto">
+                              <div {...listbox.listProps} aria-label="Matching sites" className="absolute top-full mt-1 left-0 right-0 bg-white border-2 border-border-soft rounded-xl shadow-lg z-10 max-h-36 overflow-y-auto">
                                 {filteredSites.length === 0 ? (
-                                  <p className="text-xs text-[#5B655D] text-center py-3">No sites found</p>
+                                  <p role="status" className="text-xs text-text-muted text-center py-3">No sites found</p>
                                 ) : (
-                                  filteredSites.map((site) => (
+                                  filteredSites.map((site, index) => (
                                     <div
                                       key={site.id}
-                                      className="px-3 py-2 cursor-pointer hover:bg-[#F7F2EA] transition-colors"
-                                      onMouseDown={() => {
-                                        updateField("site", site);
-                                        updateField("siteSearch", "");
-                                        updateField("siteDropdownOpen", false);
-                                      }}
+                                      {...listbox.optionProps(index)}
+                                      className="px-3 py-2 cursor-pointer hover:bg-page-cream aria-selected:bg-border-soft aria-selected:outline aria-selected:outline-2 aria-selected:-outline-offset-2 aria-selected:outline-brand-primary transition-colors"
                                     >
-                                      <p className="text-sm font-medium text-[#254431]">{site.name}</p>
-                                      {site.county && <p className="text-xs text-[#5B655D]">{site.county}</p>}
+                                      <p className="text-sm font-medium text-brand-deep">{site.name}</p>
+                                      {site.county && <p className="text-xs text-text-muted">{site.county}</p>}
                                     </div>
                                   ))
                                 )}
@@ -460,25 +507,29 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
                       {/* Date + Photographer - stacks on mobile */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wide text-[#5B655D] mb-1">
-                            Date of Visit <span className="text-[#B91C1C]">*</span>
+                          <label htmlFor={`${fieldId}-date`} className="block text-xs font-semibold uppercase tracking-wide text-text-muted mb-1">
+                            Date of Visit <span className="text-error">*</span>
                           </label>
                           <input
+                            id={`${fieldId}-date`}
+                            required
                             type="date"
                             value={current.date}
                             max={today}
                             onChange={(e) => updateField("date", e.target.value)}
-                            className="w-full px-3 py-2 text-sm border-2 border-[#E4EBE4] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-[#356B43] transition-colors text-[#1E2520]"
+                            className="w-full px-3 py-2 text-sm border-2 border-input-border-strong rounded-xl bg-white classic-field-focus focus:border-brand-primary transition-colors text-text-primary"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wide text-[#5B655D] mb-1">
-                            Photographer <span className="text-[#B91C1C]">*</span>{" "}
-                            <span className={`normal-case font-normal ${current.who.replace(/\s/g, "").length >= 25 ? "text-[#B91C1C]" : "text-[#5B655D]"}`}>
+                          <label htmlFor={`${fieldId}-photographer`} className="block text-xs font-semibold uppercase tracking-wide text-text-muted mb-1">
+                            Photographer <span className="text-error">*</span>{" "}
+                            <span className={`normal-case font-normal ${current.who.replace(/\s/g, "").length >= 25 ? "text-error" : "text-text-muted"}`}>
                               ({current.who.replace(/\s/g, "").length}/25)
                             </span>
                           </label>
                           <input
+                            id={`${fieldId}-photographer`}
+                            required
                             type="text"
                             placeholder="Owner of Digital File"
                             value={current.who}
@@ -486,27 +537,29 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
                               const val = e.target.value;
                               if (val.replace(/\s/g, "").length <= 25) updateField("who", val);
                             }}
-                            className={`w-full px-3 py-2 text-sm border-2 rounded-xl bg-white focus:outline-none focus:ring-2 transition-colors placeholder:text-[#5B655D]/60 text-[#1E2520] ${
+                            className={`w-full px-3 py-2 text-sm border-2 rounded-xl bg-white focus:outline-none focus:ring-2 transition-colors placeholder:text-text-muted text-text-primary ${
                               current.who.replace(/\s/g, "").length >= 25
-                                ? "border-[#B91C1C] focus:ring-[#B91C1C] focus:border-[#B91C1C]"
-                                : "border-[#E4EBE4] focus:ring-[#356B43] focus:border-[#356B43]"
+                                ? "border-error focus:ring-error focus:border-error"
+                                : "border-input-border-strong focus:ring-brand-primary focus:border-brand-primary"
                             }`}
                           />
                           {current.who.replace(/\s/g, "").length >= 25 && (
-                            <p className="text-xs text-[#B91C1C] mt-1">Character limit reached</p>
+                            <p className="text-xs text-error mt-1">Character limit reached</p>
                           )}
                         </div>
                       </div>
 
                       {/* Identifier */}
                       <div>
-                        <label className="block text-xs font-semibold uppercase tracking-wide text-[#5B655D] mb-1">
-                          Identifier <span className="text-[#B91C1C]">*</span>{" "}
-                          <span className={`normal-case font-normal ${current.identifier.replace(/\s/g, "").length >= 20 ? "text-[#B91C1C]" : "text-[#5B655D]"}`}>
+                        <label htmlFor={`${fieldId}-identifier`} className="block text-xs font-semibold uppercase tracking-wide text-text-muted mb-1">
+                          Identifier <span className="text-error">*</span>{" "}
+                          <span className={`normal-case font-normal ${current.identifier.replace(/\s/g, "").length >= 20 ? "text-error" : "text-text-muted"}`}>
                             ({current.identifier.replace(/\s/g, "").length}/20)
                           </span>
                         </label>
                         <input
+                          id={`${fieldId}-identifier`}
+                          required
                           type="text"
                           placeholder="Short Description"
                           value={current.identifier}
@@ -514,28 +567,30 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
                             const val = e.target.value;
                             if (val.replace(/\s/g, "").length <= 20) updateField("identifier", val);
                           }}
-                          className={`w-full px-3 py-2 text-sm border-2 rounded-xl bg-white focus:outline-none focus:ring-2 transition-colors placeholder:text-[#5B655D]/60 text-[#1E2520] ${
+                          className={`w-full px-3 py-2 text-sm border-2 rounded-xl bg-white focus:outline-none focus:ring-2 transition-colors placeholder:text-text-muted text-text-primary ${
                             current.identifier.replace(/\s/g, "").length >= 20
-                              ? "border-[#B91C1C] focus:ring-[#B91C1C] focus:border-[#B91C1C]"
-                              : "border-[#E4EBE4] focus:ring-[#356B43] focus:border-[#356B43]"
+                              ? "border-error focus:ring-error focus:border-error"
+                              : "border-input-border-strong focus:ring-brand-primary focus:border-brand-primary"
                           }`}
                         />
                         {current.identifier.replace(/\s/g, "").length >= 20 && (
-                          <p className="text-xs text-[#B91C1C] mt-1">Character limit reached</p>
+                          <p className="text-xs text-error mt-1">Character limit reached</p>
                         )}
                       </div>
 
                       {/* Caption */}
                       <div className="flex-1 flex flex-col">
-                        <label className="block text-xs font-semibold uppercase tracking-wide text-[#5B655D] mb-1">
-                          Caption <span className="text-[#B91C1C]">*</span>
+                        <label htmlFor={`${fieldId}-caption`} className="block text-xs font-semibold uppercase tracking-wide text-text-muted mb-1">
+                          Caption <span className="text-error">*</span>
                         </label>
                         <textarea
+                          id={`${fieldId}-caption`}
+                          required
                           placeholder="Longer Description. What is it, why is it important?"
                           rows={3}
                           value={current.caption}
                           onChange={(e) => updateField("caption", e.target.value)}
-                          className="flex-1 w-full px-3 py-2 text-sm border-2 border-[#E4EBE4] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-[#356B43] transition-colors placeholder:text-[#5B655D]/60 text-[#1E2520] resize-none"
+                          className="flex-1 w-full px-3 py-2 text-sm border-2 border-input-border-strong rounded-xl bg-white classic-field-focus focus:border-brand-primary transition-colors placeholder:text-text-muted text-text-primary resize-none"
                         />
                       </div>
 
@@ -546,18 +601,18 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
             </div>
 
             {/* Footer */}
-            <div className="border-t-2 border-[#E4EBE4] px-4 sm:px-6 py-4 flex-shrink-0">
+            <div className="border-t-2 border-border-soft px-4 sm:px-6 py-4 flex-shrink-0">
               {uploadError && (
-                <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-[#FEE2E2] rounded-xl">
-                  <AlertCircle className="w-4 h-4 text-[#B91C1C] flex-shrink-0" />
-                  <p className="text-sm text-[#B91C1C]">{uploadError}</p>
+                <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-error-surface rounded-xl">
+                  <AlertCircle className="w-4 h-4 text-error flex-shrink-0" />
+                  <p className="text-sm text-error">{uploadError}</p>
                 </div>
               )}
-              {currentIndex < files.length - 1 && <button type="button" disabled={isSubmitting} onClick={carryForward} className="mb-3 w-full rounded-xl border border-[#356B43] px-4 py-3 text-sm font-semibold text-[#254431]">Copy site, date and photographer to remaining photos</button>}
+              {currentIndex < files.length - 1 && <button type="button" disabled={isSubmitting} onClick={carryForward} className="mb-3 w-full rounded-xl border border-brand-primary px-4 py-3 text-sm font-semibold text-brand-deep">Copy site, date and photographer to remaining photos</button>}
               <div className="flex items-center justify-between gap-3">
-                <p className="text-sm text-[#5B655D] shrink-0">
+                <p className="text-sm text-text-muted shrink-0">
                   {files.length > 0 ? (
-                    <><strong className="text-[#254431]">{files.filter(isComplete).length} / {files.length}</strong> complete</>
+                    <><strong className="text-brand-deep">{files.filter(isComplete).length} / {files.length}</strong> complete</>
                   ) : (
                     "No files selected"
                   )}
@@ -565,7 +620,7 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
                 <div className="flex items-center gap-2 sm:gap-3">
                   <button
                     onClick={handleClose}
-                    className="px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl border-2 border-[#E4EBE4] text-[#5B655D] hover:bg-[#F7F2EA] font-medium transition-colors text-sm"
+                    className="px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl border-2 border-border-soft text-text-muted hover:bg-page-cream font-medium transition-colors text-sm"
                   >
                     Cancel
                   </button>
@@ -573,7 +628,7 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
                     data-testid="upload-submit-btn"
                     onClick={handleUpload}
                     disabled={!canUpload || isSubmitting}
-                    className="flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-2.5 bg-gradient-to-r from-[#356B43] to-[#254431] hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-xl transition-all"
+                    className="flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-2.5 classic-action-gradient hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-xl transition-all"
                   >
                     <Upload size={14} />
                     {isSubmitting ? "Uploading..." : "Upload"}
@@ -583,7 +638,7 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
             </div>
 
           </div>
-        </div>
+        </dialog>
       )}
     </>
   );

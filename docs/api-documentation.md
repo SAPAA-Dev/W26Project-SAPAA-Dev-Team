@@ -83,19 +83,19 @@ row level security.
 | `DELETE /api/site-images` | Admin | Signed-in | [Delete an image](#delete-apisite-images) |
 | `PATCH /api/site-images` | Approved user: report owner or admin for a report photo, uploader or admin for a homepage photo | Service role after the check | [Photo metadata](#v3-photo-metadata-and-historic-report-corrections) |
 | `POST /api/pdf` | Admin, or steward for own report | Signed-in and service role | [Start a PDF export](#post-apipdf) |
-| `GET /api/pdf` | Job creator | Signed-in, service role only for recovery | [Recent PDF jobs](#get-apipdf) |
-| `GET /api/pdf/status/{jobId}` | Job creator | Signed-in | [PDF job status](#get-apipdfstatusjobid) |
+| `GET /api/pdf` | Approved steward or admin, own jobs only | Signed-in, service role only for recovery | [Recent PDF jobs](#get-apipdf) |
+| `GET /api/pdf/status/{jobId}` | Approved steward or admin who created the job | Signed-in | [PDF job status](#get-apipdfstatusjobid) |
 | `GET /api/gallery` | Admin | Signed-in | [Admin report gallery](#get-apigallery) |
 | `GET /api/sites/{siteId}/gallery` | Approved user; hidden photos only for owner/admin | Signed-in | [Site report gallery](#get-apisitessiteidgallery) |
 | `GET /api/homepage-images` | Admin | Signed-in | [Admin homepage gallery](#get-apihomepage-images) |
 | `GET /api/homepage-images/{siteId}` | Signed-in user (RLS) | Signed-in | [Site homepage images](#get-apihomepage-imagessiteid) |
 | `POST /api/s3/presign` | Report owner or admin | None | [Presign a report photo](#post-apis3presign) |
-| `POST /api/s3/presign-homepage-images` | Signed-in user | None | [Presign a homepage photo](#post-apis3presign-homepage-images) |
+| `POST /api/s3/presign-homepage-images` | Approved user | None | [Presign a homepage photo](#post-apis3presign-homepage-images) |
 | `GET /api/user-gallery/sir-upload` | Approved user; hidden photos only for owner/admin | Signed-in | [User report gallery](#get-apiuser-gallerysir-upload) |
 | `GET /api/user-gallery/homepage-upload` | Signed-in user (RLS) | Signed-in | [User homepage gallery](#get-apiuser-galleryhomepage-upload) |
 | `GET /api/openapi` | No check in the handler | None | [OpenAPI document](#get-apiopenapi) |
 | `POST /api/export` | Approved admin | Signed-in, then service role | [File export](#file-export-sprint-3) |
-| `GET /api/export/status/{jobId}` | Job creator or approved admin | Service role after the check | [File export](#file-export-sprint-3) |
+| `GET /api/export/status/{jobId}` | Approved admin | Service role after the check | [File export](#file-export-sprint-3) |
 | `GET /auth/callback` | None (sign-in step) | Signed-in and service role | [OAuth callback](#get-authcallback) |
 | `GET /auth/confirm` | None (sign-in step) | Signed-in | [Email confirmation](#get-authconfirm) |
 | `POST /auth/password-reset/request-code` | None (no session needed) | Anon key | [Request a reset code](#post-authpassword-resetrequest-code) |
@@ -226,17 +226,17 @@ request sent it.
 `GET /sites` and `GET /access-request` read the signed-in applicant's status. An account
 rejection in `app_metadata.access_rejected` takes priority over a request row. Otherwise the
 server selects `status` and `created_at` from `access_requests`, with the session user ID
-and row level security. The Sites status screen has no form or terms. The OAuth form reads
+and row level security. The Sites status screen has no form or terms. The access-request form reads
 the terms only when there is no saved request or account rejection. If the request table is
 missing (`42P01` or `PGRST205`), both pages show **Awaiting Admin Approval** and skip the form.
 Other status read errors show a retry message. **Check status** refreshes either page.
 
-**Edit account** stores its rejection only in `app_metadata.access_rejected`. If the applicant
-has a request row, its `status`, `decided_by`, and `decided_at` keep their existing values. US 5.0.7
-must check the account flag before it treats a request row as pending. When an admin records the
-formal decision in US 5.0.7, the review action must reconcile the request row with the account
-decision and record the admin and time of that review. The account flag has no historical actor
-or timestamp. An account without a submitted request has no row to reconcile.
+**Edit account** and the **Approve** button save the decision through `decide_access_request`
+(US 5.0.7). The function writes the request `status` and the account flags
+`app_metadata.authenticated` and `app_metadata.access_rejected` in one transaction. An approval or a
+rejection records the admin in `decided_by` and the time in `decided_at`. Pending moves the request
+back to `pending` and clears `decided_by` and `decided_at`. An account without a submitted request
+has no row, so only its flags change.
 
 An account with `app_metadata.authenticated = true` enters the application before any request or
 terms query. A signed-out visitor goes to `/login`. If a request row is approved before the account
@@ -286,6 +286,14 @@ with status 201. When a request already exists, the status is 200 and the body a
 | 409 | `Your account is already approved.` | The caller is approved and does not need a request. |
 | 409 | `The terms changed. Review and accept the current terms.` and `code: "TERMS_CHANGED"` | The active version changed before the request was saved. |
 | 503 | `The request could not be confirmed. Try again.` | The function is not available or its result cannot be confirmed. |
+
+For a request that uses consent from email sign-up, the client also sends `useSignupConsent: true`.
+The server checks the verified account, the email and the version in the server-written consent
+record. It calls `submit_email_access_request` with the server timestamp. A missing or invalid
+record returns 409 with `SIGNUP_CONSENT_UNAVAILABLE` unless the request already exists.
+The migration `20261116180000_record_email_access_request_consent.sql` provides this function.
+Apply it before deploying the email sign-up flow. After a confirmed write, the server clears
+the saved answers and the sign-up consent record.
 
 #### GET /api/site-images
 
@@ -366,8 +374,12 @@ selection filters. The cover count and site list use the same sites as the repor
 A valid multi-site request with zero matches produces one page with “No inspections match your
 selection.” The rule also applies when the cover option is off (#472).
 
-**Response:** 202 `{"jobId": "<uuid>"}`. The route inserts the job in `S26_pdf_jobs` with the
-signed-in client.
+**Response:** 202 `{"jobId": "<uuid>"}`. After the approval, role and report ownership checks,
+the route inserts a pending job in `S26_pdf_jobs` with the service role. The server sets
+`created_by`, `status` and `request_payload`. Client job fields cannot set the S3 key or status.
+Migration `20261116000000_restrict_pdf_job_inserts.sql` removes direct client inserts,
+updates and deletes, including separate column grants. A human applies this migration in production after the
+server change is deployed.
 
 **Errors:**
 
@@ -390,7 +402,8 @@ one report that they submitted, with no hidden fields.
 Returns `{"jobs": [...]}` for the signed-in caller's last 20 PDF jobs, newest first. The server
 filters by `created_by` and recovers expired jobs before returning them. Recent exports in both
 interfaces use this route. An Admin still reads only their own PDF jobs.
-The response has `Cache-Control: private, no-store`. A signed-out caller gets 401. A failed
+The response has `Cache-Control: private, no-store`. A signed-out caller gets 401. A caller
+without approved steward or admin access gets 403 before the read, as on the status route. A failed
 read or recovery write gets 503 with a general error message, not an empty job list.
 
 Every row has the same fields: `id`, `mode`, `status`, `created_at`, `request_payload`, `error`
@@ -401,18 +414,22 @@ through the status route while they are open.
 #### GET /api/pdf/status/{jobId}
 
 Returns the status of a PDF job. When the status is `complete`, the response has a presigned S3
-`downloadUrl` that is valid for one hour.
+`downloadUrl` that is valid for one hour. The key must be one file in
+`pdf-exports/<caller id>/<job id>/`. A key outside this folder, or with path or URL escapes,
+returns 403 and is not signed.
 
 **Response:** `{"status": "complete", "downloadUrl": "..."}`, or `{"status": "<status>", "error":
 <text or null>}` for any other status.
 
 **Errors:** 401 `Unauthorized`. 404 `Job not found` (no job, or RLS hides it). 403 `Forbidden`
-(the job belongs to another user). 503 when an expired status cannot be saved. A failed job
+(the caller lacks approved steward or admin access, the job belongs to another user, or the
+key fails the folder check). The folder check uses the stored job ID, so the letter case of the
+route ID does not matter. 503 when an expired status cannot be saved. A failed job
 has no download URL. New PDF failures name the failed step; database and storage details stay
 in the server log with the job ID. Completion and expiry writes check the current status, so
 neither can overwrite a terminal state that another request saved.
 
-**Caller rule:** only the user who created the job. RLS on `S26_pdf_jobs` allows a user to read
+**Caller rule:** only an approved steward or admin who created the job. RLS on `S26_pdf_jobs` allows a user to read
 only their own jobs, and the route checks `created_by` again. An admin cannot read the job of
 another user.
 
@@ -509,18 +526,40 @@ key again before it saves the row.
 
 Returns a presigned S3 `PUT` URL for one homepage photo. The URL is valid for 180 seconds.
 
-**Request body:** `contentType`, `fileSize` (at most 10 MB), `siteId`, `siteName`, `date`,
-`photographer` and `identifier`. All are required.
+**Request body:** `contentType` (`image/jpeg`, `image/png` or `image/webp`), `fileSize`
+(a positive safe integer, at most 10 MiB), `siteId` (a positive safe integer), `siteName`,
+`date`, `photographer` and `identifier`. All are required. Metadata fields must be non-empty
+strings. The generated key must match `homepage-image-uploads/<siteId>/<callerId>/<file>`.
+
+The photo form sends the optional `checksumCRC32` field. It contains the canonical base64
+encoding of the four-byte CRC32 in network byte order. The route validates the value and
+includes it in the signed URL. The browser sends the same file bytes. The URL carries the
+checksum, so the PUT needs no additional checksum header. When the field is absent, the
+shared S3 client omits the checksum.
 
 **Response:** `{"uploadUrl": "...", "key": "homepage-image-uploads/<siteId>/<userId>/<file>"}`.
 `<userId>` is the id of the caller.
 
-**Errors:** 400 `Invalid file data` (no `contentType`), `Missing siteId`, `Missing metadata`,
-`Unsupported file type` or `File too large`. 401 `Unauthorized`. 500 `Failed to generate upload
-URL`.
+**Errors:** 400 `Invalid file data` (invalid body, missing type or invalid size), `Missing siteId`,
+`Invalid siteId`, `Missing metadata`, `Invalid image metadata`, `Unsupported file type` or
+`File too large`. A supplied checksum that fails validation returns 400 `Invalid photo checksum`.
+401 `Unauthorized`. 403 `Forbidden` for an unapproved caller.
+500 `Failed to generate upload URL`.
 
-**Caller rule:** any signed-in user. `insertHomepageImageUpload` checks the key before it saves the
-row.
+**Caller rule:** the approval flag in `app_metadata.authenticated` must be `true` before signing.
+`insertHomepageImageUpload` also checks approval and the key before it saves the row.
+
+The PUT command includes `ContentLength: fileSize` and `ContentType`. S3 checks the signed
+length. The SDK leaves the PUT Content-Type unsigned. All eight browser image URL paths
+(the homepage, site, user and admin galleries, site images and REST v1 photos) therefore
+set signed GET response headers. A stored type of JPEG, PNG or WebP is served with that
+image type and `inline`. Any other or missing type is served as `application/octet-stream`
+with `attachment`. These response overrides do not trust the S3 object Content-Type.
+PDF and ZIP job URLs also set their response type and use `attachment`. See the
+[AWS GetObject reference](https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html).
+
+This fix does not inspect file bytes, check objects at row insert, remove existing objects,
+or add orphan cleanup. URLs issued before the fix keep their previous settings until expiry.
 
 #### GET /api/user-gallery/sir-upload
 
@@ -560,19 +599,18 @@ no check. The middleware requires an approved session.
 
 #### Sign-in, sign-up and approval
 
-Login, sign-up and sign-out run in the browser with supabase-js (`webapp/services/auth.ts`). They
-are not API routes. The sequence is in [Software Design](software-design.md#sign-in-sign-up-and-admin-approval).
+The sequence is in [Software Design](software-design.md#sign-in-sign-up-and-admin-approval).
 
-- **Sign-up:** `signup(email, password)` checks that the email has `@` and that the password has at
-  least 6 characters, then calls `supabase.auth.signUp` with `emailRedirectTo` set to
-  `/auth/confirm`. It does not set a role. The `create_person_on_signup` trigger adds a `people`
-  row.
+- **Sign-up:** `signup(email, password, accessRequest)` sends the email form to
+  `POST /signup/request`. The route validates the registration fields and both consent flags, then
+  reads the active terms version before it calls Supabase Auth. The Auth confirmation link opens
+  `/auth/confirm`. The route saves the answers in `user_metadata.access_request` and the server
+  acceptance time and version in `app_metadata.signup_access_consent` for the new login.
 - **Login:** `login(email, password)` calls `signInWithPassword`. `signInWithGoogle` and
   `signInWithMicrosoft` call `signInWithOAuth` with `redirectTo` set to `/auth/callback`.
-- **Approval:** an admin sets `authenticated: true` (and the role) with `updateUser` on the
-  Account Management page. Until then the [middleware](#middleware) holds the user on the
-  "Awaiting Admin Approval" screen. An unapproved OAuth user first goes to `/access-request`
-  (US 5.0.6).
+- **Approval:** An admin sets `authenticated: true` and the role on the Account Management
+  page. Before approval, a new email applicant with saved answers and an OAuth applicant with no
+  request use `/access-request`. Applicants with a request can check its status.
 - **Sign-out (US 5.0.4):** `logout()` calls `supabase.auth.signOut()` and returns
   `{success, error?}`. The shared hook `webapp/hooks/useSignOut.ts` calls
   it from `HeaderDropdown`, `AdminNavBar` and `ProtectedRoute`. On success it goes to `/login`.
@@ -588,8 +626,17 @@ This public, uncached read returns `{version, terms: [first, second]}` from the
 `get_active_access_terms` function. It does not return editor details or older versions. A missing,
 invalid or failed read returns 503 with `The access terms are not available.` The function is in
 `20261110020000_manage_access_terms.sql` (see the [access-terms contract](proposed-access-terms-contract.md)).
-The OAuth access-request page reads the same function before it shows the form. The email sign-up
-flow still needs its own access-request integration (US 5.0.5).
+The OAuth access-request page and the email sign-up form use the same active version.
+
+#### POST /signup/request
+
+This public route accepts JSON with `email`, `password` and `accessRequest`. The request fields
+are `fullName`, `reason`, `otherDetails`, `termsVersion`, `acceptedTermOne` and
+`acceptedTermTwo`. A successful response gives `success` and `needsConfirmation`.
+If the displayed terms are stale, the route returns 409 with `TERMS_CHANGED`. The page loads the
+active version and clears both checkboxes. A failure to store sign-up consent returns 503.
+If the account exists and the verification email arrives, the applicant can verify the address and
+accept the terms on the access-request form.
 
 #### GET /auth/callback
 
@@ -649,9 +696,12 @@ and try again.`
 | Route | Caller and result |
 |---|---|
 | `POST /api/export` | Approved Admin only. Returns 202 and `jobId`; 409 when that Admin already has a recent pending or processing job. The server reads the file catalogs in pages of 1000. |
-| `GET /api/export/status/{jobId}` | Signed-in job creator or approved Admin. Returns the job state and, when complete, a one-hour signed download link. |
+| `GET /api/export/status/{jobId}` | Approved Admin only. A creator who is no longer an approved Admin gets 403 before the job is read. Returns the job state and, when complete, a one-hour signed download link. |
 
 The job includes inspection images, homepage images, GPX objects and completed PDF exports.
+PDF keys are included only when they name one file in `pdf-exports/<PDF creator id>/<PDF job id>/`.
+The ZIP download key must name one file in `exports/<job creator id>/<job id>/`, even when
+another Admin reads the job. Path and URL escapes are refused. An invalid download key returns 403.
 It stops above 500 MiB of source files and fails if a stored object cannot be read. The ZIP is
 held in memory. The processor and status route use the shared S3 client. Each state write checks
 its error; if the failed state cannot be saved, the processor rejects to the existing background
@@ -661,8 +711,8 @@ error handler. The app does not claim success for an unrecorded completed job.
 `An export is already running.` (with that `jobId`; expired jobs are marked failed before this check), 500
 `Failed to start the export`. `GET /api/export/status/{jobId}`: 401 `Unauthorized`, 404 `Job not
 found`, 403 `Forbidden`, 503 when recovery cannot save the failed status. Recovery follows the
-same 360-second rule as PDF jobs and sets `finished_at`. The existing Admin-or-creator rule is
-unchanged. The ZIP size limit and the memory upload method are unchanged.
+same 360-second rule as PDF jobs and sets `finished_at`. Only a current approved Admin can read a
+job or get its link, so a demoted Admin loses access to the ZIP. The ZIP size limit and the memory upload method are unchanged.
 
 ---
 
@@ -725,7 +775,7 @@ The typed browser client is `webapp/lib/api/v1/client.ts`. The request and respo
 | `GET /api/v1/reports` (cached) | Approved user | None | `Report[]` without answers: active, unarchived reports on visible sites, newest first. `Report` is `{id, inspectionNo, date, siteId, siteSlug, siteName, submittedBy: {id, name} or null, stewardName, naturalness: {score, label} or null, naturalnessHidden?, stewardNameHidden?, isOwn, isActive, answers?}`. | None. |
 | `POST /api/v1/reports` | Approved user (`addSiteInspectionReport`) | `{siteSlug, answers: {"<questionId>": text or [text]}, comments?: {"<questionId>": text}, hidden?: [questionId]}` | `{id, inspectionNo}`. It saves answers against an inactive report, then publishes the report. It rolls back the unfinished report if a save fails. | 400 `Invalid report.`, `siteSlug is required.`, `answers must be an object.`, `Unknown question: <id>`, `Image answers are not supported: <id>`, a text longer than 5000 characters, more than one answer for a question that is not `selectall`, an answer that is not an option, a date that is not `YYYY-MM-DD`, `Required: <questions>`, `The date of visit is required.`. 404 `Site not found.` |
 | `GET /api/v1/reports?paged=1` | Approved browser session | `page`, `sort`, `q`, `site`, `steward`, `from`, `to`, `who` | `{items: Report[], page, pageSize: 20, total}`. Items omit answers. | 403 for a personal access token. |
-| `GET /api/v1/reports/{id}?includeInactive=1` (cached) | Approved user | `includeInactive=1` (optional): an approved admin also gets a disabled report or a report of an inactive site (F006a). Anyone else gets the default, so the option has no effect for them. | One `Report` with `answers: [{section, question, value, comment, hidden?}]`. | 404 `Report not found.` |
+| `GET /api/v1/reports/{id}` (cached) | Approved user | Optional `includeInactive=1` lets an admin read a disabled report or a report on a deactivated site (F006a). | One `Report` with `answers: [{section, question, value, comment, hidden?}]`. An approved browser session can read an active report on a deactivated site (US 2.0.3 AT4). By default, a personal access token reads only active reports on visible sites. Archived reports and reports on archived sites are excluded. | 404 `Report not found.` |
 | `PUT /api/v1/reports/{id}` | Report owner or approved admin (`requireReportWriter`). Not an archived report. | `{answers, comments?, hidden?}`, with the same checks as `POST /api/v1/reports`. | `{id}`. It replaces the answers with `updateSiteInspectionAnswers`, in one transaction (`replace_report_answers`, #411). Answers to questions that are no longer on the form stay. | 403 `You are not allowed to change this report.`, 404 `Report not found.`, 400 as for `POST`. The admin rule for required answers changes in PR #355 (in review). |
 | `GET /api/v1/reports/{id}/answers` (not cached) | Report owner or approved admin | None | `{answers: {"<questionId>": value}, comments: {"<questionId>": text}, hidden: [questionId]}`, for the edit form. | 403 `You are not allowed to view this report.`, 404 `Report not found.` |
 | `GET /api/v1/photos` (cached) | Approved user | None | `Photo[]`: report photos of active, unarchived reports and homepage photos, on visible sites, newest first. `Photo` is `{id, kind: "attachments" or "homepage_image_uploads", url, caption, identifier, photographer, date, canEdit, siteId, siteName, isHidden?}`. `url` is a presigned S3 `GET` URL for one hour. `canEdit` is true for an admin and the report owner or uploader. A photo that cannot be signed is left out. | None. |
@@ -799,6 +849,17 @@ no policies, so only the service role reads and writes them, after the caller ch
 routes, an organization admin is an approved app admin. The certification-type routes also require
 a matching organization-admin membership. Their schema is the [PoC migration](proposed-certification-schema.md) `20261110010000_create_certification_types.sql`.
 
+The `feat/org-work` prototype (not merged) adds `work_orders.audience` and `work_order_assignments`
+in `20261113010000_work_order_assignments.sql`, then `work_orders.deleted_at` in
+`20261113020000_work_order_soft_delete.sql`. `20261113030000_close_work_order_atomically.sql` adds
+`site_conditions.resolved_photo_path`, the `close_work_order` function and the clock-in trigger.
+`20261113040000_delete_work_order_atomically.sql` adds the `delete_work_order` function, which
+hides a closed order and returns its linked conditions to reviewed in one transaction.
+All four migrations are for the proof of concept project only. They add admin assignments,
+self-pickup, completion reports, admin confirmation and a soft delete. The close function locks the
+order row and writes the order, conditions and assignments in one transaction. The clock-in trigger
+takes the same lock, so a clock-in and a close cannot both pass.
+
 | Method and path | Caller | Request | Response | Errors (more than the common ones) |
 |---|---|---|---|---|
 | `GET /api/v1/org/certification-types` | Approved admin | None | Organizations the caller manages, each with its `types`: `{id, name, types: [{id, organizationId, name, description, issuer, expiryRequired}]}`. `expiryRequired` is `true` when a certificate of the type must have an expiry date. The response is not cached. All membership and type pages are read. | 403 for a non-admin. An admin with no membership gets an empty list. |
@@ -810,15 +871,24 @@ a matching organization-admin membership. Their schema is the [PoC migration](pr
 | `PUT /api/v1/sites/{slug}/boundary` | Approved admin. Inactive sites too. | `{geometry}`: a GeoJSON `MultiPolygon` in WGS84 longitude and latitude. Each ring has at least 4 points. The v2 site page reads a `.geojson`, `.json` or `.kml` file in the browser (`lib/poc/boundaryFile.ts`) and sends the geometry. | `{protectedAreaId}`. It upserts a `protected_areas` row (`folder` `Organization uploads`, `fid` the site id, `area_type` `Organization site`), then links the site to it. A failure leaves the old boundary (US 8.0.3). | 403 as above. 400 `Invalid boundary.`, a geometry message (for example `The boundary must be a MultiPolygon.`), `Only a site that an organization added can take an uploaded boundary.`. 404. |
 | `GET /api/v1/sites/{slug}/assets` | Approved user. Admin: inactive too. | None | `[{id, parentId, kind, name, ownership, lockStatus, latitude, longitude, notes, createdAt}]`, oldest first (US 8.0.6). | 404. |
 | `POST /api/v1/sites/{slug}/assets` | Approved admin. Inactive sites too. | `{kind, name?, ownership?, lockStatus?, latitude?, longitude?, notes?, parentId?}`. `kind`: `gate`, `sign`, `shelter`, `outhouse`, `trail`, `building` or `other`. `ownership`: `owned` (default), `on_loan` or `on_site_not_owned`. `lockStatus`: `locked`, `unlocked`, `missing` or null. `name` at most 200 and `notes` at most 2000 characters. Send both coordinates or neither. `parentId` must be an asset of the same site. | The new asset. | 403 `Only admins can record site assets.`. 400 `Invalid asset.`, `Choose an asset type.`, the ownership or lock message, a length or coordinate message, `Give both latitude and longitude, or neither.`, `Invalid parent asset.`, `The parent must be an asset of this site.`. 404. |
-| `GET /api/v1/sites/{slug}/conditions` | Approved user. Admin: inactive too. | None | `SiteCondition[]`, newest `observedAt` first: `{id, siteId, siteSlug, siteName, assetId, category, description, severity, status, latitude, longitude, photoUrl, reporterName, reportedBy, observedAt, inspectionOrderId, workOrderId}`. `photoUrl` is a signed URL for one hour, or null. `reportedBy` is the reporting login as "Display Name · SAPAA-000123" (1.0.7), or null. The reporter phone is not returned. | 404. |
+| `GET /api/v1/sites/{slug}/conditions` | Approved user. Admin: inactive too. | None | `SiteCondition[]`, newest `observedAt` first: `{id, siteId, siteSlug, siteName, assetId, category, description, severity, status, latitude, longitude, photoUrl, resolvedPhotoUrl, reporterName, reportedBy, observedAt, inspectionOrderId, workOrderId}`. `photoUrl` is a signed URL for one hour, or null. `resolvedPhotoUrl` is the signed after photo from the work order that resolved the condition (US 11.0.4), or null. `reportedBy` is the reporting login as "Display Name · SAPAA-000123" (1.0.7), or null. The reporter phone is not returned. | 404. |
 | `POST /api/v1/sites/{slug}/conditions/photo-url` | Approved user. Admin: inactive too. | `{contentType}`: `image/jpeg`, `image/png`, `image/webp`, `image/heic` or `image/heif` | `{path, signedUrl}`: a one-use signed upload URL in the private bucket `site-condition-photos` (15 MiB), key `<userId>/<uuid>.<ext>`. | 400 `Invalid report.`, `Choose a JPEG, PNG, WebP or HEIC photo.`. 404. 500 when the URL cannot be made. |
 | `POST /api/v1/sites/{slug}/conditions` | Approved user. Admin: inactive too. | `{category, latitude, longitude, severity?, description?, reporterName?, reporterPhone?, assetId?, inspectionOrderId?, photoPath?}`. `category`: `fallen_tree`, `missing_sign`, `damaged_asset`, `flooding`, `trail_erosion`, `litter`, `suspicious_activity` or `other`. `severity`: `low`, `medium`, `high` or null. Text limits: description 2000, name 120, phone 40. `assetId` must be an asset of the site. `inspectionOrderId` must be a `standing` work order of the site. `photoPath` must be a key in the folder of the caller, and the file must exist. | The new condition with status `reported` (US 10.0.2). It does not make a work order. | 400 `Invalid report.`, `Choose what the problem is.`, `Drop a pin on the map, or enter a latitude and longitude.`, `Severity must be low, medium or high.`, a length message, `The asset is not valid.`, `That asset is not on this site.`, `That inspection order is not on this site.`, `The photo did not save. Try again.`. 404. |
 | `GET /api/v1/org/conditions?site=&severity=&status=` | Approved admin | All filters optional. `site` is a slug. | `SiteCondition[]` of every site, newest first. One page of at most 1000 rows (US 10.0.3). | 403 `Only an organization admin can do this.`. 400 for an unknown severity or status. 404 for an unknown site. |
 | `PATCH /api/v1/org/conditions/{id}` | Approved admin | `{severity?, status?}`, at least one. `severity`: `low`, `medium`, `high` or null. `status`: `reported`, `reviewed`, `in_work_order` or `resolved`. A status can skip a step but cannot go back. | The updated condition. It sets `reviewed_by` and `reviewed_at`. | 403 as above. 400 `The condition id is not valid.`, `The body must be an object.`, `Send a severity or a status.`, a value message. 404 `Condition not found.`. 409 `A <from> condition cannot move back to <to>.`, or `The condition changed while you were reviewing it. Reload and try again.` |
-| `GET /api/v1/org/work-orders?site=` | Approved admin | `site` (optional slug) | `WorkOrder[]`, newest first: `{id, siteId, siteSlug, siteName, assetId, kind, title, locationNote, targetDate, estimatedHours, skillsNeeded, status, conditionIds, inspectionVisits, createdAt}`. `inspectionVisits` is `[{id, observedAt, category}]`, newest first, for a `standing` order; it is `[]` for other kinds (US 10.0.1). One page of at most 1000 rows. | 403 as above. 404 for an unknown site. |
+| `GET /api/v1/org/work-orders?site=` | Approved admin | `site` (optional slug) | `WorkOrder[]`, newest first: `{id, siteId, siteSlug, siteName, assetId, kind, title, locationNote, targetDate, estimatedHours, skillsNeeded, status, audience, conditionIds, assignments, inspectionVisits, createdAt}`. `inspectionVisits` is `[{id, observedAt, category}]`, newest first, for a `standing` order; it is `[]` for other kinds (US 10.0.1). `assignments` is `[{id, personId, memberNo, displayName, assignedBy, status, completedConditionIds, reportNote, photoUrl, reportedAt, confirmedAt}]`; `assignedBy` is null for a self-pick. Deleted orders are left out. One page of at most 1000 rows. | 403 as above. 404 for an unknown site. |
 | `POST /api/v1/org/work-orders` | Approved admin | `{siteSlug, title, locationNote?, kind?, targetDate?, estimatedHours?, skillsNeeded?, assetId?, conditionIds?}`. `title` is required. `title` and `locationNote` are at most 500 characters. `kind`: `repair` (default), `standing` or `education`. A `repair` order needs `targetDate` (`YYYY-MM-DD`), not before today in Edmonton. A `standing` order has no end date, so `targetDate` may be omitted. It must not send a target date, asset, hours, skills or condition ids (US 10.0.1). `estimatedHours`: 0 to 9999. `skillsNeeded`: at most 20 items of 1 to 50 characters. `assetId` must be an asset of the site. `conditionIds`: at most 50; each one must be at the same site, not resolved and not in another order (US 10.0.4, 10.0.5). | The new order. Each linked condition gets `work_order_id` and status `in_work_order`. When a link fails, the route deletes the order and puts back the old statuses. | 403 as above. 400 `Choose a site.`, `A standing inspection order has no target date, asset, hours, skills or linked conditions.`, a field message, `Condition #<id> was not found.`, `Condition #<id> is at another site. ...`, `Condition #<id> is already resolved.`, `Condition #<id> is already in work order #<n>.`. 404 for an unknown site. 409 `A condition was linked to another order meanwhile. Nothing was saved.` |
-| `GET /api/v1/work-orders` | Approved user (steward or admin) | None | `ClockedWorkOrder[]`, newest first: `{id, siteSlug, siteName, kind, title, locationNote, targetDate, runningEntry, totalMinutes}`. Only `status = 'open'` at an active, unarchived site (`is_active` true or null). `runningEntry` is the caller's open `WorkOrderClockEntry` or null. `totalMinutes` is the caller's completed minutes on the order. No admin fields (US 11.0.3). One page of at most 1000 orders. The API reads all pages of the caller's time entries before it calculates totals and finds running entries. | 401, 403. |
-| `POST /api/v1/work-orders/{id}/clock-in` | Approved user | None | `WorkOrderClockEntry`: `{id, workOrderId, clockedInAt, clockedOutAt, minutes}`. The server keeps the time and `minutes` is null while the clock runs. It is idempotent: an existing open entry is returned and no row is inserted (US 11.0.3). | 400 `The work order id is not valid.`. 404 `Work order not found.` for an unknown order or an archived or inactive site. 409 `The work order is not open.`. 500. |
+| `PATCH /api/v1/org/work-orders/{id}` | Approved admin | `{audience}` sets `everyone` or `assigned`. Any other body edits an open order: `{title, locationNote?, targetDate?, estimatedHours?, skillsNeeded?, assetId?}`. `title` is required; `targetDate` is required for a repair or education order and cannot be in the past in Edmonton. The site, kind and linked conditions do not change. | `{audience}` or `{id, updated: true}`. | 400 for invalid input. 403. 404 for an unknown or deleted order. 409 `Reopen the work order before you edit it.` or `The work order is not open.` |
+| `DELETE /api/v1/org/work-orders/{id}` | Approved admin | None. Only a completed order. | `{id, deleted: true}`. It unlinks the conditions and sets them to `reviewed`, clears `resolved_photo_path`, then sets `deleted_at`. The row, assignments, work parties and time entries stay, so the volunteer-hours report still shows the recorded time. | 403. 404. 409 `Close the work order before you delete it.` |
+| `POST /api/v1/org/work-orders/{id}/close` | Approved admin | None. | `{id, status: 'closed'}`. In one transaction it sets the order closed, sets every linked condition resolved with `resolved_photo_path`, and sets each `reported_done` assignment confirmed. The close needs a report with a stored after photo and every linked task checked. | 403. 404. 409 `The work order is already closed.`, `The work order is not open.`, `Still clocked in: <names>. Clock out first.`, `A person must report the work done with an after photo before you close the order.`, `Check every linked task before you close the order. Not done: #<ids>.`, `A completion report with an after photo is needed before you close the order.` or `The after photo is missing. Ask the person to report the work again.`. 400 when the database close function refuses the evidence. |
+| `POST /api/v1/org/work-orders/{id}/reopen` | Approved admin | None. | `{id, status: 'open'}`. Clears `closed_at` and sets confirmed assignments back to `assigned`. Conditions stay resolved. | 403. 404. 409 `The work order is not closed.` |
+| `GET /api/v1/org/work-orders/{id}/assignments` | Approved admin | None. | `WorkOrderAssignment[]`: `{id, personId, memberNo, displayName, assignedBy, status, completedConditionIds, reportNote, photoUrl, reportedAt, confirmedAt}`. `assignedBy` is null for a self-pick. | 403. 404. |
+| `POST /api/v1/org/work-orders/{id}/assignments` | Approved admin | `{personId}`. The person must exist and must not be merged. | The updated assignment list. A second add of the same person changes nothing. | 400 `Choose a person.`. 403. 404 `Person not found.` or the order. 409 for a completed order. |
+| `DELETE /api/v1/org/work-orders/{id}/assignments?personId=` | Approved admin | `personId` in the query. | The updated assignment list. | 400 `Choose a person.`. 403. 404. 409 for a completed order. |
+| `POST /api/v1/work-orders/{id}/pick` | Approved user | None. | `{id, status, alreadyPicked}`. Adds the caller's person to an order with `audience = 'everyone'`; several people can pick one order. An `assigned` order is refused. | 403 `Your account is not linked to a person. Ask an admin.` or `This work order is only for the people an admin assigned.`. 404. 409 `The work order is not open.` |
+| `POST /api/v1/work-orders/{id}/report-done` | Approved user who is assigned or picked the order | `{completedConditionIds?, note?, photoPath}`. Each condition id must belong to the order. The note is at most 2000 characters. `photoPath` is required, must be in the caller's folder in `site-condition-photos`, and must name a file in the bucket. | `{id, status: 'reported_done'}`. The order stays open; only an admin can close it. | 400 `A task is not part of this work order.`, `Add an after photo before you report the work done.`, or a note or photo message. 403 `Your account is not linked to a person. Ask an admin.` or `You are not assigned to this work order.`. 404. 409 `The work order is not open.` or `The admin already confirmed this work order.` |
+| `GET /api/v1/work-orders` | Approved user (steward or admin) | None | `ClockedWorkOrder[]`, newest first: `{id, siteSlug, siteName, kind, title, locationNote, targetDate, runningEntry, totalMinutes, audience, tasks, assignments, myAssignment}`. Only `status = 'open'` and not deleted, at an active, unarchived site (`is_active` true or null). An `assigned` order is returned when the caller's person is on it, or when the caller still has a running clock on it. `runningEntry` is the caller's open `WorkOrderClockEntry` or null. `totalMinutes` is the caller's completed minutes on the order. `tasks` is `[{id, category, description}]` from the linked conditions. `assignments` is `[{personId, displayName}]` only: other people's notes, member numbers, signed photos and the assigning account id are not returned. `myAssignment` is the caller's own full row or null. No admin fields (US 11.0.3, `feat/org-work`). One page of at most 1000 orders. The API reads all pages of the caller's time entries before it calculates totals, finds running entries and decides which orders to return. | 401, 403. |
+| `POST /api/v1/work-orders/{id}/clock-in` | Approved user | None | `WorkOrderClockEntry`: `{id, workOrderId, clockedInAt, clockedOutAt, minutes}`. The server keeps the time and `minutes` is null while the clock runs. It is idempotent: an existing open entry is returned and no row is inserted (US 11.0.3). | 400 `The work order id is not valid.`. 404 `Work order not found.` for an unknown order, an archived or inactive site, or an assigned-only order the caller is not on. 409 `The work order is not open.`, `You reported this work done. An admin must reopen it before you can clock in again.` or `An admin completed this work order.`. 500. |
 | `POST /api/v1/work-orders/{id}/clock-out` | Approved user | None | The updated entry with `clockedOutAt` and `minutes`, rounded to the nearest whole minute and at least 0 (US 11.0.3). An existing clock can still be stopped if its site is archived or made inactive. | 400 `The work order id is not valid.`. 409 `You are not clocked in on this work order.` or `The clock is not running. Reload and try again.`. 500, which the page shows as `The time was not saved.` |
 | `GET /api/v1/org/volunteer-hours?start=&end=` | Approved admin | Required ISO dates (`YYYY-MM-DD`), with end on or after start. Both dates are inclusive in Edmonton. The report assigns each shift to its clock-in date and counts its full duration if completed. | `{startDate, endDate, totalMinutes, completed, running}`. Both lists include `userId` (the volunteer's Auth UUID from `work_order_time_entries.user_id`), `personName`, `workOrderId`, `workOrderTitle` and `siteName`. Completed rows group shifts by `userId` and work order and include `minutes`. Running rows include `clockedInAt` and `elapsedMinutes` for open clocks that started in the selected range. Only completed rows contribute to `totalMinutes` (US 13.0.1). | 400 for a missing, invalid or reversed date. 401 without a session. 403 for an unapproved or non-admin account. 500 `Something went wrong.` if a time entry or volunteer name query fails. |
 
@@ -833,10 +903,12 @@ must be an approved app admin with a membership for the work order's site organi
 | `GET /api/v1/org/work-orders/{id}/work-parties` | Organization admin | `{title, siteName, certificates: [{id, name}]}` for a schedulable order. Each certificate type belongs to the order's organization. |
 | `POST /api/v1/org/work-orders/{id}/work-parties` | Organization admin | `{id}` of the saved party. The party, roles and certificate links save in one transaction. |
 | `GET /api/v1/work-parties` | Approved user | Parties that have not ended on open repair orders at active, unarchived sites. The parties are sorted by start time, then ID. The route returns an empty list before the work party table is available. |
+| `POST /api/v1/work-parties/{id}/sign-up` | Approved user (session only, not a personal access token) | Body `{role}`. Returns `{partyId, role, signedUp: true}`. The `sign_up_for_work_party_role` database function locks the role, checks that the party is still open, checks the caller's approved certificates on the party's Edmonton date with the same rules as `checkRoleCertifications`, and checks the open spots. It also refuses an assigned-only work order when the caller's person is not on its assignment list: 403 `This work order is only for the people an admin assigned.`. A missing certificate gives 403 and names it. A full role or a closed party gives 409. An unknown role gives 404. A repeated sign-up returns success and adds no row (US 11.0.2). |
 
 A party has `{id, workOrderId, startsAt, endsAt, meetingPoint, hazardBriefing, roles}`.
-The start and end are ISO timestamps. Each role has `{role, openSpots, certificates: [{id, name}]}`.
-The open spot count is the scheduled capacity until US 11.0.2 adds role sign-up.
+The start and end are ISO timestamps. Each role has `{role, openSpots, signedUp, certificates: [{id, name}]}`.
+`openSpots` is the scheduled spots minus the sign-ups, never below 0. `signedUp` is true for a role
+the caller holds. Other volunteers' IDs are not returned.
 
 Send `{startsAtLocal, endsAtLocal, meetingPoint, hazardBriefing, roles}` to schedule. Each local
 time has the form `YYYY-MM-DDTHH:mm` in Edmonton. The end must be after the start. The meeting
@@ -851,6 +923,25 @@ a second party for the same order and Edmonton start date, returns 409.
 
 ### 2. Server actions
 
+Issue #379 moves the query functions into domain modules in `webapp/utils/supabase/`.
+`queries.ts` keeps the same function and type exports for one sprint after merge.
+The webapp callers and their test mocks import the domain modules directly. The tables below
+keep the temporary public import path for other branches. The function bodies are in these files:
+
+| Module | Functions |
+|---|---|
+| `sites.ts` | Site reads and writes, counties, protected areas, boundaries and site page fields |
+| `reports.ts` | Reports, answers, report ownership, archive and delete |
+| `media.ts` | `insertInspectionAttachments`, `insertHomepageImageUpload`, `updateAttachmentMetadata` |
+| `forms.ts` | `getQuestionResponseType`, `getQuestionsOnline`, `getDateOfVisitQuestionId` |
+| `tracks.ts` | `getGpxTracksBySite`, `getGpxTrackPoints`, `getGpxTracksForMap` |
+| `users.ts` | `getCurrentUserUid`, `isSteward` |
+| `statistics.ts` | `getTotalInspectionCount`, `getLastInspectionDate`, `getSirSummary`, `getNaturalnessDistribution`, `getTopSitesDistribution` |
+
+Each domain module declares its server actions with `'use server'`. The re-export module has no
+`'use server'` directive. Caller checks, arguments, results and error messages stay the same.
+See [Query modules](software-design.md#query-modules-379).
+
 A server action is an exported function in a `'use server'` file. The page calls it directly, but
 it is still a public HTTP endpoint, so the caller check must run on the server. The helpers below
 read the caller with `supabase.auth.getUser()`, never from an argument. On `sprint-4` the two
@@ -863,8 +954,8 @@ returns its error object or an empty list, as before.
 |---|---|---|---|
 | `requireApprovedAdmin(message)` | `utils/auth-checks.ts` | Approved admin. Returns `{userId}`. | Throws the message. The default is `Only admins can edit sites.`. `form-actions.ts` passes `Only admins can edit the form.`. |
 | `requireApprovedCaller(message)` | `utils/auth-checks.ts` | Approved user. Returns `{userId, isAdmin, email}`. | Throws the message. The default is `You must be signed in to view site boundaries.`. The read actions pass `Only approved users can view this data.`. |
-| `requireReportWriter(responseId, message)` | `utils/supabase/queries.ts` | Approved user who owns the report, or an approved admin. The report must not be archived. Returns `{userId, isAdmin, email, siteId, createdAt}`. | Throws the message, or `A valid report ID is required.`. The default message is `You are not allowed to change this report.`. `getFormResponseById` passes `You are not allowed to view this report.`. |
-| `requireApprovedTrackReader()` | `utils/supabase/queries.ts` (not exported) | Approved user with role `steward` or `admin`. Used by the GPX track reads. | Throws. |
+| `requireReportWriter(responseId, message)` | `utils/supabase/reports.ts` | Approved user who owns the report, or an approved admin. The report must not be archived. Returns `{userId, isAdmin, email, siteId, createdAt}`. | Throws the message, or `A valid report ID is required.`. The default message is `You are not allowed to change this report.`. `getFormResponseById` passes `You are not allowed to view this report.`. |
+| `requireApprovedTrackReader()` | `utils/supabase/tracks.ts` (not exported) | Approved user with role `steward` or `admin`. Used by the GPX track reads. | Throws. |
 | `getCaller()` | `utils/site-priority-actions.ts` (not exported) | Approved user. Returns `{id, isAdmin}`. | Returns `null`. `saveSitePriorityScores` then returns `Only an Admin can change the scores.`. |
 | `requireCaller()` | `lib/api/v1/server/auth.ts` | Approved user, for every `/api/v1` route. See [REST API v1](#1a-rest-api-v1-apiv1). | Throws an `HttpError` (401 or 403). |
 
@@ -1032,9 +1123,10 @@ Each action uses `supabaseAdmin` (the service role) after `requireApprovedAdmin`
 
 | Action | Caller check | Input | Returns | Errors |
 |---|---|---|---|---|
-| `getAllUsers` | `requireApprovedAdmin`. Other callers get `[]`. | None | `{id, email, role, authenticated, personId?, accessRejected?}[]` read from `app_metadata` and `person_logins`. It calls `auth.admin.listUsers` page by page, 1000 users a page, until a page is not full. Before, it read only the first page (50 users by default). `personId` is the person linked to that login, for the account sheet link (F010, #475). | Returns `[]` when any user page fails, so the page never shows a part of the list. A failed `person_logins` read leaves `personId` out and still lists the accounts. |
+| `getAllUsers` | `requireApprovedAdmin`. Other callers get `[]`. | None | `{id, email, role, authenticated, accessRejected?, request?, personId?, personLinkUnavailable?}[]` read from `app_metadata`, `access_requests` and `person_logins`. It calls `auth.admin.listUsers` page by page, 1000 users a page, until a page is not full. `request` (US 5.0.7) is `{fullName, email, phone, reason, otherDetails, status, termsVersion, terms, acceptedAt, createdAt, decidedBy, decidedAt}`. `terms` holds the two accepted terms of that version. `decidedBy` is the deciding admin's email, or `A removed admin` when the login no longer exists. `personId` is the person linked to that login, for the account sheet link (F010, #475). | Returns `[]` when any user page fails, so the page never shows a part of the list. Throws `Access requests could not load. Try again.` when the `access_requests` read fails. A failed `person_logins` read leaves `personId` out and sets `personLinkUnavailable`. |
 | `addUser` | `requireApprovedAdmin` | `{email, password, role?, authenticated?}` | `{success: true}` or `{success: false, error}`. Writes `role` (default `steward`) and `authenticated` (default `false`) to `app_metadata`. | `Only admins can manage user accounts.` or the auth message. |
-| `updateUser` | `requireApprovedAdmin` | `{id, email, password?, role, authenticated, accessRejected?}` | Saves the account decision in Auth metadata. Approval clears account rejection. Other metadata keys are preserved. | Returns an error for a non-admin, conflicting decisions, self-rejection or a failed Auth update. |
+| `updateUser` | `requireApprovedAdmin` | `{id, email, password?, role, authenticated, accessRejected?}` | First saves the decision (approved, rejected or pending) with `decide_access_request`, then saves the email, role and password in Auth. Approval clears account rejection. Other metadata keys are preserved. | Returns an error for a non-admin, conflicting decisions, self-rejection or a failed decision (`The decision was not saved. Reload and try again.`), and then changes nothing. When only the Auth update fails after a changed decision, it returns `The access decision was saved, but the other changes were not: <message>`. |
+| `decideAccessRequest` | `requireApprovedAdmin`. The admin ID comes from the session. | `userId` (UUID), `decision` (`approved` or `rejected`) | `{success: true, alreadyDecided}` from `decide_access_request`. `alreadyDecided` is true when the request and the account already had this decision, so nothing changed. | `Only admins can manage user accounts.`, `User not found.` (bad UUID or `P0002`), `Choose approve or reject.`, `You cannot reject your own account.`, or `The decision was not saved. Reload and try again.` |
 | `deleteUser` | `requireApprovedAdmin` | `userId` | `{success: true}` or `{success: false, error}` | `Only admins can manage user accounts.` or the auth message. |
 
 #### Form editor (`webapp/utils/form-actions.ts`)
@@ -1088,7 +1180,7 @@ A site has two levels of delete (US 2.0.4, [#160](https://github.com/UAlberta-CM
 
 A server action or route calls these functions with `supabase.rpc`, using the service-role client
 from `createServerSupabase`. Every function is `security invoker`, so it runs with the rights of its
-caller. The service role bypasses row level security, so the caller must be checked first. The
+caller, except `decide_access_request` (see Access requests below). The service role bypasses row level security, so the caller must be checked first. The
 migrations are the source of truth for the SQL. A person with database access runs each migration
 file in the Supabase dashboard for production. Each file is safe to run twice.
 
@@ -1125,6 +1217,15 @@ file in the Supabase dashboard for production. Each file is safe to run twice.
 | Function | Parameters | Returns | Grants | Caller |
 |---|---|---|---|---|
 | `replace_report_answers` | `p_response_id bigint, p_inspection_date date, p_answers jsonb` | `setof answers`: the inserted rows. It sets the report date, deletes its answers and inserts `p_answers` in one transaction. It raises `P0002` when the report is missing or archived. | `service_role` only. | `updateSiteInspectionAnswers` |
+
+**Access requests** (`20261113000000_decide_access_requests.sql`, `set search_path = ''`, US 5.0.7).
+`decide_access_request` is `security definer`, because it must update `auth.users`, which the service
+role cannot write with plain SQL. Every object in it is schema qualified, and only `service_role`
+can execute it.
+
+| Function | Parameters | Returns | Grants | Caller |
+|---|---|---|---|---|
+| `decide_access_request` | `target_user_id uuid, decision text, admin_user_id uuid` | A table of `(request_status text, decided_at timestamptz, already_decided boolean, has_request boolean)`. `decision` is `approved`, `rejected` or `pending`. It locks the account and the request, then sets the request `status` and the `authenticated` and `access_rejected` flags in one transaction. A changed approval or rejection sets `decided_by` and `decided_at`; the same status keeps the first values. `pending` clears both. It returns early with `already_decided` only when the request and the flags already match. It raises `22023` for another decision or a null admin, `42501` when `admin_user_id` is not an approved admin, and `P0002` when the account does not exist. | `service_role` only. | `decideAccessRequest`, `updateUser` |
 
 **Totals and numbers** (`set search_path = public`). The report archive migration redefines the
 first three functions so that archived reports are not counted.
@@ -1179,7 +1280,7 @@ Every table below has row level security on. "None" means no policy allows it.
 | `site_page_fields` | None | Read all | Read all | None | None. `updateSitePageFields` writes with the service role. | All | `20261008000000` |
 | `protected_areas` | None (revoked) | Read all | Read all | None | None. The KML import writes with the service role. | All | `20261004010000` |
 | `ab_counties`, `questions`, `question_options`, `question_keys`, `form_sections` | None | None | None | None | None | All | `20260925000000` |
-| `S26_pdf_jobs` | None | Read and insert own jobs | Read and insert own jobs | Same | None | All | `20260925000000` |
+| `S26_pdf_jobs` | None | Read own jobs | Read own jobs | None | None. `POST /api/pdf` inserts with the service role after the caller checks. | All | `20260925000000` (local read policy), `20261116000000` (client insert, update and delete revoked) |
 | `luperson` | None | None | None | None | None | All | `20260925000000` (local only) |
 | Storage bucket `kml-imports` (private, 50 MiB) | None | None | None | None | Upload `.kml`/`.kmz`, read, delete | All | `20261006000000` |
 | `gpx_tracks` | None | None | Read all and insert own rows, only with role `steward` or `admin` | Delete own rows | Delete | All | `20261020000000`, `20261024020000` |
@@ -1189,7 +1290,7 @@ Every table below has row level security on. "None" means no policy allows it.
 | `work_order_time_entries` (POC) | None | None | None | None | None. The `/api/v1` routes use the service role after the caller check. | All | `20261106010000` |
 | Storage bucket `site-condition-photos` (private, 15 MiB, POC) | None | None | None | None | None. The API makes one-use signed upload and read URLs. | All | `20261102000000` |
 | `access_terms` | None (revoked) | Read all | Read all | None | None. US 5.0.8 adds the edit policy. | All | `20261106000000` |
-| `access_requests` | None (revoked) | Read own `id`, `user_id`, `status`, `created_at`. Insert one own pending row with their own email. | Same read columns on own row | Same | Same read columns on own row. For review in US 5.0.7, use an admin-checked server action with the service role, or add column grants and an admin RLS policy. An RLS policy alone cannot grant column access. | All | `20261106000000`, `20261106030000`, `20261107010000` |
+| `access_requests` | None (revoked) | Read own `id`, `user_id`, `status`, `created_at`. Insert one own pending row with their own email. | Same read columns on own row | Same | Same read columns on own row. Admins review requests through `getAllUsers` and decide through `decide_access_request` (US 5.0.7), both with the service role after `requireApprovedAdmin`. | All | `20261106000000`, `20261106030000`, `20261107010000`, `20261113000000` |
 | RPC functions | See [Database RPC functions](#3-database-rpc-functions) | | | | | | |
 
 Limits of this matrix:
@@ -1281,3 +1382,98 @@ between accounts. To transfer a report, use Change report owner. The target gain
 access, including hidden answers and photos; the previous owner loses owner access.
 No bulk transfer, account merge, or change to the named production examples is performed.
 No schema change or deployment is part of this fix.
+
+
+## Certificate uploads (US 9.0.6)
+
+These routes need an approved signed-in session. Personal access tokens cannot use them.
+Every response uses `Cache-Control: private, no-store`. The migration `20261114020000_create_volunteer_certificates.sql` creates the table and private
+Storage bucket. Schema review confirmation must be recorded in [#183](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/183). Apply it in the PoC
+project before use. See the [migration order](contributing.md#order).
+
+| Route | Request | Result and access |
+| --- | --- | --- |
+| `GET /api/v1/me/certificates/types` | None | Organization types with names, organization, issuer, description and `expiryRequired`; any approved session |
+| `GET /api/v1/me/certificates` | Optional `?person=<people.id>` | Own entries through current login links; another person's entries require an admin |
+| `POST /api/v1/me/certificates/upload-url` | JSON `{contentType, size}` | One-use upload URL and UUID path in the caller's folder; PDF, JPEG, PNG or WebP, 1 byte to 15 MiB |
+| `POST /api/v1/me/certificates` | JSON `{typeId, issuer, issueDate, expiryDate, path, originalFileName}` | A new pending entry for the caller; never changes an earlier entry |
+| `GET /api/v1/me/certificates/{id}/file` | Entry ID; optional `?preview=1` | Owner or admin only; default redirects to a download URL valid for 60 seconds. Preview returns checked PDF or image bytes with no-store headers |
+| `DELETE /api/v1/me/certificates/{id}` | JSON `{confirmed: true}` | Owner or admin only; hard deletes the stored file and certificate row, then returns `{id}` |
+
+Upload the file with `PUT` to the signed upload URL. Use multipart form data, as for condition
+photos, and no upsert. Then finalize with the returned path and the certificate details.
+The issuer must have 1 to 200 characters after trimming. Dates use `YYYY-MM-DD`.
+The issue date is required. `expiryDate` can be null only when the saved type permits it.
+A supplied expiry must be on or after the issue date. The server reads the type again and
+checks the stored file size, MIME type, extension and signature. No text extraction is made.
+
+Finalization returns `400` for invalid details or files and `409` if the storage path already
+has an entry. Unknown certificate files return `404`; a different member gets `403`. A
+signed-out or unapproved caller gets `401` or `403`. Failed reads do not return a partial list.
+Files and storage paths are not added to the public profile API or member roster. Uploads do
+not change the existing Certificates custom field and do not approve a role.
+
+
+Certificate preview follow-up: `?preview=1` checks the same session and ownership as download,
+then reads the private stored file. It checks size, allowed MIME type and file signature before
+returning bytes. The response has `Content-Disposition: inline`, `X-Content-Type-Options:
+nosniff`, and `Cache-Control: private, no-store`. A missing row gives `404`, a failed Storage
+read gives `502`, and an unsupported or invalid file gives `415`. Preview does not create a
+public URL or change the bucket policies. The browser client reads a Blob, creates a temporary
+object URL for the preview, and releases it when the preview is replaced or removed. A list
+card and its large viewer use the same loaded file. The selected upload file is previewed
+locally before submission. No schema change is needed for these previews.
+
+
+`20261114040000_allow_certificate_deletion.sql` makes server DELETE permission explicit after the table
+migration. A database can already have this permission through its defaults. The server checks the confirmation and current owner/admin access before it removes
+anything. Direct client table deletion stays forbidden. Wrong or missing confirmation gives
+400. A signed-out or unapproved caller gets 401 or 403; a different member gets 403. A missing
+entry gives 404. Storage removal happens first: a failure gives 502 and keeps the row. If the
+file is removed but row deletion fails, 503 names that partial result and the UI permits a
+retry. A retry can finish when Storage reports that the file is already absent. The matching
+row is deleted by ID, original uploader and storage path. The operation is not a distributed
+transaction. A 200 response means both removals succeeded. All responses use private no-store
+headers. The endpoint does not remove the organization type or work-party requirements.
+
+## Certificate review (US 9.0.7)
+
+Apply `20261114030000_review_volunteer_certificates.sql` with the review app code.
+Schema review confirmation must be recorded in [#183](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/183).
+This migration adds fields that the certificate list and save responses now read. All routes
+require an approved session and return `Cache-Control: private, no-store`. Personal access
+tokens cannot use them.
+
+| Route | Request | Result and access |
+| --- | --- | --- |
+| `GET /api/v1/org/certificates` | None | Pending entries for the organizations managed by the caller; approved app admins only. Each entry includes `memberName`. An admin with no organization link gets an empty list. |
+| `POST /api/v1/org/certificates/{id}/review` | JSON `{status: "approved" or "rejected", notes: string}` | Saved certificate record and review audit; the caller must be an approved app admin linked to the certificate type's organization. Self-review is allowed. |
+
+Review notes are trimmed and limited to 4000 characters. Rejection needs a non-empty reason;
+approval permits an empty string. Missing or invalid fields return 400. The server ignores any
+supplied actor, name or review time. It calls `review_volunteer_certificate` with the trusted
+actor ID. This service-only function checks the current trusted role and organization link,
+locks the relevant rows, and writes the decision and audit together. It returns 403 for a wrong
+role or organization, 404 for a missing entry, 409 for an entry already reviewed, and 400 when
+required expiry is absent. The missing-date message names Expiry date. Other failures return
+500; the UI keeps the dialog and notes for retry. Signed-out callers receive 401.
+
+The write uses one database function call, with no certificate or organization query before it
+and no read after the save. The function performs the access checks before changing the row.
+The response is `CertificateReviewResult`: certificate fields and review audit, with
+`canReview: false`. It omits `typeName`, `organizationName`, `organizationId` and `expiryRequired`.
+The browser combines this saved result with the already loaded type labels and expiry rule.
+No database migration is needed for this response and latency fix.
+
+Certificate entries now include `organizationId`, `expiryRequired`, `canReview`, `reviewedBy`,
+`reviewerName`, `reviewedAt` and `reviewNotes`. `canReview` is a display hint computed from the
+server role, organization links and pending state; the write function checks access again.
+Owners see the saved review details through their existing private certificate list. Other
+members cannot use the person query to read them. Files and notes remain absent from the public
+roster. Existing admins retain their profile read access across organizations.
+
+The compact review list uses the type's organization, because no volunteer organization
+membership link exists. Names come from current person/login links; an account without a
+linked person uses its account email or ID. A list read fails as a whole if required reads fail.
+A decision does not edit a type, work-party requirement or another upload. Rejected records do
+not pass `checkRoleCertifications` or the sign-up check of US 11.0.2.

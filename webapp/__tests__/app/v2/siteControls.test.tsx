@@ -1,6 +1,9 @@
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useSiteQuery, applySiteQuery } from '@/app/v2/_lib/siteQuery';
+import SiteRow from '@/app/v2/_components/sites/SiteRow';
 import QueryBar, { SiteSort } from '@/app/v2/_components/sites/QueryBar';
+import { SearchField } from '@/app/v2/_components/flows/ui';
 import { BASE_QUERY } from '@/app/v2/_components/sites/ui';
 import type { SiteSummary } from '@/lib/api/v1/types';
 let mockParams = new URLSearchParams();
@@ -14,6 +17,37 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
   HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
   global.ResizeObserver = class { observe() {} disconnect() {} } as unknown as typeof ResizeObserver;
+});
+
+it.each(['paper', 'floating'] as const)('(v2 contrast AT1) moves search and sort focus to rounded labels (%s)', async tone => {
+  const user = userEvent.setup();
+  render(<QueryBar tone={tone} />);
+  const search = screen.getByRole('searchbox', { name: 'Search sites' });
+  const sort = screen.getByRole('combobox', { name: 'Sort sites' });
+  for (const control of [search, sort]) {
+    expect(control.closest('label')).toHaveClass('focus-field', 'rounded-full');
+    expect(control).not.toHaveAttribute('style');
+  }
+  await user.tab();
+  expect(search).toHaveFocus();
+  await user.tab();
+  expect(search).not.toHaveFocus();
+  expect(search.closest('label')).not.toHaveAttribute('tabindex');
+  const rail = sort.closest('.edge-fade')?.firstElementChild;
+  expect(rail).toHaveClass('pt-1', tone === 'floating' ? 'pb-2' : 'pb-1');
+});
+
+it('(v2 contrast AT1) keeps shared search input and clear button as separate focus targets', async () => {
+  const user = userEvent.setup();
+  render(<SearchField label="Search reports" placeholder="Search reports" value="Riverlot" onChange={jest.fn()} />);
+  const search = screen.getByRole('searchbox', { name: 'Search reports' });
+  expect(search.closest('label')).toHaveClass('focus-field', 'rounded-full');
+  expect(search).not.toHaveAttribute('style');
+  await user.tab();
+  expect(search).toHaveFocus();
+  await user.tab();
+  expect(search).not.toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Clear search' })).toHaveFocus();
 });
 it.each(['', 'mode=map', 'sort=invalid'])('(V3-01 AT1, V3-05 AT1) defaults to A–Z for %s', (params) => {
   mockParams = new URLSearchParams(params); expect(renderHook(useSiteQuery).result.current.query.sort).toBe('name');
@@ -66,4 +100,24 @@ it('(V3-06 AT1) clears search during typing and switches views without dropping 
   expect(replace.mock.calls.at(-1)?.[2]).toBe('/v2/sites?mode=map');
   fireEvent.click(screen.getByRole('button', { name: /Overdue/ }));
   expect(replace.mock.calls.at(-1)?.[2]).toBe('/v2/sites?view=overdue'); replace.mockRestore();
+});
+
+it('(#368 AT1) keeps the site selection marker inside the inset focus bands', async () => {
+  const user = userEvent.setup();
+  const site = { name: 'Riverlot', slug: 'Riverlot', status: 'recent', daysSince: 1 } as SiteSummary;
+  const onSelect = jest.fn();
+  render(<ul className="v2">
+    <li className="cv-row"><SiteRow site={site} onSelect={onSelect} selected /></li>
+    <li className="cv-row"><SiteRow site={{ ...site, name: 'Fen' }} onSelect={onSelect} selected={false} /></li>
+  </ul>);
+
+  const selected = screen.getByRole('button', { name: /Riverlot/, pressed: true });
+  const unselected = screen.getByRole('button', { name: /Fen/, pressed: false });
+  await user.tab();
+  expect(selected).toHaveFocus();
+  expect(selected).toHaveClass('after:start-1', 'after:inset-y-1', 'after:bg-[var(--accent)]');
+  await user.tab();
+  expect(unselected).toHaveFocus();
+  expect(unselected).not.toHaveClass('after:bg-[var(--accent)]');
+  expect(selected).toHaveClass('after:bg-[var(--accent)]');
 });

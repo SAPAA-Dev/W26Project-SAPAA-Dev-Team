@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import YouPage from '@/app/v2/me/page';
 
 let mockMemberNo: string | null = 'SAPAA-000123';
+jest.mock('@/app/v2/_components/people/Certificates', () => ({ Certificates: () => null }));
 jest.mock('next/navigation', () => ({ useRouter: () => ({ back: jest.fn() }), usePathname: () => '/v2/me', useSearchParams: () => new URLSearchParams() }));
 jest.mock('@/utils/person-actions', () => ({ getMyProfile: jest.fn(), acceptTermsThisYear: jest.fn() }));
 jest.mock('@/app/v2/me/EditProfileSheet', () => ({ EditProfileSheet: () => null }));

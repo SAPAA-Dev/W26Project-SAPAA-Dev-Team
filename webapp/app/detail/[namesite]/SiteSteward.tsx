@@ -66,7 +66,7 @@ export default function SiteSteward({ siteId, isAdmin }: { siteId: number; isAdm
   }
 
   return (
-    <div className="mt-1 text-[#E4EBE4]" data-testid="site-steward">
+    <div className="mt-1 text-border-soft" data-testid="site-steward">
       <div className="flex items-center gap-2 text-base">
         <UserCheck className="w-5 h-5" />
         {steward ? (
@@ -94,28 +94,28 @@ export default function SiteSteward({ siteId, isAdmin }: { siteId: number; isAdm
       </div>
 
       {isAdmin && editing && (
-        <div className="mt-2 bg-white text-[#254431] rounded-xl p-3 shadow-lg max-w-sm">
+        <div className="mt-2 bg-white text-brand-deep rounded-xl p-3 shadow-lg max-w-sm">
           <form onSubmit={search} className="flex gap-2">
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search people by name"
               aria-label="Search people by name"
-              className="flex-1 border border-[#E4EBE4] rounded-lg px-2 py-1 text-sm"
+              className="flex-1 border border-border-soft rounded-lg px-2 py-1 text-sm"
               data-testid="site-steward-search"
             />
             <button type="submit" disabled={busy} className="text-sm font-semibold px-2 disabled:opacity-60">Search</button>
             <button type="button" onClick={() => setEditing(false)} className="text-sm px-2">Cancel</button>
           </form>
           {results.length > 0 && (
-            <ul className="mt-2 divide-y divide-[#E4EBE4]">
+            <ul className="mt-2 divide-y divide-border-soft">
               {results.map((p) => (
                 <li key={p.id}>
                   <button
                     type="button"
                     onClick={() => assign(p)}
                     disabled={busy}
-                    className="w-full text-left text-sm py-1.5 hover:bg-[#F7F2EA] disabled:opacity-60"
+                    className="w-full text-left text-sm py-1.5 hover:bg-page-cream disabled:opacity-60"
                   >
                     {p.displayName}
                   </button>

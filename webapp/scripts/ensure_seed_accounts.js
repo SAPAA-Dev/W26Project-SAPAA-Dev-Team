@@ -4,9 +4,12 @@
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const { createClient } = require('@supabase/supabase-js');
+const { requireLocalSupabaseUrl, seedLocalOrganizationAdmin } = require('./local_organization_admin');
 
 const url = process.env.API_URL;
-if (!url || !/^http:\/\/(127\.0\.0\.1|localhost)/.test(url)) {
+try {
+  requireLocalSupabaseUrl(url);
+} catch {
   console.error('ensure_seed_accounts: API_URL must point at the local Supabase.');
   process.exit(1);
 }
@@ -35,6 +38,12 @@ const ACCOUNTS = [
       ? await admin.auth.admin.updateUserById(existing.id, attrs)
       : await admin.auth.admin.createUser(attrs);
     if (res.error) throw res.error;
+    if (a.role === 'admin') {
+      const organization = await seedLocalOrganizationAdmin({
+        url, serviceRoleKey: process.env.SERVICE_ROLE_KEY, administratorId: res.data.user.id,
+      });
+      console.log(`${a.email}: organization admin for ${organization.name}.`);
+    }
     console.log(`${a.email}: ready`);
   }
 })().catch((e) => {

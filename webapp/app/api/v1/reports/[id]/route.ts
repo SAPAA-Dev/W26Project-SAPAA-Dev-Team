@@ -3,7 +3,8 @@ import { getReport, updateReport } from '@/lib/api/v1/server/reports';
 
 type Ctx = { params: Promise<{ id: string }> };
 
-// An admin may open a disabled report with ?includeInactive=1 (F006a); anyone else gets the default.
+// Approved browser sessions can open active reports on deactivated sites (2.0.3 AT4).
+// An admin may also open a disabled report with ?includeInactive=1 (F006a).
 export const GET = route<Ctx>(async (caller, req, { params }) => getReport(caller, (await params).id, wantsInactive(caller, req)), { cache: true });
 
 // The report's owner or an admin replaces its answers (checked in updateReport).

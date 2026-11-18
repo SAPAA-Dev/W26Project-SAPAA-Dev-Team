@@ -1,5 +1,5 @@
 import { toBoundaryFeatureCollection, type ProtectedAreaBoundaryRow } from '@/lib/map/boundaries';
-import { setSiteBoundaryColor, setSiteTypeBoundaryColor } from '@/utils/supabase/queries';
+import { setSiteBoundaryColor, setSiteTypeBoundaryColor } from '@/utils/supabase/sites';
 import type { BoundaryCollection, BoundaryColorInput } from '../types';
 import { HttpError, type Caller } from './auth';
 import { db, fetchAll } from './db';

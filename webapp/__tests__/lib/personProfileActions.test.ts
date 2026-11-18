@@ -632,6 +632,34 @@ describe('(1.0.7 F016f) government officials and invited guests', () => {
   });
 });
 
+// The SQL half (approve and reject through decide_access_request) is in __tests__/db/decide-access-requests.test.ts.
+describe('(US 1.0.7 AT18) GoA staff and Invited guest still go through the access request', () => {
+  it('(US 1.0.7 AT18) gives the type but no app access: the login stays unapproved and the member is refused', async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    for (const type of ['goa_staff', 'invited_guest'] as const) {
+      expect(await setMembership(2, { type, nextPayDue: null, waived: true })).toEqual({ success: true });
+    }
+    // Only the membership RPC runs. The mock has no auth.admin.updateUserById, so an account flag write would fail the call.
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(['set_person_membership', 'set_person_membership']);
+    expect((await getPerson(2))?.logins[0]).toMatchObject({ authUserId: 'u2', approved: false });
+    signIn('steward', false);
+    expect(await getMyProfile()).toBeNull();
+    expect(await updateMyProfile({ pronouns: 'they/them' })).toEqual({ success: false, error: NOT_MEMBER });
+  });
+
+  it('(US 1.0.7 AT18) shows the login approved once the access request approval has set the account flag', async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    expect(await setMembership(2, { type: 'goa_staff', nextPayDue: null, waived: true })).toEqual({ success: true });
+    const approvedCara = { ...USERS[1], app_metadata: { role: 'steward', authenticated: true } };
+    listUsers.mockResolvedValue({ data: { users: [USERS[0], approvedCara, USERS[2]] }, error: null });
+    getUserById.mockImplementation(async (id: string) => ({
+      data: { user: [USERS[0], approvedCara, USERS[2]].find((u) => u.id === id) ?? null },
+      error: null,
+    }));
+    expect((await getPerson(2))?.logins[0]).toMatchObject({ authUserId: 'u2', approved: true });
+  });
+});
+
 describe('(1.0.7 F016g) everything hangs on the person: reports by typed name and report credits', () => {
   it('counts credited reports with the reports of the logins', async () => {
     const people = await listPeople();
@@ -716,6 +744,45 @@ describe('(1.0.7 F016-annex) member actions on their own person', () => {
     signIn('steward');
     tables.person_logins = [{ person_id: 1 }];
     tables.people = (log: Log) => (log.some(([m]) => m === 'or') ? [KID] : [ANN]);
+  });
+
+  it('(9.0.1 AT1) saves the display name and emergency contact on the caller person', async () => {
+    expect(await updateMyProfile({ displayName: 'Annie', emergencyContact: { name: 'Pat', relationship: 'Partner', phone: '780 555 0199' } })).toEqual({ success: true });
+    expect(lastUpdate('people')).toEqual({ display_name: 'Annie', emergency_name: 'Pat', emergency_relationship: 'Partner', emergency_phone: '780 555 0199' });
+    expect(made('people').filter(([method, args]) => method === 'eq' && args[0] === 'id').at(-1)?.[1][1]).toBe(1);
+  });
+
+  it.each(['firstName', 'lastName', 'otherNames'])('(9.0.1 AT1) refuses a member change to %s and writes nothing', async (name) => {
+    expect(await updateMyProfile({ [name]: 'Changed', displayName: 'Annie' })).toEqual({ success: false, error: 'Only an admin can change first, last and other names. You can change your display name.' });
+    expect(lastUpdate('people')).toBeUndefined();
+  });
+
+  it.each([true, false])('(9.0.1 AT2) reads the emergency phone from storage after save success=%s', async (success) => {
+    const stored = { ...ANN, emergency_phone: '780 555 0100' };
+    tables.people = (log: Log) => {
+      if (log.some(([method]) => method === 'or')) return [];
+      const update = log.find(([method]) => method === 'update')?.[1][0];
+      if (update && !failures['people.update']) Object.assign(stored, update);
+      return [stored];
+    };
+    if (!success) {
+      failures['people.update'] = { message: 'No network.' };
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    }
+    expect((await updateMyProfile({ emergencyContact: { phone: '780 555 0199' } })).success).toBe(success);
+    expect((await getMyProfile())?.profile.emergencyContact.phone).toBe(success ? '780 555 0199' : '780 555 0100');
+  });
+
+  it.each(['missing-at.example.test', 'two@@example.test', 'has space@example.test'])('(9.0.1 AT3) refuses invalid email %s before a contact write', async (email) => {
+    expect(await setMyEmails([{ email, label: null, isPrimary: true }])).toEqual({ success: false, error: 'Give a valid email address.' });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(made('person_emails').some(([method]) => ['delete', 'insert', 'update'].includes(method))).toBe(false);
+  });
+
+  it('(9.0.1 AT3) accepts a valid contact email for the caller person', async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    expect(await setMyEmails([{ email: 'volunteer@example.test', label: 'Home', isPrimary: true }])).toEqual({ success: true });
+    expect(rpc).toHaveBeenCalledWith('replace_person_contacts', { p_person: 1, p_emails: [{ email: 'volunteer@example.test', label: 'Home', is_primary: true }], p_phones: null });
   });
 
   it('reads my profile with branches and the signed photo', async () => {

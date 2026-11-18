@@ -1,7 +1,7 @@
 /** @jest-environment node */
 jest.mock('@/lib/api/v1/server/db', () => ({ db: jest.fn(), fetchAll: jest.fn() }));
 jest.mock('@/lib/api/v1/server/sites', () => ({ loadSites: jest.fn() }));
-jest.mock('@/utils/supabase/queries', () => ({ setSiteBoundaryColor: jest.fn(), setSiteTypeBoundaryColor: jest.fn() }));
+jest.mock('@/utils/supabase/sites', () => ({ setSiteBoundaryColor: jest.fn(), setSiteTypeBoundaryColor: jest.fn() }));
 
 import { db, fetchAll } from '@/lib/api/v1/server/db';
 import { loadSites } from '@/lib/api/v1/server/sites';

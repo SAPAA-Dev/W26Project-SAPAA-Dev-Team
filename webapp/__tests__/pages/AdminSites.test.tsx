@@ -1,7 +1,8 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import AdminSitesPage, { daysSince } from '../../app/admin/sites/page';
-import * as supabaseQueries from '@/utils/supabase/queries';
+import * as statisticsQueries from '@/utils/supabase/statistics';
+import * as sitesQueries from '@/utils/supabase/sites';
 import { useRouter } from 'next/navigation';
 
 // Mock next/router
@@ -10,17 +11,19 @@ jest.mock('next/navigation', () => ({
 }));
 
 // Mock supabase queries
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/sites', () => ({
   getAllSites: jest.fn(),
   getArchivedSites: jest.fn().mockResolvedValue([]),
   getCounties: jest.fn().mockResolvedValue([]),
   getProtectedAreaChoices: jest.fn().mockResolvedValue([]),
   updateSite: jest.fn().mockResolvedValue({ ok: true }),
   toggleSiteActive: jest.fn().mockResolvedValue(undefined),
-  getTotalInspectionCount: jest.fn().mockResolvedValue(0),
   createSite: jest.fn(),
   findSitesWithName: jest.fn().mockResolvedValue([]),
   getSiteSuggestions: jest.fn().mockResolvedValue([]),
+}));
+jest.mock('@/utils/supabase/statistics', () => ({
+  getTotalInspectionCount: jest.fn().mockResolvedValue(0),
 }));
 
 // Mock next/image
@@ -44,7 +47,7 @@ describe('AdminSitesPage', () => {
   beforeEach(() => {
     (useRouter as jest.Mock).mockReturnValue({ push: mockPush });
     jest.clearAllMocks();
-    (supabaseQueries.getTotalInspectionCount as jest.Mock).mockResolvedValue(0);
+    (statisticsQueries.getTotalInspectionCount as jest.Mock).mockResolvedValue(0);
   });
 
   // Utility functions
@@ -59,7 +62,7 @@ describe('AdminSitesPage', () => {
   });
 
   it('renders error state if fetching sites fails', async () => {
-    (supabaseQueries.getAllSites as jest.Mock).mockRejectedValue(new Error('Network error'));
+    (sitesQueries.getAllSites as jest.Mock).mockRejectedValue(new Error('Network error'));
 
     render(<AdminSitesPage />);
     await waitFor(() => screen.getByText(/Unable to Load Sites/i));
@@ -72,7 +75,7 @@ describe('AdminSitesPage', () => {
       { id: 1, namesite: 'Alpha', county: 'CountyA', ab_county: 10, is_active: true, inspectdate: new Date().toISOString() },
       { id: 2, namesite: 'Beta', county: 'CountyB', ab_county: 20, is_active: true, inspectdate: '1900-01-01' },
     ];
-    (supabaseQueries.getAllSites as jest.Mock).mockResolvedValue(mockSites);
+    (sitesQueries.getAllSites as jest.Mock).mockResolvedValue(mockSites);
 
     render(<AdminSitesPage />);
 
@@ -92,7 +95,7 @@ describe('AdminSitesPage', () => {
       { id: 1, namesite: 'Alpha', county: 'CountyA', ab_county: 10, is_active: true, inspectdate: new Date().toISOString() },
       { id: 2, namesite: 'Beta', county: 'CountyB', ab_county: 20, is_active: true, inspectdate: '1900-01-01' },
     ];
-    (supabaseQueries.getAllSites as jest.Mock).mockResolvedValue(mockSites);
+    (sitesQueries.getAllSites as jest.Mock).mockResolvedValue(mockSites);
 
     render(<AdminSitesPage />);
     await waitFor(() => screen.getByText('Alpha'));
@@ -110,7 +113,7 @@ describe('AdminSitesPage', () => {
       { id: 2, namesite: 'Free Site', county: 'CountyA', ab_county: 10, is_active: true, inspectdate: null, protected_area_id: null },
       { id: 3, namesite: 'Unknown Site', county: 'CountyA', ab_county: 10, is_active: true, inspectdate: null },
     ];
-    (supabaseQueries.getAllSites as jest.Mock).mockResolvedValue(mockSites);
+    (sitesQueries.getAllSites as jest.Mock).mockResolvedValue(mockSites);
 
     render(<AdminSitesPage />);
     await waitFor(() => screen.getByText('Bound Site'));
@@ -132,7 +135,7 @@ describe('AdminSitesPage', () => {
       { id: 2, namesite: 'Free Site', county: 'CountyA', ab_county: 10, is_active: true, inspectdate: null, protected_area_id: null },
       { id: 3, namesite: 'Unknown Site', county: 'CountyA', ab_county: 10, is_active: true, inspectdate: null },
     ];
-    (supabaseQueries.getAllSites as jest.Mock).mockResolvedValue(mockSites);
+    (sitesQueries.getAllSites as jest.Mock).mockResolvedValue(mockSites);
 
     render(<AdminSitesPage />);
     await waitFor(() => screen.getByText('Bound Site'));
@@ -153,7 +156,7 @@ describe('AdminSitesPage', () => {
       { id: 1, namesite: 'Beta', county: 'CountyA', ab_county: 10, is_active: true, inspectdate: new Date().toISOString() },
       { id: 2, namesite: 'Alpha', county: 'CountyB', ab_county: 20, is_active: true, inspectdate: '1900-01-01' },
     ];
-    (supabaseQueries.getAllSites as jest.Mock).mockResolvedValue(mockSites);
+    (sitesQueries.getAllSites as jest.Mock).mockResolvedValue(mockSites);
 
     render(<AdminSitesPage />);
     await waitFor(() => screen.getByText('Alpha'));
@@ -175,7 +178,7 @@ describe('AdminSitesPage', () => {
     const mockSites = [
       { id: 1, namesite: 'Alpha', county: 'CountyA', ab_county: 10, is_active: true, inspectdate: new Date().toISOString() },
     ];
-    (supabaseQueries.getAllSites as jest.Mock).mockResolvedValue(mockSites);
+    (sitesQueries.getAllSites as jest.Mock).mockResolvedValue(mockSites);
 
     render(<AdminSitesPage />);
     await waitFor(() => screen.getByText('Alpha'));
@@ -210,16 +213,16 @@ describe('AdminSitesPage', () => {
       fireEvent.click(screen.getByRole('button', { name: /Add Site/i }));
       fireEvent.change(screen.getByPlaceholderText('Enter site name'), { target: { value: 'Bear Creek' } });
       fireEvent.click(screen.getByTestId('add-site-save-button'));
-      await waitFor(() => expect(supabaseQueries.createSite).toHaveBeenCalledWith('Bear Creek', null, null));
+      await waitFor(() => expect(sitesQueries.createSite).toHaveBeenCalledWith('Bear Creek', null, null));
 
       fireEvent.change(screen.getByPlaceholderText(/Search by site name or county/i), { target: { value: 'bear' } });
     };
 
     it('US 2.0.2 AT5: shows a site that was just added when the admin searches for it', async () => {
-      (supabaseQueries.getAllSites as jest.Mock)
+      (sitesQueries.getAllSites as jest.Mock)
         .mockResolvedValueOnce([alpha])
         .mockResolvedValue([alpha, bearCreek]);
-      (supabaseQueries.createSite as jest.Mock).mockResolvedValue({ ok: true });
+      (sitesQueries.createSite as jest.Mock).mockResolvedValue({ ok: true });
 
       await addSiteAndSearch();
 
@@ -228,21 +231,21 @@ describe('AdminSitesPage', () => {
     });
 
     it('US 2.0.2 AT5: a refused create adds nothing to the search results', async () => {
-      (supabaseQueries.getAllSites as jest.Mock).mockResolvedValue([alpha]);
-      (supabaseQueries.createSite as jest.Mock).mockResolvedValue({ ok: false, error: 'Only admins can edit sites.' });
+      (sitesQueries.getAllSites as jest.Mock).mockResolvedValue([alpha]);
+      (sitesQueries.createSite as jest.Mock).mockResolvedValue({ ok: false, error: 'Only admins can edit sites.' });
       const alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {});
 
       await addSiteAndSearch();
 
       expect(alertSpy).toHaveBeenCalledWith('Only admins can edit sites.');
-      expect(supabaseQueries.getAllSites).toHaveBeenCalledTimes(1);
+      expect(sitesQueries.getAllSites).toHaveBeenCalledTimes(1);
       expect(screen.getByText(/Try adjusting your search or filters/i)).toBeInTheDocument();
       alertSpy.mockRestore();
     });
   });
 
   it('renders AdminNavBar inside ProtectedRoute', async () => {
-    (supabaseQueries.getAllSites as jest.Mock).mockResolvedValue([]);
+    (sitesQueries.getAllSites as jest.Mock).mockResolvedValue([]);
     render(<AdminSitesPage />);
     await waitFor(() => screen.getByText('AdminNavBarMock'));
     expect(screen.getByText('AdminNavBarMock')).toBeInTheDocument();

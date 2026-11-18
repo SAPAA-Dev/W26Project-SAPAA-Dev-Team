@@ -10,7 +10,7 @@ import {
   getSiteInspectionReportDeleteImpact,
   setFormResponseActive,
   type SiteInspectionReportDeleteImpact,
-} from '@/utils/supabase/queries';
+} from '@/utils/supabase/reports';
 import { btn, inputCls, Sheet } from '@/app/v2/_components/flows/ui';
 import { formatDate, siteHref } from '@/app/v2/_components/flows/format';
 import { EditReportSheet } from '@/app/v2/_components/flows/EditReport';

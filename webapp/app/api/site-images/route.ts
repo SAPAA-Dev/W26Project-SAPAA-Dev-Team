@@ -3,10 +3,11 @@ import { createClient, createServerSupabase } from "@/utils/supabase/server";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { s3Client } from "@/lib/s3/client";
+import { imageResponseHeaders } from "@/utils/media/imageResponseHeaders";
 import { deleteObjectsByKeys } from "@/utils/media/s3Delete";
 import { isAllowedStorageKey } from "@/utils/media/storageKeys";
 
-import { requireReportWriter } from "@/utils/supabase/queries";
+import { requireReportWriter } from "@/utils/supabase/reports";
 
 const BUCKET = process.env.AWS_S3_BUCKET_NAME!;
 
@@ -89,6 +90,7 @@ export async function GET(request: Request) {
         const command = new GetObjectCommand({
           Bucket: BUCKET,
           Key: row.storage_key,
+          ...imageResponseHeaders(row.content_type),
         });
         const imageUrl = await getSignedUrl(s3Client, command, { expiresIn: 3600 });
 

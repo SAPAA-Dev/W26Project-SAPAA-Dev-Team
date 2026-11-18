@@ -23,7 +23,7 @@ import {
   restoreSiteInspectionReport,
   type ArchivedSiteInspectionReport,
   type SiteInspectionReportDeleteImpact,
-} from '@/utils/supabase/queries';
+} from '@/utils/supabase/reports';
 
 export default function ArchivedReportsPage() {
   const [reports, setReports] = useState<ArchivedSiteInspectionReport[]>([]);
@@ -124,20 +124,20 @@ export default function ArchivedReportsPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA]">
-        <div className="h-16 w-16 animate-spin rounded-full border-4 border-[#E4EBE4] border-t-[#356B43]" />
-        <p className="font-medium text-[#5B655D]">Loading archived reports...</p>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 classic-page-gradient">
+        <div className="h-16 w-16 animate-spin rounded-full border-4 border-border-soft border-t-brand-primary" />
+        <p className="font-medium text-text-muted">Loading archived reports...</p>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA] p-6">
+      <div className="flex min-h-screen items-center justify-center classic-page-gradient p-6">
         <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-lg">
           <AlertCircle className="mx-auto mb-4 h-12 w-12 text-red-700" />
-          <h2 className="mb-2 text-2xl font-bold text-[#254431]">Unable to Load Archived Reports</h2>
-          <p className="text-[#5B655D]">{error}</p>
+          <h2 className="mb-2 text-2xl font-bold text-brand-deep">Unable to Load Archived Reports</h2>
+          <p className="text-text-muted">{error}</p>
         </div>
       </div>
     );
@@ -145,10 +145,10 @@ export default function ArchivedReportsPage() {
 
   return (
     <ProtectedRoute requireAdmin>
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA]">
-        <div className="bg-gradient-to-r from-[#254431] to-[#356B43] px-4 py-4 text-white shadow-lg sm:px-6">
+      <div className="min-h-screen classic-page-gradient">
+        <div className="classic-header-gradient px-4 py-4 text-white shadow-lg sm:px-6">
           <div className="mx-auto max-w-7xl">
-            <Link href="/reports" className="mb-4 flex items-center gap-1.5 text-[#86A98A] hover:text-white">
+            <Link href="/reports" className="mb-4 flex items-center gap-1.5 text-on-brand hover:text-white">
               <ArrowLeft className="h-4 w-4" />
               <span className="text-sm font-medium">Back to Reports</span>
             </Link>
@@ -157,7 +157,7 @@ export default function ArchivedReportsPage() {
                 <Image src="/images/sapaa-icon-white.png" alt="SAPAA" width={140} height={140} className="h-16 w-auto" />
                 <div>
                   <h1 className="text-2xl font-bold sm:text-3xl">Admin: Archived Reports</h1>
-                  <p className="text-[#E4EBE4]">Restore reports or permanently delete them</p>
+                  <p className="text-border-soft">Restore reports or permanently delete them</p>
                 </div>
               </div>
               <div className="[&>nav]:bg-none [&>nav]:bg-transparent [&>nav]:px-0 [&>nav]:py-0 [&>nav]:shadow-none">
@@ -169,15 +169,15 @@ export default function ArchivedReportsPage() {
 
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
           <div className="relative mb-4">
-            <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#5B655D]" />
+            <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-text-muted" />
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search by site, report number, or steward"
-              className="w-full rounded-xl border-2 border-[#E4EBE4] bg-white py-3 pl-12 pr-4 text-[#1E2520] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#356B43]"
+              className="w-full rounded-xl border-2 border-border-soft bg-white py-3 pl-12 pr-4 text-text-primary focus:border-transparent classic-field-focus"
             />
           </div>
-          <p className="mb-6 font-medium text-[#5B655D]">
+          <p className="mb-6 font-medium text-text-muted">
             {filteredReports.length} {filteredReports.length === 1 ? 'report' : 'reports'} archived
           </p>
 
@@ -185,22 +185,22 @@ export default function ArchivedReportsPage() {
 
           {filteredReports.length === 0 ? (
             <div className="py-16 text-center">
-              <Archive className="mx-auto mb-4 h-12 w-12 text-[#5B655D]" />
-              <h2 className="text-xl font-bold text-[#254431]">No archived reports</h2>
+              <Archive className="mx-auto mb-4 h-12 w-12 text-text-muted" />
+              <h2 className="text-xl font-bold text-brand-deep">No archived reports</h2>
             </div>
           ) : (
-            <ul className="divide-y divide-[#E4EBE4] rounded-2xl bg-white shadow-sm">
+            <ul className="divide-y divide-border-soft rounded-2xl bg-white shadow-sm">
               {filteredReports.map((report) => (
                 <li key={report.id} data-testid={`archived-report-row-${report.id}`} className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="font-bold text-[#254431]">
+                    <p className="font-bold text-brand-deep">
                       {report.inspectionNo ?? `Report #${report.id}`}
                     </p>
-                    <p className="text-sm text-[#5B655D]">{report.siteName ?? 'Unknown site'} · {formatDate(report.inspectionDate ?? report.createdAt, 'medium', { missingLabel: 'Date not recorded' })}</p>
-                    <p className="text-sm text-[#5B655D]">
+                    <p className="text-sm text-text-muted">{report.siteName ?? 'Unknown site'} · {formatDate(report.inspectionDate ?? report.createdAt, 'medium', { missingLabel: 'Date not recorded' })}</p>
+                    <p className="text-sm text-text-muted">
                       Submitted by {report.submitterName ?? 'Unknown steward'}
                     </p>
-                    <p className="mt-1 flex items-center gap-1 text-xs text-[#5B655D]">
+                    <p className="mt-1 flex items-center gap-1 text-xs text-text-muted">
                       <Calendar className="h-3 w-3" /> Archived {formatDate(report.archivedAt, 'medium', { missingLabel: 'Date not recorded' })}
                       {!report.isActive && ' · Was inactive'}
                     </p>
@@ -211,7 +211,7 @@ export default function ArchivedReportsPage() {
                       data-testid={`restore-report-button-${report.id}`}
                       onClick={() => void handleRestore(report)}
                       disabled={restoringId === report.id}
-                      className="inline-flex items-center gap-2 rounded-lg bg-[#F7F2EA] px-4 py-2 text-sm font-medium text-[#254431] disabled:opacity-50"
+                      className="inline-flex items-center gap-2 rounded-lg bg-page-cream px-4 py-2 text-sm font-medium text-brand-deep disabled:opacity-50"
                     >
                       <RotateCcw className="h-4 w-4" />
                       {restoringId === report.id ? 'Restoring...' : 'Restore'}

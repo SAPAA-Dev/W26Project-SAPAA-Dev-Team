@@ -2,7 +2,8 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import FormEditorPage from '../../app/admin/form-editor/page';
 import * as formActions from '../../utils/form-actions';
-import * as queries from '../../utils/supabase/queries';
+import * as formsQueries from '../../utils/supabase/forms';
+import * as reportsQueries from '../../utils/supabase/reports';
 
 // Mock next/navigation
 jest.mock('next/navigation', () => ({
@@ -65,17 +66,23 @@ jest.mock('../../utils/form-actions', () => ({
 }));
 
 // Mock user-facing query functions
-jest.mock('../../utils/supabase/queries', () => ({
+jest.mock('../../utils/supabase/forms', () => ({
   getQuestionsOnline: jest.fn(),
-  getFormResponseById: jest.fn(),
   getQuestionResponseType: jest.fn(),
-  isSteward: jest.fn(),
-  getCurrentUserUid: jest.fn(),
-  getCurrentSiteId: jest.fn(),
+}));
+jest.mock('../../utils/supabase/reports', () => ({
+  getFormResponseById: jest.fn(),
   addSiteInspectionReport: jest.fn(),
   uploadSiteInspectionAnswers: jest.fn(),
   updateSiteInspectionAnswers: jest.fn(),
   getResponseOwnerId: jest.fn(),
+}));
+jest.mock('../../utils/supabase/users', () => ({
+  isSteward: jest.fn(),
+  getCurrentUserUid: jest.fn(),
+}));
+jest.mock('../../utils/supabase/sites', () => ({
+  getCurrentSiteId: jest.fn(),
   getSitesOnline: jest.fn(),
 }));
 
@@ -133,7 +140,7 @@ const allAdminQuestions: formActions.FormQuestion[] = [
 ];
 
 // Questions as returned by getQuestionsOnline (user-facing, only is_active=true)
-function getUserFacingQuestions(adminQuestions: formActions.FormQuestion[]): queries.question[] {
+function getUserFacingQuestions(adminQuestions: formActions.FormQuestion[]): formsQueries.question[] {
   return adminQuestions
     .filter(q => q.is_active)
     .map(q => ({
@@ -159,7 +166,7 @@ describe('Admin Hide/Show Questions on Site Inspection Form', () => {
     (formActions.fetchFormSections as jest.Mock).mockResolvedValue(mockSections);
     (formActions.fetchFormQuestions as jest.Mock).mockResolvedValue(allAdminQuestions);
     (formActions.toggleQuestionActive as jest.Mock).mockResolvedValue(undefined);
-    (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(getUserFacingQuestions(allAdminQuestions));
+    (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(getUserFacingQuestions(allAdminQuestions));
   });
 
   // AT1: If an admin toggles a question to be hidden, users can no longer access it when filling out the form
@@ -183,18 +190,18 @@ describe('Admin Hide/Show Questions on Site Inspection Form', () => {
       const questionsAfterHide = allAdminQuestions.map(q =>
         q.id === 102 ? { ...q, is_active: false } : q
       );
-      (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(
+      (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(
         getUserFacingQuestions(questionsAfterHide)
       );
 
       // Call getQuestionsOnline as users would when filling out the form
-      const userQuestions = await queries.getQuestionsOnline();
+      const userQuestions = await formsQueries.getQuestionsOnline();
 
       // The hidden question should NOT be in the user-facing list
-      expect(userQuestions.find((q: queries.question) => q.id === 102)).toBeUndefined();
+      expect(userQuestions.find((q: formsQueries.question) => q.id === 102)).toBeUndefined();
       // The other questions should still be present
-      expect(userQuestions.find((q: queries.question) => q.id === 101)).toBeDefined();
-      expect(userQuestions.find((q: queries.question) => q.id === 103)).toBeDefined();
+      expect(userQuestions.find((q: formsQueries.question) => q.id === 101)).toBeDefined();
+      expect(userQuestions.find((q: formsQueries.question) => q.id === 103)).toBeDefined();
     });
   });
 
@@ -218,13 +225,13 @@ describe('Admin Hide/Show Questions on Site Inspection Form', () => {
       const questionsAfterHide = allAdminQuestions.map(q =>
         q.id === 102 ? { ...q, is_active: false } : q
       );
-      (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(
+      (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(
         getUserFacingQuestions(questionsAfterHide)
       );
 
       // When edit-report calls getQuestionsOnline, the hidden question is excluded
-      const editableQuestions = await queries.getQuestionsOnline();
-      const hiddenQuestion = editableQuestions.find((q: queries.question) => q.id === 102);
+      const editableQuestions = await formsQueries.getQuestionsOnline();
+      const hiddenQuestion = editableQuestions.find((q: formsQueries.question) => q.id === 102);
       expect(hiddenQuestion).toBeUndefined();
       expect(editableQuestions).toHaveLength(2);
     });
@@ -240,7 +247,7 @@ describe('Admin Hide/Show Questions on Site Inspection Form', () => {
         102: 'Good',
         103: 'Looks great',
       };
-      (queries.getFormResponseById as jest.Mock).mockResolvedValue(pastReportAnswers);
+      (reportsQueries.getFormResponseById as jest.Mock).mockResolvedValue(pastReportAnswers);
 
       render(<FormEditorPage />);
       await waitFor(() => {
@@ -255,7 +262,7 @@ describe('Admin Hide/Show Questions on Site Inspection Form', () => {
       });
 
       // Past report data is fetched by response ID - no is_active filter
-      const reportData = await queries.getFormResponseById(42);
+      const reportData = await reportsQueries.getFormResponseById(42);
 
       // The answer for the hidden question is STILL in the report
       expect(reportData[102]).toBe('Good');
@@ -274,7 +281,7 @@ describe('Admin Hide/Show Questions on Site Inspection Form', () => {
         q.id === 102 ? { ...q, is_active: false } : q
       );
       (formActions.fetchFormQuestions as jest.Mock).mockResolvedValue(questionsWithHidden);
-      (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(
+      (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(
         getUserFacingQuestions(questionsWithHidden)
       );
 
@@ -294,14 +301,14 @@ describe('Admin Hide/Show Questions on Site Inspection Form', () => {
       });
 
       // After re-enabling, getQuestionsOnline now returns all 3 questions
-      (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(
+      (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(
         getUserFacingQuestions(allAdminQuestions)
       );
 
-      const userQuestions = await queries.getQuestionsOnline();
+      const userQuestions = await formsQueries.getQuestionsOnline();
 
       // The re-enabled question should now be in the user-facing list
-      expect(userQuestions.find((q: queries.question) => q.id === 102)).toBeDefined();
+      expect(userQuestions.find((q: formsQueries.question) => q.id === 102)).toBeDefined();
       expect(userQuestions).toHaveLength(3);
     });
   });
@@ -315,7 +322,7 @@ describe('Admin Hide/Show Questions on Site Inspection Form', () => {
         q.id === 102 ? { ...q, is_active: false } : q
       );
       (formActions.fetchFormQuestions as jest.Mock).mockResolvedValue(questionsWithHidden);
-      (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(
+      (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(
         getUserFacingQuestions(questionsWithHidden)
       );
 
@@ -332,12 +339,12 @@ describe('Admin Hide/Show Questions on Site Inspection Form', () => {
       });
 
       // Now getQuestionsOnline returns all questions including the re-enabled one
-      (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(
+      (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(
         getUserFacingQuestions(allAdminQuestions)
       );
 
-      const editableQuestions = await queries.getQuestionsOnline();
-      const reenabledQuestion = editableQuestions.find((q: queries.question) => q.id === 102);
+      const editableQuestions = await formsQueries.getQuestionsOnline();
+      const reenabledQuestion = editableQuestions.find((q: formsQueries.question) => q.id === 102);
 
       expect(reenabledQuestion).toBeDefined();
       expect(reenabledQuestion!.title).toBe('Water Quality (Q2)');

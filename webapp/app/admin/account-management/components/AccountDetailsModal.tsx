@@ -4,7 +4,10 @@ import { useState, useEffect } from "react";
 import { User } from "../../../../utils/admin-actions";
 import { X, Mail, Lock, Shield, Trash2, Save, Eye, EyeOff } from "lucide-react";
 
-export type AccountFormData = { email: string; password?: string; role: string; authenticated?: boolean };
+export type AccountFormData = { email: string; password?: string; role: string; authenticated?: boolean; accessRejected?: boolean };
+
+const edmontonTime = (value: string) =>
+  new Date(value).toLocaleString("en-CA", { timeZone: "America/Edmonton", dateStyle: "medium", timeStyle: "short" });
 
 export default function AccountDetailsModal({
   visible,
@@ -22,6 +25,7 @@ export default function AccountDetailsModal({
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("steward");
   const [authenticated, setAuthenticated] = useState(false);
+  const [rejected, setRejected] = useState(false);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -33,10 +37,12 @@ export default function AccountDetailsModal({
       setEmail(user.email);
       setRole(user.role);
       setAuthenticated(user.authenticated);
+      setRejected(!user.authenticated && user.accessRejected === true);
     } else {
       setEmail("");
       setRole("steward");
       setAuthenticated(false);
+      setRejected(false);
     }
     setPassword("");
     setConfirmPassword("");
@@ -58,7 +64,7 @@ export default function AccountDetailsModal({
       return;
     }
 
-    const payload: AccountFormData = { email, role, authenticated };
+    const payload: AccountFormData = { email, role, authenticated, accessRejected: rejected };
     if (password) payload.password = password;
 
     onSave(payload);
@@ -68,9 +74,9 @@ export default function AccountDetailsModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-[500px] max-w-[95vw] border-2 border-[#E4EBE4] overflow-hidden animate-in fade-in zoom-in duration-200">
+      <div className="bg-white rounded-2xl shadow-2xl w-[500px] max-w-[95vw] border-2 border-border-soft overflow-hidden animate-in fade-in zoom-in duration-200">
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#254431] to-[#356B43] text-white px-6 py-5">
+        <div className="classic-header-gradient text-white px-6 py-5">
           <div className="flex items-center justify-between">
             <h2 className="text-2xl font-bold flex items-center gap-2">
               <Shield className="w-6 h-6" />
@@ -89,13 +95,13 @@ export default function AccountDetailsModal({
         <div className="p-6 space-y-5">
           {/* Email Field */}
           <div>
-            <label className="block text-sm font-semibold text-[#254431] mb-2 flex items-center gap-2">
-              <Mail className="w-4 h-4 text-[#356B43]" />
+            <label className="block text-sm font-semibold text-brand-deep mb-2 flex items-center gap-2">
+              <Mail className="w-4 h-4 text-brand-primary" />
               Email Address
             </label>
             <input
               type="email"
-              className="w-full px-4 py-3 bg-[#F7F2EA] border-2 border-[#86A98A] rounded-xl text-[#1E2520] placeholder:text-[#5B655D] focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-[#356B43] transition-all"
+              className="w-full px-4 py-3 bg-page-cream border-2 border-input-border-strong rounded-xl text-text-primary placeholder:text-text-muted classic-field-focus focus:border-brand-primary transition-all"
               placeholder="user@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -104,27 +110,31 @@ export default function AccountDetailsModal({
 
           {/* Role Selection */}
           <div>
-            <label className="block text-sm font-semibold text-[#254431] mb-2 flex items-center gap-2">
-              <Shield className="w-4 h-4 text-[#356B43]" />
+            <label className="block text-sm font-semibold text-brand-deep mb-2 flex items-center gap-2">
+              <Shield className="w-4 h-4 text-brand-primary" />
               User Role
             </label>
             <div className="grid grid-cols-2 gap-3">
               <button
+                type="button"
+                aria-pressed={role === "steward"}
                 onClick={() => setRole("steward")}
                 className={`px-4 py-3 rounded-xl font-semibold transition-all border-2 ${
                   role === "steward"
-                    ? "bg-[#2196f3] text-white border-[#2196f3] shadow-md"
-                    : "bg-[#F7F2EA] text-[#254431] border-[#86A98A] hover:border-[#2196f3]"
+                    ? "choice-selected"
+                    : "bg-white text-brand-deep border-input-border-strong hover:border-brand-primary"
                 }`}
               >
                 Steward
               </button>
               <button
+                type="button"
+                aria-pressed={role === "admin"}
                 onClick={() => setRole("admin")}
                 className={`px-4 py-3 rounded-xl font-semibold transition-all border-2 ${
                   role === "admin"
-                    ? "bg-[#356B43] text-white border-[#356B43] shadow-md"
-                    : "bg-[#F7F2EA] text-[#254431] border-[#86A98A] hover:border-[#356B43]"
+                    ? "choice-selected"
+                    : "bg-white text-brand-deep border-input-border-strong hover:border-brand-primary"
                 }`}
               >
                 Admin
@@ -135,45 +145,91 @@ export default function AccountDetailsModal({
           {/* Approval Status */}
           {user && (
             <div>
-              <label className="block text-sm font-semibold text-[#254431] mb-3 flex items-center gap-2">
-                <Shield className="w-4 h-4 text-[#356B43]" />
+              <label className="block text-sm font-semibold text-brand-deep mb-3 flex items-center gap-2">
+                <Shield className="w-4 h-4 text-brand-primary" />
                 Approval Status
               </label>
               <div className="flex items-center gap-4">
                 <button
-                  onClick={() => setAuthenticated(true)}
+                  type="button"
+                  aria-pressed={authenticated}
+                  onClick={() => { setAuthenticated(true); setRejected(false); }}
                   className={`flex-1 px-4 py-3 rounded-xl font-semibold transition-all border-2 ${
                     authenticated
-                      ? 'bg-[#4caf50] text-white border-[#4caf50] shadow-md'
-                      : 'bg-[#F7F2EA] text-[#254431] border-[#86A98A] hover:border-[#4caf50]'
+                      ? 'choice-selected'
+                      : 'bg-white text-brand-deep border-input-border-strong hover:border-brand-primary'
                   }`}
                 >
                   ✓ Approved
                 </button>
                 <button
-                  onClick={() => setAuthenticated(false)}
+                  type="button"
+                  aria-pressed={!authenticated && !rejected}
+                  onClick={() => { setAuthenticated(false); setRejected(false); }}
                   className={`flex-1 px-4 py-3 rounded-xl font-semibold transition-all border-2 ${
-                    !authenticated
-                      ? 'bg-[#ff9800] text-white border-[#ff9800] shadow-md'
-                      : 'bg-[#F7F2EA] text-[#254431] border-[#86A98A] hover:border-[#ff9800]'
+                    !authenticated && !rejected
+                      ? 'choice-selected'
+                      : 'bg-white text-brand-deep border-input-border-strong hover:border-brand-primary'
                   }`}
                 >
                   ⏳ Pending
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={rejected}
+                  onClick={() => { setAuthenticated(false); setRejected(true); }}
+                  className={`flex-1 px-4 py-3 rounded-xl font-semibold transition-all border-2 ${
+                    rejected
+                      ? 'bg-error text-white border-error shadow-md'
+                      : 'bg-white text-brand-deep border-input-border-strong hover:border-error'
+                  }`}
+                >
+                  ✕ Rejected
                 </button>
               </div>
             </div>
           )}
 
+          {user?.request && (
+            <section aria-labelledby="request-heading" className="rounded-xl border-2 border-border-soft bg-page-cream p-4">
+              <h3 id="request-heading" className="text-sm font-semibold text-brand-deep mb-2">Access request</h3>
+              <dl className="space-y-1 text-sm text-text-primary">
+                <div><dt className="inline font-semibold">Full name: </dt><dd className="inline">{user.request.fullName}</dd></div>
+                <div><dt className="inline font-semibold">Email: </dt><dd className="inline">{user.request.email}</dd></div>
+                {user.request.phone && <div><dt className="inline font-semibold">Phone: </dt><dd className="inline">{user.request.phone}</dd></div>}
+                <div><dt className="inline font-semibold">Reason for access: </dt><dd className="inline">{user.request.reason}</dd></div>
+                {user.request.otherDetails && <div><dt className="inline font-semibold">Other details: </dt><dd className="inline break-words">{user.request.otherDetails}</dd></div>}
+                <div><dt className="inline font-semibold">Requested: </dt><dd className="inline">{edmontonTime(user.request.createdAt)}</dd></div>
+                <div><dt className="inline font-semibold">Terms accepted (version {user.request.termsVersion}): </dt><dd className="inline">{edmontonTime(user.request.acceptedAt)}</dd></div>
+                <div>
+                  <dt className="inline font-semibold">Decision: </dt>
+                  <dd className="inline">
+                    {user.request.status === "pending"
+                      ? "Waiting for a decision"
+                      : `${user.request.status === "approved" ? "Approved" : "Rejected"}${user.request.decidedBy ? ` by ${user.request.decidedBy}` : ""}${user.request.decidedAt ? ` on ${edmontonTime(user.request.decidedAt)}` : ""}`}
+                  </dd>
+                </div>
+              </dl>
+              {user.request.terms && (
+                <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-text-primary">
+                  <li>{user.request.terms[0]}</li>
+                  <li>{user.request.terms[1]}</li>
+                </ol>
+              )}
+            </section>
+          )}
+
           {/* Password Field */}
           <div>
-            <label className="block text-sm font-semibold text-[#254431] mb-2 flex items-center gap-2">
-              <Lock className="w-4 h-4 text-[#356B43]" />
-              Password {user && <span className="text-[#5B655D] text-xs font-normal">(leave blank to keep existing)</span>}
+            <label className="block text-sm font-semibold text-brand-deep mb-2 flex items-center gap-2">
+              <Lock className="w-4 h-4 text-brand-primary" />
+              Password {user && <span className="text-text-muted text-xs font-normal">(leave blank to keep existing)</span>}
             </label>
             <div className="relative">
               <input
                 type={showPassword ? "text" : "password"}
-                className="w-full px-4 py-3 pr-12 bg-[#F7F2EA] border-2 border-[#86A98A] rounded-xl text-[#1E2520] placeholder:text-[#5B655D] focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-[#356B43] transition-all"
+                autoComplete="new-password"
+                className="w-full px-4 py-3 pr-12 bg-page-cream border-2 border-input-border-strong rounded-xl text-text-primary placeholder:text-text-muted classic-field-focus focus:border-brand-primary transition-all"
                 placeholder={user ? "Leave blank to keep current" : "Enter password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -181,7 +237,7 @@ export default function AccountDetailsModal({
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5B655D] hover:text-[#356B43] transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-brand-primary transition-colors"
               >
                 {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
               </button>
@@ -190,14 +246,15 @@ export default function AccountDetailsModal({
 
           {/* Confirm Password Field */}
           <div>
-            <label className="block text-sm font-semibold text-[#254431] mb-2 flex items-center gap-2">
-              <Lock className="w-4 h-4 text-[#356B43]" />
+            <label className="block text-sm font-semibold text-brand-deep mb-2 flex items-center gap-2">
+              <Lock className="w-4 h-4 text-brand-primary" />
               Confirm Password
             </label>
             <div className="relative">
               <input
                 type={showConfirmPassword ? "text" : "password"}
-                className="w-full px-4 py-3 pr-12 bg-[#F7F2EA] border-2 border-[#86A98A] rounded-xl text-[#1E2520] placeholder:text-[#5B655D] focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-[#356B43] transition-all"
+                autoComplete="new-password"
+                className="w-full px-4 py-3 pr-12 bg-page-cream border-2 border-input-border-strong rounded-xl text-text-primary placeholder:text-text-muted classic-field-focus focus:border-brand-primary transition-all"
                 placeholder="Confirm password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
@@ -205,7 +262,7 @@ export default function AccountDetailsModal({
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5B655D] hover:text-[#356B43] transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-brand-primary transition-colors"
               >
                 {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
               </button>
@@ -217,7 +274,7 @@ export default function AccountDetailsModal({
         <div className="px-6 pb-6 flex items-center justify-between gap-3">
           <div className="flex gap-3">
             <button
-              className="px-6 py-3 bg-[#E4EBE4] text-[#254431] rounded-xl font-semibold hover:bg-[#d4d4d4] transition-all"
+              className="px-6 py-3 bg-border-soft text-brand-deep rounded-xl font-semibold hover:bg-neutral-hover transition-all"
               onClick={onClose}
             >
               Cancel
@@ -239,7 +296,7 @@ export default function AccountDetailsModal({
           </div>
 
           <button
-            className="px-6 py-3 bg-gradient-to-r from-[#356B43] to-[#254431] text-white rounded-xl font-semibold hover:shadow-lg transition-all flex items-center gap-2"
+            className="px-6 py-3 classic-action-gradient text-white rounded-xl font-semibold hover:shadow-lg transition-all flex items-center gap-2"
             onClick={handleSaveClick}
           >
             <Save className="w-4 h-4" />

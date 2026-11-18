@@ -1,9 +1,9 @@
 import 'server-only';
 
 import { createServerSupabase } from '@/utils/supabase/server';
-import type { FormAnswer, FormResponse } from '@/utils/supabase/queries';
+import type { FormAnswer, FormResponse } from '@/utils/supabase/reports';
 
-// Service-role reads for the PDF export job and the guarded report reads in queries.ts.
+// Service-role reads for the PDF export job and the guarded report reads in reports.ts.
 // They do not check the caller, so they must never be server actions: 'server-only'
 // stops a client file from importing this module. Callers check the caller first.
 

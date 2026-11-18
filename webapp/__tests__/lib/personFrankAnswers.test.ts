@@ -417,8 +417,6 @@ describe('(1.0.7 FA-8) a member cannot empty a required detail', () => {
   });
 
   it.each([
-    ['firstName', { firstName: '' }, 'First name is required.'],
-    ['lastName', { lastName: null }, 'Last name is required.'],
     ['street', { address: { street: ' ' } }, 'Street address is required.'],
     ['city', { address: { city: null } }, 'City is required.'],
   ])('refuses clearing %s that is set', async (_name, patch, message) => {
@@ -427,15 +425,13 @@ describe('(1.0.7 FA-8) a member cannot empty a required detail', () => {
   });
 
   it('allows changing a required detail, clearing an optional one, and filling one at a time', async () => {
-    expect(await updateMyProfile({ firstName: 'Anna', nickname: null, address: { postalCode: null } })).toEqual({ success: true });
-    expect(lastUpdate('people')).toEqual({ first_name: 'Anna', nickname: null, address_postal_code: null });
+    expect(await updateMyProfile({ displayName: 'Anna', nickname: null, address: { postalCode: null } })).toEqual({ success: true });
+    expect(lastUpdate('people')).toEqual({ display_name: 'Anna', nickname: null, address_postal_code: null });
   });
 
-  it('allows clearing a required detail that was never set, and first and last name of an organization', async () => {
+  it('allows clearing a required address that was never set', async () => {
     tables.people = peopleTable([me({ first_name: null, address_city: null })]);
-    expect(await updateMyProfile({ firstName: null, address: { city: null } })).toEqual({ success: true });
-    tables.people = peopleTable([me({ person_type: 'organization' })]);
-    expect(await updateMyProfile({ firstName: null, lastName: null })).toEqual({ success: true });
+    expect(await updateMyProfile({ address: { city: null } })).toEqual({ success: true });
   });
 
   it('refuses removing the last email, but not when there is none or when another is given', async () => {

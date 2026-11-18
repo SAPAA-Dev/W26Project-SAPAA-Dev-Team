@@ -9,7 +9,7 @@ import {
   restoreSiteInspectionReport,
   type ArchivedSiteInspectionReport,
   type SiteInspectionReportDeleteImpact,
-} from '@/utils/supabase/queries';
+} from '@/utils/supabase/reports';
 import { useApi } from '@/app/v2/_lib/useApi';
 import { btn, EmptyState, ErrorState, ListSkeleton, Sheet } from '@/app/v2/_components/flows/ui';
 import { formatDate } from '@/app/v2/_components/flows/format';

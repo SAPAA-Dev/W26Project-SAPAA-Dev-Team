@@ -1,9 +1,5 @@
-import {
-  getAllSiteReports,
-  getFormResponsesBySite,
-  getFormResponsesBySiteAdmin,
-  getTotalInspectionCount,
-} from '../../utils/supabase/queries';
+import { getAllSiteReports, getFormResponsesBySite, getFormResponsesBySiteAdmin } from '../../utils/supabase/reports';
+import { getTotalInspectionCount } from '../../utils/supabase/statistics';
 import {
   createClient,
   createServerSupabase,

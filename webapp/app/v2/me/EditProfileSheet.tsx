@@ -383,7 +383,6 @@ const rowInput = (id: string, error?: string) => ({
   id,
   'aria-invalid': error ? true : undefined,
   'aria-describedby': error ? `${id}-msg` : undefined,
-  style: { outline: 'none' },
   className: 'h-10 w-full min-w-0 bg-transparent text-[16px] text-[var(--ink)]',
 });
 
@@ -394,12 +393,11 @@ function Group({ title, note, children }: { title: string; note?: string; childr
         {title}
       </h3>
       {note && <p className="mt-0.5 px-1 text-sm text-[var(--ink-2)]">{note}</p>}
-      <div className={`${card} mt-2 divide-y divide-[var(--line)] overflow-hidden`}>{children}</div>
+      <div className={`${card} focus-inset mt-2 divide-y divide-[var(--line)] overflow-hidden`}>{children}</div>
     </section>
   );
 }
 
-/** One labelled field in a card. Focus shows as a honey bar on the row's edge. */
 function Row({
   id,
   label,
@@ -418,7 +416,7 @@ function Row({
   children: ReactNode;
 }) {
   return (
-    <div className="flex gap-3 px-4 pt-2.5 pb-1.5 focus-within:shadow-[inset_3px_0_0_var(--honey)]">
+    <div className="flex gap-3 px-4 pt-2.5 pb-1.5 focus-control">
       {icon && (
         <span aria-hidden className="mt-[26px] shrink-0 text-[var(--ink-2)]">
           {icon}

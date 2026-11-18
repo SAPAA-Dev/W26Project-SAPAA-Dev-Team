@@ -59,13 +59,19 @@ not merged.
 
 **Proof of concept (v4.0), Sprint 4.** Frank's v4.0 document (November 1, 2026) asks for a proof of
 concept for organizational stewards: nonprofits that manage a site, for example Riverlot 56. The
-field test is on November 28, 2026, at Riverlot 56. It follows one path: a volunteer reports a
+field test is on **Sunday, November 29, 2026**, at Riverlot 56; the final time is not confirmed.
+Frank's November 1 deck and the supplied transcript replace the earlier November 28 plan.
+The [source register](poc-source-register.md) covers his full folder, and the
+[requirements and app check](poc-client-requirements.md) records later decisions and gaps.
+The field test follows one path: a volunteer reports a
 problem on a site, an Admin makes a work order, a certified work party does the work, and the
 volunteers log their hours. The stories are in [PoC backlog](poc-backlog-polished.md) and the plan
 is in [PoC backlog review](poc-backlog-review.md). On November 2,
 [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) merged seven PoC stories
 into `sprint-4`: US 8.0.2, 8.0.3, 8.0.6, 10.0.2, 10.0.3, 10.0.4 and 10.0.5. These are the pages
-under `/v2/org`. The PoC uses demo data. It must not use the production database.
+under `/v2/org`. The original PoC plan requires demo data in a separate environment. The later
+transcript permits a tested package release, but does not settle data-copy or security policy.
+Deployment and migration state were not verified in the November 16 source review.
 
 **Removed scope.** US 3.0.4 (stewards without an account) was removed on October 26, 2026, because
 Frank requires each steward to have an account. The iNaturalist photo import and the safety

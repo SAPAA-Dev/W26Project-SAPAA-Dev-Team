@@ -2,6 +2,7 @@
 import { invalidate } from '@/app/v2/_lib/useApi';
 import type { ReportPage } from '@/lib/reportList';
 import { freshReads, readCache } from './readCache';
+import { certificateExtension } from '@/lib/certificates';
 
 export { freshReads } from './readCache';
 
@@ -30,6 +31,11 @@ import type {
   ConditionFilter,
   ConditionReviewInput,
   CertificationType,
+  CertificateEntry,
+  CertificateReviewEntry,
+  CertificateReviewInput,
+  CertificateReviewResult,
+  NewCertificateInput,
   EditCertificationTypeInput,
   NewAssetInput,
   NewConditionInput,
@@ -37,6 +43,10 @@ import type {
   NewOrgSiteInput,
   NewWorkOrderInput,
   NewWorkPartyInput,
+  ReportWorkOrderDoneInput,
+  UpdateWorkOrderInput,
+  WorkOrderAssignment,
+  WorkOrderAudience,
   Organization,
   OrganizationCertificationTypes,
   OrganizationWorkParties,
@@ -48,6 +58,8 @@ import type {
   WorkOrderClockEntry,
   WorkParty,
   WorkPartyScheduleOptions,
+  WorkPartyRoleKey,
+  WorkPartySignUp,
   VolunteerHoursReport,
 } from './types';
 
@@ -82,6 +94,36 @@ const ALL = '?includeInactive=1';
 
 export const api = {
   me: () => call<Me>('/me'),
+  certificates: (personId?: number) => call<CertificateEntry[]>(`/me/certificates${personId === undefined ? '' : `?person=${personId}`}`, { cache: 'no-store' }),
+  certificateOptions: () => call<(CertificationType & { organizationName: string })[]>('/me/certificates/types', { cache: 'no-store' }),
+  previewCertificate: async (id: number, signal?: AbortSignal): Promise<Blob> => {
+    const response = await fetch(`/api/v1/me/certificates/${id}/file?preview=1`, { cache: 'no-store', signal });
+    if (response.redirected) throw new ApiError(401, 'Your session expired. Sign in again.');
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new ApiError(response.status, body.error ?? 'The certificate preview could not be loaded. Try again.');
+    }
+    if (!certificateExtension(response.headers.get('content-type')?.split(';')[0])) {
+      throw new ApiError(415, 'This certificate file cannot be previewed.');
+    }
+    return response.blob();
+  },
+  uploadCertificate: async (file: File): Promise<string> => {
+    const { path, signedUrl } = await call<PhotoUpload>('/me/certificates/upload-url', {
+      method: 'POST', body: JSON.stringify({ contentType: file.type, size: file.size }),
+    });
+    const body = new FormData();
+    body.append('cacheControl', '0');
+    body.append('', file, file.name);
+    const apikey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    const response = await fetch(signedUrl, { method: 'PUT', body, headers: { 'x-upsert': 'false', ...(apikey && { apikey }) } });
+    if (!response.ok) throw new ApiError(response.status, 'The certificate upload failed. Try again.');
+    return path;
+  },
+  submitCertificate: (input: NewCertificateInput) => call<CertificateEntry>('/me/certificates', { method: 'POST', body: JSON.stringify(input) }),
+  deleteCertificate: (id: number) => call<{ id: number }>(`/me/certificates/${id}`, { method: 'DELETE', body: JSON.stringify({ confirmed: true }) }),
+  certificateReviews: () => call<CertificateReviewEntry[]>('/org/certificates', { cache: 'no-store' }),
+  reviewCertificate: (id: number, input: CertificateReviewInput) => call<CertificateReviewResult>(`/org/certificates/${id}/review`, { method: 'POST', body: JSON.stringify(input) }),
   sites: (opts?: { includeInactive?: boolean }) => call<SiteSummary[]>(`/sites${opts?.includeInactive ? ALL : ''}`),
   site: (s: string) => call<SiteDetail>(`/sites/${slug(s)}${ALL}`),
   siteReportPage: (s: string, params: string) => call<ReportPage<Report>>(
@@ -210,8 +252,55 @@ export const api = {
     freshReads();
     return call<WorkOrder>('/org/work-orders', { method: 'POST', body: JSON.stringify(input) });
   },
+  updateWorkOrder: (id: number, input: UpdateWorkOrderInput) => {
+    freshReads();
+    return call<{ id: number; updated: true }>(`/org/work-orders/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+  assignWorkOrderPerson: (id: number, personId: number) => {
+    freshReads();
+    return call<WorkOrderAssignment[]>(`/org/work-orders/${id}/assignments`, {
+      method: 'POST',
+      body: JSON.stringify({ personId }),
+    });
+  },
+  unassignWorkOrderPerson: (id: number, personId: number) => {
+    freshReads();
+    return call<WorkOrderAssignment[]>(`/org/work-orders/${id}/assignments?personId=${personId}`, {
+      method: 'DELETE',
+    });
+  },
+  setWorkOrderAudience: (id: number, audience: WorkOrderAudience) => {
+    freshReads();
+    return call<{ audience: WorkOrderAudience }>(`/org/work-orders/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ audience }),
+    });
+  },
+  closeWorkOrder: (id: number) => {
+    freshReads();
+    return call<{ id: number; status: 'closed' }>(`/org/work-orders/${id}/close`, { method: 'POST' });
+  },
+  reopenWorkOrder: (id: number) => {
+    freshReads();
+    return call<{ id: number; status: 'open' }>(`/org/work-orders/${id}/reopen`, { method: 'POST' });
+  },
+  deleteWorkOrder: (id: number) => {
+    freshReads();
+    return call<{ id: number; deleted: true }>(`/org/work-orders/${id}`, { method: 'DELETE' });
+  },
+  pickWorkOrder: (id: number) => {
+    freshReads();
+    return call<{ id: number; status: string; alreadyPicked: boolean }>(`/work-orders/${id}/pick`, { method: 'POST' });
+  },
   organizationWorkParties: () => call<OrganizationWorkParties>('/org/work-parties', { cache: 'no-store' }),
   volunteerWorkParties: () => call<WorkParty[]>('/work-parties', { cache: 'no-store' }),
+  signUpForWorkPartyRole: (partyId: number, role: WorkPartyRoleKey) => {
+    freshReads();
+    return call<WorkPartySignUp>(`/work-parties/${partyId}/sign-up`, { method: 'POST', body: JSON.stringify({ role }) });
+  },
   workPartyScheduleOptions: (id: number) =>
     call<WorkPartyScheduleOptions>(`/org/work-orders/${id}/work-parties`, { cache: 'no-store' }),
   scheduleWorkParty: (id: number, input: NewWorkPartyInput) =>
@@ -226,6 +315,13 @@ export const api = {
   clockOut: (id: number) => {
     freshReads();
     return call<WorkOrderClockEntry>(`/work-orders/${id}/clock-out`, { method: 'POST' });
+  },
+  reportWorkOrderDone: (id: number, input: ReportWorkOrderDoneInput) => {
+    freshReads();
+    return call<{ id: number; status: 'reported_done' }>(`/work-orders/${id}/report-done`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
   },
   volunteerHours: (start: string, end: string) =>
     call<VolunteerHoursReport>(`/org/volunteer-hours?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`),

@@ -8,6 +8,9 @@ const config: Config = {
   preset: 'ts-jest',                        // <-- use ts-jest for TypeScript
   testEnvironment: 'jest-environment-jsdom',
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
+  // Database suites change shared schemas and seed records, so they must not overlap.
+  // Each ts-jest worker holds its own compiler and DOM, so cap parallel workers on local machines.
+  maxWorkers: process.env.SUPABASE_LOCAL_URL ? 1 : 2,
   transform: {
     '^.+\\.tsx?$': 'ts-jest',               // <-- transform TS/TSX files
   },

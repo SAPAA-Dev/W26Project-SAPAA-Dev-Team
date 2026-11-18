@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import GpxTrackUpload, { canUploadGpxTracks } from '@/components/GpxTrackUpload';
 import { saveGpxTrack } from '@/utils/gpx-track-actions';
-import { getGpxTracksBySite } from '@/utils/supabase/queries';
+import { getGpxTracksBySite } from '@/utils/supabase/tracks';
 
 const mockUpload = jest.fn();
 const mockGetUser = jest.fn();
@@ -18,7 +18,7 @@ jest.mock('@/utils/gpx-track-actions', () => ({
   saveGpxTrack: jest.fn(),
 }));
 
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/tracks', () => ({
   getGpxTracksBySite: jest.fn(),
 }));
 

@@ -14,7 +14,7 @@ export default function Home() {
 
   // Show a simple loading state while redirecting
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#E4EBE4] via-[#F7F2EA] to-[#E4EBE4] flex items-center justify-center">
+    <div className="min-h-screen bg-gradient-to-br from-border-soft via-page-cream to-border-soft flex items-center justify-center">
       <div className="text-center">
         <Image 
           src="/images/sapaa-logo-vertical.png" 
@@ -24,8 +24,8 @@ export default function Home() {
           priority
           className="h-auto w-64 mx-auto mb-6"
         />
-        <div className="w-16 h-16 border-4 border-[#E4EBE4] border-t-[#356B43] rounded-full animate-spin mx-auto mb-4"></div>
-        <p className="text-[#5B655D] font-medium">Redirecting to login...</p>
+        <div className="w-16 h-16 border-4 border-border-soft border-t-brand-primary rounded-full animate-spin mx-auto mb-4"></div>
+        <p className="text-text-muted font-medium">Redirecting to login...</p>
       </div>
     </div>
   );

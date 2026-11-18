@@ -38,8 +38,21 @@ is not sufficient: the terms can change between the read and the write.
 the signed-in user, validates both acceptance flags and the displayed `termsVersion`, and calls
 the request transaction with the verified user ID and email. The request route calls the helper.
 The OAuth form handles `TERMS_CHANGED` by clearing both checkboxes and reading the active terms again.
-This helper needs a signed-in user. The owner of US 5.0.5 must also define how the email sign-up
-flow records acceptance when email confirmation does not create a session immediately.
+The email sign-up route checks the current version and both flags before it calls Supabase Auth.
+It saves the answers in `user_metadata.access_request` and writes the account email, accepted
+version, and server time to `app_metadata.signup_access_consent`. Only server code can write
+this consent record. An older draft in `user_metadata` can prefill fields.
+
+After email verification, `/sites` sends a new applicant with saved answers to `/access-request`.
+The first visit can send the request when the server consent still matches the active version.
+After a failed send, the page restores the browser draft and lets the applicant send it again.
+When the terms change, the applicant accepts the active version before the request is saved.
+
+The service-only function `submit_email_access_request` runs the existing request transaction
+and records the server sign-up time on a new request in that transaction. An existing request
+keeps its original time. Apply `20261116180000_record_email_access_request_consent.sql` after
+`20261112000000_save_access_request_name.sql` and before deploying the email sign-up flow.
+After a successful write, the server removes the saved answers and consent from the login.
 
 PR #405 also permits authenticated users to read the `access_terms` table directly. The
 contract permits public reads of only the active version and its text, without direct table access.
@@ -49,7 +62,11 @@ would stop the old request flow.
 
 PR #405 seeds two terms that differ from the confidentiality terms in issue #306. The terms and
 schema owners must reconcile the text before the first version is used. The new text is published
-as a new version; the trigger refuses a rewrite of a version that a person may have accepted. PR #405 also sets `updated_by` to null if an admin is deleted;
+as a new version; the trigger refuses a rewrite of a version that a person may have accepted.
+`20261116190000_publish_client_access_terms.sql` publishes the #306 text as version 2. It keeps
+version 1, retires it, and does nothing if version 2 already exists or version 1 is not active.
+Apply it after `20261110020000_manage_access_terms.sql` and before the access-request code that
+expects the client text is deployed. PR #405 also sets `updated_by` to null if an admin is deleted;
 review that retention rule against the audit requirement. Its `updated_at` trigger changes when an
 old row is deactivated, so the editor reads `created_at` as the version's publication time.
 

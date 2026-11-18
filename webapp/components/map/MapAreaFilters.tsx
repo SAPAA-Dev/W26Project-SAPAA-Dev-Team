@@ -24,17 +24,17 @@ function FilterSection({ label, options, selected, onChange }: FilterSectionProp
   const showSearch = label !== 'Status' && label !== 'Site Boundaries';
 
   return (
-    <section className="border-b border-[#E4EBE4] last:border-b-0" aria-label={label}>
+    <section className="border-b border-border-soft last:border-b-0" aria-label={label}>
       <div className="flex items-center gap-2 px-3 py-2">
         <button
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((current) => !current)}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm font-semibold text-[#254431]"
+          className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm font-semibold text-brand-deep"
         >
           <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${expanded ? '' : '-rotate-90'}`} />
           <span>{label}</span>
-          <span className="font-medium text-[#5B655D]">
+          <span className="font-medium text-text-muted">
             {options.length === 0 ? 'None' : allSelected ? 'All' : `${selectedCount} selected`}
           </span>
         </button>
@@ -43,7 +43,7 @@ function FilterSection({ label, options, selected, onChange }: FilterSectionProp
           aria-pressed={allSelected}
           disabled={options.length === 0}
           onClick={() => onChange(toggleAllCategoryValues(selected))}
-          className="shrink-0 text-xs font-semibold text-[#356B43] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+          className="shrink-0 text-xs font-semibold text-brand-primary hover:underline disabled:cursor-not-allowed disabled:opacity-50"
         >
           Select all
         </button>
@@ -56,22 +56,22 @@ function FilterSection({ label, options, selected, onChange }: FilterSectionProp
             aria-label={searchLabel}
             placeholder={searchLabel}
             onChange={(event) => setQuery(event.target.value)}
-            className="mb-2 w-full rounded-lg border border-[#E4EBE4] px-3 py-2 text-sm text-[#1E2520] placeholder:text-[#5B655D] focus:outline-none focus:ring-2 focus:ring-[#356B43]"
+            className="mb-2 w-full rounded-lg border border-border-soft px-3 py-2 text-sm text-text-primary placeholder:text-text-muted classic-field-focus"
           />}
-          <div className="max-h-40 overflow-y-auto rounded-lg border border-[#E4EBE4]">
+          <div className="max-h-40 overflow-y-auto rounded-lg border border-border-soft">
             {visibleOptions.length === 0 ? (
-              <p className="px-1 py-2 text-sm text-[#5B655D]">No matches</p>
+              <p className="px-1 py-2 text-sm text-text-muted">No matches</p>
             ) : (
               visibleOptions.map((option) => {
                 const checked = selected === null || selected.has(option);
                 return (
                   <label
                     key={option}
-                    className="flex cursor-pointer items-center gap-2 rounded-lg px-1 py-1.5 text-sm text-[#1E2520] hover:bg-[#F7F2EA]"
+                    className="flex cursor-pointer items-center gap-2 rounded-lg px-1 py-1.5 text-sm text-text-primary hover:bg-page-cream"
                   >
                     <input
                       type="checkbox"
-                      className="accent-[#356B43]"
+                      className="accent-brand-primary"
                       checked={checked}
                       onChange={() => onChange(toggleCategoryValue(selected, options, option))}
                     />
@@ -151,12 +151,12 @@ export default function MapAreaFilters({
         aria-haspopup="dialog"
         disabled={disabled}
         onClick={() => setOpen((current) => !current)}
-        className="flex items-center justify-center gap-2 px-4 py-2.5 bg-white border-2 border-[#E4EBE4] rounded-xl text-[#254431] font-medium hover:bg-[#F7F2EA] hover:border-[#86A98A] transition-all shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex items-center justify-center gap-2 px-4 py-2.5 bg-white border-2 border-border-soft rounded-xl text-brand-deep font-medium hover:bg-page-cream hover:border-brand-sage transition-all shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
       >
         Filter
         <ChevronDown className="w-4 h-4" />
       </button>
-      <dialog ref={dialogRef} aria-label="Filter protected areas" onCancel={(event) => { event.preventDefault(); setOpen(false); }} onClick={(event) => { if (event.target === dialogRef.current) setOpen(false); }} className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm max-h-[85dvh] overflow-y-auto rounded-xl border-2 border-[#E4EBE4] bg-white p-0 text-[#254431] shadow-xl backdrop:bg-black/50">
+      <dialog ref={dialogRef} aria-label="Filter protected areas" onCancel={(event) => { event.preventDefault(); setOpen(false); }} onClick={(event) => { if (event.target === dialogRef.current) setOpen(false); }} className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm max-h-[85dvh] overflow-y-auto rounded-xl border-2 border-border-soft bg-white p-0 text-brand-deep shadow-xl backdrop:bg-black/50">
         <div className="flex items-center justify-between px-3 py-2"><h2 className="font-bold">Filter protected areas</h2><button type="button" aria-label="Close area filters" onClick={() => setOpen(false)} className="grid min-h-11 min-w-11 place-items-center"><X aria-hidden size={20} /></button></div>
         {open && <>
           {types.length > 0 && (

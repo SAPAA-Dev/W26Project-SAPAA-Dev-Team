@@ -3,10 +3,14 @@
 This guide shows how to use the SAPAA web app (SIR, the Site Inspection Report app). Each page has
 numbered steps and screenshots of the current app.
 
+Download the [SAPAA v2 User Manual (Sprint 4 PDF)](../assets/sapaa-v2-user-manual-sprint-4.pdf) for
+illustrated procedures and troubleshooting for members, stewards and admins.
+
 | Page | For | What it shows |
 | --- | --- | --- |
 | [Steward guide](steward.md) | Stewards | Sign up, sign in, find a site, inspect a site, upload a GPX track, see your reports, photos and profile. |
 | [Admin guide](admin.md) | Admins | Approve accounts, manage stewards, manage sites, manage reports and photos, export data. |
+| [Activity points and the gamification questions](activity-points.md) | Everyone | How the points work, when they reset, the admin views, and the download options. |
 | [My details and the members roster](my-details-and-members.md) | Members | Your membership card and member number, the yearly terms, your own details, and the members roster. |
 | [Proof of concept guide](proof-of-concept.md) | Organization admins and stewards | The Sprint 4 proof of concept: organization sites, boundaries, assets, site conditions and work orders. It is not in production. |
 

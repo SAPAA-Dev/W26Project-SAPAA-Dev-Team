@@ -4,6 +4,7 @@ import { GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { s3Client } from '@/lib/s3/client';
 import { reconcileJob } from '@/lib/export/jobStatus';
+import { isJobStoragePath } from '@/lib/export/jobStoragePath';
 
 const BUCKET = process.env.AWS_S3_BUCKET_NAME!;
 const privateHeaders = { 'Cache-Control': 'private, no-store' };
@@ -21,6 +22,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ jobI
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return failure(openPdf ? 'Sign in to the app and open the PDF again.' : 'Unauthorized', 401);
+  if (user.app_metadata?.authenticated !== true
+    || !['steward', 'admin'].includes(user.app_metadata?.role)) {
+    return failure(openPdf ? 'You do not have access to this PDF export.' : 'Forbidden', 403);
+  }
 
   const { data: storedJob, error } = await supabase
     .from('S26_pdf_jobs')
@@ -44,10 +49,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ jobI
   }
 
   if (job.status === 'complete' && job.storage_path) {
-    const prefix = `pdf-exports/${user.id}/${jobId}/`;
-    // The job owner can insert rows, so the stored key must also belong to this job.
-    if (!job.storage_path.startsWith(prefix) || !/^[A-Za-z0-9_-]+\.pdf$/.test(job.storage_path.slice(prefix.length))) {
-      return failure('The PDF file is unavailable. Start a new export.', 404);
+    // The key must sit in this owner's job folder, so a forged row cannot sign another file.
+    // job.id is the stored UUID; the route value can differ in letter case.
+    if (!isJobStoragePath('S26_pdf_jobs', user.id, job.id, job.storage_path) || !job.storage_path.endsWith('.pdf')) {
+      return openPdf ? failure('The PDF file is unavailable. Start a new export.', 404) : failure('Forbidden', 403);
     }
 
     const object = { Bucket: BUCKET, Key: job.storage_path };
@@ -55,9 +60,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ jobI
       if (openPdf) await s3Client.send(new HeadObjectCommand(object));
       const downloadUrl = await getSignedUrl(
         s3Client,
-        new GetObjectCommand(openPdf
-          ? { ...object, ResponseContentDisposition: 'inline', ResponseContentType: 'application/pdf' }
-          : object),
+        new GetObjectCommand({
+          ...object,
+          ResponseContentType: 'application/pdf',
+          ResponseContentDisposition: openPdf ? 'inline' : 'attachment',
+        }),
         { expiresIn: 3600 },
       );
       if (openPdf) return NextResponse.redirect(downloadUrl, { status: 303, headers: privateHeaders });

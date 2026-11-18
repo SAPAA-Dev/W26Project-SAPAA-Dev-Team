@@ -1,13 +1,13 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ArchivedReportsPage from '../../app/admin/reports/archived/page';
-import * as queries from '@/utils/supabase/queries';
+import * as queries from '@/utils/supabase/reports';
 import type {
   ArchivedSiteInspectionReport,
   SiteInspectionReportDeleteImpact,
-} from '@/utils/supabase/queries';
+} from '@/utils/supabase/reports';
 
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/reports', () => ({
   getArchivedSiteInspectionReports: jest.fn(),
   getSiteInspectionReportDeleteImpact: jest.fn(),
   permanentlyDeleteSiteInspectionReport: jest.fn(),

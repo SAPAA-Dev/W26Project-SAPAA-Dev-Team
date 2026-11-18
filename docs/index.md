@@ -7,11 +7,15 @@ admins use it to manage sites, stewards and reports.
 ## Current status
 
 * Sprint 1, Sprint 2 and Sprint 3 are released. The Sprint 3 release record is in [Sprint 3 release checks](sprint-3-release.md).
-* The v2 user interface and the site maps are live on SAPAA Dev. See [SAPAA Dev production deployment](sapaa-dev-production-deployment.md).
-* Sprint 4 is in progress. It includes the go-live fixes from the client's feedback and a proof of concept
-  for organization stewards. See [Project Management](project-management.md).
+* SAPAA Dev responds to public page requests and redirects signed-out visitors away from protected pages.
+  The promoted app revision and signed-in acceptance remain open. See the [deployment check](sapaa-dev-production-deployment.md#november-17-deployment-check).
+* The [Sprint 4 review](sprint-4-review.md) records the proof of concept, go-live changes, rubric evidence
+  and remaining release checks. The [Sprint 5 plan](project-management.md#current-sprint-5-tasks) links to active issues.
 
 ## Use the app
+
+Download the [SAPAA v2 User Manual (Sprint 4 PDF)](assets/sapaa-v2-user-manual-sprint-4.pdf) for
+illustrated instructions for members, stewards and admins.
 
 Read the [User Guide](user-guide/index.md) for step-by-step instructions with screenshots:
 
@@ -43,6 +47,7 @@ Read the [User Guide](user-guide/index.md) for step-by-step instructions with sc
 ## Planning and team
 
 * [Project Management](project-management.md): the sprint plans, the task status and the points.
+* [Sprint 4 and 5 Issue Register](sprint-4-5-issues.md) records issue metadata and proposed follow-ups.
 * [Issues Backlog](issues.md): the open work.
 * [Teamwork](teamwork.md): the team canvas, the Scrum roles for each sprint and the Belbin team roles.
 * [Meeting Minutes](meeting-minutes.md): the notes from the team meetings and the client meetings.
@@ -62,5 +67,6 @@ committed, and each pull request needs the approval of two team members.
 |---|---|---|---|
 | Anthropic | Claude (Claude Code), model Claude Opus 5.5 | Checking documents against the course rubric and the user stories, formatting and consistency fixes, diagram edits, and GitHub issue creation for Sprint 1 and Sprint 2 | September 2026 |
 | Anthropic | Claude (Claude Code), model Claude Opus 5.5 | Documentation refresh against the code and GitHub, meeting minutes from transcripts, and user guide screenshots taken from a local copy of the app with demo data | November 2026 |
+| OpenAI | ChatGPT (Codex) | Drafting and formatting the Sprint 4 SAPAA v2 user manual PDF and checking the Sprint 4 and 5 plans and test evidence | November 2026 |
 
 Team members add a row for each other AI tool that they use.

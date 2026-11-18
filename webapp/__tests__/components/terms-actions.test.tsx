@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom";
 import NewReportPage from "../../app/detail/[namesite]/new-report/page";
-import { isSteward } from "@/utils/supabase/queries";
+import { isSteward } from "@/utils/supabase/users";
 
 const mockRouterBack = jest.fn();
 const mockPush = jest.fn();
@@ -31,16 +31,22 @@ jest.mock("next/link", () => ({
   },
 }));
 
-jest.mock("@/utils/supabase/queries", () => ({
+jest.mock("@/utils/supabase/forms", () => ({
   getQuestionsOnline: jest.fn().mockResolvedValue([]),
+  getQuestionResponseType: jest.fn().mockResolvedValue([]),
+}));
+jest.mock("@/utils/supabase/users", () => ({
   isSteward: jest.fn().mockResolvedValue(false),
+  getCurrentUserUid: jest.fn().mockResolvedValue("uid-123"),
+}));
+jest.mock("@/utils/supabase/reports", () => ({
   addSiteInspectionReport: jest.fn().mockResolvedValue({ id: 42 }),
   completeSiteInspectionSubmission: jest.fn(),
-  getSitesOnline: jest.fn().mockResolvedValue([]),
-  getCurrentUserUid: jest.fn().mockResolvedValue("uid-123"),
-  getCurrentSiteId: jest.fn().mockResolvedValue("site-456"),
-  getQuestionResponseType: jest.fn().mockResolvedValue([]),
   uploadSiteInspectionAnswers: jest.fn().mockResolvedValue({}),
+}));
+jest.mock("@/utils/supabase/sites", () => ({
+  getSitesOnline: jest.fn().mockResolvedValue([]),
+  getCurrentSiteId: jest.fn().mockResolvedValue("site-456"),
 }));
 
 jest.mock("@/utils/supabase/client", () => ({

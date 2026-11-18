@@ -8,7 +8,7 @@ import { findSite } from './sites';
 // The private bucket 20261102000000_create_poc_sites_assets_conditions.sql creates.
 const BUCKET = 'site-condition-photos';
 const READ_SECONDS = 60 * 60;
-const PHOTO_FAILED = 'The photo did not save. Try again.';
+export const PHOTO_FAILED = 'The photo did not save. Try again.';
 
 export const CATEGORIES: readonly ConditionCategory[] = [
   'fallen_tree',
@@ -28,7 +28,7 @@ const EXTENSIONS: Record<string, string> = {
   'image/heic': 'heic',
   'image/heif': 'heif',
 };
-const KEY_TAIL = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|heic|heif)$/;
+export const KEY_TAIL = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|heic|heif)$/;
 
 /** A site_conditions row with the site's name joined in: select(CONDITION_COLUMNS). */
 export const CONDITION_COLUMNS = '*, sites_pa(namesite)';
@@ -43,6 +43,7 @@ export interface ConditionRow {
   latitude: number;
   longitude: number;
   photo_path: string | null;
+  resolved_photo_path?: string | null;
   reporter_name: string;
   reporter_user_id?: string | null;
   observed_at: string;
@@ -51,7 +52,11 @@ export interface ConditionRow {
   sites_pa: { namesite: string } | null;
 }
 
-export function toSiteCondition(row: ConditionRow, signedPhotoUrl: string | null): SiteCondition {
+export function toSiteCondition(
+  row: ConditionRow,
+  signedPhotoUrl: string | null,
+  resolvedPhotoUrl: string | null = null,
+): SiteCondition {
   const name = row.sites_pa?.namesite ?? '';
   return {
     id: row.id,
@@ -66,6 +71,7 @@ export function toSiteCondition(row: ConditionRow, signedPhotoUrl: string | null
     latitude: row.latitude,
     longitude: row.longitude,
     photoUrl: signedPhotoUrl,
+    resolvedPhotoUrl,
     reporterName: row.reporter_name,
     observedAt: row.observed_at,
     inspectionOrderId: row.inspection_order_id,
@@ -96,10 +102,17 @@ export async function listSiteConditions(caller: Caller, slug: string): Promise<
     .order('observed_at', { ascending: false });
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as unknown as ConditionRow[];
-  const urls = await signPhotoUrls(rows.map((r) => r.photo_path));
+  const urls = await signPhotoUrls([
+    ...rows.map((r) => r.photo_path),
+    ...rows.map((r) => r.resolved_photo_path ?? null),
+  ]);
   const people = await getPersonLabels(rows.map((r) => r.reporter_user_id)); // 1.0.7 MA-connect
   return rows.map((r) => ({
-    ...toSiteCondition(r, (r.photo_path && urls.get(r.photo_path)) || null),
+    ...toSiteCondition(
+      r,
+      (r.photo_path && urls.get(r.photo_path)) || null,
+      (r.resolved_photo_path && urls.get(r.resolved_photo_path)) || null,
+    ),
     reportedBy: (r.reporter_user_id && people.get(r.reporter_user_id)?.label) || null,
   }));
 }

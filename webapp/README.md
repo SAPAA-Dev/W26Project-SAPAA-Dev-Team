@@ -17,6 +17,13 @@ export reports.
 ## Install
 
 Needs Node.js 22 (the version CI uses).
+The root `.nvmrc` selects that major version. With nvm:
+
+```bash
+nvm install
+nvm use
+node --version
+```
 
 ```bash
 cd webapp
@@ -66,7 +73,15 @@ To run against a hosted Supabase project instead, set the variables in `.env.loc
 
 ### Prototype demo data
 
-`npm run dev` loads only `supabase/seed.sql`. For more demo data (about 40 Alberta protected areas,
+The local startup seed links `admin@example.com` to **Riverlot 56 Natural Area Society** as an
+organization admin. This enables **Organization > Certification types** and work party setup
+for Riverlot. It does not grant access to Edmonton Area Land Trust or any other organization.
+The link is also restored by `scripts/ensure_seed_accounts.js`, used by `dev_prototype.sh`.
+The seed checks the local URL and the account's approved admin role before it writes the link.
+A repeat run keeps an existing link and its audit fields. Hosted organization links are still
+managed by a human.
+
+`npm run dev` loads the base site and report data from `supabase/seed.sql`. For more demo data (about 40 Alberta protected areas,
 their sites, five years of reports and demo stewards), run this once while the local Supabase runs:
 
 ```bash
@@ -118,7 +133,22 @@ npm run build                     # production build (needs the environment vari
 `npm run test:ci` writes `coverage/`. `eslint.config.mjs` does not ignore that folder, so keep the
 `--ignore-pattern` option.
 
-Jest tests mock Supabase and S3, so they never touch real data.
+Tests outside `__tests__/db/` mock Supabase and S3. Database tests use local Supabase when
+`SUPABASE_LOCAL_URL` is set. Jest then uses one worker because those suites change shared
+schemas and seed records.
+
+Normal Jest runs use at most two workers. Each worker loads its own TypeScript compiler and DOM.
+For a worker crash (`SIGSEGV` or an unexpected process exit), first check `node --version` and
+use Node 22. Then run the suite in one process:
+
+```bash
+npm test -- --runInBand
+```
+
+`SIGSEGV` is a native process crash, not a failed test assertion. A test file named in that error
+can be the file the worker was running when Node crashed. If it still occurs on Node 22 with
+`--runInBand`, keep the Node version and the operating system crash report with the test output.
+Do not increase the heap limit without evidence of a heap error.
 
 See [docs/contributing.md](../docs/contributing.md) for branches, commits and the PR process.
 
@@ -132,6 +162,9 @@ unapproved account. Never commit real passwords, and never use production accoun
 
 Needs Docker and the Supabase CLI. The seed script creates local-only test users and prints the env.
 The GPX seed data needs the local Storage, so `storage-api` and `imgproxy` are not excluded.
+On a reused local database, the E2E seed creates a missing Q42 visit-reason fixture and its
+dependencies without changing existing question definitions. If the seed fails, it does not
+print the environment values; fix the reported error and rerun it before starting Cypress.
 
 ```bash
 cd webapp
@@ -151,11 +184,17 @@ above `E2E_SPECS` gives the reason for each excluded spec.
 
 `__tests__/db/rls.test.ts` checks the row level security policies and function grants on the local
 Supabase, signed in as the seeded users with the publishable key. It runs the seed script itself.
-Without `SUPABASE_LOCAL_URL` it skips, so `npm test` and CI need no database.
+Without `SUPABASE_LOCAL_URL` the database suites skip, so `npm test` and CI need no database.
+When this variable is set, `npm test` includes the database suites and runs with one worker.
+Several SQL suites also need `SUPABASE_LOCAL_DB_URL` and `psql` on the PATH.
+Keep local Storage running: the shared seed uploads GPX files.
 
 ```bash
 cd webapp
-supabase start -x studio,postgres-meta,edge-runtime,storage-api,imgproxy,logflare,vector,mailpit,realtime,supavisor
+npx supabase start -x studio,postgres-meta,edge-runtime,logflare,vector,mailpit,realtime,supavisor
+npx supabase status  # copy its local Database URL for the next export
+export SUPABASE_LOCAL_URL='http://127.0.0.1:54321'
+export SUPABASE_LOCAL_DB_URL='<local Database URL from status>'
 npm run test:db      # sets SUPABASE_LOCAL_URL=http://127.0.0.1:54321 unless you set it
-supabase stop
+npx supabase stop
 ```

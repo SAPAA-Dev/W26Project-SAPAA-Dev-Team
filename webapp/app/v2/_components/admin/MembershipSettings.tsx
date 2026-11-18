@@ -35,8 +35,8 @@ export default function MembershipSettings() {
     return (
       <main className="mx-auto max-w-md px-5 pt-24 text-center" style={tabBarPadding}>
         <EmptyState title="Only admins change membership settings" body="Ask a SAPAA admin if a level or a group needs to change.">
-          <Link href="/v2/me/settings" className={btn.secondary}>
-            Back to settings
+          <Link href="/v2/me" className={btn.secondary}>
+            Back to your profile
           </Link>
         </EmptyState>
       </main>
@@ -49,7 +49,7 @@ export default function MembershipSettings() {
         title="Membership settings"
         sub={GROUPS_ENABLED ? 'Levels, custom fields and groups for every member' : 'Levels and custom fields for every member'}
         back={
-          <Link href="/v2/me/settings" aria-label="Back to settings" className={`${btn.onPhoto} -ml-1`}>
+          <Link href="/v2/manage" aria-label="Back to manage" className={`${btn.onPhoto} -ml-1`}>
             <ArrowLeft size={22} aria-hidden />
           </Link>
         }

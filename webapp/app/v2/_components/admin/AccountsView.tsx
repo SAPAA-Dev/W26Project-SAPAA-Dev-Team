@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight, IdCard, Loader2, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import { api } from '@/lib/api/v1/client';
-import { addUser, deleteUser, getAllUsers, updateUser, type User } from '@/utils/admin-actions';
+import { addUser, decideAccessRequest, deleteUser, getAllUsers, updateUser, type AccessRequestDetails, type User } from '@/utils/admin-actions';
 import { invalidate, useApi } from '@/app/v2/_lib/useApi';
 import {
   btn,
@@ -24,19 +24,24 @@ import {
 } from '@/app/v2/_components/flows/ui';
 import { Confirm, errMsg, plural, toast, Toggle } from './shared';
 
-type Filter = 'all' | 'pending' | 'approved' | 'admin';
+type Filter = 'all' | 'pending' | 'approved' | 'rejected' | 'admin';
 const FILTERS: [Filter, string][] = [
   ['all', 'People'],
   ['pending', 'Waiting'],
   ['approved', 'Approved'],
+  ['rejected', 'Rejected'],
   ['admin', 'Admins'],
 ];
 const keep: Record<Filter, (u: User) => boolean> = {
   all: () => true,
   pending: (u) => !u.authenticated && !u.accessRejected,
   approved: (u) => u.authenticated,
+  rejected: (u) => !u.authenticated && u.accessRejected === true,
   admin: (u) => u.role === 'admin',
 };
+
+const edmontonTime = (value: string) =>
+  new Date(value).toLocaleString('en-CA', { timeZone: 'America/Edmonton', dateStyle: 'medium', timeStyle: 'short' });
 
 /** /v2/admin/accounts: the classic account management page (utils/admin-actions.ts) in Boreal. */
 export default function AccountsView() {
@@ -74,12 +79,15 @@ export default function AccountsView() {
   };
   const approve = async (u: User) => {
     setApproving(u.id);
-    const r = await updateUser({ id: u.id, email: u.email, role: u.role, authenticated: true }).catch((e) => ({
+    const r = await decideAccessRequest(u.id, 'approved').catch((e) => ({
       success: false,
       error: errMsg(e, ''),
     }));
     setApproving(null);
-    if (!r.success) return toast(('error' in r && r.error) || `${u.email} was not approved. Try again.`, 'error');
+    if (!r.success) {
+      refresh();
+      return toast(('error' in r && r.error) || `${u.email} was not approved. Try again.`, 'error');
+    }
     toast(`${u.email} approved. They can sign in now.`);
     refresh();
   };
@@ -88,8 +96,8 @@ export default function AccountsView() {
     return (
       <main className="mx-auto max-w-md px-5 pt-24 text-center" style={tabBarPadding}>
         <EmptyState title="Only admins manage accounts" body="Ask a SAPAA admin if you need to change someone’s access.">
-          <Link href="/v2/me/settings" className={btn.secondary}>
-            Back to settings
+          <Link href="/v2/me" className={btn.secondary}>
+            Back to your profile
           </Link>
         </EmptyState>
       </main>
@@ -102,7 +110,7 @@ export default function AccountsView() {
         title="Accounts"
         sub={all ? `${plural(all.length, 'person', 'people')}, ${count('pending')} waiting for approval` : undefined}
         back={
-          <Link href="/v2/me/settings" aria-label="Back to settings" className={`${btn.onPhoto} -ml-1`}>
+          <Link href="/v2/manage" aria-label="Back to manage" className={`${btn.onPhoto} -ml-1`}>
             <ArrowLeft size={22} aria-hidden />
           </Link>
         }
@@ -117,8 +125,8 @@ export default function AccountsView() {
       </PageHeader>
 
       <main className="mx-auto max-w-3xl px-4 pt-2 md:px-8" style={tabBarPadding}>
-        {/* The four counts double as the filter. */}
-        <div role="group" aria-label="Show" className={`${card} grid grid-cols-4 divide-x divide-[var(--line)] overflow-hidden`}>
+        {/* The five counts double as the filter. */}
+        <div role="group" aria-label="Show" className={`${card} focus-inset grid grid-cols-5 divide-x divide-[var(--line)] overflow-hidden`}>
           {FILTERS.map(([f, label]) => (
             <button
               key={f}
@@ -126,7 +134,7 @@ export default function AccountsView() {
               aria-pressed={filter === f}
               onClick={() => setFilter(f)}
               className={`press px-2 py-3.5 text-left transition-colors duration-[var(--dur-1)] md:px-4 ${
-                filter === f ? 'bg-[var(--bg-sunken)] shadow-[inset_0_-3px_0_var(--accent)]' : 'hover:bg-[var(--bg)]'
+                filter === f ? 'relative bg-[var(--bg-sunken)] after:pointer-events-none after:absolute after:inset-x-1 after:bottom-1 after:h-[3px] after:bg-[var(--accent)]' : 'hover:bg-[var(--bg)]'
               }`}
             >
               <span
@@ -161,6 +169,11 @@ export default function AccountsView() {
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{u.email || 'No email'}</span>
+                      {u.request && !u.authenticated && (
+                        <span className="block truncate text-sm text-[var(--ink-2)]">
+                          {u.request.fullName} · {u.request.reason}
+                        </span>
+                      )}
                       <span className="flex items-center gap-1.5 text-sm text-[var(--ink-2)]">
                         {u.role === 'admin' && <ShieldCheck size={14} aria-hidden className="text-[var(--forest)]" />}
                         {u.role === 'admin' ? 'Admin' : 'Steward'}
@@ -358,6 +371,8 @@ function AccountSheet({
             }}
             disabled={busy}
           />
+          {user?.request && <RequestDetails request={user.request} />}
+
           {user && !self && (
             <Toggle
               label="Rejected"
@@ -440,5 +455,45 @@ function AccountSheet({
         />
       )}
     </>
+  );
+}
+
+function RequestDetails({ request }: { request: AccessRequestDetails }) {
+  const rows: [string, string | null][] = [
+    ['Full name', request.fullName],
+    ['Email', request.email],
+    ['Phone', request.phone],
+    ['Reason for access', request.reason],
+    ['Other details', request.otherDetails],
+    ['Requested', edmontonTime(request.createdAt)],
+    [`Terms accepted (version ${request.termsVersion})`, edmontonTime(request.acceptedAt)],
+    [
+      'Decision',
+      request.status === 'pending'
+        ? 'Waiting for a decision'
+        : `${request.status === 'approved' ? 'Approved' : 'Rejected'}${request.decidedBy ? ` by ${request.decidedBy}` : ''}${request.decidedAt ? ` on ${edmontonTime(request.decidedAt)}` : ''}`,
+    ],
+  ];
+  return (
+    <section aria-labelledby="acct-request" className="rounded-[var(--radius-m)] bg-[var(--bg-sunken)] p-4">
+      <h3 id="acct-request" className="mb-2 text-[15px] font-semibold">Access request</h3>
+      <dl className="grid gap-2 text-[15px]">
+        {rows.filter(([, value]) => value).map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-sm text-[var(--ink-2)]">{label}</dt>
+            <dd className="break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {request.terms && (
+        <div className="mt-3">
+          <p className="text-sm text-[var(--ink-2)]">Accepted terms</p>
+          <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">
+            <li>{request.terms[0]}</li>
+            <li>{request.terms[1]}</li>
+          </ol>
+        </div>
+      )}
+    </section>
   );
 }

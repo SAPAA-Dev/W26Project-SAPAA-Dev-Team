@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { schemaFromSql } from '../src/schema.mjs';
 import { applyGenerated, begin, end } from '../src/markers.mjs';
-import { erLines } from '../src/generate.mjs';
+import { createProject, erLines, serviceLines } from '../src/generate.mjs';
+import { SERVICES, TSCONFIG } from '../src/config.mjs';
 import { hashOf, svgNames } from '../src/render.mjs';
 
 const MIGRATIONS = [
@@ -26,6 +27,29 @@ const MIGRATIONS = [
    create table public.stewards (site_id bigint primary key references public."sites_pa" (id) on delete cascade,
      user_id uuid references auth.users (id));`,
 ];
+
+const repositoryRoot = fileURLToPath(new URL('../../../', import.meta.url));
+
+test('(#379 AT3 success) draws each query domain from its source module', () => {
+  const queryClasses = SERVICES.namespaces.WebApp.filter((entry) => entry.module.startsWith('webapp/utils/supabase/'));
+  assert.equal(queryClasses.length, 7);
+  assert.equal(new Set(queryClasses.map((entry) => entry.module)).size, 7);
+  assert.ok(queryClasses.every((entry) => !entry.module.endsWith('/queries.ts')));
+  const project = createProject(repositoryRoot, TSCONFIG);
+  const result = serviceLines(project, repositoryRoot, { namespaces: { WebApp: queryClasses } });
+  assert.deepEqual(result.warnings, []);
+  for (const name of ['getSitesOnline', 'addSiteInspectionReport', 'insertInspectionAttachments', 'getQuestionsOnline', 'getGpxTracksForMap', 'isSteward', 'getSirSummary']) {
+    assert.ok(result.lines.some((line) => line.includes(`+${name}(`)), name);
+  }
+});
+
+test('(#379 AT3 failure) reports a class that still points at the compatibility module', () => {
+  const project = createProject(repositoryRoot, TSCONFIG);
+  const result = serviceLines(project, repositoryRoot, {
+    namespaces: { WebApp: [{ class: 'SiteQueries', module: 'webapp/utils/supabase/queries.ts', include: ['getSitesOnline'] }] },
+  });
+  assert.deepEqual(result.warnings, ['SiteQueries: webapp/utils/supabase/queries.ts has no export getSitesOnline']);
+});
 
 test('replays migrations into the final schema', async () => {
   const s = await schemaFromSql(MIGRATIONS);

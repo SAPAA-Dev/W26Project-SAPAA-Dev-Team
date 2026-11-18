@@ -157,8 +157,8 @@ it('(6.0.2 AT6) lists name, expiry, last used, "Never used" and the status of ev
   expect(within(used).getByText(/Expires Jun 15, 2099 \(Edmonton\)/)).toBeInTheDocument();
   expect(within(used).getByText('Active')).toBeInTheDocument();
   expect(within(fresh).getByText(/Never used/)).toBeInTheDocument();
-  expect(within(old).getByText('Expired')).toBeInTheDocument();
-  expect(within(gone).getByText('Revoked')).toBeInTheDocument();
+  expect(within(old).getByText('Expired')).toHaveClass('bg-[var(--surface)]');
+  expect(within(gone).getByText('Revoked')).toHaveClass('bg-[var(--surface)]');
   // Only an active token can be revoked.
   expect(screen.getByRole('button', { name: 'Revoke Used token' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Revoke Fresh token' })).toBeInTheDocument();

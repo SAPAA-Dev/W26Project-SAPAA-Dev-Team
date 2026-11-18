@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { calls, fakeDb, opsOf, queue, resetFake } from '@/__mocks__/fakeDb';
+import { calls, fakeDb, opsOf, queue, queueRpc, resetFake, rpcCalls, signed } from '@/__mocks__/fakeDb';
 
 jest.mock('@/lib/api/v1/server/db', () => ({
   ...jest.requireActual('@/lib/api/v1/server/db'),
@@ -8,6 +8,7 @@ jest.mock('@/lib/api/v1/server/db', () => ({
 
 import { HttpError, type Caller } from '@/lib/api/v1/server/auth';
 import { clockIn, clockOut, listOpenWorkOrders } from '@/lib/api/v1/server/workClock';
+import { signUpForWorkPartyRole } from '@/lib/api/v1/server/workParties';
 
 void fakeDb;
 const steward: Caller = { userId: 'u1', email: 's@x.ca', isAdmin: false };
@@ -31,6 +32,20 @@ const entryRow = (over: Record<string, unknown> = {}) => ({
   work_order_id: 5,
   clocked_in_at: IN,
   clocked_out_at: null,
+  ...over,
+});
+const assignmentRow = (over: Record<string, unknown> = {}) => ({
+  id: 41,
+  work_order_id: 5,
+  person_id: 9,
+  assigned_by: null,
+  status: 'reported_done',
+  completed_condition_ids: [11],
+  report_note: 'Gate fixed.',
+  photo_path: 'u1/mine.jpg',
+  reported_at: '2026-11-06T18:00:00.000Z',
+  confirmed_at: null,
+  people: { member_no: 'M-1', display_name: 'Pat Steward' },
   ...over,
 });
 
@@ -122,8 +137,6 @@ describe('(US 11.0.3) clock in', () => {
   });
 
   it('(US 11.0.3 AT2) inserts one entry with no role field, so two roles cannot make two entries', async () => {
-    // Partial: the work party of US 11.0.1 and the sign-up of US 11.0.2 are not merged. This test
-    // proves the row has no role dimension. The full two-role test waits for US 11.0.2.
     queue('work_orders', 'select', { data: { id: 5, status: 'open' } });
     queue('work_order_time_entries', 'select', { data: null });
     queue('work_order_time_entries', 'insert', { data: entryRow() });
@@ -132,6 +145,34 @@ describe('(US 11.0.3) clock in', () => {
     const inserted = opsOf('work_order_time_entries', 'insert')[0].steps.find(([m]) => m === 'insert')![1][0];
     expect(inserted).toEqual({ work_order_id: 5, user_id: 'u1', clocked_in_at: IN });
     expect(Object.keys(inserted as object)).not.toContain('role');
+  });
+
+  it('(US 11.0.3 AT2 regression guard) keeps one clock entry after two role sign-ups; the database test checks the unique index', async () => {
+    queueRpc('sign_up_for_work_party_role',
+      { data: { signed_up: true, missing_certifications: [] } },
+      { data: { signed_up: true, missing_certifications: [] } });
+    await signUpForWorkPartyRole(steward, '23', { role: 'first_aider' });
+    await signUpForWorkPartyRole(steward, '23', { role: 'chainsaw_operator' });
+    expect(rpcCalls).toHaveLength(2);
+
+    queue('work_orders', 'select', { data: { id: 5, status: 'open' } });
+    queue('work_order_time_entries', 'select', { data: null });
+    queue('work_order_time_entries', 'insert', { data: entryRow() });
+    await clockIn(steward, '5', new Date(IN));
+    queue('work_orders', 'select', { data: { id: 5, status: 'open' } });
+    queue('work_order_time_entries', 'select', { data: entryRow() });
+    await clockIn(steward, '5', new Date(IN));
+    queue('work_order_time_entries', 'select', { data: entryRow() });
+    queue('work_order_time_entries', 'update', { data: entryRow({ clocked_out_at: OUT }) });
+    expect(await clockOut(steward, '5', new Date(OUT))).toMatchObject({ minutes: 90 });
+    expect(opsOf('work_order_time_entries', 'insert')).toHaveLength(1);
+
+    queue('work_orders', 'select', { data: [orderRow()] });
+    queue('work_order_time_entries', 'select', { data: [entryRow({ clocked_out_at: OUT })] });
+    queue('work_order_assignments', 'select', { data: [] });
+    queue('site_conditions', 'select', { data: [] });
+    const [order] = await listOpenWorkOrders(steward);
+    expect(order.totalMinutes).toBe(90);
   });
 
   it('(US 11.0.3 AT2) returns the open entry when a second clock-in races on the unique index', async () => {
@@ -145,6 +186,20 @@ describe('(US 11.0.3) clock in', () => {
 
     expect(await clockIn(steward, '5', new Date(OUT))).toMatchObject({ id: 31, clockedInAt: IN, clockedOutAt: null });
     expect(opsOf('work_order_time_entries', 'insert')).toHaveLength(1);
+  });
+
+  it('(US 11.0.4 AT3) answers 409 when a concurrent close holds the order lock', async () => {
+    queue('work_orders', 'select', { data: { id: 5, status: 'open' } });
+    queue('work_order_time_entries', 'select', { data: null });
+    queue('work_order_time_entries', 'insert', {
+      data: null,
+      error: { message: 'The work order is not open.', code: 'PT409' },
+    });
+
+    await expect(clockIn(steward, '5', new Date(IN))).rejects.toMatchObject({
+      status: 409,
+      message: 'The work order is not open.',
+    });
   });
 
   it('(US 11.0.3 AT3) returns the running entry on a second clock-in and inserts nothing', async () => {
@@ -220,6 +275,59 @@ describe('(US 11.0.3) list open work orders', () => {
         ['in', ['work_order_id', [5, 6]]],
       ]),
     );
+  });
+
+  it('(US 11.0.4 AT1) sends only names for other people and keeps the report in the caller own assignment', async () => {
+    queue('work_orders', 'select', { data: [orderRow()] });
+    queue('person_logins', 'select', { data: { person_id: 9 } });
+    queue('work_order_assignments', 'select', { data: [{ work_order_id: 5 }] });
+    queue('work_order_assignments', 'select', {
+      data: [
+        assignmentRow(),
+        assignmentRow({
+          id: 42,
+          person_id: 12,
+          assigned_by: 'a1',
+          report_note: 'The other person private note',
+          photo_path: 'u2/other.jpg',
+          people: { member_no: 'M-2', display_name: 'Sam Other' },
+        }),
+      ],
+    });
+    queue('work_order_time_entries', 'select', { data: [] });
+    signed.fn.mockResolvedValue({ data: [{ path: 'u1/mine.jpg', signedUrl: 'https://signed/mine' }], error: null });
+
+    const list = await listOpenWorkOrders(steward);
+
+    expect(list[0].assignments).toEqual([
+      { personId: 9, displayName: 'Pat Steward' },
+      { personId: 12, displayName: 'Sam Other' },
+    ]);
+    expect(list[0].myAssignment).toMatchObject({
+      personId: 9,
+      reportNote: 'Gate fixed.',
+      photoUrl: 'https://signed/mine',
+    });
+    expect(JSON.stringify(list[0].assignments)).not.toContain('private note');
+    expect(JSON.stringify(list[0].assignments)).not.toContain('u2/other.jpg');
+    // Only the caller's own photo is signed.
+    expect(signed.fn).toHaveBeenCalledWith(['u1/mine.jpg'], 3600);
+  });
+
+  it('(US 11.0.4 AT3) keeps clock-out visible after an admin removes the caller assignment', async () => {
+    queue('work_orders', 'select', { data: [orderRow({ id: 6, audience: 'assigned' })] });
+    queue('person_logins', 'select', { data: { person_id: 9 } });
+    queue('work_order_assignments', 'select', { data: [] });
+    queue('work_order_time_entries', 'select', { data: [entryRow({ work_order_id: 6 })] });
+
+    const list = await listOpenWorkOrders(steward);
+
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({
+      id: 6,
+      myAssignment: null,
+      runningEntry: { id: 31, workOrderId: 6, clockedOutAt: null },
+    });
   });
 
   it('(US 11.0.3) skips the entry read when there is no open order', async () => {

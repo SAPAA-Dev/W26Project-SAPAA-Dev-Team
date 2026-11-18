@@ -132,18 +132,18 @@ export default function KmlImportModal({ open, onClose, onImported }: KmlImportM
 
   return (
     <div
-      className="fixed inset-0 bg-[#254431]/60 backdrop-blur-md flex items-center justify-center p-4 z-50"
+      className="fixed inset-0 bg-brand-deep/60 backdrop-blur-md flex items-center justify-center p-4 z-50"
       onClick={(event) => event.target === event.currentTarget && close()}
     >
       <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
-        <div className="bg-gradient-to-r from-[#254431] to-[#356B43] px-6 py-5 flex items-center justify-between flex-shrink-0">
+        <div className="classic-header-gradient px-6 py-5 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
               <FileUp className="w-5 h-5 text-white" />
             </div>
             <div>
               <h2 className="text-xl font-bold text-white">Upload Site Data</h2>
-              <p className="text-sm text-[#86A98A]">Import protected area boundaries from a KML or KMZ file</p>
+              <p className="text-sm text-on-brand">Import protected area boundaries from a KML or KMZ file</p>
             </div>
           </div>
           <button
@@ -165,12 +165,12 @@ export default function KmlImportModal({ open, onClose, onImported }: KmlImportM
             onDragLeave={() => setDragging(false)}
             onClick={() => !busy && fileInputRef.current?.click()}
             className={`border-2 border-dashed rounded-xl px-6 py-10 text-center transition-all ${
-              dragging ? 'border-[#356B43] bg-[#F7F2EA]' : 'border-[#E4EBE4]'
-            } ${busy ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-[#F7F2EA] hover:border-[#86A98A]'}`}
+              dragging ? 'border-brand-primary bg-page-cream' : 'border-border-soft'
+            } ${busy ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-page-cream hover:border-brand-sage'}`}
           >
-            <Upload className="w-10 h-10 text-[#5B655D] mx-auto mb-3" />
-            <p className="text-[#254431] font-medium">Drop a KML or KMZ file here, or click to choose one</p>
-            <p className="text-sm text-[#5B655D] mt-1">Maximum size 50 MB</p>
+            <Upload className="w-10 h-10 text-text-muted mx-auto mb-3" />
+            <p className="text-brand-deep font-medium">Drop a KML or KMZ file here, or click to choose one</p>
+            <p className="text-sm text-text-muted mt-1">Maximum size 50 MB</p>
             <input
               ref={fileInputRef}
               type="file"
@@ -182,25 +182,25 @@ export default function KmlImportModal({ open, onClose, onImported }: KmlImportM
 
           {busy && (
             <div className="mt-5">
-              <div className="flex items-center gap-2 text-[#254431] font-medium">
+              <div className="flex items-center gap-2 text-brand-deep font-medium">
                 <Loader2 className="w-4 h-4 animate-spin" />
                 {STAGE_LABELS[stage as 'uploading' | 'importing']}
               </div>
-              <div className="mt-3 h-2 bg-[#E4EBE4] rounded-full overflow-hidden">
-                <div className="h-full w-1/3 bg-[#356B43] rounded-full animate-pulse" />
+              <div className="mt-3 h-2 bg-border-soft rounded-full overflow-hidden">
+                <div className="h-full w-1/3 bg-brand-primary rounded-full animate-pulse" />
               </div>
             </div>
           )}
 
           {error !== null && (
-            <div className="mt-5 flex items-start gap-2 bg-[#FEE2E2] text-[#7F1D1D] rounded-xl px-4 py-3">
+            <div className="mt-5 flex items-start gap-2 bg-error-surface text-error-strong rounded-xl px-4 py-3">
               <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
               <p className="text-sm">{error}</p>
             </div>
           )}
 
           {stage === 'done' && result !== null && (
-            <div className="mt-5 bg-[#D1FAE5] text-[#065F46] rounded-xl px-4 py-3">
+            <div className="mt-5 bg-success-surface text-success-ink rounded-xl px-4 py-3">
               <div className="flex items-center gap-2 font-medium">
                 <CheckCircle2 className="w-5 h-5" />
                 Imported {result.upserted} protected areas.
@@ -215,10 +215,10 @@ export default function KmlImportModal({ open, onClose, onImported }: KmlImportM
 
           {warnings.length > 0 && (
             <div className="mt-4">
-              <p className="text-sm font-medium text-[#254431]">
+              <p className="text-sm font-medium text-brand-deep">
                 {warnings.length} {warnings.length === 1 ? 'note' : 'notes'}
               </p>
-              <ul className="mt-2 max-h-40 overflow-y-auto text-sm text-[#5B655D] space-y-1 list-disc pl-5">
+              <ul className="mt-2 max-h-40 overflow-y-auto text-sm text-text-muted space-y-1 list-disc pl-5">
                 {warnings.map((warning) => (
                   <li key={warning}>{warning}</li>
                 ))}
@@ -229,7 +229,7 @@ export default function KmlImportModal({ open, onClose, onImported }: KmlImportM
           {stage === 'done' && unlinkedSites.length > 0 && (
             <div
               data-testid="unlinked-sites"
-              className="mt-4 bg-[#FEF3C7] text-[#92400E] rounded-xl px-4 py-3"
+              className="mt-4 bg-warning-surface text-warning-ink rounded-xl px-4 py-3"
             >
               <p className="text-sm font-medium">
                 {unlinkedSites.length} {unlinkedSites.length === 1 ? 'site has' : 'sites have'} no boundary

@@ -96,6 +96,12 @@ caller who is not an admin. The full list of routes is in
 
 ### Supabase schema split
 
+PDF job access fix (November 12, 2026): `POST /api/pdf` inserts through the service role after
+it checks approval, role and report ownership. Migration `20261116000000` removes client
+insert, update and delete grants on `S26_pdf_jobs`. The PDF and ZIP status routes sign only a file in the job's
+creator and job folder. The ZIP worker also checks each completed PDF key against its row
+before it adds that PDF to the archive.
+
 One Supabase database holds three groups of tables:
 
 - **Web app tables.** `form_responses`, `answers`, `questions`, `question_options`, `form_sections`,
@@ -114,6 +120,18 @@ One Supabase database holds three groups of tables:
   `organization_admins` and `certification_types` are in `20261110010000_create_certification_types.sql` ([notes](proposed-certification-schema.md)).
   The [work party migration](proposed-work-party-schema.md) links each party to a work order,
   each role to a party, and each required certificate type to a role.
+  **Work order assignments (`feat/org-work`, not merged).** `20261113010000_work_order_assignments.sql`
+  adds `work_orders.audience` (`everyone` or `assigned`) and `work_order_assignments`: one row for
+  each person on an order, with `assigned_by` null for a self-pick, a status (`assigned`,
+  `reported_done`, `confirmed`), the completed condition ids, the report note and photo, and the
+  report and confirmation times. `20261113020000_work_order_soft_delete.sql` adds
+  `work_orders.deleted_at`. `20261113030000_close_work_order_atomically.sql` adds
+  `site_conditions.resolved_photo_path`, the `close_work_order` function and a before-insert trigger
+  on `work_order_time_entries`. The function locks the order row and writes the order, conditions and
+  assignments in one transaction. The trigger takes the same lock, so a clock-in and a close cannot
+  both pass. `20261113040000_delete_work_order_atomically.sql` adds the `delete_work_order`
+  function, which hides a closed order and returns its linked conditions to reviewed in one
+  transaction. RLS is on with no policies, so only the server reads and writes them.
 - **Access-request tables (US 5.0.6).** `access_terms` holds one row for each version of the two
   terms. `access_requests` holds one row for each applicant, with the accepted terms version and
   the pending, approved or rejected status
@@ -134,7 +152,7 @@ One Supabase database holds three groups of tables:
 | AWS S3 | `exports/<userId>/<jobId>/` | ZIP files of the export of all files (US 3.0.3) | `processExportJob` writes them. |
 | Supabase Storage | `kml-imports` (private, 50 MiB) | Staged KML and KMZ files | The admin uploads, then the import removes the file. |
 | Supabase Storage | `gpx-tracks` (private, 50 MiB) | GPX tracks (US 2.0.9) | One-use signed upload URL from `POST /api/v1/sites/{slug}/tracks/upload-url`. |
-| Supabase Storage | `site-condition-photos` (private, 15 MiB) | Proof of concept condition photos | One-use signed upload URL from `POST /api/v1/sites/{slug}/conditions/photo-url`. |
+| Supabase Storage | `site-condition-photos` (private, 15 MiB) | Proof of concept condition photos and work order after photos | One-use signed upload URL from `POST /api/v1/sites/{slug}/conditions/photo-url`. |
 
 ### GPX tracks (US 2.0.9, US 2.0.1)
 
@@ -188,6 +206,20 @@ The proof of concept follows the client's v4.0 document (`docs/poc-backlog-polis
   to the first 1000 entries. A failed page read returns an error instead of a partial total.
   The order list and clock-in query use an inner join to exclude archived and inactive sites.
   Clock-out still checks the caller's own entry, so hiding a site does not block that API call.
+- On `feat/org-work` (not merged), an admin assigns one or more people to an open order, or a
+  volunteer picks up an order that is open to everyone (US 10.0.4 and US 11.0.4 prototype). The
+  volunteer list returns every open order with `audience = 'everyone'`, plus the `assigned` orders
+  that name the caller's person, plus an order where the caller still has a running clock. It sends
+  other people's display names only; the caller's own assignment keeps the report details. The
+  assigned person reports the work done with a task checklist, a note and a required after photo;
+  the order stays open. The report is refused when the photo is not in the bucket. An admin
+  confirms and closes the order; the close needs a report with a stored photo and every linked task
+  checked, and it resolves the conditions with that photo. The order, conditions and assignments
+  change in one database transaction, and the clock-in trigger takes the same order row lock.
+  Reopen clears the closed state and sets confirmed rows back to `assigned`. Delete sets
+  `deleted_at`, clears the resolved photo link and returns the conditions to `reviewed`: the order
+  leaves the lists, but its time entries and volunteer-hours rows stay. Clock-in is refused after a
+  report until an admin reopens the order.
 - An organization admin runs the volunteer-hours report for a date range (US 13.0.1). The server
   reads every page of `work_order_time_entries` with a clock-in date in the range in Edmonton.
   It groups completed entries by volunteer and work order, with the site name. It counts the full
@@ -229,6 +261,38 @@ The system has four kinds of interface. The v2 pages (`webapp/app/v2/`) call the
 The [UML class diagram](#uml-class-diagram) lists the exported server actions that the generator finds in the code.
 
 ---
+
+### Query modules (#379)
+
+The query functions are in one module for each domain in `webapp/utils/supabase/`.
+Each domain module starts with `'use server'`. The function bodies, caller checks, database
+calls, arguments and return types stay the same.
+
+| Module | Domain |
+|---|---|
+| `sites.ts` | Sites, counties, protected area boundaries and site page fields |
+| `reports.ts` | Inspection reports, answers, report ownership, archive and delete |
+| `media.ts` | Inspection attachments, homepage image uploads and attachment metadata |
+| `forms.ts` | Form questions, response types and the date-of-visit question |
+| `tracks.ts` | GPX track reads and map track loading |
+| `users.ts` | Current user ID and steward lookup |
+| `statistics.ts` | Inspection counts, dates, SIR summaries and chart data |
+
+`queries.ts` re-exports the existing functions and types. It has no query code and no
+`'use server'` directive. Next.js uses the server actions declared in the domain modules.
+The webapp callers and their test mocks import the domain modules directly. The module split
+test still imports `queries.ts` to check that its exports match the domain exports.
+Old imports on other branches keep working during the first sprint after the split merges.
+New query code goes in the domain module. Remove the re-exports in a later PR, after the teams
+have moved their open branches and all old imports.
+
+`queryErrors.ts` holds the shared error text. It exports no server action.
+Media writes import `requireReportWriter` from `reports.ts`. Report editing imports
+`getDateOfVisitQuestionId` from `forms.ts`. Domain modules do not import `queries.ts`.
+The PDF read helpers stay in the server-only `lib/pdf/reportQueries.ts` module.
+
+See the [merge plan](project-management.md#query-module-split-379) and the
+[acceptance checks](traceability-matrix.md#query-module-split-379).
 
 ## Design decisions
 
@@ -323,7 +387,15 @@ The sequence diagrams show the key interaction scenarios: the order of the calls
 
 Purpose: This diagram shows how a user signs up or signs in with a password or OAuth, how the middleware holds an unapproved user, and how an admin approves the account. Stories: the inherited sign-in flow, with the approval gate of #238 and #240.
 
-Since US 5.0.6, an unapproved OAuth user does not stop at `/sites`. `GET /auth/callback` sends the user to `/access-request`. That page shows the form, or the status of the existing request. `POST /api/access-request` writes one pending row in `access_requests`, with the active version from `access_terms`. The approval flag stays `false` until an admin approves the account (US 5.0.7). The generated ER and sequence SVG updates arrive from the diagram workflow on the pull request.
+The OAuth callback sends a new unapproved user to `/access-request`. An email applicant enters the
+answers and accepts both terms during sign-up. The sign-up route saves a server timestamp with the
+accepted version on the new Auth account. After verification, `/sites` sends the applicant to
+`/access-request`. The form sends the saved answers when that server record matches the active terms.
+It restores an edited draft for manual retry after a failure.
+
+`POST /api/access-request` saves one pending row with the active version. For verified sign-up consent,
+the `submit_email_access_request` function records the sign-up time in the same transaction.
+The approval flag stays false until an admin approves the account.
 
 [Mermaid source](assets/Sequence_Auth_Sign_In_Sign_Up_and_Admin_Approval.mmd)
 

@@ -29,6 +29,7 @@ import {
   retainOfflineProtocol,
 } from '@/components/map/offlineProtocol';
 import OfflineSavePanel from '@/components/map/OfflineSavePanel';
+import { readCssColor } from '@/lib/styles';
 
 import { readApiKey, protomapsStyleUrl } from '@/lib/map/basemap';
 
@@ -50,20 +51,16 @@ const OUTLINE_LAYER_ID = 'protected-areas-outline';
 const GPX_SOURCE_ID = 'gpx-tracks';
 const GPX_CASING_LAYER_ID = 'gpx-tracks-casing';
 const GPX_LINE_LAYER_ID = 'gpx-tracks-line';
-const GPX_CASING_COLOR = '#FFFFFF';
 const GPX_CASING_WIDTH = 7;
-const GPX_LINE_COLOR = '#C2410C';
 const GPX_LINE_WIDTH = 3;
 const GPX_LINE_DASHARRAY = [2, 1];
 const EMPTY_TRACK_COLLECTION = { type: 'FeatureCollection' as const, features: [] };
 
 const OFFLINE_REGIONS_SOURCE_ID = 'offline-regions';
 const OFFLINE_REGIONS_LAYER_ID = 'offline-regions-outline';
-const OFFLINE_REGIONS_COLOR = '#356B43';
 
 const OFFLINE_MASK_SOURCE_ID = 'offline-mask';
 const OFFLINE_MASK_LAYER_ID = 'offline-mask-fill';
-const OFFLINE_MASK_COLOR = '#F7F2EA';
 
 const MISSING_TILE_FLUSH_MS = 500;
 
@@ -97,7 +94,7 @@ const SELECTED: ['boolean', ['feature-state', 'selected'], boolean] = [
 ];
 
 const BOX_CLASSES =
-  'h-[70vh] min-h-[420px] w-full rounded-2xl border-2 border-[#E4EBE4] overflow-hidden bg-white';
+  'h-[70vh] min-h-[420px] w-full rounded-2xl border-2 border-border-soft overflow-hidden bg-white';
 
 
 
@@ -160,11 +157,11 @@ const BOUNDARY_EXTRA_FIELDS: ReadonlyArray<PopupField> = [
   { label: 'Order name', key: 'oc_name' },
 ];
 
-const SECTION_LABEL_CLASS = 'text-[10px] font-bold uppercase tracking-[0.14em] text-[#6B7A6B]';
-const SECTION_TITLE_CLASS = 'mt-1 text-xl font-bold leading-tight text-[#254431]';
+const SECTION_LABEL_CLASS = 'text-[10px] font-bold uppercase tracking-[0.14em] text-map-label';
+const SECTION_TITLE_CLASS = 'mt-1 text-xl font-bold leading-tight text-brand-deep';
 const DETAIL_ROW_CLASS =
-  'flex gap-3 border-b border-[#DCE4D4] py-1.5 text-xs leading-5 last:border-b-0';
-const DETAIL_LABEL_CLASS = 'w-[7.5rem] shrink-0 font-bold text-[#254431]';
+  'flex gap-3 border-b border-map-border py-1.5 text-xs leading-5 last:border-b-0';
+const DETAIL_LABEL_CLASS = 'w-[7.5rem] shrink-0 font-bold text-brand-deep';
 
 interface PopupField {
   label: string;
@@ -216,7 +213,7 @@ function createDetailRow(label: string, value: string): HTMLElement {
   term.textContent = label;
 
   const description = document.createElement('span');
-  description.className = 'min-w-0 flex-1 text-[#254431]';
+  description.className = 'min-w-0 flex-1 text-brand-deep';
   description.dataset.fieldValue = 'true';
   description.textContent = value;
 
@@ -227,7 +224,7 @@ function createDetailRow(label: string, value: string): HTMLElement {
 function createBadge(text: string): HTMLElement {
   const badge = document.createElement('span');
   badge.className =
-    'rounded-full bg-[#E1E8DA] px-3 py-1 text-xs font-semibold text-[#254431]';
+    'rounded-full bg-map-hover px-3 py-1 text-xs font-semibold text-brand-deep';
   badge.dataset.boundaryBadge = 'true';
   badge.textContent = text;
   return badge;
@@ -264,7 +261,7 @@ function createSiteSection(properties: unknown): HTMLElement {
 
   if (siteName === null) {
     const unlinked = document.createElement('div');
-    unlinked.className = 'mt-1 text-base font-semibold text-[#5B655D]';
+    unlinked.className = 'mt-1 text-base font-semibold text-text-muted';
     unlinked.dataset.noLinkedSite = 'true';
     unlinked.textContent = 'No linked site';
     section.appendChild(unlinked);
@@ -296,7 +293,7 @@ function createSiteSection(properties: unknown): HTMLElement {
   viewSite.textContent = 'View site & SIRs';
   viewSite.dataset.viewSirs = 'true';
   viewSite.className =
-    'mt-4 flex h-10 w-full items-center justify-center rounded-lg bg-[#356B43] px-4 text-sm font-bold text-white transition-colors hover:bg-[#254431] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#356B43]';
+    'mt-4 flex h-10 w-full items-center justify-center rounded-lg bg-brand-primary px-4 text-sm font-bold text-white transition-colors hover:bg-brand-deep focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary';
   section.appendChild(viewSite);
 
   return section;
@@ -307,7 +304,7 @@ function createBoundarySection(
   colorEditor?: BoundaryColorEditor
 ): HTMLElement {
   const section = document.createElement('div');
-  section.className = 'border-t border-[#E4EBE4] bg-[#F1F5EB] px-5 pb-4 pt-4';
+  section.className = 'border-t border-border-soft bg-map-popup-surface px-5 pb-4 pt-4';
 
   section.appendChild(createSectionLabel('PROTECTED AREA BOUNDARY'));
 
@@ -356,7 +353,7 @@ function createBoundarySection(
     notesBlock.appendChild(heading);
 
     const body = document.createElement('div');
-    body.className = 'mt-1 whitespace-pre-wrap text-xs leading-5 text-[#254431]';
+    body.className = 'mt-1 whitespace-pre-wrap text-xs leading-5 text-brand-deep';
     body.dataset.notesBody = 'true';
     body.textContent = notes;
     notesBlock.appendChild(body);
@@ -370,7 +367,7 @@ function createBoundarySection(
     expand.dataset.boundaryExpand = 'true';
     expand.setAttribute('aria-expanded', 'false');
     expand.className =
-      'mt-1 flex w-full items-center justify-between rounded-lg py-1.5 text-left text-xs font-bold text-[#254431] hover:bg-[#E1E8DA] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#356B43]';
+      'mt-1 flex w-full items-center justify-between rounded-lg py-1.5 text-left text-xs font-bold text-brand-deep hover:bg-map-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary';
 
     const expandLabel = document.createElement('span');
     expandLabel.textContent = 'View all boundary details';
@@ -402,7 +399,7 @@ function createBoundarySection(
 }
 
 const COLOR_BUTTON_CLASS =
-  'mt-2 flex h-8 w-full items-center justify-center rounded-lg px-3 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#356B43]';
+  'mt-2 flex h-8 w-full items-center justify-center rounded-lg px-3 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary';
 
 function createColorSection(properties: unknown, editor: BoundaryColorEditor): HTMLElement {
   const section = document.createElement('div');
@@ -413,7 +410,7 @@ function createColorSection(properties: unknown, editor: BoundaryColorEditor): H
   expand.dataset.boundaryColorExpand = 'true';
   expand.setAttribute('aria-expanded', 'false');
   expand.className =
-    'flex w-full items-center justify-between rounded-lg py-1.5 text-left text-xs font-bold text-[#254431] hover:bg-[#E1E8DA] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#356B43]';
+    'flex w-full items-center justify-between rounded-lg py-1.5 text-left text-xs font-bold text-brand-deep hover:bg-map-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary';
 
   const expandLabel = document.createElement('span');
   expandLabel.textContent = 'Set Color';
@@ -426,14 +423,14 @@ function createColorSection(properties: unknown, editor: BoundaryColorEditor): H
   body.dataset.boundaryColorBody = 'true';
 
   const inputLabel = document.createElement('label');
-  inputLabel.className = 'flex items-center gap-3 text-xs font-semibold text-[#254431]';
+  inputLabel.className = 'flex items-center gap-3 text-xs font-semibold text-brand-deep';
 
   const input = document.createElement('input');
   input.type = 'color';
   input.dataset.boundaryColorInput = 'true';
   input.setAttribute('aria-label', 'Boundary color');
   input.className =
-    'h-8 w-12 shrink-0 cursor-pointer rounded border border-[#DCE4D4] bg-white p-0.5';
+    'h-8 w-12 shrink-0 cursor-pointer rounded border border-map-border bg-white p-0.5';
 
   const storedColor = readProperty(properties, 'boundary_color');
   input.value =
@@ -452,16 +449,16 @@ function createColorSection(properties: unknown, editor: BoundaryColorEditor): H
   siteButton.type = 'button';
   siteButton.dataset.boundaryColorSite = 'true';
   siteButton.textContent = 'Set for this site';
-  siteButton.className = `${COLOR_BUTTON_CLASS} bg-[#356B43] text-white hover:bg-[#254431]`;
+  siteButton.className = `${COLOR_BUTTON_CLASS} bg-brand-primary text-white hover:bg-brand-deep`;
 
   const typeButton = document.createElement('button');
   typeButton.type = 'button';
   typeButton.dataset.boundaryColorType = 'true';
   typeButton.textContent = 'Set for site type';
-  typeButton.className = `${COLOR_BUTTON_CLASS} border border-[#DCE4D4] bg-white text-[#254431] hover:bg-[#E1E8DA]`;
+  typeButton.className = `${COLOR_BUTTON_CLASS} border border-map-border bg-white text-brand-deep hover:bg-map-hover`;
 
   const hint = document.createElement('p');
-  hint.className = 'mt-2 text-[10px] leading-4 text-[#6B7A6B]';
+  hint.className = 'mt-2 text-[10px] leading-4 text-map-label';
   hint.textContent = 'A type color replaces individual colors of that type.';
 
   const status = document.createElement('div');
@@ -505,14 +502,14 @@ function createColorSection(properties: unknown, editor: BoundaryColorEditor): H
     syncDisabled();
 
     if (result.ok) {
-      status.style.color = '#356B43';
+      status.style.color = 'var(--brand-primary)';
       status.textContent = 'Saved.';
       return;
     }
 
     // No state change follows a failure, so the flag must not hide a later filter change.
     editor.releasePopup();
-    status.style.color = '#B91C1C';
+    status.style.color = 'var(--error)';
     status.textContent = result.error;
   };
 
@@ -842,7 +839,7 @@ export default function SiteMap({
         type: 'line',
         source: GPX_SOURCE_ID,
         paint: {
-          'line-color': GPX_CASING_COLOR,
+          'line-color': readCssColor('--surface-white'),
           'line-width': GPX_CASING_WIDTH,
         },
       });
@@ -851,7 +848,7 @@ export default function SiteMap({
         type: 'line',
         source: GPX_SOURCE_ID,
         paint: {
-          'line-color': GPX_LINE_COLOR,
+          'line-color': readCssColor('--track-line'),
           'line-width': GPX_LINE_WIDTH,
           'line-dasharray': GPX_LINE_DASHARRAY,
         },
@@ -920,7 +917,7 @@ export default function SiteMap({
         type: 'line',
         source: OFFLINE_REGIONS_SOURCE_ID,
         paint: {
-          'line-color': OFFLINE_REGIONS_COLOR,
+          'line-color': readCssColor('--brand-primary'),
           'line-width': 2,
           'line-dasharray': [2, 2],
         },
@@ -1001,7 +998,7 @@ export default function SiteMap({
         type: 'fill' as const,
         source: OFFLINE_MASK_SOURCE_ID,
         paint: {
-          'fill-color': OFFLINE_MASK_COLOR,
+          'fill-color': readCssColor('--page-cream'),
           'fill-opacity': 1,
         },
       };
@@ -1061,32 +1058,32 @@ export default function SiteMap({
     return (
       <div className={`${BOX_CLASSES} flex items-center justify-center p-6`}>
         <div className="max-w-md text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#E4EBE4]">
-            <KeyRound className="h-8 w-8 text-[#356B43]" />
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-border-soft">
+            <KeyRound className="h-8 w-8 text-brand-primary" />
           </div>
-          <h3 className="mb-2 text-lg font-bold text-[#254431]">Map key not set</h3>
-          <p className="mb-4 text-sm leading-relaxed text-[#5B655D]">
+          <h3 className="mb-2 text-lg font-bold text-brand-deep">Map key not set</h3>
+          <p className="mb-4 text-sm leading-relaxed text-text-muted">
             Add{' '}
-            <code className="rounded bg-[#F7F2EA] px-1.5 py-0.5 font-mono text-[#254431]">
+            <code className="rounded bg-page-cream px-1.5 py-0.5 font-mono text-brand-deep">
               NEXT_PUBLIC_PROTOMAPS_API_KEY
             </code>{' '}
             to{' '}
-            <code className="rounded bg-[#F7F2EA] px-1.5 py-0.5 font-mono text-[#254431]">
+            <code className="rounded bg-page-cream px-1.5 py-0.5 font-mono text-brand-deep">
               webapp/.env.local
             </code>
             , then restart{' '}
-            <code className="rounded bg-[#F7F2EA] px-1.5 py-0.5 font-mono text-[#254431]">
+            <code className="rounded bg-page-cream px-1.5 py-0.5 font-mono text-brand-deep">
               npm run dev
             </code>
             . The server inlines the value at start, so a restart is necessary.
           </p>
-          <p className="text-xs text-[#5B655D]">
+          <p className="text-xs text-text-muted">
             Get a key at{' '}
             <a
               href="https://maps.protomaps.com"
               target="_blank"
               rel="noreferrer"
-              className="font-medium text-[#356B43] underline"
+              className="font-medium text-brand-primary underline"
             >
               maps.protomaps.com
             </a>
@@ -1112,7 +1109,7 @@ export default function SiteMap({
           {statusNotes.map((note) => (
             <div
               key={note}
-              className="rounded-full border border-[#E4EBE4] bg-white/95 px-3 py-1.5 text-xs font-medium text-[#254431] shadow-sm"
+              className="rounded-full border border-border-soft bg-white/95 px-3 py-1.5 text-xs font-medium text-brand-deep shadow-sm"
             >
               {note}
             </div>
@@ -1123,7 +1120,7 @@ export default function SiteMap({
         <button
           type="button"
           onClick={() => setSaveMode(true)}
-          className="pointer-events-auto absolute right-4 top-4 flex items-center gap-1.5 rounded-full border border-[#E4EBE4] bg-white/95 px-3 py-1.5 text-xs font-medium text-[#254431] shadow-sm"
+          className="pointer-events-auto absolute right-4 top-4 flex items-center gap-1.5 rounded-full border border-border-soft bg-white/95 px-3 py-1.5 text-xs font-medium text-brand-deep shadow-sm"
         >
           <Download className="h-3.5 w-3.5" />
           Save offline area
@@ -1146,7 +1143,7 @@ export default function SiteMap({
       {!isOnline && (
         <div
           role="status"
-          className="pointer-events-none absolute bottom-4 left-4 rounded-full border border-[#E4EBE4] bg-white/95 px-3 py-1.5 text-xs font-medium text-[#254431] shadow-sm"
+          className="pointer-events-none absolute bottom-4 left-4 rounded-full border border-border-soft bg-white/95 px-3 py-1.5 text-xs font-medium text-brand-deep shadow-sm"
         >
           <div>Offline map. Tiles outside saved areas are missing.</div>
           {missingTiles > 0 && (

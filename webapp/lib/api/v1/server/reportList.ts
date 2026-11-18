@@ -7,7 +7,7 @@ import type { Caller } from './auth';
 type Scope =
   | { view: 'classic' }
   | { view: 'classic-site'; siteId: number }
-  | { view: 'v2'; siteSlug?: string; includeInactive?: boolean };
+  | { view: 'v2'; siteSlug?: string; includeInactive?: boolean; includeInactiveSite?: boolean };
 
 type DateRow = { id: number; inspection_date: string | null; created_at: string | null };
 type CountOptions = { count: 'exact'; head: true };
@@ -15,10 +15,11 @@ type CountOptions = { count: 'exact'; head: true };
 export function visibleReportRows(selection: string, scope: Scope, count?: CountOptions) {
   const table = db().from('form_responses');
   let query = (count ? table.select(selection, count) : table.select(selection)).is('archived_at', null);
-  if (scope.view !== 'v2' || !scope.includeInactive) query = query.eq('is_active', true);
+  const includeInactive = scope.view === 'v2' && scope.includeInactive;
+  if (!includeInactive) query = query.eq('is_active', true);
   if (scope.view !== 'classic') {
     query = query.is('sites_pa.archived_at', null);
-    if (scope.view !== 'v2' || !scope.includeInactive) {
+    if (!includeInactive && !(scope.view === 'v2' && scope.includeInactiveSite)) {
       query = query.or('is_active.eq.true,is_active.is.null', { referencedTable: 'sites_pa' });
     }
   }

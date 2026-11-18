@@ -1,12 +1,67 @@
 # Project Management
 
+## Current sprint status
+
+**November 17, 2026 (Edmonton time).** The follow-up review covers `sprint-4` at `9da2055`. The six commits
+since `6554459` add certified work party sign-up, the client access terms migration and new
+acceptance tests. See the [review](sprint-4-review.md#changes-since-6554459) for results by revision.
+The [issue register](sprint-4-5-issues.md) records current states, milestones, labels and assignees.
+Use the [current story map](#current-story-map), [velocity update](#current-velocity) and the
+task sections for [Sprint 4](#current-sprint-4-tasks) and [Sprint 5](#current-sprint-5-tasks)
+in place of the older snapshots. [Sprint 4 review](sprint-4-review.md) records the rubric evidence.
+
+- Sprint 4 has 39 closed issues, including 14 story issues worth **55 points**. Nine closed PRs
+  bring the milestone count to 48. US 1.0.7 adds 8 points of merged implementation and still
+  has no dedicated story issue. Do not count those points as accepted.
+- Sprint 5 has 38 open and 25 closed issues after the unpointed #452 closure. The **five open
+  pointed stories total 26 points**. Seven closed story issues account for 35 points. The five
+  open stories have merged implementation, including sign-up in PR #511. Use the issue and
+  acceptance evidence to estimate remaining work before committing the sprint load.
+- Follow-ups from the ten source findings are planned for Sprint 5. Basic role sign-up is merged.
+  Arrival notes, client policy decisions and the field-test checks remain open. November 29 is
+  the recorded Riverlot 56 field-test date. Confirm the time, attendance and freeze sequence.
+
+## Sprint status update — November 16, 2026
+
+This records the November 16 issue and merge snapshot. The current status above uses the November 17 issue and branch checks.
+
+- **Sprint 4: 55 points in 14 closed story issues.** This includes 37 points in ten PoC stories and 18 points in four original Sprint 4 stories (US 1.0.5, 5.0.6, 5.0.9 and 7.0.3).
+- **Person management:** US 1.0.7 is an additional 8-point story merged in [PR #443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443). Including it gives **63 points of merged or closed story work**, across 15 stories. US 1.0.7 has no closed story issue in this count.
+- These are implementation and issue-state counts, not a claim that all acceptance tests or client checks passed. The seven PoC browser checks [#452–#458](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/452), US 11.0.3 AT2, and person-management follow-ups remain open. Local Cypress specs for [#457](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/457) and [#458](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/458) are written on `test/finish-acceptance-tests`; the browser runs remain for a human.
+- **Sprint 5:** open issue milestones move to Sprint 5. The seven open PoC stories total 27 points. Open US 5.0.5, 5.0.7 and 5.0.8 total 21 points; open US 6.0.2 and 6.0.3 total 13 points. Together these are **61 points in 12 open, pointed stories**. US 6.0.2 has merged implementation but its issue remains open. Other open issues and the proposed Sprint 5 backlog have no points in this total. Open pull requests retain their milestones.
+- Frank's [PoC status report](https://docs.google.com/document/d/1pSwH9MB4FHdOq2eSD28KBl7QWJYYl91l5mbRQU6n74E/edit) describes person-management functions for review. Follow-up issues remain in Sprint 5; the report is not proof of acceptance.
+- **Source-gap deferral (user decision, November 16):** all ten items in the [app-gap table](poc-client-requirements.md#what-does-not-match-the-app) are deferred to Sprint 5. Related client decisions remain open. No new owners or estimates are assigned by this deferral.
+
+### Frank's source review (November 16, 2026)
+
+All 21 files in the supplied `0531` folder and the separate transcript are recorded in the
+[source register](poc-source-register.md). The [requirements and app check](poc-client-requirements.md)
+maps the source processes to stories and lists implementation gaps. The transcript's meeting date
+is not confirmed. Its priorities are Person management for panel feedback, then optional PoC work.
+
+| Task | Status | Remaining work |
+| --- | --- | --- |
+| Record folder, archives, workbook sheets, mock-ups, status report, and transcript | Recorded in MkDocs | Source date, count, and policy differences are listed for confirmation. |
+| Update field-test plan | Current date is Sunday, November 29, 2026, at Riverlot 56 | Confirm the time and team attendance. The transcript proposes about 10:30–13:30; this is not a final time. |
+| Check source requests against `sprint-4` | Source-code check at `b2e20984` | See the app-gap table. This is not a browser, deployment, or acceptance check. |
+| Complete People follow-up | Deferred to Sprint 5 | One approval entry point; resolve address, annual terms, membership policy, photo history, and card-print requirements. |
+| Complete the field-test path | Gap implementation deferred to Sprint 5 | Check outstanding certificate and party-role ATs, role signup, completion, and browser evidence. Existing screens are not evidence that every story is accepted. |
+| Control optional PoC features | Deferred to Sprint 5 | Confirm preference and Super-User control scope. The wider organization data model is deferred. |
+| Verify organization isolation and hosting gaps | Deferred to Sprint 5; unverified | Check organization read/write paths, deployment regions, and backup/restore. |
+| Prepare a release and handover | Not verified by this review | Existing release checks retain their status. Confirm environment/data policy, migrations, and owner-approved test-data cleanup. No deployment or data cleanup was run. |
+
+These tasks have no new point estimates or owner assignments from this source check. The later
+client decisions must be confirmed before the affected ATs or data rules change.
+
+
 > **Sprint deadlines are from the CMPUT 401 course calendar.** Each sprint ends with a GitHub
 > release at 20:00: Sprint 1 on September 29, Sprint 2 on October 13, Sprint 3 on October 27,
 > Sprint 4 on November 17 (after reading week) and Sprint 5 on December 1, 2026.
 > From Sprint 2, all work of a sprint is merged two days before its deadline (code freeze):
 > October 11, October 25, November 15 and November 29. The release is made after the freeze.
-> The client plans field testing in early December 2026. The field test of the v4.0 proof of
-> concept is on November 28, 2026, at Riverlot 56 (see [PoC backlog review](poc-backlog-review.md)).
+> The early invitation proposed field testing in December. The November 1 deck and supplied
+> transcript put the v4.0 PoC field test on **November 29, 2026**, at Riverlot 56. The final time
+> remains open (see [client sources](poc-source-register.md#panel-plan-and-schedule)).
 
 ## Teamwork model
 
@@ -77,10 +132,32 @@ Alissa, Jayden and Zanab.
 
 ## Story map
 
+### Current story map
+
+| Area | Sprint 4 closed story issues or carried implementation | Sprint 5 closed issues | Sprint 5 open issues |
+| --- | --- | --- | --- |
+| People and activity | [1.0.5](user-stories.md#us-105-earn-points-for-inspection-activity-story-points-5), [1.0.7](user-stories.md#us-107-keep-one-person-record-per-volunteer-story-points-8) | [9.0.1](poc-backlog-polished.md#us-901-contact-and-emergency-details-story-points-3) | — |
+| Access and accounts | [5.0.6](user-stories.md#us-506-complete-an-access-request-with-google-or-microsoft-story-points-5), [5.0.9](user-stories.md#us-509-view-my-access-request-status-story-points-3) | [5.0.7](user-stories.md#us-507-review-and-decide-access-requests-story-points-8) | [5.0.5](user-stories.md#us-505-request-access-during-email-sign-up-story-points-8), [5.0.8](user-stories.md#us-508-manage-access-terms-story-points-5) |
+| Data and reporting | [7.0.3](user-stories.md#us-703-see-all-inspections-in-one-view-story-points-5), [13.0.1](user-stories.md#us-1301-volunteer-hours-report-story-points-3) | [6.0.2](user-stories.md#us-602-read-sapaa-data-through-the-api-with-a-personal-access-token-story-points-8), [6.0.3](user-stories.md#us-603-read-sapaa-data-from-a-command-line-tool-story-points-5) | — |
+| Organization sites and assets | [8.0.2](user-stories.md#us-802-add-a-site-that-is-not-in-the-government-data-story-points-2), [8.0.3](user-stories.md#us-803-upload-a-geojson-or-kml-site-boundary-story-points-5), [8.0.6](user-stories.md#us-806-record-fixed-site-assets-story-points-3) | — | — |
+| Certificates | — | [9.0.6](poc-backlog-polished.md#us-906-upload-my-certificate-story-points-3), [9.0.7](poc-backlog-polished.md#us-907-approve-a-certificate-story-points-3) | [9.0.4](poc-backlog-polished.md#us-904-certification-types-story-points-3) |
+| Site conditions and work orders | [10.0.1](user-stories.md#us-1001-standing-work-order-story-points-3), [10.0.2](user-stories.md#us-1002-report-a-site-condition-with-a-pin-and-photo-story-points-5), [10.0.3](user-stories.md#us-1003-review-site-conditions-story-points-3), [10.0.4](user-stories.md#us-1004-create-a-work-order-story-points-3), [10.0.5](user-stories.md#us-1005-combine-nearby-conditions-into-one-work-order-story-points-5) | — | [11.0.4](poc-backlog-polished.md#us-1104-close-a-work-order-with-an-after-photo-story-points-5) |
+| Work parties and time | [11.0.3](user-stories.md#us-1103-clock-in-and-out-on-a-work-order-story-points-5) | [11.0.1](poc-backlog-polished.md#us-1101-schedule-a-work-party-story-points-5) | [11.0.2](poc-backlog-polished.md#us-1102-sign-up-only-for-roles-i-am-certified-for-story-points-5) |
+| Total scoped stories and points | 14 closed, 55 points. One merged without a dedicated story issue, 8 points. | 7 closed, 35 points | 5 open, 26 points |
+
+Numbers link to the story requirements. [Story Summaries](user-stories-summaries.md#sprint-4)
+links the issue and implementation for each story. Closed and merged statuses are distinct from
+[acceptance results](traceability-matrix.md#sprint-4-and-sprint-5-acceptance-evidence).
+Unpointed defects, TA responses and the ten deferred gaps remain in the task plan and issue register.
+
+### Earlier story map
+
 The full story set is in [User Stories](user-stories.md): 44 user stories in seven feature areas,
 206 story points, prioritised with MoSCoW. The set follows the September 25, 2026 client meeting
 (see [Meeting Minutes](meeting-minutes.md)), plus later additions. Placement follows
 [User Story Summaries](user-stories-summaries.md).
+
+The table below preserves the prior allocations and the Sprint 1–3 results. Its Sprint 4 and 5 columns are historical.
 
 | Feature area | Sprint 1 | Sprint 2 | Sprint 3 | Sprint 4 | Sprint 5 | Unscheduled | Won't Have |
 |---|---|---|---|---|---|---|---|
@@ -191,7 +268,8 @@ merged `sprint-2` into `main` on October 13 (squash commit `ceb5188`), and [#285
 
 ### Milestones
 
-All releases are GitHub releases at 20:00 on the due date.
+The release dates below are targets for GitHub releases at 20:00 Edmonton time. The planning
+figures for Sprints 2–4 are the original commitments. Sprint 5 uses the November 17 forecast.
 
 | Sprint | Sprint goal | Code freeze | Release | Stories | Committed points |
 |---|---|---|---|---|---|
@@ -199,7 +277,7 @@ All releases are GitHub releases at 20:00 on the due date.
 | Sprint 2 | Steward profiles, site administration, and SIR export and delete | October 11, 2026 | October 13, 2026 | 16 | 63 |
 | Sprint 3 | Interactive map with site geometry, boundary colors and GPX tracks, inspection history, password reset, to-visit priority, export of all files and skill dropdowns | October 25, 2026 | October 27, 2026 | 14 | 68 |
 | Sprint 4 | Activity points, the all-SIR summary, integrated access requests and the PoC volunteer, certificate, work party and time stories | November 15, 2026 | November 17, 2026 | 7 (+17 PoC) | 39 (+64 PoC) |
-| Sprint 5 | New client requests, final polish, deployment and field-test fixes | November 29, 2026 | December 1, 2026 | 0 (not planned yet) | 0 |
+| Sprint 5 | New client requests, final polish, deployment and field-test fixes | November 29, 2026 | December 1, 2026 | 5 pointed stories open, 7 closed early | 26 points open, 55 forecast capacity |
 
 **Sprint 3 result.** The `sprint-3` release was published on October 26, 2026, one day before the
 deadline. All 14 stories (68 points) are merged. 12 stories (55 points) have every AT covered. See
@@ -210,6 +288,28 @@ plans the 17 Must Have stories of the v4.0 proof of concept (64 points) for Spri
 Sprint 4. See [Sprint 4 plan](#sprint-4-plan-november-6-2026).
 
 ### Velocity re-estimate
+
+#### Current velocity
+
+Use seven team members and two working weeks per sprint. Sprint 4 spanned three calendar weeks
+including reading week. No individual availability record was available for Sprint 5. The estimate
+uses closed story issues as a conservative delivery measure. Neither closure nor a merge verifies
+acceptance, and test, feedback and release tasks have no new points in this calculation.
+
+| Measure | Calculation | Points |
+| --- | --- | ---: |
+| Sprint 4 forecast made after Sprint 3 | Midpoint of 55 covered and 68 merged in Sprint 3, divided by 14 person-weeks. Earlier plan rounded down. | 61 |
+| Sprint 4 actual closed milestone story points | 14 closed story issues, 37 PoC plus 18 course points. 55 ÷ 14 = **3.93 points per person-week**. | 55 |
+| Sprint 4 implementation comparison | 55 closed plus 8 merged points for US 1.0.7, outside the closed-issue count. 63 ÷ 14 = **4.50**. | 63 |
+| Sprint 5 planning capacity | Use 55 ÷ 14 × 7 × 2. Use 63 only as a comparison with the merged scope, not a commitment. | **55** |
+| Sprint 5 open pointed work | 13 access points and 13 PoC points. Seven other Sprint 5 stories (35 points) were already closed on November 17. | **26** |
+
+That leaves **29 points** of nominal capacity before unpointed work. Estimate the deployed
+acceptance run, UX and TA checks, client decisions and field test during planning. The 26 points
+measure the open issue inventory. Some issues already have code and need verification. The
+35 points closed early do not increase the Sprint 5 capacity estimate.
+
+#### Earlier velocity records
 
 **Update, October 26, 2026.** Sprint 3 is measured in [Re-estimate after Sprint 3](#re-estimate-after-sprint-3). The text that follows is the October 11 and 12 record of the earlier plan.
 
@@ -1014,15 +1114,15 @@ The acceptance tests are in [User Stories](user-stories.md).
 |User Story|Story points|Owner (November 6)|Status (November 6, 2026)|
 |:---:|:---:|:---:|:---:|
 |[US 1.0.5](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/381) - Earn Points for Inspection Activity|5|Aaron|Implemented on `feat/inspection-activity-points`. Review and deployment pending.|
-|[US 5.0.5](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/382) - Request Access During Email Sign-Up|8|Zanab|Not started|
+|[US 5.0.5](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/382) - Request Access During Email Sign-Up|8|Zanab|Implemented on `feat/request-access-during-sign-up` (November 10): the sign-up fields and terms, saved answers, and the request at the first sign-in. AT8 draft restore and AT9 metadata cleanup are in review. The AT6 timestamp migration and AT9 access checks pass on local Supabase. Database review and release are pending. AT11 publishes the client text from #306 as access terms version 2 (`20261116190000_publish_client_access_terms.sql`); the page test passes in Jest and the DB test needs a local Supabase. PR pending|
 |[US 5.0.6](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/383) - Complete an Access Request With Google or Microsoft|5|Abhinav|Merged in [PR #405](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/405) on November 6; shared terms contract needs review|
-|[US 5.0.7](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/384) - Review and Decide Access Requests|8|Zanab|Not started|
+|[US 5.0.7](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/384) - Review and Decide Access Requests|8|Zanab|Implemented on `feat/decide-access-requests` (November 13): request details and the rejected state on both account pages, and one database function for each decision. Needs `20261113000000_decide_access_requests.sql` in production. In review in [PR #493](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/493)|
 |[US 5.0.8](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/385) - Manage Access Terms|5|Chris|In review in [PR #407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407): editor, OAuth request integration and migration; production migration, email sign-up integration and client terms review pending ([#306](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/306) open)|
 |[US 5.0.9](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/386) - View My Access-Request Status|3|Aaron|Implemented on `feat/access-request-status`. Review and migration pending.|
 |[US 7.0.3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/387) - See All Inspections in One View|5|Jayden|Merged in [PR #445](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/445)|
 |[US 6.0.2](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/434) - Read SAPAA Data Through the API With a Personal Access Token|8|Saumya|Merged in [#437](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/437) (added November 7)|
 |[US 6.0.3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/435) - Read SAPAA Data From a Command-Line Tool|5|Saumya|Implemented and tested on `feat/sapaa-cli`, not merged (added November 7)|
-|[US 1.0.7](user-stories.md#us-107-keep-one-person-record-per-volunteer-story-points-8) - Keep One Person Record per Volunteer|8|Saumya (Red)|In review (November 8), on `feat/person-management`|
+|[US 1.0.7](user-stories.md#us-107-keep-one-person-record-per-volunteer-story-points-8) - Keep One Person Record per Volunteer|8|Saumya (Red)|Merged in [PR #443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443); client verification and follow-ups remain open.|
 
 **US 1.0.7 (added November 8, 2026).** It answers Frank's fault list entry F016 (person
 management: a person data structure, account management moved to it, support for gamification). It
@@ -1070,9 +1170,26 @@ AT9 to AT22 (person types, branching, the Annex attributes, membership and the m
 | Restrict applicant database reads to their own status fields. | Implemented. Migration pending. |
 | Cover AT1 to AT7 and update the user and test documents. | See the [traceability matrix](traceability-matrix.md#sprint-4-course-stories). |
 
-US 7.0.3 tasks: the guarded summary action, inclusive date filter, dashboard tables and Jest tests
-are complete on the story branch. The Cypress tests are written and registered in CI, but they are
-not run locally. PR #445 is in review.
+**US 5.0.9 browser acceptance follow-up (November 17, 2026).** Branch
+`test/access-request-status-acceptance` ([PR #508](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/508)) expands `authorized_check.cy.ts` from AT1 and AT2 to
+AT1–AT7. It checks pending and rejected messages, status refresh, approved access, supplied-user-ID
+refusal, private decision-column permissions, signed-out access and the approved-user onboarding
+bypass. Each AT has a success and refusal or opposite-state case. The private-column check is
+limited to the disposable local seed. Existing server and component tests remain in place.
+TypeScript, lint and mocked Jest checks validate this test change; a human Cypress run remains
+pending under `AGENTS.md`. No application behavior or database schema changes.
+
+**PR #508 review fixes (November 17, 2026).** The signed-out API browser case now refuses
+redirect following and checks the middleware's login redirect. AT4 uses two dedicated seeded
+applicants with pending and rejected request rows. Each login reads its own real row, is refused
+the other row under RLS, and keeps its own page status when the other ID is supplied. The seed
+leaves the onboarding fixture without a request. Mocked seed and middleware regression checks
+cover setup errors and the redirect contract. The human Cypress run is still pending.
+
+US 7.0.3 merged in PR #445. The dashboard counts by site, steward and Q42, and the inclusive
+date filter passed in local Chrome with the E2E seed. The updated Cypress spec is registered
+for local CI. US 7.0.1 AT3 also passed. The test compares the classic SIR answers and gallery
+photos with a rendered PDF and checks that a missing photo gives an omission notice.
 
 November 8 correction: keep the existing dashboard overview above the new summary. Restore the
 total and latest active record cards, the gallery card, the naturalness chart and the top-five
@@ -1118,6 +1235,83 @@ milestone. The owners were set on November 6, 2026.
 | Inline hex colours instead of `globals.css`. | [#380](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/380) | Alissa |
 | The story points are lopsided (Chris 26, Saumya 21, Abhinav 10, Aaron 5, Jayden 4, Alissa 2, Zanab 0). | [Sprint 4 plan](#sprint-4-plan-november-6-2026) | Team. In Sprint 4, the others have 9 to 16 points each. Saumya had 0 on November 6 and took 13 (US 6.0.2 and US 6.0.3) on November 7. |
 
+**#371 and remaining contrast fixes (November 11, 2026): in progress.** Primary actions now
+share `primary-action`: solid green, white text, dark green hover, rounded corners and a 48px
+minimum height. The classic action alias and v2 helpers use this same style. Sign-up, its
+confirmation action, authentication retry and standalone v2 primary actions use it. Classic
+account choices use the v2 forest/birch selected colours and expose `aria-pressed`.
+
+Choice labels and profile edit rows now show the shared two-band ring. Expired and Revoked
+API-token badges use surface. Access-request, sign-up and classic account fields use the strong
+border token. The floating map query border uses full-opacity sage. The H4 and contrast rows
+are updated. Tests cover success and failure. The account save validation still applies.
+
+**PR #481 review follow-up (November 16, 2026): in review.** The progress fill follows the answer
+count. Primary buttons on dark surfaces have a birch border. V2 buttons keep their sizes and
+shapes. Keyboard focus and selection markers are visible together. Classic view toggles use the
+shared selected style. The H4 row and contrast table have tests and traceability entries. Jest,
+TypeScript, ESLint and the docs build passed. Human Cypress and visual review remain open.
+
+**#380 and #371 follow-up (November 16, 2026):** All hex colours in app
+and component TSX files now use global tokens and Tailwind names, including the remaining 23
+literals found in 13 files. `forest.css` keeps its aliases and night theme. MapLibre reads the
+track colour from the global token. The submit action uses the shared primary style. Account
+badges, selected filters, password labels, confirmation numbers, header text, tutorial skip text,
+upload borders and data quality percentages have the contrast fixes in the
+[UI design table](ui-design.md#53-contrast).
+
+| Follow-up task | Status | Checks |
+|---|---|---|
+| #380 AT1: define colours once in globals and Tailwind; share v2 aliases | Implemented | Palette snapshots and CSS compiler checks in `__tests__/lib/styles.test.ts` |
+| #380 AT2: share repeated colours and permit one-time inline hex values | Implemented | Source scan rejects repeated hex colours; one-time values and inline CSS are allowed |
+| #380 AT3: preserve colours except approved contrast fixes | Implemented; human visual review pending | CSS compiler checks and the contrast pairs in `__tests__/app/v2/focusRing.test.ts` |
+| #371 AT1: share primary and selected styles | Implemented | Submit enabled/disabled behavior and account choice tests in `__tests__/pages/PrimaryActions.test.tsx` |
+| #371 AT2: meet text and field-border contrast limits | Implemented | Corrected pairs pass; previous pairs fail; sign-up interaction tests check the strength labels |
+| #371 AT3: update H4 and contrast records | Updated | `docs/ui-design.md` and `docs/traceability-matrix.md` |
+
+
+**v2 contrast audit fix (November 11, 2026): in progress.** The four acceptance checks
+cover focus contrast, placeholders, the Site boundary file control and the contrast table.
+The code now uses a forest/birch focus pair, shale/sage placeholder text and stronger borders.
+The file input stays in the Tab order and its label shows keyboard focus. Tests check the new
+pairs and detect the old failures. The existing boundary Cypress spec also checks focus arrival
+and departure. Local checks pass: 3,398 Jest tests passed, 211 skipped; type check,
+changed-file lint and the docs build passed. The first full run hit the sandbox's local-server
+limit in the CLI tests; the run with local server access passed. Cypress is not run because
+repository rules prohibit agent runs. Human keyboard and visual review remain open. See the
+[v2 contrast test mapping](traceability-matrix.md#v2-contrast-audit-fix-november-11-2026).
+
+**v2 search and sort focus follow-up (November 11, 2026): in progress.** The first
+contrast fix missed the search labels' local honey styles. Search fields now use the shared
+forest/birch ring on their outer label. The Sites sort select uses the same rule on its pill
+label. Inner fields no longer show a second rectangular ring. The Sites control row has space
+for the full ring. The Clear search button keeps its own focus ring. The 38 focused Jest tests
+pass. The full Jest run passed: 3,402 tests passed, 211 skipped, no failures. Type check,
+changed-file lint and the docs build passed. The browser check in
+`cypress/e2e/map_filter.cy.ts` checks the ring shape, colours and removal when focus leaves.
+It is not run because repository rules prohibit agent Cypress runs. Human visual review remains
+open.
+
+**v2 Admin toolbar focus clipping fix (November 11, 2026): in progress.** The scrolling
+row with Add site clipped the top of outside focus rings. A button scrolled to the left edge,
+such as Upload KML/KMZ, also lost that part of its ring. The toolbar now uses the shared inset
+ring already used by rows with paint containment. Both bands stay inside each rounded button.
+Tests check all six buttons in Tab order, the inside geometry and the old outside failure.
+The browser spec adds mobile and desktop checks, including a scrolled KML button. The full
+Jest run passed: 3,404 tests passed, 211 skipped, no failures. Type check, changed-file lint and
+the docs build passed. Cypress is not run under repository rules. Human visual review remains
+open.
+
+**#380 merge repair (November 11, 2026): in progress.** Removed 13 saved conflict blocks
+from eight files and kept the incoming `sprint-4` code. Removed the obsolete dashboard chart
+options. The new active SIR summary, access status and terms editor use the shared tokens.
+Added `input-border-strong` for the repeated terms field border, with its original colour.
+The palette now has 71 classic tokens. Tests detect saved conflict markers and check the
+incoming summary charts with changed token values. Type check and changed-file lint pass.
+The full Jest run passed: 3,392 tests passed, 211 skipped, with no failures. CLI tests needed
+local server access outside the sandbox. The documentation build passed. No conflict markers
+or unmerged Git entries remain. Human visual review is still pending.
+
 **#374 (H7), in review.** The classic and v2 report lists use pages of 20 reports.
 Tasks include the scoped server read and count, URL controls for filters and sort, and tests for
 both site lists and both all-reports lists. The Cypress spec is ready for a human to run against
@@ -1141,6 +1335,45 @@ link to them. The tests and docs are in the same branch.
 
 #378 uses a shared history helper in the classic gallery and admin pages. The navigation tracker
 also uses it. The unit tests check repeated Back clicks and the page fallbacks.
+
+#### Query module split (#379)
+
+Source: Sprint 3 TA feedback, code structure row, November 2026. Owner: Alissa (Team A).
+Implementation branch: `fix/split-queries-file-by-domain`. Status:
+implemented locally; review is pending. The merge plan puts this change last.
+
+Webapp imports and Jest mocks now use the domain files. This includes the API, PDF helpers,
+pages and shared components. The module split test still checks the `queries.ts` re-exports.
+The re-exports stay in place for open branches for one sprint after merge.
+
+| Task | Status | Evidence |
+|---|---|---|
+| AT1: move queries into domain modules and keep the old imports working | Implemented; Jest pass | `sites.ts`, `reports.ts`, `media.ts`, `forms.ts`, `tracks.ts`, `users.ts`, `statistics.ts` and the re-exports in `webapp/utils/supabase/queries.ts`; `queries.modules.test.ts` |
+| AT2: preserve behavior and run tests, type check and lint | Full Jest run, type check and full lint pass | Existing query tests and `webapp/__tests__/components/queries.modules.test.ts` |
+| AT3: update the class source paths and regenerate the diagrams | Regenerated; diagram tests, lint and check pass | `tools/diagrams/src/config.mjs`, `tools/diagrams/test/diagrams.test.mjs`, `docs/assets/UML_Class_Diagram.mmd` and `docs/images/UML_Class_Diagram.svg` |
+| AT4: plan the merge with Teams A, B and C | Merge order recorded: #379 last; final branch update and human review pending | Merge checklist below |
+
+**Merge order:** merge #379 after all other PRs for the sprint, including the other refactor
+changes. Teams A, B and C can finish their changes in `queries.ts` before the split. This branch
+must include their final merged queries before it is reviewed and merged.
+
+1. Merge the other teams' PRs into the sprint branch first. Alissa checks that no other planned
+   PR remains and records the sprint commit used for the final branch update in the #379 PR.
+2. Pull that final sprint branch into this branch. Move every added or changed query, type and
+   private helper into its domain module. Keep the public names and types in the `queries.ts`
+   re-exports. Compare the moved declarations with the final sprint source. Resolve shared-file
+   conflicts with the change owners and keep all caller checks.
+   Change imports and test mocks from the merged PRs to use the domain modules directly.
+3. Regenerate the diagrams from the final code. Run the full webapp tests, type check, lint,
+   diagram tests, diagram check and documentation build again. These checks must include all
+   changes from the other teams, not only the current local split.
+4. Ask two human reviewers to review every changed file after the final branch update; at least
+   one reviewer must be from Team B under the current Team A review rule. Merge #379 last, after
+   the required approvals and passing checks.
+5. Keep the re-exports for one sprint after merge. Put later query changes in the domain modules.
+   Branches that still use the old imports can keep building. In a later PR, remove the old
+   module only after all teams confirm that their open branches and the repository no longer
+   import it.
 
 #### Sprint 4 plan (November 6, 2026)
 
@@ -1229,6 +1462,44 @@ Cypress check is ready for a human retest.
 caller before it signs each photo. The Jest tests reproduce the bug and verify access for the
 report owner and approved admins. See the [traceability matrix](traceability-matrix.md#sprint-4-dev-tasks).
 
+**Issues #409 and #410, November 12, 2026.** The PDF job access fix and the homepage image
+upload fix are combined on `fix/api-storage-security` for one PR into `sprint-4`. The PDF fix
+supplements US 7.0.1 and US 3.0.3. Both fixes are committed.
+
+| Task | Status | Evidence |
+|---|---|---|
+| Reproduce forged completed jobs and refuse direct client inserts | Local database tests pass | `webapp/__tests__/db/pdf-job-inserts.test.ts`; table and column grants, repeat application, service insert and owner-only reads |
+| Keep the PDF migration test on loopback | Guard tests pass | `webapp/__tests__/db/pdf-job-inserts.test.ts`; validate and normalize PostgreSQL URLs, and reject query options and fragments before `psql` runs |
+| Create PDF jobs with the service role after the caller checks | API tests pass | `webapp/__tests__/app/api/pdf.test.ts` |
+| Check PDF and ZIP keys against the creator and job folder before signing | API tests pass | `webapp/__tests__/app/api/pdf-status.test.ts`, `webapp/__tests__/app/api/export.test.ts` |
+| Exclude forged PDF keys from the Admin archive | Archive tests pass | `webapp/__tests__/lib/processExportJob.test.ts` |
+| Record the API rules, migration order and AT coverage | Updated | Same PR as the code |
+| Deploy the server change, apply migration `20261116000000`, and complete human review | Open | A human applies production SQL under `docs/contributing.md`; production grants have not been checked |
+
+**Issue #413 F7 and F8 accessibility fixes, November 12, 2026.** Work is on
+`fix/pdf-export-and-photo-upload-accessibility`. The scope is the keyboard photo picker,
+keyboard Site selection, photo form labels and both native modal dialogs. This also covers F25
+and F26 in the audit attachment. Human review and browser acceptance are pending.
+
+| Task | Status | Evidence |
+|---|---|---|
+| Make the empty photo picker a button and connect Site search to the shared listbox hook | Implemented; mocked tests pass | `webapp/components/UploadImages.tsx` |
+| Use native modal dialogs, add names and labels, and restore focus on close | Implemented; mocked tests pass | Both shared forms and `webapp/app/v2/_components/flows/ui.tsx` |
+| Add success and failure cases for F7 AT1 to AT3 and F8 AT1 | Nine new checks fail before the fix and pass after it; all 50 component tests pass | `UploadImages.test.tsx`, `PdfExportModal.test.tsx` |
+| Update UI heuristics, contrast, keyboard support and test mapping | Updated | `docs/ui-design.md`, `docs/traceability-matrix.md` |
+
+**Photo upload checksum follow-up (F7 AT4), November 12, 2026.** The form now calculates
+CRC32 from the selected photo; the signing route validates and signs that value. The previous
+SDK default described an empty body. Tasks: add file checksums, validate the API input, test
+success and failure, and update the API and UI records. The 40 targeted tests, type check,
+lint and documentation build pass. An offline check with the real AWS SDK confirms the signed
+checksum matches the file bytes. A real S3 retry is still needed.
+
+**PR #490 keyboard review fixes, November 16, 2026.** Both dialogs recover after repeated
+Escape during a request and ignore a queued close event when already open. Next and Previous
+keep focus at the ends of the photo list. Jest and local Chromium checks with mocked requests
+pass. The changes await human review and a screen-reader check.
+
 **Issue #358, November 8, 2026: implemented on `fix/pdf-exports-358`; acceptance remains open.**
 Jayden owns the fix for US 7.0.6 and the shared US 3.0.3 job path. Tasks: return both `after()`
 promises; check PDF state writes; recover abandoned jobs through owner-scoped list and status
@@ -1313,15 +1584,46 @@ with no text) are not accepted, and the author asks for a new review. Sprint 4 a
   fixes it, or the reason why there is no change.
 - Discord review requests have only the reviewer @mentions and the PR link.
 
+#### US 2.0.3 browser acceptance follow-up — November 17, 2026
+
+Branch `test/site-activation-acceptance` ([PR #509](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/509)) extends the local-seed-only `deactivate_site.cy.ts`.
+AT1–AT5 have success and refusal or cancellation cases. The report detail query lets approved
+browser sessions open active inspections on deactivated sites ([#57](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/57)).
+The admin and steward AT4 browser cases are enabled. A human must run the expanded spec
+against the disposable local seed before the story is complete.
+
+The Node and Cypress database URLs must have the same local HTTP origin. Mocked task checks
+verify that every task refuses a missing, remote or mismatched URL. The E2E workflow runs
+specs that call these tasks only on the local stack.
+
 #### PoC browser test tasks
 
-The seven closed stories from PR #356 have API and component evidence in the
-[traceability matrix](traceability-matrix.md#proof-of-concept-sprint-4). Issue
-[#416](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/416) tracks the open browser
-checks in Sprint 4. Record the browser results in the matrix before checking off the story ATs.
-The local E2E workflow lists the specs for US 8.0.2 and 8.0.3. The 8.0.3 spec uses the main-map
-fix from [PR #451](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/451) to check the
-saved outline after upload. Browser results and acceptance sign-off are pending for both stories.
+**November 17 follow-up.** #452 has complete local browser evidence: the three original
+US 8.0.2 cases passed at `896f542` in [run 43502270803](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/43502270803).
+This closes that test task for the recorded revision. #453 failed in the same run; #454–#458
+have no recorded completion. The overall workflow failed, so this is not current release sign-off.
+
+Branch `test/poc-sites-conditions-acceptance` expands US 8.0.2 and 8.0.3 and adds local browser
+specs for US 8.0.6, 10.0.2 and 10.0.3. Each AT has success and failure coverage. The workflow
+lists all five specs only in `E2E_LOCAL_SPECS`. New and changed browser cases require a human
+run; #453–#456 stay open. #457–#458 remain separate unfinished browser tasks. Test fixtures use
+a disposable local organization, sites and condition-photo bucket and are removed by the next
+local database reset. The [matrix](traceability-matrix.md#browser-acceptance-follow-up-november-17-2026)
+records the paths and the difference between prior evidence and pending cases.
+
+**PR #513 review fixes.** Correct the matrix link for the closed original #452 run. Save and
+display the gate and three signs before testing a failed asset read. Remove the repeated
+boundary-saved assertion while keeping the check after Cancel. These test and doc changes
+do not change the app. The revised browser cases remain pending human execution.
+
+Issue [#416](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/416) tracks the open
+browser checks in Sprint 4. For #457 and #458, `cypress/e2e/work_order_creation.cy.ts` and
+`cypress/e2e/work_order_combine_conditions.cy.ts` are written on `test/finish-acceptance-tests`.
+`scripts/e2e_seed.js` creates the North gate asset and five conditions with pins. It uploads
+`cypress/fixtures/test-image.jpg` to separate storage paths for the fallen tree and the missing
+sign. The combined work-order spec checks that both photos load. Both specs check for a local
+app and Supabase before sign-in. A human runs the seed and both specs, then records the result in
+the matrix. The specs are not in `E2E_LOCAL_SPECS` until that run passes.
 
 | Story | Story issue | Browser test task | Test owner |
 |---|---|---|---|
@@ -1382,20 +1684,20 @@ and its teams are a draft. On November 4, 2026, each PoC story got a GitHub issu
 | [US 8.0.2](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/388) - Add a site that is not in the government data | 2 | Saumya | Merged into `sprint-4` ([PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356)) |
 | [US 8.0.3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/389) - Upload a site boundary (GeoJSON or KML) | 5 | Saumya | Merged into `sprint-4` (PR #356) |
 | [US 8.0.6](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/390) - Record fixed site assets | 3 | Zanab | Merged into `sprint-4` (PR #356) |
-| [US 9.0.1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/391) - Contact and emergency details | 3 | Alissa | Not started |
-| [US 9.0.4](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/392) - Certification types | 3 | Chris | Draft PR #406: review fixes, paged reads and form errors tested; role picker pending |
-| [US 9.0.6](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/393) - Upload my certificate | 3 | Alissa | Not started |
-| [US 9.0.7](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/394) - Approve a certificate | 3 | Alissa | Not started |
-| [US 10.0.1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/395) - Standing work order | 3 | Abhinav | In review ([PR #428](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/428)) |
+| [US 9.0.1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/391) - Contact and emergency details | 3 | Alissa | Open issue moved to Sprint 5; prior status: November 14: code and mock tests ready on `feat/display-contact-and-emergency-details`; human review, T-shirt field setup and browser acceptance pending |
+| [US 9.0.4](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/392) - Certification types | 3 | Chris | Open issue moved to Sprint 5; prior status: Draft PR #406: review fixes, paged reads and form errors tested; role picker pending |
+| [US 9.0.6](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/393) - Upload my certificate | 3 | Alissa | Open issue moved to Sprint 5; prior status: In review on `feat/upload-and-accept-certificates` |
+| [US 9.0.7](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/394) - Approve a certificate | 3 | Alissa | Open issue moved to Sprint 5; prior status: In review on `feat/upload-and-accept-certificates` |
+| [US 10.0.1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/395) - Standing work order | 3 | Abhinav | Merged in [PR #428](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/428); acceptance verification remains open. |
 | [US 10.0.2](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/396) - Report a site condition with a pin and photo | 5 | Saumya | Merged into `sprint-4` (PR #356) |
 | [US 10.0.3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/397) - Review site conditions | 3 | Zanab | Merged into `sprint-4` (PR #356) |
 | [US 10.0.4](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/398) - Create a work order | 3 | Zanab | Merged into `sprint-4` (PR #356) |
 | [US 10.0.5](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/399) - Combine nearby conditions into one work order | 5 | Saumya | Merged into `sprint-4` (PR #356) |
-| [US 11.0.1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/400) - Schedule a work party | 5 | Jayden | In review in [PR #484](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/484). PoC migration rollout pending. |
-| [US 11.0.2](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/401) - Sign up only for roles I am certified for | 5 | Chris | Draft PR #408: typed eligibility helper and review fixes; sign-up, approval and capacity integration pending |
-| [US 11.0.3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/402) - Clock in and out on a work order | 5 | Abhinav | In review in PR #429; AT2 partial |
-| [US 11.0.4](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/403) - Close a work order with an after photo | 5 | Jayden | Not started |
-| [US 13.0.1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/404) - Volunteer hours report | 3 | Aaron | In review in [PR #440](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/440). |
+| [US 11.0.1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/400) - Schedule a work party | 5 | Jayden | Merged in [PR #484](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/484). AT1 to AT3 passed in local Chrome. The Sprint 5 issue still tracks PoC rollout. |
+| [US 11.0.2](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/401) - Sign up only for roles I am certified for | 5 | Chris | Open issue moved to Sprint 5; prior status: Draft PR #408: typed eligibility helper and review fixes; sign-up, approval and capacity integration pending |
+| [US 11.0.3](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/402) - Clock in and out on a work order | 5 | Abhinav | Merged in [PR #429](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/429); acceptance verification remains open. |
+| [US 11.0.4](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/403) - Close a work order with an after photo | 5 | Jayden | The completion flow merged in [PR #496](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/496). AT1 to AT3 passed in local Chrome with admin confirmation and closure. The Sprint 5 issue remains open. |
+| [US 13.0.1](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/404) - Volunteer hours report | 3 | Aaron | Merged in [PR #440](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/440); acceptance verification remains open. |
 
 | US 13.0.1 task | Status |
 |---|---|
@@ -1403,38 +1705,91 @@ and its teams are a draft. On November 4, 2026, each PoC story got a GitHub issu
 | Add Run report, validate dates and show site names. | Implemented. |
 | Verify AT1 to AT3 and update the report docs. | See the [traceability matrix](traceability-matrix.md). |
 
-**Merged:** 7 stories, 26 of 64 points. "Not started" means that no branch or PR exists.
+**Merged:** 10 stories, 37 of 64 points as of November 16. Seven browser checks remain open; US 11.0.3 AT2 depends on US 11.0.2. "Not started" means that no branch or PR exists.
 
 **US 9.0.4 review fixes:** shared admin guard, all type and membership pages, shared focus tokens, inline duplicate errors, and membership audit fields are addressed. SQL application is separate from merge.
 
 **US 9.0.4 tasks:** Assign organization admins and configure certificate types in the PoC database.
 US 11.0.1 uses the types from the work order's organization in the role picker.
 
+**US 9.0.6 — Upload my certificate.**
+In review on `feat/upload-and-accept-certificates`.
+
+| Task | Status |
+| --- | --- |
+| AT1: Upload PDF or image proof with issuer and dates; show Waiting for review | Implemented; success and failure tests passed |
+| AT2: Save each renewal as a new entry and keep the earlier approval | Implemented; success and failure tests passed |
+| AT3: Refuse expiry before issue and enforce the saved type's expiry rule | Implemented; valid and invalid date tests passed |
+| Add private previews, downloads and confirmed deletion for owners and admins | Implemented; access, retry and keyboard tests passed |
+| Link the local demo admin to Riverlot 56 | Implemented; local-only access checks passed |
+
+**US 9.0.7 — Approve a certificate.** 
+In review on `feat/upload-and-accept-certificates`.
+
+| Task | Status |
+| --- | --- |
+| AT1: Save approval, reviewer, time and expiry in one database operation | Implemented; success, access refusal and repeat-decision tests passed |
+| AT2: Require a rejection reason, show it to the owner and exclude rejected proof from eligibility | Implemented; success and failure tests passed |
+| AT3: Block approval and name missing required expiry; allow optional expiry | Implemented; required and optional expiry tests passed |
+| Share the review dialog between profiles and the organization review list | Implemented; component, keyboard and retry tests passed |
+| Prevent conflicts between database test suites | One worker when local database tests are enabled; full suite passed |
+
+**Validation for both stories:** 3,962 tests passed in 254 suites, including 251 database tests
+and all 24 certificate database tests. None failed or skipped. Type check and lint on all 38
+changed code files passed. API, component and database tests cover AT1 to AT3 of each story;
+see the [traceability matrix](traceability-matrix.md#proof-of-concept-sprint-4).
+**Release:** Apply the certificate migrations in the [documented dependency order](contributing.md#order):
+create certificates (`20261114020000`), add review (`20261114030000`), then grant deletion
+(`20261114040000`). Full work-party sign-up remains with US 11.0.2.
+
 | US 11.0.1 task | Status |
 |---|---|
 | Schedule from the admin work order and show the party to approved volunteers. | Implemented on the feature branch. |
 | Validate Edmonton time, First Aider spots, organization membership and certificate types. | API and component tests cover AT1 to AT3. |
 | Store the Edmonton start date and keep work order pages usable before the work party schema is installed. | Implemented. API and local database tests cover the review changes. |
-| Apply the [work party migration](proposed-work-party-schema.md), then verify the flow in the PoC browser. | Pending. The Cypress project lacks the work party schema. |
+| Verify scheduling and role counts with the [work party migration](proposed-work-party-schema.md). | Local Chrome passed. Cypress spec registered for local CI. PoC rollout pending. |
 
-**US 11.0.2 review fixes:** Tests name the eligibility helper and do not claim full AT coverage.
+**Earlier US 11.0.2 helper review:** The helper tests predate the sign-up flow.
 `checkRoleCertifications` returns an explicit ineligible result for an invalid work-party date,
 uses the pending/approved/rejected status union, and reports each missing name once.
 
+**PR #511, merged November 17:** Sign-up refuses an assigned-only work order unless the caller's person is
+on its assignment list. The database test covers an assigned and an unassigned volunteer. The
+confirmation takes keyboard focus after React renders it. The work party lists read a PostgreSQL
+count for each role and a separate read of the caller's rows, so a role with more than the
+PostgREST row limit of 1,000 sign-ups keeps the correct open spots and held state.
+The role sign-up database tests use the same loopback guard as the PDF job tests to reject
+connection overrides before `psql` starts.
+
 The type model follows [PR #406](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/406):
 each named level is a separate `certification_types.id`, and its proposed `expiry_required`
-column maps to `expiryRequired`. There is no automatic equivalence between levels. Certificate
-upload and approval tables remain with US 9.0.6 and US 9.0.7; work parties, requirements and
-capacity remain with US 11.0.1. A future sign-up must recheck eligibility and capacity in one
-atomic operation. The work-party-date rule still needs the client confirmation marked in the AT.
+column maps to `expiryRequired`. Each level requires its own certificate type. Certificate upload
+and review come from US 9.0.6 and 9.0.7. Work party roles and scheduled capacity come from US 11.0.1.
+The sign-up migration checks eligibility and remaining capacity in one transaction. Confirm the
+work-party-date rule with the client as called for in the AT.
 
-**US 11.0.2 tasks:** Connect the certificate check to the approval data, role sign-up, and an atomic capacity check after US 9.0.6, 9.0.7 and 11.0.1 define those tables.
+**Remaining US 11.0.2 tasks:** Record the release migration check and verify sign-up, a missing
+certificate, two roles, a full role and one clock on the approved browser target.
+[#401](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/401) stays open while
+acceptance remains open. Track individual arrival details against T09 separately.
+
+**Earlier US 11.0.4 prototype tasks (`feat/org-work`).** The implemented flows are on the current
+branch. See the [acceptance matrix](traceability-matrix.md#sprint-4-and-sprint-5-acceptance-evidence) for remaining checks.
+
+| Task | Status |
+|---|---|
+| Assign one or more people to an open order, or let a person pick up a public order | Implemented. The assignment search uses the admin People directory, not the members roster. |
+| Report done with a task checklist, a note and a required after photo | Implemented. The photo must exist in storage. Clock-in is refused after a report until an admin reopens the order. |
+| Admin confirms and closes; linked conditions become resolved with the photo; a close is blocked while a volunteer is clocked in | Implemented in one database transaction. The error names the people who are still clocked in, and a concurrent clock-in cannot pass the order lock. |
+| Reopen; remove a completed order while its recorded hours stay; filter by status and pickup | Implemented. Delete sets `deleted_at`; the time rows stay in the volunteer-hours report. |
+| Edit an open order (title, where, target date, hours, skills, asset) | Implemented. The site, order type and linked tasks do not change. |
+| Verify both checked tasks, report time, photo, closure and clock-out. | Local Chrome passed. Cypress spec registered for local CI. |
 
 [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) merged into `sprint-4`
 on November 2 (MDT). Its first commit adds the shared PoC schema
 (`webapp/supabase/migrations/20261102000000_create_poc_sites_assets_conditions.sql`) and the
 `/api/v1` contract. Each story is one commit after it. The PR lists a success test and a failure
-test for each AT (2189 Jest tests passed and 36 skipped). Known gaps:
+test for each AT (2189 Jest tests passed and 36 skipped). Gaps recorded at that point in planning:
 
 - The PR has no human review on GitHub, only a Copilot comment. Green has not reviewed the schema.
 - The migration is not applied in any database. A person runs it in the PoC Supabase project
@@ -1444,7 +1799,26 @@ test for each AT (2189 Jest tests passed and 36 skipped). Known gaps:
 - Teams B and C need a PoC environment with demo data. On November 6 this task moved from Chris to
   Aaron.
 
-#### Tasks
+#### Current Sprint 4 tasks
+
+This task section is separate from the [team canvas](teamwork.md#team-canvas). The [Sprint 4 issue
+table](sprint-4-5-issues.md#sprint-4-issues) lists the recorded state, milestone, labels and
+assignee for all 39 issues including the tasks in these groups.
+
+| Work | Issue or evidence | November 17 status |
+| --- | --- | --- |
+| Steward and admin course stories and organization workflows | [Current story map](#current-story-map) and [Sprint 4 story register](sprint-4-5-issues.md#sprint-4-story-issues) | 14 pointed story issues closed. Role, browser and production evidence stays separate. |
+| Person management, roster and contact details | [PR #443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443), [#361](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/361), [#391](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/391), [#500](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/500)–[#504](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/504) | Person implementation merged. The contact story closed in Sprint 5. Client review and the open person issues carry forward. |
+| Map and report regressions, count, date and navigation consistency | [#331](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/331), [#332](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/332), [#362](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/362), [#370](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/370), [#372](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/372), [#378](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/378), [#424](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/424) | Closed in Sprint 4. Open map confirmation is in Sprint 5 [#329](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/329). |
+| TA revisions and code sharing | [#377](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/377), [#368](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/368), [#371](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/371), [#373](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/373)–[#376](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/376), [#379](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/379), [#380](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/380) | Sprint 4 closed four feedback issues. Seven closed in Sprint 5 on November 17. Review quality remains open. See the [TA evidence](sprint-4-review.md#revisions-and-ta-feedback). |
+| PDF export dialog and inspection submit feedback | [#366](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/366), [#422](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/422) and [PR #488](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/488) | Fixes merged. Verify the dialog and retry behavior on an approved browser target. See the [test plan](test-plan.md#november-17-execution-record). |
+| Photo upload and dialog accessibility | [#413](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/413) and [PR #490](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/490) | Fixes merged. Screen reader, native file picker and real upload acceptance remain open. See the [UI design](ui-design.md#sprint-4-ux-and-accessibility-review). |
+| Public docs and sprint submission | [Styled user manual](assets/sapaa-v2-user-manual-sprint-4.pdf), [review slides](assets/SAPAA%20Sprint%204%20Review%20Slides.pptx), [rubric review](sprint-4-review.md) | PDF was published on the docs site. The slides are an artifact, with no claim that the review or retrospective was held. |
+| Latest CI, release and acceptance review | [Test Plan](test-plan.md#november-17-execution-record), [deployment](sapaa-dev-production-deployment.md#november-17-deployment-check) | Record CI by commit. Signed-in acceptance, release evidence and current promotion of the reviewed head remain open. |
+
+#### Tasks as originally planned
+
+The original task table below records statuses at its stated dates.
 
 |Issue|Work|Points|Assignee|State|
 |:---:|:---|:---:|:---:|:---:|
@@ -1457,12 +1831,16 @@ test for each AT (2189 Jest tests passed and 36 skipped). Known gaps:
 |[#331](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/331)|US 2.0.8 AT3: align the AT with View site & SIRs and test the report list|-|Aaron|Updated and tested on `fix/map-site-discovery`. [Popup link decision](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/331#issuecomment-6774205019).|
 |[#332](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/332)|US 1.0.3 AT1 and US 4.0.4 AT4: verify every profile history row and the saved edit in the report views and PDF exports|-|Aaron|Fixed and tested on `fix/organization-boundary-map`|
 |[#364](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/364)|US 8.0.3 AT2: draw saved organization boundaries on the main Sites map|-|Aaron|Fix and regression tests on `fix/organization-boundary-map`|
+|[#366](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/366)|Keep the PDF export dialog above Site page panels and the tab bar, with reachable footer buttons and keyboard support|-|Alissa|Implemented and tested on `fix/ux-bugs`. The component and local seed tests pass. A Chromium fixture with mocked PDF responses passes after the Strict Mode fix. All 7 local Cypress tests passed on November 11, 2026, before that fix. Cypress rerun and review are pending. Standalone bug fix; no new story ATs.|
 |[#333](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/333)|US 2.0.12: ask Frank to confirm the priority formula|-|Zanab (Product Owner)|Open|
 |[#334](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/334)|New story from Frank (October 23): last 5 GPX files of a site, tied to a visit|-|Zanab (Product Owner)|Open|
 |[#335](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/335)|Remove the leftover `empty.md` and `mock_data.sqlite`|-|Zanab|Open|
 |#368, #370 to #380|Sprint 3 TA feedback (see [Sprint 3 TA feedback and revisions](#sprint-3-ta-feedback-and-revisions))|-|Aaron, Alissa, Jayden, Abhinav, Zanab|Open|
-|#409 to #426|Fixes from the November 6 system audit of `sprint-4` (17 checked findings; #426 lists the unchecked ones). The root cause of #358 is in a comment on #358.|-|Aaron, Alissa, Jayden, Abhinav, Zanab (#415 needs a repository admin)|Open|
+|#409 to #426|Fixes from the November 6 system audit of `sprint-4` (17 checked findings; #426 lists the unchecked ones). The root cause of #358 is in a comment on #358.|-|Aaron, Alissa, Jayden, Abhinav, Zanab (#415 needs a repository admin)|#409 and #410 are implemented on the combined branch below. The other findings keep their own status.|
+|[#409](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/409)|Refuse forged PDF jobs, use the service role for job creation, and check PDF and ZIP keys before signing.|-|PR pending|Committed on `fix/api-storage-security`, with #410 for one PR into `sprint-4`. Tests pass. PR, human review and production migration application remain open.|
+|[#410](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/410)|Require approval, valid sizes and safe keys before homepage image signing. Set safe response headers on browser S3 URLs. Add failure tests and API docs.|-|PR pending|Committed on `fix/api-storage-security`, with #409 for one PR into `sprint-4`. Tests pass. Prior local browser checks are recorded in the traceability matrix. |
 |[#414](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/414)|Use the workflow base URL in CI Cypress specs and check for fixed local origins in Jest|-|Aaron|Implemented. Review pending.|
+|[#422](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/422)|Show submission failure feedback before rollback starts; keep answers and the draft and permit retry after cleanup|-|-|Implemented on `fix/ux-bugs`; six new failure cases and successful retry pass in Jest. Review and browser checks pending.|
 |[#476](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/476)|F012: render the saved naturalness score in Reports > All for the Burtonsville Island NA and Sheep Creek NA reports|-|Abhinav|Implemented on `fix/f012-naturalness-in-all-summary`; Jest tests pass. The review fixes for malformed scores, duplicate answers and worded answers with leading text are in. Client retest is pending.|
 
 |[#474](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/474)|F005: remove the phone field from registration, show Frank's profile guidance, and save the submitted name to the linked person|-|Abhinav|Implemented on `fix/f005-f010-registration-and-person-link`; Jest tests pass. The database test passes on a local database (reviewer run), including the duplicate-submit case. The name migration is applied with the release and is step 45 of the production runbook.|
@@ -1523,29 +1901,52 @@ The task records are in
 - No GitHub release or tag was made for the go-live. The last release is `sprint-3`.
 
 ### Sprint 5
-**Due:** *December 1, 2026, 20:00 (GitHub release). Code freeze November 29.*
 
-Sprint 5 is kept free on purpose. The client said that more work can come. The sprint is also for
-final polish, deployment and fixes for the client field test in early December.
+**Due December 1, 2026 at 20:00 Edmonton time. Code freeze November 29.** No `sprint-5` branch
+was returned by the branch check on November 17. Issue milestones define the current plan.
 
 #### User stories
 
-No stories planned yet. New client requests go here. Sprint 4 stories move here only by the
-[stretch rule](#sprint-4-plan-november-6-2026).
+The [Sprint 5 story list](user-stories-summaries.md#sprint-5) shows all 12 pointed issues with
+their actual states. Seven are closed (35 points). Five are open (26 points). [Current velocity](#current-velocity)
+reserves a nominal 55 points. Existing code and open issue status are recorded separately.
+Confirm the smaller amount of work still needed for the merged stories before committing the sprint load.
 
-**Committed:** 0 points. **Re-estimate:** 61 points (see [Re-estimate after Sprint 3](#re-estimate-after-sprint-3)).
+#### Current Sprint 5 tasks
 
-No stories are committed yet. About 30 points are for new client requests and carry-over from
-Sprint 4. The rest is for deployment, final polish and field-test fixes.
+See the [Sprint 5 issue table](sprint-4-5-issues.md#sprint-5-issues) for title, state, labels,
+milestone and assigned GitHub accounts. The proposed sequence below uses existing ownership and
+does not assign new work.
 
-The draft [PoC backlog review](poc-backlog-review.md) plans 29 points of PoC Should Have and Could
-Have stories for Sprint 5, and Saumya runs the field test and the PoC release. Frank starts to cut
-the PoC scope at about November 20. The PoC field test is on November 28, 2026, before the Sprint 5
-code freeze.
+| Work to plan | Tracked work | Dependency or result |
+| --- | --- | --- |
+| Verify sign-up, admin decisions and terms on a safe deployment | [#382](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/382), [#384](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/384), [#385](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/385), closed [#306](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/306) | Identify the promoted app SHA and approved synthetic accounts. Confirm the live terms content and data privacy separately. |
+| Verify the volunteer path and carry out browser checks | [#392](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/392), [#400](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/400), [#401](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/401), [#403](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/403), [#452](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/452)–[#458](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/458) | Retain the original #452 local result. Run the expanded site and remaining browser cases on disposable fixtures. The work order creation and combination specs need local workflow registration or a human-run local result. Verify role sign-up, certificate rules and one clock on the approved target. |
+| Verify read-only data access and CLI | [#434](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/434)–[#436](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/436) | Confirm the migration and verify only with an authorized synthetic dataset and a pre-issued test token. |
+| Finish person-management follow-ups and TA rechecks | [#361](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/361), [#376](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/376), [#413](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/413), [#500](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/500)–[#505](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/505) | Match test and client evidence to open issues and record the [remaining browser rechecks](sprint-4-review.md#revisions-and-ta-feedback). Confirm missing metadata in the [issue register](sprint-4-5-issues.md#proposed-issue-updates). |
+| Field test, freeze, release and handover | [Field-test source](poc-source-register.md#panel-plan-and-schedule), [release plan](sapaa-dev-production-deployment.md), [review gaps](sprint-4-review.md#remaining-actions) | Both the field test and freeze are on November 29. Confirm time and order, review the recorded results and approve the release separately. No date, attendance or ownership is inferred. |
 
-#### Tasks
+#### Deferred source-review work
 
-Tasks are planned at the start of the sprint.
+The November 16 decision deferred these follow-ups to **Sprint 5**. This table records the remaining work after the November 17 merges.
+
+| Deferred task | Related source or story |
+| --- | --- |
+| Combine People and login-approval entry points | T01; US 1.0.7 follow-up |
+| Verify merged role sign-up, capacity and multiple roles. Decide individual arrival details. | T09, [PR #511](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/511) and US 11.0.2 |
+| Define configurable order types | P02, P05; transcript order-type review |
+| Add optional PoC preferences and Super-User visibility controls | T10 |
+| Define and implement certificate equivalence and retirement controls | I04, P06; US 9.0.4 and 11.0.2 follow-ups |
+| Resolve address and annual-terms differences, then update the affected implementation | T04, T05; membership-policy decisions remain open |
+| Confirm and complete full photo history and member-card printing | S13, S14 |
+| Confirm the CSV template scope and complete any required import support | T08 |
+| Scope the missing inventories, obligation links, contact history, wildlife records, GIS export, and reports | I06–I10, P03, P07–P10, O01–O03 |
+| Verify organization isolation, hosting regions, and backup/restore | G02, G05–G07 |
+
+Resolve the related client decisions before changing their data or access rules. Add the required
+success/failure tests and documentation with each implementation. Owners and estimates are to be
+assigned in Sprint 5 planning. Existing release checks and field-test attendance/time confirmation
+retain their recorded status.
 
 -----
 
@@ -1800,3 +2201,29 @@ Steward retirement and historical assignment rules remain future scope in #353.
 Local validation: 2,070 Jest tests passed and 36 were skipped. TypeScript and lint on the
 changed files passed. The documentation build passed. An independent code and security
 review found no blockers. Its focus-return suggestion was fixed and has an interaction test.
+
+### US 9.0.1 progress: November 14, 2026
+
+Owner: Alissa, PoC Team B. Sprint 4. Must Have. 3 points.
+Code freeze: November 15, 2026. Release: November 17, 2026.
+
+| Task | Status |
+|---|---|
+| Show saved contact and emergency details on You | Code ready |
+| Display name in Edit profile | Existing form; T-shirt size is the only new form field |
+| Add T-shirt size through the existing custom fields | SQL file ready; human setup pending |
+| Test edits, stored values after reopening, failed saves and invalid email | Mock success and failure cases pass for AT1 to AT3 |
+| Type check and lint for the changed web files | Pass |
+| Full web tests | Pass: 231 suites, 3,601 tests; 16 database suites and 225 tests skipped |
+| Profile and membership checks after the final editor change | Pass: 6 suites, 230 tests |
+| Documentation build | Pass: `mkdocs build --clean` |
+| Human review and browser AT1 to AT3 | Pending; story is not done |
+
+Cypress was not added or run because `AGENTS.md` prohibits it. The test paths are in the
+[traceability matrix](traceability-matrix.md#us-901-contact-and-emergency-details-november-14-2026).
+
+Validation used `env -u SUPABASE_LOCAL_URL npm test -- --runInBand --watchman=false` in
+`webapp/`. The local database suites were skipped. The full suite needed permission to start
+its local HTTP test server after the sandbox refused that access. Type check used
+`npx tsc --noEmit`; lint used `npx eslint` with the changed TypeScript files. No production
+data was read or changed.

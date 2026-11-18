@@ -2,13 +2,13 @@ import React from 'react';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import ReportsPage from '../../app/reports/page';
 import { invalidate } from '@/app/v2/_lib/useApi';
-import * as supabaseQueries from '@/utils/supabase/queries';
+import * as supabaseQueries from '@/utils/supabase/reports';
 
 jest.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/reports', () => ({
   getAllSiteReportsPage: jest.fn(),
 }));
 

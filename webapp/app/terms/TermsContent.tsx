@@ -13,9 +13,9 @@ export default function TermsContent() {
 
 
   return (
-    <div className="min-h-screen bg-[#F7F2EA] flex flex-col">
+    <div className="min-h-screen bg-page-cream flex flex-col">
       
-      <header className="bg-gradient-to-r from-[#254431] to-[#356B43] text-white">
+      <header className="classic-header-gradient text-white">
         <div className="max-w-5xl mx-auto px-4 py-6 flex items-center gap-4">
           <button
             onClick={() => from ? router.push(from) : router.push('/sites')}
@@ -25,7 +25,7 @@ export default function TermsContent() {
           </button>
           <div>
             <h1 className="text-2xl font-bold">Terms & Conditions</h1>
-            <p className="text-[#E4EBE4] text-sm">
+            <p className="text-border-soft text-sm">
               SAPAA Site Inspection Reports
             </p>
           </div>
@@ -37,18 +37,18 @@ export default function TermsContent() {
       <main className="flex-1 max-w-5xl mx-auto w-full px-4 py-8">
         <div className="bg-white rounded-3xl shadow-xl overflow-hidden">
           
-          <div className="p-6 border-b border-[#E4EBE4] flex items-center gap-3">
-            <div className="w-10 h-10 bg-[#F7F2EA] rounded-full flex items-center justify-center">
-              <ShieldCheck className="w-6 h-6 text-[#356B43]" />
+          <div className="p-6 border-b border-border-soft flex items-center gap-3">
+            <div className="w-10 h-10 bg-page-cream rounded-full flex items-center justify-center">
+              <ShieldCheck className="w-6 h-6 text-brand-primary" />
             </div>
-            <h2 className="text-xl font-bold text-[#254431]">
+            <h2 className="text-xl font-bold text-brand-deep">
               Usage Agreement
             </h2>
           </div>
 
-            <div className="p-6 space-y-10 text-[#5B655D] leading-relaxed text-sm sm:text-base">
+            <div className="p-6 space-y-10 text-text-muted leading-relaxed text-sm sm:text-base">
             <section className="space-y-2">
-                <h3 className="text-lg font-bold text-[#254431]">
+                <h3 className="text-lg font-bold text-brand-deep">
                 1. Accuracy of Information
                 </h3>
                 <p>
@@ -59,7 +59,7 @@ export default function TermsContent() {
                 </p>
             </section>
             <section className="space-y-4">
-                <h3 className="text-lg font-bold text-[#254431]">
+                <h3 className="text-lg font-bold text-brand-deep">
                 2. Important Emergency & Safety Information
                 </h3>
 
@@ -80,7 +80,7 @@ export default function TermsContent() {
                     <a
                     href="https://www.alberta.ca/report-illegal-activity-call-310-land"
                     target="_blank"
-                    className="underline text-[#356B43]"
+                    className="underline text-brand-primary"
                     >
                     310-LAND
                     </a>.
@@ -92,7 +92,7 @@ export default function TermsContent() {
                     <a
                     href="https://www.alberta.ca/report-poacher"
                     target="_blank"
-                    className="underline text-[#356B43]"
+                    className="underline text-brand-primary"
                     >
                     online
                     </a>{" "}
@@ -101,7 +101,7 @@ export default function TermsContent() {
                 </ul>
             </section>
             <section className="space-y-4">
-                <h3 className="text-lg font-bold text-[#254431]">
+                <h3 className="text-lg font-bold text-brand-deep">
                 3. Volunteering, Privacy, and Your Data
                 </h3>
 
@@ -139,7 +139,7 @@ export default function TermsContent() {
                     <a
                     href="https://www.inaturalist.org/"
                     target="_blank"
-                    className="underline text-[#356B43]"
+                    className="underline text-brand-primary"
                     >
                     iNaturalist.ca
                     </a>{" "}
@@ -148,7 +148,7 @@ export default function TermsContent() {
                     <a
                     href="https://ebird.org/home"
                     target="_blank"
-                    className="underline text-[#356B43]"
+                    className="underline text-brand-primary"
                     >
                     eBird.ca
                     </a>{" "}
@@ -156,8 +156,8 @@ export default function TermsContent() {
                 </li>
                 </ol>
 
-                <div className="bg-[#F7F2EA] p-4 rounded-xl space-y-2">
-                <p className="font-semibold text-[#254431]">
+                <div className="bg-page-cream p-4 rounded-xl space-y-2">
+                <p className="font-semibold text-brand-deep">
                     Administrative Notes
                 </p>
                 <ul className="list-disc pl-6 space-y-2">
@@ -166,7 +166,7 @@ export default function TermsContent() {
                     If changes are needed, contact{" "}
                     <a
                         href="mailto:webmaster@sapaastewards.com"
-                        className="underline text-[#356B43]"
+                        className="underline text-brand-primary"
                     >
                         webmaster@sapaastewards.com
                     </a>.
@@ -183,7 +183,7 @@ export default function TermsContent() {
                 </div>
             </section>
             <section className="space-y-4">
-                <h3 className="text-lg font-bold text-[#254431]">
+                <h3 className="text-lg font-bold text-brand-deep">
                 4. Types of Contributors
                 </h3>
 
@@ -203,7 +203,7 @@ export default function TermsContent() {
                 </ol>
             </section>
             <section className="space-y-4">
-                <h3 className="text-lg font-bold text-[#254431]">
+                <h3 className="text-lg font-bold text-brand-deep">
                 5. Photograph & File Naming Guidelines
                 </h3>
 
@@ -215,7 +215,7 @@ export default function TermsContent() {
                 <ul className="list-disc pl-6 space-y-2">
                 <li>
                     <strong>File name format:</strong>{" "}
-                    <code className="bg-[#F7F2EA] px-1 rounded">
+                    <code className="bg-page-cream px-1 rounded">
                     WHERE_WHEN_WHO_IDENTIFIER
                     </code>
                 </li>
@@ -240,14 +240,14 @@ export default function TermsContent() {
                 </ul>
             </section>
             <section className="space-y-2">
-                <h3 className="text-lg font-bold text-[#254431]">
+                <h3 className="text-lg font-bold text-brand-deep">
                 6. Notes and Further Reading
                 </h3>
                 <p>
                 To better understand how Alberta’s Occupational Health and Safety
                 legislation may apply, visit: <a
                         href="https://myorgbio.org/2023/11/22/notes-about-a-safe-space-ohs-and-the-non-profit/"
-                        className="underline text-[#356B43]"
+                        className="underline text-brand-primary"
                     >Notes About a Safe Space 
                 – OHS and the Non-Profit | Organizational Biology.
                 </a> 
@@ -256,13 +256,13 @@ export default function TermsContent() {
 
             </div>
 
-          <div className="p-6 border-t border-[#E4EBE4] bg-[#F7F2EA]/60 flex flex-col sm:flex-row gap-3 sm:justify-between">
-            <p className="text-xs text-[#5B655D]">
+          <div className="p-6 border-t border-border-soft bg-page-cream/60 flex flex-col sm:flex-row gap-3 sm:justify-between">
+            <p className="text-xs text-text-muted">
               Last updated: January 2026
             </p>
             <button
             onClick={() => from ? router.push(from) : router.push('/sites')}
-            className="text-sm font-semibold text-[#356B43] underline hover:text-[#254431] transition-colors"
+            className="text-sm font-semibold text-brand-primary underline hover:text-brand-deep transition-colors"
             >
             Return to application
             </button>

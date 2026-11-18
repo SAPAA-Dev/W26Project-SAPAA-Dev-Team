@@ -4,7 +4,26 @@ import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import { formatDate } from '@/lib/dates';
 import { useRouter } from 'next/navigation';
 import { takeBackDestination } from '@/lib/navigationStack';
-import { getAllSites, getArchivedSites, getCounties, getProtectedAreaChoices, updateSite, toggleSiteActive, createSite, getTotalInspectionCount, getProtectedAreaBoundaries, setSiteBoundaryColor, setSiteTypeBoundaryColor, getGpxTracksForMap, SiteSummary, County, ProtectedAreaChoice, SiteDeleteImpact, archiveSite, getSiteDeleteImpact } from '@/utils/supabase/queries';
+import {
+  getAllSites,
+  getArchivedSites,
+  getCounties,
+  getProtectedAreaChoices,
+  updateSite,
+  toggleSiteActive,
+  createSite,
+  getProtectedAreaBoundaries,
+  setSiteBoundaryColor,
+  setSiteTypeBoundaryColor,
+  SiteSummary,
+  County,
+  ProtectedAreaChoice,
+  SiteDeleteImpact,
+  archiveSite,
+  getSiteDeleteImpact,
+} from '@/utils/supabase/sites';
+import { getTotalInspectionCount } from '@/utils/supabase/statistics';
+import { getGpxTracksForMap } from '@/utils/supabase/tracks';
 import { gpxTracksToLineFeatureCollection } from '@/lib/map/gpxTrack';
 import type { GpxTrackLineFeatureCollection } from '@/lib/map/gpxTrack';
 import { Search, MapPin, Calendar, ArrowUpDown, AlertCircle, ChevronRight, ClipboardList, TrendingUp, Clock, Edit, Pencil, ArrowLeft, Download, Plus, Upload, LayoutGrid, Map as MapIcon, Archive } from 'lucide-react';
@@ -51,18 +70,18 @@ export function formatAgeBadge(days: number, inspectDate: string | null): string
 
 export function getInspectionStatus(days: number, inspectDate: string | null): { label: string; color: string; bgColor: string } {
   if (!inspectDate || inspectDate === '1900-01-01') {
-    return { label: 'Never Inspected', color: '#475569', bgColor: '#F1F5F9' };
+    return { label: 'Never Inspected', color: 'var(--never-ink)', bgColor: 'var(--never-surface)' };
   }
   if (days < 180) {
-    return { label: 'Recent', color: '#065F46', bgColor: '#D1FAE5' };
+    return { label: 'Recent', color: 'var(--success-ink)', bgColor: 'var(--success-surface)' };
   }
   if (days <= 365) {
-    return { label: 'Past Year', color: '#92400E', bgColor: '#FEF3C7' };
+    return { label: 'Past Year', color: 'var(--warning-ink)', bgColor: 'var(--warning-surface)' };
   }
   if (days <= 730) {
-    return { label: 'Over 1 Year', color: '#9A3412', bgColor: '#FFEDD5' };
+    return { label: 'Over 1 Year', color: 'var(--overdue-ink)', bgColor: 'var(--overdue-surface)' };
   }
-  return { label: 'Needs Review', color: '#7F1D1D', bgColor: '#FEE2E2' };
+  return { label: 'Needs Review', color: 'var(--error-strong)', bgColor: 'var(--error-surface)' };
 }
 
 export default function AdminSitesPage() {
@@ -397,16 +416,16 @@ const handleCloseArchive = () => {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA] flex items-center justify-center p-6">
+      <div className="min-h-screen classic-page-gradient flex items-center justify-center p-6">
         <div className="bg-white rounded-2xl shadow-lg p-8 max-w-md w-full text-center">
-          <div className="w-16 h-16 bg-[#FEE2E2] rounded-full flex items-center justify-center mx-auto mb-4">
-            <AlertCircle className="w-8 h-8 text-[#B91C1C]" />
+          <div className="w-16 h-16 bg-error-surface rounded-full flex items-center justify-center mx-auto mb-4">
+            <AlertCircle className="w-8 h-8 text-error" />
           </div>
-          <h2 className="text-2xl font-bold text-[#254431] mb-2">Unable to Load Sites</h2>
-          <p className="text-[#5B655D] mb-6">{error}</p>
+          <h2 className="text-2xl font-bold text-brand-deep mb-2">Unable to Load Sites</h2>
+          <p className="text-text-muted mb-6">{error}</p>
           <button
             onClick={() => window.location.reload()}
-            className="bg-gradient-to-r from-[#356B43] to-[#254431] text-white font-semibold px-6 py-3 rounded-xl hover:shadow-lg transition-all"
+            className="classic-action-gradient text-white font-semibold px-6 py-3 rounded-xl hover:shadow-lg transition-all"
           >
             Try Again
           </button>
@@ -417,22 +436,22 @@ const handleCloseArchive = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA] flex flex-col items-center justify-center gap-4">
-        <div className="w-16 h-16 border-4 border-[#E4EBE4] border-t-[#356B43] rounded-full animate-spin"></div>
-        <p className="text-[#5B655D] font-medium">Loading protected areas...</p>
+      <div className="min-h-screen classic-page-gradient flex flex-col items-center justify-center gap-4">
+        <div className="w-16 h-16 border-4 border-border-soft border-t-brand-primary rounded-full animate-spin"></div>
+        <p className="text-text-muted font-medium">Loading protected areas...</p>
       </div>
     );
   }
 
   return (
     <ProtectedRoute requireAdmin>
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA]">
-        <div className="bg-gradient-to-r from-[#254431] to-[#356B43] text-white px-4 sm:px-6 py-4 shadow-lg">
+      <div className="min-h-screen classic-page-gradient">
+        <div className="classic-header-gradient text-white px-4 sm:px-6 py-4 shadow-lg">
           <div className="max-w-7xl mx-auto">
             {/* Back button */}
             <button
               onClick = {handleBack}
-              className="flex items-center gap-1.5 text-[#86A98A] hover:text-white transition-colors mb-4 group"
+              className="flex items-center gap-1.5 text-on-brand hover:text-white transition-colors mb-4 group"
             >
               <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
               <span className="text-sm font-medium">Back</span>
@@ -451,7 +470,7 @@ const handleCloseArchive = () => {
                 />
                 <div>
                   <h1 className="text-2xl sm:text-3xl font-bold mt-1 sm:mt-3 leading-tight">Admin: Protected Areas</h1>
-                  <p className="text-[#E4EBE4] text-sm sm:text-base mt-0.5 max-w-md">
+                  <p className="text-border-soft text-sm sm:text-base mt-0.5 max-w-md">
                     Manage and monitor site inspections across Alberta
                   </p>
                 </div>
@@ -469,50 +488,50 @@ const handleCloseArchive = () => {
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
             {[
               {
-                icon: <MapPin className="w-5 h-5 text-[#356B43]" />,
+                icon: <MapPin className="w-5 h-5 text-brand-primary" />,
                 label: 'Total Sites',
                 value: stats.totalSites,
                 tooltip: 'Total number of protected area sites in the system.',
-                bg: 'bg-white', border: 'border-[#E4EBE4]',
-                textColor: 'text-[#254431]', labelColor: 'text-[#5B655D]',
-                tooltipBg: 'bg-white', tooltipText: 'text-[#254431]', tooltipBorder: 'border-[#E4EBE4]', arrowColor: 'border-t-white',
+                bg: 'bg-white', border: 'border-border-soft',
+                textColor: 'text-brand-deep', labelColor: 'text-text-muted',
+                tooltipBg: 'bg-white', tooltipText: 'text-brand-deep', tooltipBorder: 'border-border-soft', arrowColor: 'border-t-white',
               },
               {
-                icon: <ClipboardList className="w-5 h-5 text-[#356B43]" />,
+                icon: <ClipboardList className="w-5 h-5 text-brand-primary" />,
                 label: 'Total Inspected Sites',
                 value: stats.totalInspections,
                 tooltip: 'Sites that have had at least one inspection recorded.',
-                bg: 'bg-white', border: 'border-[#E4EBE4]',
-                textColor: 'text-[#254431]', labelColor: 'text-[#5B655D]',
-                tooltipBg: 'bg-white', tooltipText: 'text-[#254431]', tooltipBorder: 'border-[#E4EBE4]', arrowColor: 'border-t-white',
+                bg: 'bg-white', border: 'border-border-soft',
+                textColor: 'text-brand-deep', labelColor: 'text-text-muted',
+                tooltipBg: 'bg-white', tooltipText: 'text-brand-deep', tooltipBorder: 'border-border-soft', arrowColor: 'border-t-white',
               },
               {
-                icon: <ClipboardList className="w-5 h-5 text-[#356B43]" />,
+                icon: <ClipboardList className="w-5 h-5 text-brand-primary" />,
                 label: 'Total Reports',
                 value: stats.totalReports,
                 scope: 'All non-archived reports',
                 tooltip: 'Includes inactive reports and reports without a site. Excludes archived reports.',
-                bg: 'bg-white', border: 'border-[#E4EBE4]',
-                textColor: 'text-[#254431]', labelColor: 'text-[#5B655D]',
-                tooltipBg: 'bg-white', tooltipText: 'text-[#254431]', tooltipBorder: 'border-[#E4EBE4]', arrowColor: 'border-t-white',
+                bg: 'bg-white', border: 'border-border-soft',
+                textColor: 'text-brand-deep', labelColor: 'text-text-muted',
+                tooltipBg: 'bg-white', tooltipText: 'text-brand-deep', tooltipBorder: 'border-border-soft', arrowColor: 'border-t-white',
               },
               {
-                icon: <TrendingUp className="w-5 h-5 text-[#065F46]" />,
+                icon: <TrendingUp className="w-5 h-5 text-success-ink" />,
                 label: 'Active over 365 Days',
                 value: stats.activeThisYear,
                 tooltip: 'Sites inspected within the last 365 days, considered actively monitored.',
-                bg: 'bg-[#D1FAE5]', border: 'border-[#065F46]/20',
-                textColor: 'text-[#065F46]', labelColor: 'text-[#065F46]',
-                tooltipBg: 'bg-[#D1FAE5]', tooltipText: 'text-[#065F46]', tooltipBorder: 'border-[#065F46]/20', arrowColor: 'border-t-[#D1FAE5]',
+                bg: 'bg-success-surface', border: 'border-success-ink/20',
+                textColor: 'text-success-ink', labelColor: 'text-success-ink',
+                tooltipBg: 'bg-success-surface', tooltipText: 'text-success-ink', tooltipBorder: 'border-success-ink/20', arrowColor: 'border-t-success-surface',
               },
               {
-                icon: <Clock className="w-5 h-5 text-[#B91C1C]" />,
+                icon: <Clock className="w-5 h-5 text-error" />,
                 label: 'Needs Attention',
                 value: stats.needsAttention,
                 tooltip: 'Sites last inspected over 2 years ago, requires a follow-up visit.',
-                bg: 'bg-[#FEE2E2]', border: 'border-[#B91C1C]/20',
-                textColor: 'text-[#7F1D1D]', labelColor: 'text-[#B91C1C]',
-                tooltipBg: 'bg-[#FEE2E2]', tooltipText: 'text-[#7F1D1D]', tooltipBorder: 'border-[#B91C1C]/20', arrowColor: 'border-t-[#FEE2E2]',
+                bg: 'bg-error-surface', border: 'border-error/20',
+                textColor: 'text-error-strong', labelColor: 'text-error',
+                tooltipBg: 'bg-error-surface', tooltipText: 'text-error-strong', tooltipBorder: 'border-error/20', arrowColor: 'border-t-error-surface',
               },
             ].map((card, i) => (
               <div
@@ -533,7 +552,7 @@ const handleCloseArchive = () => {
                   <div className={`text-xs ${card.labelColor} font-medium uppercase tracking-wide`}>{card.label}</div>
                 </div>
                 <div className={`text-2xl sm:text-3xl font-bold ${card.textColor}`}>{card.value}</div>
-                {card.scope && <p className="mt-1 text-xs text-[#5B655D]">{card.scope}</p>}
+                {card.scope && <p className="mt-1 text-xs text-text-muted">{card.scope}</p>}
               </div>
             ))}
           </div>
@@ -545,7 +564,7 @@ const handleCloseArchive = () => {
           <div className="mb-6 space-y-4">
             <div className="flex flex-col sm:flex-row gap-2">
               <div className="relative flex-1">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#5B655D]" />
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
                 <MapSearchInput
                   placeholder={
                     viewMode === 'map'
@@ -557,7 +576,7 @@ const handleCloseArchive = () => {
                   matches={viewMode === 'map' ? mapBoundaries.features : null}
                   // A new object, so picking the same area again centres the map again.
                   onPick={(area) => setFocusedArea({ ...area })}
-                  className="w-full pl-12 pr-4 py-3 sm:py-4 bg-white border-2 border-[#E4EBE4] rounded-xl text-[#1E2520] placeholder:text-[#5B655D] focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-transparent transition-all shadow-sm"
+                  className="w-full pl-12 pr-4 py-3 sm:py-4 bg-white border-2 border-border-soft rounded-xl text-text-primary placeholder:text-text-muted classic-field-focus focus:border-transparent transition-all shadow-sm"
                 />
               </div>
               <div className="flex gap-1.5 sm:shrink-0" role="group" aria-label="View mode">
@@ -567,8 +586,8 @@ const handleCloseArchive = () => {
                   aria-pressed={viewMode === 'cards'}
                   className={`flex flex-1 sm:flex-none items-center justify-center gap-2 px-4 py-3 sm:py-4 rounded-xl font-semibold text-sm transition-all border-2 ${
                     viewMode === 'cards'
-                      ? 'bg-gradient-to-r from-[#356B43] to-[#254431] text-white shadow-md border-[#254431]'
-                      : 'bg-white text-[#5B655D] hover:bg-[#F7F2EA] border-[#E4EBE4]'
+                      ? 'choice-selected shadow-md'
+                      : 'bg-white text-text-muted hover:bg-page-cream border-border-soft'
                   }`}
                 >
                   <LayoutGrid className="w-5 h-5" />
@@ -580,8 +599,8 @@ const handleCloseArchive = () => {
                   aria-pressed={viewMode === 'map'}
                   className={`flex flex-1 sm:flex-none items-center justify-center gap-2 px-4 py-3 sm:py-4 rounded-xl font-semibold text-sm transition-all border-2 ${
                     viewMode === 'map'
-                      ? 'bg-gradient-to-r from-[#356B43] to-[#254431] text-white shadow-md border-[#254431]'
-                      : 'bg-white text-[#5B655D] hover:bg-[#F7F2EA] border-[#E4EBE4]'
+                      ? 'choice-selected shadow-md'
+                      : 'bg-white text-text-muted hover:bg-page-cream border-border-soft'
                   }`}
                 >
                   <MapIcon className="w-5 h-5" />
@@ -591,7 +610,7 @@ const handleCloseArchive = () => {
             </div>
             
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[#5B655D] font-medium">
+                <p className="text-text-muted font-medium">
                   {viewMode === 'map'
                     ? boundariesLoading
                       ? 'Loading map…'
@@ -602,7 +621,7 @@ const handleCloseArchive = () => {
                 <button
                   data-testid="add-site-button"
                   onClick={() => setShowAddSite(true)}
-                  className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[#356B43] to-[#254431] text-white rounded-xl font-medium hover:shadow-lg transition-all shadow-sm"
+                  className="flex items-center gap-2 px-4 py-2.5 classic-action-gradient text-white rounded-xl font-medium hover:shadow-lg transition-all shadow-sm"
                 >
                   <Plus className="w-4 h-4" />
                   Add Site
@@ -610,7 +629,7 @@ const handleCloseArchive = () => {
                 <button
                   data-testid="archived-sites-button"
                   onClick={() => router.push('/admin/sites/archived')}
-                  className="flex items-center gap-2 px-4 py-2.5 bg-white border-2 border-[#E4EBE4] rounded-xl text-[#254431] font-medium hover:bg-[#F7F2EA] hover:border-[#86A98A] transition-all shadow-sm"
+                  className="flex items-center gap-2 px-4 py-2.5 bg-white border-2 border-border-soft rounded-xl text-brand-deep font-medium hover:bg-page-cream hover:border-brand-sage transition-all shadow-sm"
                 >
                   <Archive className="w-4 h-4" />
                   Archived{archivedCount > 0 ? ` (${archivedCount})` : ''}
@@ -618,7 +637,7 @@ const handleCloseArchive = () => {
                 {/* Outside the count guard below, so an admin can import into an empty list. */}
                 <button
                   onClick={() => setShowImportModal(true)}
-                  className="flex items-center justify-center gap-2 px-4 py-2.5 bg-white border-2 border-[#E4EBE4] rounded-xl text-[#254431] font-medium hover:bg-[#F7F2EA] hover:border-[#86A98A] transition-all shadow-sm"
+                  className="flex items-center justify-center gap-2 px-4 py-2.5 bg-white border-2 border-border-soft rounded-xl text-brand-deep font-medium hover:bg-page-cream hover:border-brand-sage transition-all shadow-sm"
                 >
                   <Upload className="w-4 h-4" />
                   Upload Site Data
@@ -626,7 +645,7 @@ const handleCloseArchive = () => {
                 {filteredSites.length > 0 && (
                   <button
                     onClick={() => setShowPdfModal(true)}
-                    className="flex items-center justify-center gap-2 px-4 py-2.5 bg-white border-2 border-[#E4EBE4] rounded-xl text-[#254431] font-medium hover:bg-[#F7F2EA] hover:border-[#86A98A] transition-all shadow-sm"
+                    className="flex items-center justify-center gap-2 px-4 py-2.5 bg-white border-2 border-border-soft rounded-xl text-brand-deep font-medium hover:bg-page-cream hover:border-brand-sage transition-all shadow-sm"
                   >
                     <Download className="w-4 h-4" />
                     Bulk PDF
@@ -635,7 +654,7 @@ const handleCloseArchive = () => {
                 <div className="relative">
                   <button
                     onClick={() => setShowExportsDropdown(!showExportsDropdown)}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-white border-2 border-[#E4EBE4] rounded-xl text-[#254431] font-medium hover:bg-[#F7F2EA] hover:border-[#86A98A] transition-all shadow-sm"
+                    className="flex items-center gap-2 px-4 py-2.5 bg-white border-2 border-border-soft rounded-xl text-brand-deep font-medium hover:bg-page-cream hover:border-brand-sage transition-all shadow-sm"
                   >
                     <Clock className="w-4 h-4" />
                     Exports
@@ -676,34 +695,34 @@ const handleCloseArchive = () => {
                 <div className="relative sort-menu-container">
                   <button
                     onClick={() => setShowSortMenu(!showSortMenu)}
-                    className="flex items-center justify-center gap-2 px-4 py-2.5 bg-white border-2 border-[#E4EBE4] rounded-xl text-[#254431] font-medium hover:bg-[#F7F2EA] hover:border-[#86A98A] transition-all shadow-sm"
+                    className="flex items-center justify-center gap-2 px-4 py-2.5 bg-white border-2 border-border-soft rounded-xl text-brand-deep font-medium hover:bg-page-cream hover:border-brand-sage transition-all shadow-sm"
                   >
                     <ArrowUpDown className="w-4 h-4" />
                     Sort
                   </button>
                   {showSortMenu && (
-                    <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border-2 border-[#E4EBE4] overflow-hidden z-10">
+                    <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border-2 border-border-soft overflow-hidden z-10">
                       <button
                         onClick={() => { setSortBy({ field: 'name', direction: 'asc' }); setShowSortMenu(false); }}
-                        className="w-full text-left px-4 py-3 hover:bg-[#F7F2EA] text-[#1E2520] transition-colors border-b border-[#E4EBE4]"
+                        className="w-full text-left px-4 py-3 hover:bg-page-cream text-text-primary transition-colors border-b border-border-soft"
                       >
                         Name (A-Z)
                       </button>
                       <button
                         onClick={() => { setSortBy({ field: 'name', direction: 'desc' }); setShowSortMenu(false); }}
-                        className="w-full text-left px-4 py-3 hover:bg-[#F7F2EA] text-[#1E2520] transition-colors border-b border-[#E4EBE4]"
+                        className="w-full text-left px-4 py-3 hover:bg-page-cream text-text-primary transition-colors border-b border-border-soft"
                       >
                         Name (Z-A)
                       </button>
                       <button
                         onClick={() => { setSortBy({ field: 'date', direction: 'asc' }); setShowSortMenu(false); }}
-                        className="w-full text-left px-4 py-3 hover:bg-[#F7F2EA] text-[#1E2520] transition-colors border-b border-[#E4EBE4]"
+                        className="w-full text-left px-4 py-3 hover:bg-page-cream text-text-primary transition-colors border-b border-border-soft"
                       >
                         Most Recent
                       </button>
                       <button
                         onClick={() => { setSortBy({ field: 'date', direction: 'desc' }); setShowSortMenu(false); }}
-                        className="w-full text-left px-4 py-3 hover:bg-[#F7F2EA] text-[#1E2520] transition-colors"
+                        className="w-full text-left px-4 py-3 hover:bg-page-cream text-text-primary transition-colors"
                       >
                         Oldest First
                       </button>
@@ -730,11 +749,11 @@ const handleCloseArchive = () => {
             <>
           {filteredSites.length === 0 ? (
             <div className="text-center py-16">
-              <div className="w-20 h-20 bg-[#E4EBE4] rounded-full flex items-center justify-center mx-auto mb-4">
-                <Search className="w-10 h-10 text-[#5B655D]" />
+              <div className="w-20 h-20 bg-border-soft rounded-full flex items-center justify-center mx-auto mb-4">
+                <Search className="w-10 h-10 text-text-muted" />
               </div>
-              <h3 className="text-xl font-bold text-[#254431] mb-2">No sites found</h3>
-              <p className="text-[#5B655D]">Try adjusting your search or filters</p>
+              <h3 className="text-xl font-bold text-brand-deep mb-2">No sites found</h3>
+              <p className="text-text-muted">Try adjusting your search or filters</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -748,7 +767,7 @@ const handleCloseArchive = () => {
                     key={item.id}
                     className={`rounded-2xl p-4 sm:p-6 border-2 transition-all group relative ${
                       item.is_active
-                        ? 'bg-white border-[#E4EBE4] hover:border-[#86A98A] hover:shadow-lg'
+                        ? 'bg-white border-border-soft hover:border-brand-sage hover:shadow-lg'
                         : 'bg-gray-100 border-gray-300 opacity-60'
                     }`}
                   >
@@ -765,23 +784,23 @@ const handleCloseArchive = () => {
                         <div className="flex-1">
                           <h3 className={`text-base sm:text-lg font-bold mb-1 leading-snug transition-colors ${
                             item.is_active
-                              ? 'text-[#254431] group-hover:text-[#356B43]'
+                              ? 'text-brand-deep group-hover:text-brand-primary'
                               : 'text-gray-500'
                           }`}>
                             {item.namesite}
                           </h3>
                           {item.county && (
-                            <div className="flex items-start sm:items-center gap-1.5 text-[#5B655D]">
+                            <div className="flex items-start sm:items-center gap-1.5 text-text-muted">
                               <MapPin className="w-4 h-4" />
                               <span className="text-sm">{item.county}</span>
                             </div>
                           )}
                         </div>
-                        <ChevronRight className="w-5 h-5 text-[#5B655D] group-hover:text-[#356B43] group-hover:translate-x-1 transition-all" />
+                        <ChevronRight className="w-5 h-5 text-text-muted group-hover:text-brand-primary group-hover:translate-x-1 transition-all" />
                       </div>
 
                       <div className="space-y-3">
-                        <div className="flex items-center gap-2 text-sm text-[#5B655D]">
+                        <div className="flex items-center gap-2 text-sm text-text-muted">
                           <Calendar className="w-4 h-4" />
                           <span>
                             {formatDate(item.inspectdate, 'medium', { missingLabel: 'No inspection date' })}
@@ -795,7 +814,7 @@ const handleCloseArchive = () => {
                           >
                             {status.label}
                           </span>
-                          <span className="text-xs font-medium text-[#5B655D]">
+                          <span className="text-xs font-medium text-text-muted">
                             {ageText}
                           </span>
                         </div>
@@ -803,14 +822,14 @@ const handleCloseArchive = () => {
                     </button>
                     
                     {/* Admin Actions */}
-                    <div className="mt-4 pt-4 border-t border-[#E4EBE4] flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <div className="mt-4 pt-4 border-t border-border-soft flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                       <button
                         data-testid={`edit-site-button-${item.id}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           setEditSite(item);
                         }}
-                        className="flex items-center justify-center p-2 bg-[#F7F2EA] hover:bg-[#E4EBE4] text-[#254431] rounded-lg transition-colors"
+                        className="flex items-center justify-center p-2 bg-page-cream hover:bg-border-soft text-brand-deep rounded-lg transition-colors"
                         title="Edit site"
                       >
                         <Pencil className="w-4 h-4" />
@@ -820,7 +839,7 @@ const handleCloseArchive = () => {
                           e.stopPropagation();
                           router.push(`/admin/sites/${encodeURIComponent(item.namesite)}`);
                         }}
-                        className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-[#F7F2EA] hover:bg-[#E4EBE4] text-[#254431] rounded-lg text-sm font-medium transition-colors"
+                        className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-page-cream hover:bg-border-soft text-brand-deep rounded-lg text-sm font-medium transition-colors"
                       >
                         <Edit className="w-4 h-4" />
                         Admin View
@@ -834,7 +853,7 @@ const handleCloseArchive = () => {
                           e.stopPropagation();
                           router.push(`/detail/${encodeURIComponent(item.namesite)}`);
                         }}
-                        className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-white border-2 border-[#E4EBE4] hover:border-[#86A98A] text-[#254431] rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-[#E4EBE4]"
+                        className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-white border-2 border-border-soft hover:border-brand-sage text-brand-deep rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-border-soft"
                       >
                         <ChevronRight className="w-4 h-4" />
                         User View

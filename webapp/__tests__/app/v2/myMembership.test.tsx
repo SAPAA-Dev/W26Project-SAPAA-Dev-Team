@@ -4,7 +4,7 @@ import MyMembership from '@/app/v2/me/MyMembership';
 import { invalidate } from '@/app/v2/_lib/useApi';
 import * as actions from '@/utils/person-actions';
 import * as membershipActions from '@/utils/membership-actions';
-import type { PersonProfile } from '@/lib/personTypes';
+import type { CustomFieldValue, PersonProfile } from '@/lib/personTypes';
 
 jest.mock('@/utils/person-actions', () => ({
   getMyProfile: jest.fn(),
@@ -62,6 +62,141 @@ beforeEach(() => {
   m.getMyProfile.mockResolvedValue(mine());
   ma.getMyGroups.mockResolvedValue([]);
   ma.getMyFieldValues.mockResolvedValue([]);
+});
+
+describe('US 9.0.1 contact and emergency details', () => {
+  const shirt = (value: string | null): CustomFieldValue => ({
+    field: { id: 12, key: 'tshirt_size', label: 'T-shirt size', helpText: null, fieldType: 'select', options: ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'], required: false, visibility: 'member', memberEditable: true, allowOther: false, appliesTo: null, sortOrder: 12, archived: false },
+    value, updatedAt: null,
+  });
+  const open = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit my details' }));
+    return screen.getByRole('dialog', { name: 'Edit my details' });
+  };
+
+  it('(9.0.1 AT1) shows saved name, emails, phones, T-shirt size and emergency contact on the profile', async () => {
+    m.getMyProfile.mockResolvedValue(mine({ emergencyContact: { name: 'Pat Lee', relationship: 'Partner', phone: '780 555 0199', notes: 'Call first' } }));
+    ma.getMyFieldValues.mockResolvedValue([shirt('M')]);
+    render(<MyMembership />);
+    const contact = await screen.findByRole('region', { name: 'Contact details' });
+    expect(contact).toHaveTextContent('Ann Lee');
+    expect(contact).toHaveTextContent('ann@x.test (primary)');
+    expect(contact).toHaveTextContent('780 555 0100 (mobile, primary)');
+    await waitFor(() => expect(contact).toHaveTextContent('T-shirt sizeM'));
+    const emergency = screen.getByRole('region', { name: 'Emergency contact' });
+    for (const value of ['Pat Lee', 'Partner', '780 555 0199', 'Call first']) expect(emergency).toHaveTextContent(value);
+  });
+
+  it('(9.0.1 AT1) saves contact details and a custom T-shirt size and reads them after a new page opens', async () => {
+    let saved = mine();
+    let size = shirt(null);
+    m.getMyProfile.mockImplementation(async () => saved);
+    ma.getMyFieldValues.mockImplementation(async () => [size]);
+    m.updateMyProfile.mockImplementation(async (patch) => {
+      saved = { ...saved, profile: { ...saved.profile, emergencyContact: patch.emergencyContact } };
+      return { success: true };
+    });
+    m.setMyEmails.mockImplementation(async (emails) => {
+      saved = { ...saved, profile: { ...saved.profile, emails: emails.map((email: object, index: number) => ({ ...email, id: index + 1 })) } };
+      return { success: true };
+    });
+    m.setMyPhones.mockImplementation(async (phones) => {
+      saved = { ...saved, profile: { ...saved.profile, phones: phones.map((phone: object, index: number) => ({ ...phone, id: index + 1 })) } };
+      return { success: true };
+    });
+    ma.setMyFieldValues.mockImplementation(async ([entry]) => { size = shirt(entry.value); return { success: true }; });
+    render(<MyMembership />);
+    let dialog = await open();
+    for (const [label, value] of [['Email 1', 'new@example.test'], ['Phone 1', '780 555 0111'], ['Emergency contact name', 'Pat Lee'], ['Emergency contact phone', '780 555 0199'], ['Emergency contact relationship', 'Partner']]) {
+      fireEvent.change(within(dialog).getByLabelText(new RegExp(`^${label}`)), { target: { value } });
+    }
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
+    dialog = await open();
+    fireEvent.change(await within(dialog).findByLabelText('T-shirt size'), { target: { value: 'L' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save details' }));
+    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
+    cleanup();
+    invalidate('');
+    render(<MyMembership />);
+    const contact = await screen.findByRole('region', { name: 'Contact details' });
+    for (const value of ['Ann Lee', 'new@example.test', '780 555 0111']) expect(contact).toHaveTextContent(value);
+    await waitFor(() => expect(contact).toHaveTextContent('T-shirt sizeL'));
+    expect(screen.getByRole('region', { name: 'Emergency contact' })).toHaveTextContent('Pat LeeRelationshipPartnerPhone780 555 0199');
+    expect(ma.setMyFieldValues).toHaveBeenCalledWith([{ fieldId: 12, value: 'L' }]);
+  });
+
+  it('(9.0.1 AT1) keeps the saved profile when a save fails and marks empty details as not set', async () => {
+    m.updateMyProfile.mockResolvedValue({ success: false, error: 'The change could not be saved.' });
+    render(<MyMembership />);
+    const emergency = await screen.findByRole('region', { name: 'Emergency contact' });
+    expect(within(emergency).getAllByText('Not set')).toHaveLength(4);
+    const dialog = await open();
+    fireEvent.change(within(dialog).getByLabelText('Emergency contact name'), { target: { value: 'Pat' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The change could not be saved.');
+    expect(emergency).not.toHaveTextContent('Pat');
+    expect(m.setMyEmails).not.toHaveBeenCalled();
+    expect(m.setMyPhones).not.toHaveBeenCalled();
+  });
+
+  it('(9.0.1 AT1) offers the seven T-shirt sizes and keeps the stored size after a failed save', async () => {
+    ma.getMyFieldValues.mockResolvedValue([shirt('M')]);
+    ma.setMyFieldValues.mockResolvedValue({ success: false, error: 'No network.' });
+    render(<MyMembership />);
+    const dialog = await open();
+    const select = await within(dialog).findByRole('combobox', { name: 'T-shirt size' });
+    expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['Not chosen', 'XS', 'S', 'M', 'L', 'XL', '2XL', '3XL']);
+    fireEvent.change(select, { target: { value: 'L' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save details' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('No network.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('region', { name: 'Contact details' })).toHaveTextContent('T-shirt sizeM');
+    const reopened = await open();
+    expect(await within(reopened).findByRole('combobox', { name: 'T-shirt size' })).toHaveValue('M');
+  });
+
+  it.each([true, false])('(9.0.1 AT2) reopens the profile with the stored emergency phone after save success=%s', async (success) => {
+    let saved = mine({ emergencyContact: { name: 'Pat', relationship: 'Partner', phone: '780 555 0100', notes: null } });
+    m.getMyProfile.mockImplementation(async () => saved);
+    m.updateMyProfile.mockImplementation(async (patch) => {
+      if (!success) return { success: false, error: 'No network.' };
+      saved = { ...saved, profile: { ...saved.profile, emergencyContact: patch.emergencyContact } };
+      return { success: true };
+    });
+    render(<MyMembership />);
+    const dialog = await open();
+    fireEvent.change(within(dialog).getByLabelText('Emergency contact phone'), { target: { value: '780 555 0199' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    if (success) await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
+    else expect(await within(dialog).findByRole('alert')).toHaveTextContent('No network.');
+    cleanup();
+    invalidate('');
+    render(<MyMembership />);
+    const emergency = await screen.findByRole('region', { name: 'Emergency contact' });
+    expect(emergency).toHaveTextContent(success ? '780 555 0199' : '780 555 0100');
+    const reopened = await open();
+    expect(within(reopened).getByLabelText('Emergency contact phone')).toHaveValue(success ? '780 555 0199' : '780 555 0100');
+  });
+
+  it('(9.0.1 AT3) refuses an email with no @, marks the field and permits a corrected address', async () => {
+    m.updateMyProfile.mockResolvedValue({ success: true });
+    m.setMyEmails.mockResolvedValue({ success: true });
+    render(<MyMembership />);
+    const dialog = await open();
+    const email = within(dialog).getByLabelText('Email 1');
+    fireEvent.change(email, { target: { value: 'wrong.example.test' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('not a valid email');
+    expect(email).toHaveAttribute('aria-invalid', 'true');
+    expect(email).toHaveAccessibleDescription('Enter a valid email address, like name@example.com.');
+    expect(m.updateMyProfile).not.toHaveBeenCalled();
+    expect(m.setMyEmails).not.toHaveBeenCalled();
+    fireEvent.change(email, { target: { value: 'valid@example.test' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
+    expect(m.setMyEmails).toHaveBeenCalledWith([{ email: 'valid@example.test', label: null, isPrimary: true }]);
+  });
 });
 
 describe('(1.0.7 F016f) the membership card', () => {

@@ -1,4 +1,4 @@
-import { rollbackSiteInspectionSubmission } from "../../utils/supabase/queries";
+import { rollbackSiteInspectionSubmission } from "../../utils/supabase/reports";
 import { createClient, createServerSupabase } from "../../utils/supabase/server";
 import { deleteObjectsByKeys } from "../../utils/media/s3Delete";
 

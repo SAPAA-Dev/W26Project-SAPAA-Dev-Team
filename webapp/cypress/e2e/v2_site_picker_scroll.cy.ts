@@ -74,6 +74,29 @@ function assertInternalScrolling() {
 }
 
 describe("v2 Site picker scrolling", () => {
+  for (const width of [390, 1280]) {
+    it(`(v2 contrast AT1) keeps admin and KML button rings inside scroll edges at ${width}px`, () => {
+      cy.viewport(width, 900);
+      cy.visit('/v2/sites');
+      cy.get('[role="toolbar"][aria-label="Admin"]').as('toolbar');
+      cy.contains('button', 'Never inspected').focus();
+      cy.press(Cypress.Keyboard.Keys.TAB);
+      cy.get('@toolbar').find('button:not(:disabled)').each(($button, index) => {
+        if (index > 0) cy.press(Cypress.Keyboard.Keys.TAB);
+        cy.wrap($button).should('be.focused').and('match', ':focus-visible')
+          .and('have.css', 'outline-offset', '-4px')
+          .and('have.css', 'outline-width', '2px')
+          .and('have.css', 'box-shadow').and('include', 'rgb(244, 241, 232) 0px 0px 0px 2px inset');
+      });
+      cy.get('@toolbar').then(($toolbar) => {
+        if ($toolbar[0].scrollWidth > $toolbar[0].clientWidth) cy.wrap($toolbar).scrollTo('right');
+      });
+      cy.get('@toolbar').contains('button', 'Upload KML/KMZ').focus()
+        .should('have.css', 'outline-offset', '-4px')
+        .and('have.css', 'box-shadow').and('include', 'rgb(244, 241, 232) 0px 0px 0px 2px inset');
+    });
+  }
+
   it("keeps the Site list inside a scrollable mobile dialog", () => {
     openLongSitePicker(390, 700);
     assertInternalScrolling();

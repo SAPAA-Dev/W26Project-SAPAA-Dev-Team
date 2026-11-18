@@ -1,5 +1,5 @@
 import { formatDate, isIsoDate } from '@/lib/dates';
-import type { FormAnswer, FormResponse } from '@/utils/supabase/queries';
+import type { FormAnswer, FormResponse } from '@/utils/supabase/reports';
 
 export type InspectionViewMode = 'by-date' | 'by-question' | 'image-gallery';
 

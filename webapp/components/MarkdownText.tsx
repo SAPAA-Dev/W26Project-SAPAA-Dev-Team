@@ -29,7 +29,7 @@ export default function MarkdownText({ content, className }: MarkdownTextProps) 
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[#356B43] underline hover:text-[#254431]"
+                className="text-brand-primary underline hover:text-brand-deep"
               >
                 {children}
               </a>

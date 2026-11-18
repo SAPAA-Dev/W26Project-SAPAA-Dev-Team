@@ -1,9 +1,18 @@
 # Proof of Concept Guide (Sprint 4)
 
-> **Proof of concept (Sprint 4). Not in production.**
-> These screens are a proof of concept for the client's panel demo and the field test at Riverlot 56
-> (Saturday, November 28, 2026). They are only on the `sprint-4` branch. They are not in the production
-> app (SAPAA Dev), and they use demo data only. The screens can change before the field test.
+> **Proof of concept. Code checked on November 16, 2026.**
+> This guide describes the code on `sprint-4` at `b2e20984`, including prototype work-order screens.
+> It does not confirm which screens or migrations are in a deployed app. Use a demo environment
+> with demo data for testing. The Riverlot 56 field test is on **Sunday, November 29, 2026**;
+> the final time is not confirmed. The screens can change before the field test.
+
+Frank's [source folder and transcript](../poc-source-register.md) are recorded in MkDocs.
+The [requirements and app check](../poc-client-requirements.md) lists features that are present,
+features that remain incomplete, and decisions that still need an answer. A guide step is not
+proof that an open story has passed all its ATs or the client's review.
+
+The user deferred the recorded app gaps to **Sprint 5** on November 16. These features remain
+unavailable or incomplete as described below. Related client decisions still need answers.
 
 This page shows how an organization admin and a steward use the proof of concept (PoC) for
 organizational stewards. The path is the one that the client calls the core business process:
@@ -12,6 +21,8 @@ organizational stewards. The path is the one that the client calls the core busi
 2. A steward reports a problem on the site with a map pin and a photo.
 3. The admin reviews the problem.
 4. The admin puts the problems in one work order with a date, hours and skills.
+5. People pick up the work order, or the admin assigns them.
+6. A person reports the work done, and the admin confirms and closes the order.
 
 The user stories are in [PoC backlog](../poc-backlog-polished.md) and [PoC backlog review](../poc-backlog-review.md).
 
@@ -25,14 +36,20 @@ The user stories are in [PoC backlog](../poc-backlog-polished.md) and [PoC backl
 | [Report a site condition](#report-a-site-condition-steward) | US 10.0.2 Report a site condition with a pin and photo |
 | [Review site conditions](#review-site-conditions) | US 10.0.3 Review site conditions |
 | [Create a work order](#create-a-work-order) | US 10.0.4 Create a work order, US 10.0.5 Combine nearby conditions into one work order |
+| [Assign people and report done](#assign-people-and-report-done) | US 10.0.4 and US 11.0.4 prototype |
+| [Close, reopen or delete a work order](#close-reopen-or-delete-a-work-order) | US 11.0.4 prototype |
+| [Schedule a work party](#schedule-a-work-party) | US 11.0.1 Schedule a work party |
+| [Sign up for a work party role](#sign-up-for-a-work-party-role) | US 11.0.2 Certified role sign-up |
 | [Clock in and out](#clock-in-and-out) | US 11.0.3 Clock in and out on a work order |
+| [See volunteer hours](#see-volunteer-hours) | US 13.0.1 Volunteer hours report |
 
 ## Before you start
 
-* Open the `sprint-4` version of the app. The production app does not have these screens.
+* Open the test version that has the required PoC code and migrations. Check the deployed version
+  with the app owner; this source check did not test production.
 * For the admin sections, sign in with an **Admin** account. The certification types page also needs
   an organization membership. Its [schema](../proposed-certification-schema.md) is a PoC migration that
-  a person applies by hand. Until then, that page is not ready for use.
+  a person applies by hand. The page cannot save until that schema and membership are in place.
 * For [Report a site condition](#report-a-site-condition-steward) and
   [Clock in and out](#clock-in-and-out), sign in with any approved account (a steward or an admin).
 * To upload a boundary, have a `.geojson`, `.json` or `.kml` file with a polygon in WGS84 (longitude and latitude).
@@ -45,9 +62,12 @@ The user stories are in [PoC backlog](../poc-backlog-polished.md) and [PoC backl
 | See the site conditions, their pins and the assets on a site page | Yes | Yes |
 | Report a site condition with a pin and a photo | Yes | Yes |
 | Clock in and out on an open work order | Yes | Yes |
-| Open **Organization tools** (sites, conditions, work orders) | No | Yes |
+| Sign up for a work party role you qualify for | Yes, on orders you can access | Yes, on orders you can access |
+| Pick up an open work order and report it done | Yes | Yes |
+| Open **Manage** → **Organization tools** (sites, conditions, work orders) | No | Yes |
 | Add a site, upload a boundary, add an asset | No | Yes |
 | Review a condition and create a work order | No | Yes |
+| Assign people, edit, close, reopen or delete a work order | No | Yes |
 | Manage certification types | No | Only for organizations assigned to the admin |
 
 If a steward opens an organization page, the page does not load the data. It shows
@@ -58,21 +78,19 @@ If a steward opens an organization page, the page does not load the data. It sho
 ### What the PoC cannot do yet
 
 * You cannot edit or delete an asset after you save it.
-* You cannot change the status of a work order. A new work order has the status **open**.
-* You cannot move a condition to **Resolved** on these screens. A later story (US 11.0.4, close a work order) does this.
-* You cannot delete a site, a condition or a work order.
+* You cannot delete a site or a condition.
+* A person who reports the work done cannot clock in again until an admin reopens the order.
 
 ## Open the organization tools
 
-1. Select the **You** tab.
-2. Select the **Settings** button (the gear at the top of the page).
-3. Under **Admin tools**, select **Organization tools**.
+1. Select the **Manage** tab. An admin has this tab; a steward does not.
+2. Select **Organization tools**.
 
-    ![The Settings page. Under Admin tools, the Organization tools row says "Sites, site conditions and work orders".](../images/user-guide/poc/01-settings-organization-tools.png)
+    ![The Manage page. The Organization tools row says "Manage work orders, site conditions, volunteer hours, sites and certification types".](../images/user-guide/poc/01-settings-organization-tools.png)
 
-4. The **Admin** page opens. It has five links: **Sites**, **Conditions**, **Work orders**,
-   **Volunteer hours** and **Certification types**. The screenshot below predates the
-   certification link.
+3. The **Organization** page opens. It has five links: **Manage work orders**, **Site conditions**,
+   **Volunteer hours**, **Organization sites** and **Certification types**. The screenshot below
+   predates the new labels.
 
     ![The Organization Admin page with the links Sites, Conditions and Work orders.](../images/user-guide/poc/02-org-admin-hub.png)
 
@@ -80,8 +98,11 @@ You can also type the address `/v2/org` after the app address.
 
 ## Manage certification types
 
-This page is in progress. A person must review and apply the proposed PoC schema and assign the
-admin to an organization before the page can save data. The work-party role picker is not ready.
+The add/edit screen and work-party certificate picker exist in this source version. A person must
+review and apply the [PoC schema](../proposed-certification-schema.md) and assign the admin to an
+organization before these pages can save data. The current screen does not retire a certification
+type or configure equivalent certificates. A profile's self-declared **Certificates** custom field
+is separate from these types and reviewed uploads.
 
 1. On the **Admin** page, select **Certification types**.
 2. In **Organization**, select an organization assigned to your admin account.
@@ -274,10 +295,60 @@ that one work order covers one site.
 **If the target date is in the past**, the app does not save the work order. It shows
 "The target date is in the past."
 
+## Assign people and report done
+
+Prototype code present on `sprint-4`. US 10.0.4 and US 11.0.4; acceptance and release checks remain
+separate from this guide.
+
+An order that is open to everyone can be picked up by any approved person. An admin can also assign
+one or more people.
+
+1. On the **Organization** page, select **Manage work orders**.
+2. Find an open order and select **Assign people**. Search the People directory by name, member
+   number or login email. Select each person, then select **Done**.
+3. Switch on **Only the assigned people see this order** if the order must be hidden from everyone
+   else.
+4. As a steward or admin, open the **Work** tab and find the order.
+5. Select **Pick up this order**. Several people can pick the same order, and the card names everyone
+   on it.
+6. After you pick it, select **Report done**. Tick the tasks that are done, add a note, and choose an
+   after photo. The photo is required. Select **Report done**.
+7. The card shows "You reported this done". You cannot clock in again until an admin reopens the
+   order.
+8. The admin sees each report on the order: the tasks, the note, the after photo and the time. Other
+   people on the order see your display name only.
+
+**Search:** the assign sheet searches every person, not only the members roster. A person with no
+login shows "No login". They can be assigned, but they cannot report from the app.
+
+## Close, reopen or delete a work order
+
+Prototype code present on `sprint-4`. US 11.0.4; check the story's remaining AT and release evidence
+before treating it as complete.
+
+1. On **Manage work orders**, find the order with a completion report.
+2. Check that every linked task is ticked and the report has an after photo. Select **Confirm and
+   close**. The order moves to **Completed**, its linked conditions become **Resolved** with a link
+   to the after photo, and it leaves every volunteer list. The order, its tasks and its people
+   change together, so a failed close leaves the order open.
+3. If a volunteer is still clocked in, the app refuses the close and names the person. Clock out
+   first. The same check also holds when a clock-in and a close arrive at the same time.
+4. Select **Reopen** on a completed order to work on it again. The assigned people can clock in and
+   report again.
+5. Select **Delete for good** on a completed order. Confirm the message. The order leaves the lists
+   and its linked conditions return to **Reviewed**. Its recorded volunteer hours stay in the
+   volunteer-hours report. The order and the conditions change together, so a failed delete changes
+   nothing.
+6. Use the **Status** filter (All, Open, Completed) and the **Pickup** filter (All, Picked up, Not
+   picked up) to find orders. "Picked up" counts a person who chose the order themselves.
+7. Select **Edit work order** to change the title, where, target date, hours, skills or asset while
+   the order is open. The site, order type and linked tasks do not change. An overdue order can keep
+   its date while you change another field; a new date in the past is refused.
+
 ## Schedule a work party
 
-1. Open **Organization tools**, then **Work orders**. Find an open repair order for an organization
-   you manage and select **Schedule a work party**.
+1. Open **Manage** → **Organization tools**, then **Manage work orders**. Find an open repair order
+   for an organization you manage and select **Schedule a work party**.
 2. Enter the start and end in Edmonton time. Enter a meeting point and hazard briefing.
 3. Set the number of First Aider spots and select a First Aid certificate type from the organization.
    Add other roles as needed. For each role, set its spots and select the required certificate types.
@@ -286,9 +357,29 @@ that one work order covers one site.
 You can schedule more parties for the same order on different Edmonton dates. If the end is at or
 before the start, correct the End field and save again. The app keeps the other values.
 
-To see a party as a volunteer, select **Work orders and work parties** in Settings or on the site
-page. Open a party under its work order to see the schedule, meeting point, hazard briefing,
+To see a party as a volunteer, open the **Work** tab or the site page. Open a party under its work order to see the schedule, meeting point, hazard briefing,
 certificate requirements and open spots.
+
+## Sign up for a work party role
+
+Use an approved account on a PoC site with role sign-up available. Ask the organizer which site
+to use if you cannot see the party.
+
+1. Open **Work** and expand the party under its work order. Read the Edmonton times, meeting
+   point and hazard briefing.
+2. Read the required certificates and open spots for the role. A required certificate must be
+   approved and valid on the party date.
+3. Select **Sign up as** followed by the role name, for example **Sign up as First Aider**.
+   Look for **You hold this role** and check the remaining open spots.
+4. To take another role, check its requirements and use its sign-up button. Both roles use
+   the same work-order clock.
+
+If a required certificate is missing, the app names it. Contact the organizer or choose a role
+you qualify for. If the role fills first, check the refreshed vacancy count. Assigned-only
+orders require an admin assignment before you can sign up. Use **Pick up this order** to join
+an open order's work list. Use the role button to reserve a party spot.
+
+If you need to give the organizer individual arrival details, contact them directly.
 
 ## Clock in and out
 
@@ -296,8 +387,7 @@ Proof of concept (Sprint 4), US 11.0.3. Any approved account can record its hour
 order at an active site. Archived and inactive sites are not in the work order list, and a
 new clock-in on those sites is refused. The app keeps the server time, so you do not type a time.
 
-1. Open **Settings**, then select **Work orders and work parties**. On a site page, the same link shows
-   that site's open work orders.
+1. Open the **Work** tab. On a site page, the work order row shows that site's open work orders.
 2. Find the work order and select **Clock in**. The card shows "Clocked in since 10:15" and the time
    so far.
 3. Select **Clock out** when you stop. The card shows "Your time was saved: 90 minutes." and your
@@ -307,7 +397,10 @@ new clock-in on those sites is refused. The app keeps the server time, so you do
 not start a second one. **If the clock-out does not save**, the card says "The time was not saved."
 and the running clock stays.
 
-The clock records time for the work order. Role sign-up is tracked in US 11.0.2.
+After you report the work done, the **Clock in** button is hidden until an admin reopens the order.
+A clock that is already running can still be stopped.
+
+The clock records time once for the work order, including when you hold several roles at its work party.
 
 ## See volunteer hours
 
@@ -315,7 +408,7 @@ Proof of concept (Sprint 4), US 13.0.1. An organization admin can see completed 
 person and work order for a date range. A volunteer who is still clocked in shows in a separate
 list and is not part of the completed total.
 
-1. Open **Settings**, then select **Organization tools**.
+1. Open **Manage**, then select **Organization tools**.
 2. Select **Volunteer hours**.
 3. Set **Start date** and **End date**, then select **Run report**. The date fields start with the
    last 30 days. The report uses each shift's clock-in date in Edmonton. A completed shift that

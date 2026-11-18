@@ -117,7 +117,7 @@ The team that owns Platform / CI/CD / releases in the sprint makes the release (
    check in both rulesets from `reviewers` to `reviewer-gate`, any 2 approvals merge the release
    PR, so the Scrum Master has to check the status by hand before merging.
 4. Get the 2 approvals and green checks.
-5. Before the code is deployed, a human runs the new SQL migrations
+5. Before the code is deployed, run the new SQL migrations
    (see [Production database migrations](#production-database-migrations)).
 6. Merge with a **merge commit**, so `release` and `main` stay in step and the next release PR
    has no conflicts.
@@ -238,9 +238,26 @@ Run the files in this order.
 | 45 | `20261112000000_save_access_request_name.sql` | From [PR #483](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/483) (F005, [#474](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/474)). Replaces `submit_access_request` so the name typed at registration is written to the applicant's linked person, and only when the call creates the request. Run after steps 3, 33, 35, 37, 38 and 44. A second run is safe. |
 | 46 | `20261111100000_add_site_about_area.sql` | Proposed for #359. Adds the optional About this area content to `sites_pa`. Existing sites keep their bundled content. Review and apply before deploying the new site editor. |
 | 47 | `20261111010000_count_poc_site_delete_impact.sql` | Adds PoC record counts to the site delete impact (#418). Run after step 29 and before deploying the new confirmation dialogs. A missing PoC table gives a count of zero. The function remains service role only. |
+| 48 | `20261113000000_decide_access_requests.sql` | From [PR #493](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/493) (US 5.0.7). Adds `decide_access_request`, which saves the access request status and the account approval flags in one transaction and records the deciding admin. Service role only. Run after steps 33, 35, 37 and 44, before the US 5.0.7 code is deployed. A second run is safe. |
+| 49 | `20261116000000_restrict_pdf_job_inserts.sql` | Removes table and column insert grants, and table update and delete grants, on `S26_pdf_jobs` from `public`, `anon` and `authenticated`, and drops the old client insert policy. Deploy the service-role PDF insert and download key checks first. Then apply this file in the Supabase dashboard. Safe to run twice. Existing jobs and read policies stay in place. |
+| 50 | `20261114000000_add_tshirt_size_custom_field.sql` | From [PR #506](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/506) (US 9.0.1). Adds the member-editable `tshirt_size` select field (XS to 3XL) to `person_field_definitions`. Run after step 40, before deploying the US 9.0.1 code. A second run does nothing. |
+| 51 | `20261116180000_record_email_access_request_consent.sql` | From [PR #469](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/469) (US 5.0.5 AT6). Adds the service-role-only `submit_email_access_request` function. It records the server sign-up time for a new request and keeps the time on an existing request. Run after step 45 and before deploying email sign-up. |
+| 52 | `20261116190000_publish_client_access_terms.sql` | From the US 5.0.5 AT11 test branch (issue [#306](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/306)). Publishes the client's confidentiality terms as access terms version 2 and retires version 1. The trigger keeps the text of version 1, because an applicant can have accepted it. Run after step 44. If version 2 exists or version 1 is not active, the file does nothing. A second run is safe. |
 | - | `20261102000000_create_poc_sites_assets_conditions.sql` | **Never run this on production.** From [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) on `sprint-4`. It creates the proof of concept tables (`organizations`, `site_assets`, `site_conditions`, `work_orders`), the column `sites_pa.organization_id` and the private bucket `site-condition-photos`. Run it only in the proof of concept Supabase project (see [PoC backlog review](poc-backlog-review.md)). |
 | - | `20261106010000_create_work_order_time_entries.sql` | **Never run this on production.** US 11.0.3. It creates `work_order_time_entries` and the unique partial index for one open entry per user and work order. Run it only in the proof of concept Supabase project, after `20261102000000_create_poc_sites_assets_conditions.sql`. |
 | - | `20261112010000_create_work_parties.sql` | **Never run this on production.** US 11.0.1. Run it in one transaction in the proof of concept project after the work order and certification type migrations. See the [work party schema](proposed-work-party-schema.md). |
+| - | `20261113010000_work_order_assignments.sql` | **Never run this on production.** From `feat/org-work`, not merged (US 10.0.4 and US 11.0.4 prototype). Adds `work_orders.audience` and `work_order_assignments` for admin assignments, self-pickup, completion reports and admin confirmation. Run it in the proof of concept project after `20261112010000_create_work_parties.sql`. A second run is safe. |
+| - | `20261113020000_work_order_soft_delete.sql` | **Never run this on production.** From `feat/org-work`, not merged. Adds `work_orders.deleted_at` so a completed order leaves the lists while its recorded volunteer hours stay in the reports. Run it after the assignment migration. A second run is safe. |
+| - | `20261113030000_close_work_order_atomically.sql` | **Never run this on production.** From `feat/org-work`, not merged (US 11.0.4 review fixes). Adds `site_conditions.resolved_photo_path`, the `close_work_order` function and a clock-in trigger. The function writes the order, conditions and assignments in one transaction; the trigger takes the same order row lock, so a clock-in cannot race a close. Run it after the soft-delete migration. A second run is safe. |
+| - | `20261113040000_delete_work_order_atomically.sql` | **Never run this on production.** From `feat/org-work`, not merged (US 11.0.4 review fixes). Adds the `delete_work_order` function. It hides a closed order and returns its linked conditions to reviewed in one transaction. Run it after the close migration. A second run is safe. |
+| - | `20261114020000_create_volunteer_certificates.sql` | US 9.0.6. Schema review confirmation must be recorded in [#183](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/183). Run in one transaction in the PoC project after `20261110010000_create_certification_types.sql`. Adds certificate upload entries, date checks and the private `volunteer-certificates` bucket. Safe to run twice. See the [certificate API](api-documentation.md#certificate-uploads-us-906). |
+| - | `20261114030000_review_volunteer_certificates.sql` | US 9.0.7. Schema review confirmation must be recorded in [#183](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/183). Apply in the PoC project after the upload migration, with the review app code. Adds review audit fields, the atomic review function and the rejection exception to the expiry trigger. Safe to repeat; existing decisions are kept. See the [review API](api-documentation.md#certificate-review-us-907). |
+| - | `20261114040000_allow_certificate_deletion.sql` | US 9.0.6 follow-up. Apply in the PoC project after `20261114020000_create_volunteer_certificates.sql`, before confirmed certificate deletion is used. Grants DELETE to service_role only. Safe to repeat; no rows are deleted by this migration. |
+| - | `20261117000000_work_party_role_signups.sql` | **Never run this on production.** US 11.0.2. Apply in the PoC project **before** deploying the sign-up code, after `20261112010000_create_work_parties.sql`, `20261113010000_work_order_assignments.sql`, `20261113020000_work_order_soft_delete.sql` (the function reads `work_orders.deleted_at`) and the three certificate migrations (`20261114020000` to `20261114040000`). Adds `work_party_role_signups` (RLS on, no client grants) and the service-role-only `sign_up_for_work_party_role` function. Until it is applied, both work party lists return 500. Safe to run twice. See the [work party schema](proposed-work-party-schema.md#role-sign-up-us-1102). |
+
+For certificate migrations, use filename order: create the table (`20261114020000`),
+add review (`20261114030000`), then grant deletion (`20261114040000`).
+The deletion grant requires the table to exist. Review status does not confirm database application.
 
 PRs #234, #238 and #242 are merged on `main`. Steps 18 to 20 came with the Sprint 2 fixes, which
 are on `main` since [#284](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/284)
@@ -256,7 +273,7 @@ execution only to the service role. Applying it adds the function and coordinate
 Admin still runs the import to fill site links.
 
 Green must confirm the final migration review in issue #183 before release. This document is
-an inventory and order, not an approval to run SQL on production. A human records which files
+an inventory and order, not an approval to run SQL on production. Record which files
 were applied and the result of the checks in [Sprint 3 release checks](sprint-3-release.md).
 Do not apply step 28 from an unmerged branch. Do not assume that a successful local run proves
 the production schema is current.
@@ -339,6 +356,11 @@ rebase, then force-push your branch.
 
 ## Local development and tests
 
+Use Node 22, as CI does. The root `.nvmrc` lets nvm select it with `nvm install` and `nvm use`.
+The webapp Jest config caps normal runs at two workers and local database runs at one. To check
+an intermittent worker crash, use `npm test -- --runInBand` in `webapp/` and keep the Node version
+and operating system crash report if it recurs. See `webapp/README.md`, Tests and checks.
+
 [webapp/README.md](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/main/webapp/README.md)
 gives the full steps. These are the commands, run in `webapp/`:
 
@@ -369,14 +391,15 @@ the integration check when a branch merges. It is not a substitute for local run
 | `reviewer-gate.yaml` | PRs into `main`, `release` and `sprint-*`, and reviews. Skipped while the PR is a draft; it runs when the PR is marked ready for review. | `reviewers`, which posts the `reviewer-gate` status. |
 | `diagrams.yaml` | PRs into `main`, `release` and `sprint-*` | See [The diagrams workflow](#the-diagrams-workflow). |
 | `diagram-svg-check.yaml` | Every PR into `main`, `release` and `sprint-*`, on the self-hosted runner | `diagram-svg-check`: runs the diagram tests and `check --svg-only`. It fails when the source or SVG differs from the recorded render, the SVG is missing, or the manifest has no SVG hash. It renders and writes nothing. Run `npm run diagrams` and commit the result. |
-| `e2e.yaml` | PRs into `main` and `release`, and by hand | `cypress`: runs the specs in `E2E_SPECS` against a local Supabase that it starts in the job (the migrations, `supabase/seed.sql` and `scripts/e2e_seed.js`). A run by hand can give the `url` input of a deployed site. Then the job skips the local Supabase and the local server. |
+| `e2e.yaml` | PRs into `main` and `release`, and by hand | `cypress`: runs `E2E_SPECS` and `E2E_LOCAL_SPECS` on the disposable local stack with migrations and seeds. The optional `url` skips the local stack and selects only `E2E_SPECS`. The shared list still needs the safeguards in the [test plan](test-plan.md#deployed-acceptance-plan). |
 | `gh-pages.yaml` | Every push to `main` | `deploy`: builds the MkDocs site and publishes it to the `gh-pages` branch. |
 | `pr-labels.yaml` | PRs | Adds the folder labels (`webapp`, `mobile`, `docs`, `infra`) from `.github/labeler.yml`. |
 | `sapaa-dev-release.yaml` | A successful `CI` run for a push to `prod` | `sync-main`: copies the checked commit to `SAPAA-Dev/W26Project-SAPAA-Dev-Team` `main`. See [SAPAA Dev production deployment](sapaa-dev-production-deployment.md#6-set-up-and-use-the-release-pipeline). |
 
-**Runner.** Every job uses `runs-on: self-hosted`. The repository has one self-hosted runner, named
-`CI` (Linux, X64). The deployment guide says that it is on the team's Cybera instance. Jobs wait in
-the queue while the runner is busy. GitHub-hosted runners are not used.
+**Runner.** All jobs in the tracked workflows use `runs-on: self-hosted`. The deployment guide
+records a runner on the team's Cybera instance. Job records confirm that it executed CI in
+November. GitHub also runs its managed Pages and Copilot workflows on hosted infrastructure.
+See the [runner audit](sprint-4-review.md#workflow-and-runner-audit) for evidence and current access limits.
 
 Rules of the gates:
 
@@ -389,10 +412,9 @@ Rules of the gates:
   test run writes `webapp/coverage/`. `eslint.config.mjs` does not ignore that folder. CI passes
   `--ignore-pattern 'coverage/**'` to ESLint. Use the same option locally, or delete
   `webapp/coverage/` before you run ESLint.
-- **E2E runs only some specs.** The other Cypress specs need production data, real S3 images or
-  an app fix. The comment in `e2e.yaml` names each excluded spec and the reason. `cypress` is not a
-  required check. To save Actions minutes, it does not run on PRs into `sprint-*`. The five newest
-  `E2E` runs (October 31 to November 3, 2026) failed or were cancelled.
+- **E2E runs only some specs.** See the comments in `e2e.yaml` for excluded fixtures and cases.
+  The job runs on PRs into `main` and `release`. The [execution record](test-plan.md#november-17-execution-record)
+  describes the current evidence and distinguishes a passing spec from a passing workflow.
 - **E2E app URLs.** Use paths that start with `/` for app visits and API requests in CI specs.
   Cypress uses the base URL from `CYPRESS_BASE_URL`, which the workflow sets from the free local
   port or the `url` input. The workflow adds `E2E_LOCAL_SPECS` only when it starts local Supabase.
@@ -408,6 +430,53 @@ On November 3, 2026, every workflow runs on the self-hosted runner (see **Runner
 2026, a GitHub-hosted run was blocked by the account billing before its tests started, and
 [PR #347](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/347) moved the release sync to
 the self-hosted runner too.
+
+## How to review
+
+A review checks the whole change against the story, not only the diff summary. Read every
+changed file from top to bottom before you approve. Then write a review that covers:
+
+- **Scope:** what you checked. For example, "I ran the app and tried AT1 to AT3" or "I read the
+  migration and the server action".
+- **Acceptance tests:** for each AT of the story, whether a test covers it and whether it passes.
+  Name a missing success case or failure case.
+- **Edge cases:** empty input, a wrong role, an unapproved user, a large file, a deleted or
+  inactive site, no network.
+- **Tests:** whether the tests check real behaviour, and not only that a mock returns what the
+  test told it to return.
+- **Security:** for auth, server actions, API routes, uploads and SQL, the caller check and the
+  input validation (see `.agents/rules/security.md`).
+- **At least one specific comment:** a line comment on a named part of the change. Say what is good
+  and why, or what is wrong and how to fix it.
+- **Ideas (optional):** a follow-up for later, written as "Not for this PR: ...". Make an issue for
+  it if it is real work.
+
+Choose the review type:
+
+- **Request changes** for a defect.
+- **Comment** for a question.
+- **Approve** only when your questions have answers. After a new push, read the new commits
+  before you approve again.
+
+Not a review: "LGTM", "Looks good", or an approval with no text. The `reviewer-gate` check does not
+count it (see **Meaningful reviews** below).
+
+An example of the shape of a good review, for a story like US 2.0.12 (site to-visit priority).
+The findings are made up:
+
+> Scope: I ran it locally as an admin and as a steward, and read `lib/sitePriority.ts` and the
+> server action.
+> ATs: AT1 to AT3 pass and have tests. AT5 (a steward cannot change the scores) is tested, but only
+> with a mocked role. A test that calls the action as a steward would be stronger.
+> Edge cases: a score of 6 is refused with a clear message. An empty score field saves as 0,
+> which I did not expect. Is that on purpose?
+> Line comment on `parsePriorityScores`: good that it checks each score on the server and not
+> only in the form.
+> Not for this PR: show when the scores were last saved next to the total.
+
+The [PR template](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/main/.github/pull_request_template.md)
+has a reviewer checklist with the same parts. Copy it into your review and fill it in. The full
+rules for reviews are in "PR reviews" in `AGENTS.md`.
 
 ## GitHub rules
 

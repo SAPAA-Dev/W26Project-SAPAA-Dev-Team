@@ -4,7 +4,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, FileUp, Loader2, Route, Upload, X } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { saveGpxTrack } from '@/utils/gpx-track-actions';
-import { getGpxTracksBySite, type GpxTrackSummary } from '@/utils/supabase/queries';
+import { getGpxTracksBySite, type GpxTrackSummary } from '@/utils/supabase/tracks';
 
 // Matches the bucket that 20261020000000_create_gpx_tracks.sql creates.
 // The name is repeated here because a 'use server' module cannot export a value.
@@ -173,7 +173,7 @@ export default function GpxTrackUpload({ siteId }: { siteId: number }) {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="w-full flex items-center justify-center gap-2 bg-white text-[#254431] font-bold py-3 px-6 rounded-2xl border-2 border-[#E4EBE4] shadow-sm hover:border-[#86A98A] hover:bg-[#F7F2EA] transition-all"
+        className="w-full flex items-center justify-center gap-2 bg-white text-brand-deep font-bold py-3 px-6 rounded-2xl border-2 border-border-soft shadow-sm hover:border-brand-sage hover:bg-page-cream transition-all"
         data-testid="gpx-upload-button"
       >
         <Route className="w-5 h-5" />
@@ -182,7 +182,7 @@ export default function GpxTrackUpload({ siteId }: { siteId: number }) {
 
       {open && (
         <div
-          className="fixed inset-0 bg-[#254431]/60 backdrop-blur-md flex items-center justify-center p-4 z-50"
+          className="fixed inset-0 bg-brand-deep/60 backdrop-blur-md flex items-center justify-center p-4 z-50"
           onClick={(event) => event.target === event.currentTarget && close()}
         >
           <div
@@ -191,14 +191,14 @@ export default function GpxTrackUpload({ siteId }: { siteId: number }) {
             aria-labelledby={titleId}
             className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col"
           >
-            <div className="bg-gradient-to-r from-[#254431] to-[#356B43] px-6 py-5 flex items-center justify-between flex-shrink-0">
+            <div className="classic-header-gradient px-6 py-5 flex items-center justify-between flex-shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
                   <FileUp className="w-5 h-5 text-white" />
                 </div>
                 <div>
                   <h2 id={titleId} className="text-xl font-bold text-white">Upload GPX Tracks</h2>
-                  <p className="text-sm text-[#E4EBE4]">Save the track of a site visit on this site</p>
+                  <p className="text-sm text-border-soft">Save the track of a site visit on this site</p>
                 </div>
               </div>
               <button
@@ -221,17 +221,17 @@ export default function GpxTrackUpload({ siteId }: { siteId: number }) {
                 }}
                 onDragLeave={() => setDragging(false)}
                 className={`border-2 border-dashed rounded-xl px-6 py-10 text-center transition-all ${
-                  dragging ? 'border-[#356B43] bg-[#F7F2EA]' : 'border-[#E4EBE4]'
+                  dragging ? 'border-brand-primary bg-page-cream' : 'border-border-soft'
                 } ${busy ? 'opacity-60' : ''}`}
               >
-                <Upload className="w-10 h-10 text-[#5B655D] mx-auto mb-3" />
-                <p className="text-[#254431] font-medium">Drop .gpx files here</p>
-                <p className="text-sm text-[#5B655D] mt-1">Maximum size 50 MB per file. Only GPX files are accepted.</p>
+                <Upload className="w-10 h-10 text-text-muted mx-auto mb-3" />
+                <p className="text-brand-deep font-medium">Drop .gpx files here</p>
+                <p className="text-sm text-text-muted mt-1">Maximum size 50 MB per file. Only GPX files are accepted.</p>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={busy}
-                  className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#356B43] px-5 py-3 font-semibold text-white disabled:opacity-60"
+                  className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-primary px-5 py-3 font-semibold text-white disabled:opacity-60"
                   data-testid="gpx-choose-files"
                 >
                   <Upload className="w-4 h-4" />
@@ -248,7 +248,7 @@ export default function GpxTrackUpload({ siteId }: { siteId: number }) {
               </div>
 
               {busy && (
-                <div className="mt-5 flex items-center gap-2 text-[#254431] font-medium">
+                <div className="mt-5 flex items-center gap-2 text-brand-deep font-medium">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   Saving the tracks...
                 </div>
@@ -260,7 +260,7 @@ export default function GpxTrackUpload({ siteId }: { siteId: number }) {
                     <div
                       key={`${status.fileName}-${index}`}
                       className={`flex items-start gap-2 rounded-xl px-4 py-3 ${
-                        status.state === 'refused' ? 'bg-[#FEE2E2] text-[#7F1D1D]' : 'bg-[#D1FAE5] text-[#065F46]'
+                        status.state === 'refused' ? 'bg-error-surface text-error-strong' : 'bg-success-surface text-success-ink'
                       }`}
                       data-testid={`gpx-file-status-${index}`}
                     >
@@ -282,10 +282,10 @@ export default function GpxTrackUpload({ siteId }: { siteId: number }) {
 
               {tracks.length > 0 && (
                 <div className="mt-5">
-                  <p className="text-sm font-medium text-[#254431]">
+                  <p className="text-sm font-medium text-brand-deep">
                     {tracks.length} saved {tracks.length === 1 ? 'track' : 'tracks'} on this site
                   </p>
-                  <ul className="mt-2 max-h-40 overflow-y-auto text-sm text-[#5B655D] space-y-1 list-disc pl-5">
+                  <ul className="mt-2 max-h-40 overflow-y-auto text-sm text-text-muted space-y-1 list-disc pl-5">
                     {tracks.map((track) => (
                       <li key={track.id}>
                         {track.originalFileName} ({track.trackPointCount} track{' '}

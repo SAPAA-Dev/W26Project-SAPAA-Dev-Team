@@ -1,5 +1,12 @@
 # User Stories
 
+**Client-source update, November 16, 2026:** Frank's full `0531` folder and supplied transcript are
+recorded in the [source register](poc-source-register.md) and [requirements and app check](poc-client-requirements.md).
+The new source decisions and app gaps are separate from the existing ATs. Conflicting membership,
+address, terms, certificate, and feature-control details need confirmation before an AT changes.
+The user deferred all ten recorded app-gap items to **Sprint 5** on November 16. Related decisions
+remain open; the deferral does not mark any AT complete. See the [Sprint 5 tasks](project-management.md#sprint-5).
+
 ## Charter Projects
 
 The client's project charters are on the SAPAA page [Student Opportunities – 2026 to 2027](https://sapaastewards.com/2026/06/03/student-opportunities-2026-to-2027/). The charter projects are:
@@ -12,7 +19,13 @@ The line below each story title names the one charter project that is the best m
 
 ## Story Status
 
-Status on November 6, 2026. Sprint 4 is on `sprint-4`; US 10.0.1 is in review in [PR #428](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/428). The sprint plan is in [Project Management](project-management.md). The test of each acceptance test (AT) is in the [Traceability Matrix](traceability-matrix.md).
+The [current story map](project-management.md#current-story-map) and [story summaries](user-stories-summaries.md#sprint-4)
+show Sprint 4 and Sprint 5 issue status and merged work as of November 17. Use the
+[current matrix](traceability-matrix.md#sprint-4-and-sprint-5-acceptance-evidence) for test evidence.
+
+### Earlier story status
+
+Historical status on November 6, 2026. For the November 16 snapshot, see the [Sprint 4 story record](#sprint-4-story-record-november-16-2026) and [project management](project-management.md#sprint-status-update-november-16-2026). Sprint 4 is on `sprint-4`; US 10.0.1 is in review in [PR #428](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/428). The sprint plan is in [Project Management](project-management.md). The test of each acceptance test (AT) is in the [Traceability Matrix](traceability-matrix.md).
 
 | Status | Stories |
 |---|---|
@@ -21,12 +34,10 @@ Status on November 6, 2026. Sprint 4 is on `sprint-4`; US 10.0.1 is in review in
 | Done, Sprint 3, with an AT1 follow-up in Sprint 4 | US 2.0.1 (AT1 passes locally for sites with and without boundaries. Frank's confirmation is pending in [#329](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/329).) |
 | Done, Sprint 3, with AT coverage added in Sprint 4 | US 4.0.4 (AT4: saved edits appear in report views, history, and exports, [#332](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/332)) |
 | Sprint 4, implemented and tested, not merged (Saumya, added November 7) | US 6.0.2 ([#434](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/434)) and US 6.0.3 ([#435](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/435)): read-only API tokens and a command-line tool for two people outside the team who build visualizations |
-| Sprint 4, in review | US 1.0.7 (Frank's F016, person management) on `feat/person-management`, added on November 8, 2026. The design is in [Person Management](person-management.md). |
-| Sprint 4, in progress | US 1.0.5, 5.0.5, 5.0.7, 5.0.8 ([#306](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/306)), 5.0.9, 7.0.3. US 1.0.5 shows activity points and recent contributions on the steward's own profile in `feat/inspection-activity-points`. US 5.0.6 supplies the shared access-request schema, OAuth form and callback gate. US 5.0.9 routes applicants to their saved status, adds a status check and restricts access to private review fields on `feat/access-request-status`. Approved users continue to the application. US 5.0.8 has an editor and OAuth terms integration, but the email request flow is not connected. The other access-request stories have no code: no sign-up form and no review screen. The inherited admin dashboard shows the total SIR count, the naturalness spread and the top sites, but not the counts per steward or per visit reason, or a date range (US 7.0.3). US 7.0.3 is in review in [PR #445](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/445) and adds those counts and the date range; its Cypress tests are not run. |
-| Proof of concept, Sprint 4, done | US 8.0.2, 8.0.3, 8.0.6, 10.0.2, 10.0.3, 10.0.4, 10.0.5, merged into `sprint-4` by [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356). The stories are in the [proof of concept backlog](poc-backlog-polished.md). |
-| Proof of concept, Sprint 4, in review | US 10.0.1 in [PR #428](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/428), US 13.0.1 in [PR #440](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/440). |
-| Proof of concept, Sprint 4, in progress | US 11.0.3 in [PR #429](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/429); AT2 is partial until US 11.0.2 merges. |
-| Proof of concept, Sprint 4, not started | US 9.0.1, 9.0.4, 9.0.6, 9.0.7, 11.0.1, 11.0.2, 11.0.4. The plan is in the [backlog review](poc-backlog-review.md). |
+| Sprint 4, merged; verification pending | US 1.0.7 (8 points), merged in [PR #443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443). The design is in [Person Management](person-management.md); client verification remains open. |
+| Sprint 4, in progress | US 1.0.5, 5.0.5, 5.0.7, 5.0.8 ([#306](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/306)), 5.0.9, 7.0.3. US 1.0.5 shows activity points and recent contributions on the steward's own profile in `feat/inspection-activity-points`. US 5.0.6 supplies the shared access-request schema, OAuth form and callback gate. US 5.0.9 routes applicants to their saved status, adds a status check and restricts access to private review fields on `feat/access-request-status`. Approved users continue to the application. US 5.0.8 has an editor and OAuth terms integration, but the email request flow is not connected. US 5.0.7 adds the review screen on `feat/decide-access-requests` ([PR #493](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/493)): admins read each request with its accepted terms and approve or reject it. US 5.0.5 has no sign-up form yet. The inherited admin dashboard shows the total SIR count, the naturalness spread and the top sites, but not the counts per steward or per visit reason, or a date range (US 7.0.3). US 7.0.3 is in review in [PR #445](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/445) and adds those counts and the date range; its Cypress tests are not run. |
+| PoC, Sprint 4, merged; verification pending | US 8.0.2, 8.0.3, 8.0.6, 10.0.1–10.0.5, 11.0.3 and 13.0.1 (37 points). See the [Sprint 4 story record](#sprint-4-story-record-november-16-2026). |
+| PoC, Sprint 5, open | US 9.0.1, 9.0.4, 9.0.6, 9.0.7, 11.0.1, 11.0.2 and 11.0.4 (27 points). |
 | Proposed, no number | Show the last 5 GPX files of a site, tied to a visit ([#334](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/334)). Frank asked for it on October 23. It has no points or priority. |
 | Removed | US 3.0.4 (October 26, 2026) |
 | Won't Have | US 2.0.11, 4.0.5, 4.0.7, 7.0.4, 7.0.9 |
@@ -708,11 +719,120 @@ Source: Frank's fault list, F016 (also F010 and F014), and the November 6, 2026 
 > 3. Given I am a Steward, When I request a recording from a SIR I did not submit, Then the server refuses
 > 4. Given the recording fails to save, When I check the SIR, Then the stored report is unchanged and an error is shown
 
+## Sprint 4 story record (November 16, 2026)
+
+The ten PoC stories below are transferred from the [PoC backlog](poc-backlog-polished.md). Their implementations are merged and their issues are closed: 37 points. #452 has a local browser result for its original cases. [#453–#458](sprint-4-5-issues.md#sprint-5-tasks-and-revisions) and the expanded #452 cases still need runs. [PR #511](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/511) adds a two-role clock check for US 11.0.3 AT2. See the [matrix](traceability-matrix.md#sprint-4-and-sprint-5-acceptance-evidence) for test results and gaps.
+
+US 1.0.7 (8 points) was merged in [PR #443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443). Person-management client verification and follow-ups remain open. Frank's [November 14 PoC status report](https://docs.google.com/document/d/1pSwH9MB4FHdOq2eSD28KBl7QWJYYl91l5mbRQU6n74E/edit) describes further requested capabilities; it does not establish that each is complete.
+
+### US 8.0.2 - Add a site that is not in the government data | Story Points: 2
+*Charter project: none (v4.0 proof of concept)*
+
+> As an **Organizational Admin**, **I want** to create a site by hand, **so that** I can add land that is not in the provincial data.
+>
+> **Acceptance Tests**
+> 1. Given Bunchberry Meadows is not in the government data, When I save it with a name and my organization, Then it shows in my organization's site list.
+> 2. Given a site I created, When I open it again, Then its details are there without a government ID.
+> 3. Given no site name, When I save, Then no site is created and the name field is marked.
+
+### US 8.0.3 - Upload a GeoJSON or KML site boundary | Story Points: 5
+*Charter project: none (v4.0 proof of concept)*
+
+> As an **Organizational Admin**, **I want** to upload a GeoJSON or KML boundary for a site, **so that** I can see the site area on the map.
+>
+> **Acceptance Tests**
+> 1. Given a site and a valid GeoJSON polygon in WGS84†, When I upload it, Then I see a preview and can save it.
+> 2. Given a saved boundary, When I open the site map again, Then the boundary is shown on that site.
+> 3. Given a file that is not valid GeoJSON, When I upload it, Then it is refused with a reason and the old boundary stays.
+
+The PoC backlog review folds US 8.0.4 (KML) into this story. Browser verification is tracked in [#453](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/453).
+
+### US 8.0.6 - Record fixed site assets | Story Points: 3
+*Charter project: none (v4.0 proof of concept)*
+
+> As an **Organizational Admin**, **I want** to record the gates, signs, buildings and trails on a site, **so that** volunteers can check what should be there.
+>
+> **Acceptance Tests**
+> 1. Given a site, When I add a gate, sign, shelter, outhouse or trail with its type and location, Then it shows in the site's asset list.
+> 2. Given the Riverlot 56 gate, When I record that it has three signs and a lock, Then the gate shows the three signs and the lock status.
+> 3. Given no asset type, When I save, Then the asset is refused and the type field is marked.
+
+### US 10.0.1 - Standing work order | Story Points: 3
+*Charter project: none (v4.0 proof of concept)*
+
+> As a **Volunteer**, **I want** to log each trail inspection under one standing work order, **so that** routine visits are kept together and the order stays open.
+>
+> **Acceptance Tests**
+> 1. Given a site, When an admin creates a standing trail inspection order with no end date, Then volunteers can log visits on it.
+> 2. Given an open standing order, When I log two visits on different days, Then both are on the order and it stays open.
+> 3. Given no site, When the admin saves the standing order, Then it is not created and the site field is marked.
+
+### US 10.0.2 - Report a site condition with a pin and photo | Story Points: 5
+*Charter project: none (v4.0 proof of concept)*
+
+> As a **Volunteer**, **I want** to report a problem with a map pin and a photo, **so that** the admin can see what it is and where.
+>
+> **Acceptance Tests**
+> 1. Given the gate should have three signs, When I report that only two are there with a pin, a severity and a photo, Then the report shows one sign missing and is linked to my inspection.
+> 2. Given the same inspection, When I report a fallen tree about 50 m down the trail with its own pin and photo, Then both reports show as separate pins on the site map.
+> 3. Given the photo fails to upload, When I submit, Then the screen says the photo did not save and the report is not shown as complete.
+
+### US 10.0.3 - Review site conditions | Story Points: 3
+*Charter project: none (v4.0 proof of concept)*
+
+> As an **Organizational Admin**, **I want** to review the problems volunteers report, **so that** I can decide which ones need work.
+>
+> **Acceptance Tests**
+> 1. Given reported conditions, When I filter by site, severity or status, Then I see the matching ones with their pin, photo and status.
+> 2. Given a new condition, When I set its severity and move it to Reviewed†, Then the condition shows the new values.
+> 3. Given a Resolved condition, When I try to move it back to New†, Then the change is refused and the status stays.
+
+### US 10.0.4 - Create a work order | Story Points: 3
+*Charter project: none (v4.0 proof of concept)*
+
+> As an **Organizational Admin**, **I want** to create a work order for one repair with a target date and an estimate, **so that** a team can plan it.
+>
+> **Acceptance Tests**
+> 1. Given a site and asset, When I save a work order with what to do, where, a target date, estimated hours and skills needed, Then the order shows those details.
+> 2. Given a reported condition, When I link it to the order, Then the order and the condition both show the link.
+> 3. Given a target date in the past, When I save, Then the order is refused.
+
+### US 10.0.5 - Combine nearby conditions into one work order | Story Points: 5
+*Charter project: none (v4.0 proof of concept)*
+
+> As an **Organizational Admin**, **I want** to put nearby problems into one work order, **so that** one work party can fix them in one trip.
+>
+> **Acceptance Tests**
+> 1. Given the missing sign and the fallen tree, When I select both and create one work order with a target date, Then the order has both tasks with their pins and photos.
+> 2. Given that order, When I open either condition, Then it links to the same order and no second order was made.
+> 3. Given two conditions from different sites, When I try to combine them, Then it is blocked and the message says why.
+
+### US 11.0.3 - Clock in and out on a work order | Story Points: 5
+*Charter project: none (v4.0 proof of concept)*
+
+> As a **Volunteer**, **I want** to clock in and out, **so that** my hours are recorded on the right work order.
+>
+> **Acceptance Tests**
+> 1. Given an open work order, When I clock in at 10:15 and out at 11:45, Then one 90-minute entry is saved for me on that order.
+> 2. Given I hold two roles on the work party, When I clock in, Then my time is counted once and not once per role.
+> 3. Given I am already clocked in, When I press clock in again, Then no second clock starts and my running clock is shown.
+> 4. Given the clock-out fails to save, When I look at the screen, Then it says the time was not saved.
+
+### US 13.0.1 - Volunteer hours report | Story Points: 3
+*Charter project: none (v4.0 proof of concept)*
+
+> As an **Organizational Admin**, **I want** to see total volunteer hours by person, work order and date range, **so that** I can show how much work went into a site.
+>
+> **Acceptance Tests**
+> 1. Given entries of 90 and 30 minutes in the date range, When I run the report, Then the total is 2 hours with a breakdown by person and order.
+> 2. Given a volunteer who is still clocked in, When I run the report, Then that time is shown separately and not in the total.
+> 3. Given an end date before the start date, When I run the report, Then it is blocked.
+
 ## MoSCoW
 
 ### Must Have
 
-*20 stories, 93 story points.*
+*30 stories, 130 story points.*
 
 | ID | Story | Points |
 |---|---|---|
@@ -736,6 +856,17 @@ Source: Frank's fault list, F016 (also F010 and F014), and the November 6, 2026 
 | US 5.0.9 | View My Access-Request Status | 3 |
 | US 6.0.1 | Store Each Site's Geometry From the Shared Source | 5 |
 | US 7.0.7 | Hide Fields on a SIR Before Export | 5 |
+
+| US 8.0.2 | Add a site that is not in the government data | 2 |
+| US 8.0.3 | Upload a GeoJSON site boundary | 5 |
+| US 8.0.6 | Record fixed site assets | 3 |
+| US 10.0.1 | Standing work order | 3 |
+| US 10.0.2 | Report a site condition with a pin and photo | 5 |
+| US 10.0.3 | Review site conditions | 3 |
+| US 10.0.4 | Create a work order | 3 |
+| US 10.0.5 | Combine nearby conditions into one work order | 5 |
+| US 11.0.3 | Clock in and out on a work order | 5 |
+| US 13.0.1 | Volunteer hours report | 3 |
 
 ### Should Have
 

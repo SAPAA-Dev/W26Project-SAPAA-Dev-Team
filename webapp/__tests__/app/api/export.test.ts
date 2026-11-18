@@ -165,31 +165,65 @@ describe('GET /api/export/status/[jobId] (3.0.3)', () => {
     expect((await GET({} as Request, params('job-1'))).status).toBe(404);
   });
 
-  it('answers 403 with no status and no link for someone who is not an admin and did not start the job', async () => {
-    signIn(STEWARD);
-    jobRow({ status: 'complete', storage_path: 'exports/x.zip', error: null, created_by: 'admin-1' });
+  it.each([
+    ['did not start the job', 'steward-1'],
+    ['started the job as an Admin and is now a steward', 'admin-1'],
+  ])('(3.0.3 AT1) answers 403 with no read and no link for an approved steward who %s', async (_case, id) => {
+    signIn({ ...STEWARD, id });
+    jobRow({ status: 'complete', storage_path: 'exports/admin-1/job-1/x.zip', error: null, created_by: 'admin-1' });
 
     const response = await GET({} as Request, params('job-1'));
 
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ error: 'Forbidden' });
+    expect(createServerSupabase).not.toHaveBeenCalled();
     expect(mockGetSignedUrl).not.toHaveBeenCalled();
   });
 
-  it('gives an admin a download link for a finished job', async () => {
+  it('(3.0.3 AT1; upload-audit AT2) gives an admin a ZIP attachment URL for a finished job', async () => {
     signIn({ ...ADMIN, id: 'admin-2' });
-    jobRow({ status: 'complete', storage_path: 'exports/x.zip', error: null, created_by: 'admin-1' });
+    jobRow({ id: 'job-1', status: 'complete', storage_path: 'exports/admin-1/job-1/x.zip', error: null, created_by: 'admin-1' });
 
     const body = await (await GET({} as Request, params('job-1'))).json();
 
     expect(body).toEqual({ status: 'complete', downloadUrl: 'https://s3.example.com/zip' });
+    expect(mockGetSignedUrl).toHaveBeenCalledWith(expect.anything(),
+      expect.objectContaining({ input: expect.objectContaining({
+        Key: 'exports/admin-1/job-1/x.zip',
+        ResponseContentType: 'application/zip', ResponseContentDisposition: 'attachment',
+      }) }),
+      { expiresIn: 3600 });
   });
 
-  it('lets the creator read the job even if the role changed since', async () => {
-    signIn({ ...STEWARD, id: 'admin-1' });
-    jobRow({ status: 'processing', storage_path: null, error: null, created_by: 'admin-1' });
+  it.each([
+    'inspections/hidden/photo.jpg',
+    'pdf-exports/admin-1/job-1/report.pdf',
+    'exports/admin-2/job-1/x.zip',
+    'exports/admin-1/job-2/x.zip',
+    'exports/admin-1/job-1-other/x.zip',
+    'exports/admin-1/job-1/../job-2/x.zip',
+    'exports/admin-1/job-1/%2e%2e%2fx.zip',
+    'exports/admin-1/job-1/x\\other.zip',
+    'exports/admin-1/job-1/',
+  ])('(3.0.3 AT1, AT2) refuses a completed export with key %s', async (storagePath) => {
+    signIn(ADMIN);
+    jobRow({ id: 'job-1', status: 'complete', storage_path: storagePath, created_by: ADMIN.id });
+    const response = await GET({} as Request, params('job-1'));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: 'Forbidden' });
+    expect(mockGetSignedUrl).not.toHaveBeenCalled();
+  });
 
-    expect(await (await GET({} as Request, params('job-1'))).json()).toEqual({ status: 'processing', error: null });
+  it.each([
+    { role: 'admin', authenticated: false },
+    { role: 'steward', authenticated: false },
+    { role: 'unknown', authenticated: true },
+  ])('(3.0.3 AT1) refuses a creator without approved access: %j', async (metadata) => {
+    signIn({ id: ADMIN.id, app_metadata: metadata });
+    const response = await GET({} as Request, params('job-1'));
+    expect(response.status).toBe(403);
+    expect(createServerSupabase).not.toHaveBeenCalled();
+    expect(mockGetSignedUrl).not.toHaveBeenCalled();
   });
 
   it('shows the reason when the job failed, with no link', async () => {

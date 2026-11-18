@@ -2,7 +2,8 @@
  * @jest-environment node
  */
 import { createServerSupabase } from '@/utils/supabase/server';
-import * as queries from '@/utils/supabase/queries';
+import * as formsQueries from '@/utils/supabase/forms';
+import * as reportsQueries from '@/utils/supabase/reports';
 import { HttpError, type Caller } from '@/lib/api/v1/server/auth';
 import { createReport, getReport, getReportAnswers, listReports, updateReport } from '@/lib/api/v1/server/reports';
 import { getInspectionHistory } from '@/lib/api/v1/server/history';
@@ -10,17 +11,21 @@ import { getMe } from '@/lib/api/v1/server/me';
 import { loadSites } from '@/lib/api/v1/server/sites';
 
 jest.mock('@/utils/supabase/server', () => ({ createServerSupabase: jest.fn(), createClient: jest.fn() }));
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/reports', () => ({
   addSiteInspectionReport: jest.fn(),
   completeSiteInspectionSubmission: jest.fn(),
-  getDateOfVisitQuestionId: jest.fn(),
   getFormResponseById: jest.fn(),
   getHiddenQuestionIdsByResponseId: jest.fn(),
-  getQuestionResponseType: jest.fn(),
   requireReportWriter: jest.fn(),
   rollbackSiteInspectionSubmission: jest.fn(),
   updateSiteInspectionAnswers: jest.fn(),
   uploadSiteInspectionAnswers: jest.fn(),
+}));
+jest.mock('@/utils/supabase/forms', () => ({
+  getDateOfVisitQuestionId: jest.fn(),
+  getQuestionResponseType: jest.fn(),
+}));
+jest.mock('@/utils/supabase/sites', () => ({
   getSiteLinks: jest.fn(),
 }));
 
@@ -508,9 +513,9 @@ describe('writing reports', () => {
   };
 
   beforeEach(() => {
-    (queries.getDateOfVisitQuestionId as jest.Mock).mockResolvedValue(21);
-    (queries.completeSiteInspectionSubmission as jest.Mock).mockResolvedValue({ inspectionNo: '2026-009' });
-    (queries.getQuestionResponseType as jest.Mock).mockResolvedValue([
+    (formsQueries.getDateOfVisitQuestionId as jest.Mock).mockResolvedValue(21);
+    (reportsQueries.completeSiteInspectionSubmission as jest.Mock).mockResolvedValue({ inspectionNo: '2026-009' });
+    (formsQueries.getQuestionResponseType as jest.Mock).mockResolvedValue([
       { question_id: 21, obs_value: 1, obs_comm: 0 },
       { question_id: 5, obs_value: 0, obs_comm: 1 },
     ]);
@@ -520,29 +525,29 @@ describe('writing reports', () => {
 
   it('createReport saves is_hidden for hidden questions and an empty marker for a hidden image question', async () => {
     fakeDb({ sites_pa: [site], questions: form, form_responses: [{ inspection_no: '2026-009' }] });
-    (queries.addSiteInspectionReport as jest.Mock).mockResolvedValue({ id: 9 });
+    (reportsQueries.addSiteInspectionReport as jest.Mock).mockResolvedValue({ id: 9 });
     await createReport({ siteSlug: 'Beaver Hills', answers: { 21: '2026-10-01', 5: 'hello' }, hidden: [5, 6, 999] });
-    const rows = (queries.uploadSiteInspectionAnswers as jest.Mock).mock.calls[0][0];
+    const rows = (reportsQueries.uploadSiteInspectionAnswers as jest.Mock).mock.calls[0][0];
     expect(rows).toEqual([
       { response_id: 9, question_id: 5, obs_value: null, obs_comm: 'hello', is_hidden: true },
       { response_id: 9, question_id: 21, obs_value: '2026-10-01', obs_comm: null, is_hidden: false },
       { response_id: 9, question_id: 6, obs_value: null, obs_comm: null, is_hidden: true },
     ]);
-    expect(queries.completeSiteInspectionSubmission).toHaveBeenCalledWith(9);
-    expect((queries.completeSiteInspectionSubmission as jest.Mock).mock.invocationCallOrder[0])
-      .toBeGreaterThan((queries.uploadSiteInspectionAnswers as jest.Mock).mock.invocationCallOrder[0]);
+    expect(reportsQueries.completeSiteInspectionSubmission).toHaveBeenCalledWith(9);
+    expect((reportsQueries.completeSiteInspectionSubmission as jest.Mock).mock.invocationCallOrder[0])
+      .toBeGreaterThan((reportsQueries.uploadSiteInspectionAnswers as jest.Mock).mock.invocationCallOrder[0]);
   });
 
   it('rolls back a failed report without publishing it (1.0.5 AT1 failure)', async () => {
     fakeDb({ sites_pa: [site], questions: form });
-    (queries.addSiteInspectionReport as jest.Mock).mockResolvedValue({ id: 9 });
-    (queries.uploadSiteInspectionAnswers as jest.Mock).mockRejectedValueOnce(new Error('Save failed'));
-    (queries.rollbackSiteInspectionSubmission as jest.Mock).mockResolvedValue(undefined);
+    (reportsQueries.addSiteInspectionReport as jest.Mock).mockResolvedValue({ id: 9 });
+    (reportsQueries.uploadSiteInspectionAnswers as jest.Mock).mockRejectedValueOnce(new Error('Save failed'));
+    (reportsQueries.rollbackSiteInspectionSubmission as jest.Mock).mockResolvedValue(undefined);
 
     await expect(createReport({ siteSlug: 'Beaver Hills', answers: { 21: '2026-10-01', 5: 'hello' } }))
       .rejects.toThrow('Save failed');
-    expect(queries.completeSiteInspectionSubmission).not.toHaveBeenCalled();
-    expect(queries.rollbackSiteInspectionSubmission).toHaveBeenCalledWith(9);
+    expect(reportsQueries.completeSiteInspectionSubmission).not.toHaveBeenCalled();
+    expect(reportsQueries.rollbackSiteInspectionSubmission).toHaveBeenCalledWith(9);
   });
 
   it('createReport refuses a malformed hidden list', async () => {
@@ -550,7 +555,7 @@ describe('writing reports', () => {
     await expect(
       createReport({ siteSlug: 'Beaver Hills', answers: { 21: '2026-10-01' }, hidden: ['5'] })
     ).rejects.toMatchObject({ status: 400 });
-    expect(queries.addSiteInspectionReport).not.toHaveBeenCalled();
+    expect(reportsQueries.addSiteInspectionReport).not.toHaveBeenCalled();
   });
 
   it('createReport refuses a visit date in the future (#420)', async () => {
@@ -558,23 +563,23 @@ describe('writing reports', () => {
     await expect(
       createReport({ siteSlug: 'Beaver Hills', answers: { 21: '2099-01-01', 5: 'hello' } })
     ).rejects.toMatchObject({ status: 400, message: 'The date of visit cannot be in the future.' });
-    expect(queries.addSiteInspectionReport).not.toHaveBeenCalled();
+    expect(reportsQueries.addSiteInspectionReport).not.toHaveBeenCalled();
   });
 
   it('updateReport refuses a visit date in the future (#420)', async () => {
     fakeDb({ questions: form, answers: [] });
-    (queries.requireReportWriter as jest.Mock).mockResolvedValue({});
+    (reportsQueries.requireReportWriter as jest.Mock).mockResolvedValue({});
     await expect(
       updateReport('42', { answers: { 21: '2099-01-01', 5: 'hello' } })
     ).rejects.toMatchObject({ status: 400, message: 'The date of visit cannot be in the future.' });
-    expect(queries.updateSiteInspectionAnswers).not.toHaveBeenCalled();
+    expect(reportsQueries.updateSiteInspectionAnswers).not.toHaveBeenCalled();
   });
 
   it('createReport uses the Edmonton day at the midnight boundary (#420)', async () => {
     // One second before Nov 7 starts in Edmonton, taken from the timezone data Node runs with.
     jest.useFakeTimers().setSystemTime(new Date(edmontonInstant('2026-11-07T00:00:00').getTime() - 1000));
     fakeDb({ sites_pa: [site], questions: form, form_responses: [{ inspection_no: '2026-009' }] });
-    (queries.addSiteInspectionReport as jest.Mock).mockResolvedValue({ id: 9 });
+    (reportsQueries.addSiteInspectionReport as jest.Mock).mockResolvedValue({ id: 9 });
 
     await expect(createReport({ siteSlug: 'Beaver Hills', answers: { 21: '2026-11-06', 5: 'hello' } })).resolves.toEqual({
       id: 9,
@@ -590,8 +595,8 @@ describe('writing reports', () => {
     // One second before Nov 7 starts in Edmonton, taken from the timezone data Node runs with.
     jest.useFakeTimers().setSystemTime(new Date(edmontonInstant('2026-11-07T00:00:00').getTime() - 1000));
     fakeDb({ questions: form, answers: [] });
-    (queries.requireReportWriter as jest.Mock).mockResolvedValue({});
-    (queries.updateSiteInspectionAnswers as jest.Mock).mockResolvedValue(undefined);
+    (reportsQueries.requireReportWriter as jest.Mock).mockResolvedValue({});
+    (reportsQueries.updateSiteInspectionAnswers as jest.Mock).mockResolvedValue(undefined);
 
     await expect(updateReport('42', { answers: { 21: '2026-11-06', 5: 'hello' } })).resolves.toEqual({ id: 42 });
     await expect(updateReport('42', { answers: { 21: '2026-11-07', 5: 'hello' } })).rejects.toMatchObject({
@@ -603,7 +608,7 @@ describe('writing reports', () => {
   it('accepts the new Edmonton day at the midnight boundary (#420)', async () => {
     jest.useFakeTimers().setSystemTime(edmontonInstant('2026-11-07T00:00:00')); // 00:00 on Nov 7 in Edmonton
     fakeDb({ sites_pa: [site], questions: form, form_responses: [{ inspection_no: '2026-009' }] });
-    (queries.addSiteInspectionReport as jest.Mock).mockResolvedValue({ id: 9 });
+    (reportsQueries.addSiteInspectionReport as jest.Mock).mockResolvedValue({ id: 9 });
 
     await expect(createReport({ siteSlug: 'Beaver Hills', answers: { 21: '2026-11-07', 5: 'hello' } })).resolves.toEqual({
       id: 9,
@@ -619,10 +624,10 @@ describe('writing reports', () => {
         { question_id: 5, obs_value: null, obs_comm: 'before', is_hidden: false },
       ],
     });
-    (queries.requireReportWriter as jest.Mock).mockResolvedValue({});
+    (reportsQueries.requireReportWriter as jest.Mock).mockResolvedValue({});
     await updateReport('42', { answers: { 21: '2026-10-02', 5: 'after' }, hidden: [5] });
-    expect(queries.requireReportWriter).toHaveBeenCalledWith(42);
-    expect(queries.updateSiteInspectionAnswers).toHaveBeenCalledWith(
+    expect(reportsQueries.requireReportWriter).toHaveBeenCalledWith(42);
+    expect(reportsQueries.updateSiteInspectionAnswers).toHaveBeenCalledWith(
       42,
       [
         { question_id: 5, obs_value: null, obs_comm: 'after', is_hidden: true },
@@ -635,26 +640,26 @@ describe('writing reports', () => {
 
   it('updateReport answers 403 for someone who is neither the owner nor an admin, and writes nothing', async () => {
     fakeDb({ questions: form });
-    (queries.requireReportWriter as jest.Mock).mockRejectedValue(new Error('You are not allowed to change this report.'));
+    (reportsQueries.requireReportWriter as jest.Mock).mockRejectedValue(new Error('You are not allowed to change this report.'));
     await expect(updateReport('42', { answers: {} })).rejects.toEqual(expect.any(HttpError));
     await expect(updateReport('42', { answers: {} })).rejects.toMatchObject({ status: 403 });
     await expect(updateReport('nope', { answers: {} })).rejects.toMatchObject({ status: 404 });
-    expect(queries.updateSiteInspectionAnswers).not.toHaveBeenCalled();
+    expect(reportsQueries.updateSiteInspectionAnswers).not.toHaveBeenCalled();
   });
 
   it('updateReport turns the server-side required check into a 400', async () => {
     fakeDb({ questions: form, answers: [] });
-    (queries.requireReportWriter as jest.Mock).mockResolvedValue({});
-    (queries.updateSiteInspectionAnswers as jest.Mock).mockRejectedValue(new Error('Required questions are missing: Q1'));
+    (reportsQueries.requireReportWriter as jest.Mock).mockResolvedValue({});
+    (reportsQueries.updateSiteInspectionAnswers as jest.Mock).mockRejectedValue(new Error('Required questions are missing: Q1'));
     await expect(updateReport('42', { answers: { 21: '2026-10-02' } })).rejects.toMatchObject({ status: 400 });
   });
 
   it('(GL-04 AT1, GL-09 AT1) lets an admin correct incomplete history without supplying a new visit date', async () => {
     fakeDb({ questions: form, answers: [{ question_id: 77, obs_value: 'historic', obs_comm: null, is_hidden: false }] });
-    (queries.requireReportWriter as jest.Mock).mockResolvedValue({ isAdmin: true });
-    (queries.updateSiteInspectionAnswers as jest.Mock).mockResolvedValue(null);
+    (reportsQueries.requireReportWriter as jest.Mock).mockResolvedValue({ isAdmin: true });
+    (reportsQueries.updateSiteInspectionAnswers as jest.Mock).mockResolvedValue(null);
     await updateReport('42', { answers: { 5: 'corrected@example.com' } });
-    expect(queries.updateSiteInspectionAnswers).toHaveBeenCalledWith(42, [
+    expect(reportsQueries.updateSiteInspectionAnswers).toHaveBeenCalledWith(42, [
       { question_id: 5, obs_value: null, obs_comm: 'corrected@example.com', is_hidden: false },
       { question_id: 77, obs_value: 'historic', obs_comm: null, is_hidden: false },
     ], '');
@@ -662,26 +667,64 @@ describe('writing reports', () => {
 
   it('(GL-04 AT1) keeps required fields for a steward edit and a new report', async () => {
     fakeDb({ sites_pa: [site], questions: form });
-    (queries.requireReportWriter as jest.Mock).mockResolvedValue({ isAdmin: false });
+    (reportsQueries.requireReportWriter as jest.Mock).mockResolvedValue({ isAdmin: false });
     await expect(updateReport('42', { answers: { 5: 'hello' } })).rejects.toMatchObject({ status: 400 });
     await expect(createReport({ siteSlug: 'Beaver Hills', answers: { 5: 'hello' } })).rejects.toMatchObject({ status: 400 });
-    expect(queries.updateSiteInspectionAnswers).not.toHaveBeenCalled();
-    expect(queries.addSiteInspectionReport).not.toHaveBeenCalled();
+    expect(reportsQueries.updateSiteInspectionAnswers).not.toHaveBeenCalled();
+    expect(reportsQueries.addSiteInspectionReport).not.toHaveBeenCalled();
   });
 
   it('(GL-04 AT1) rejects malformed dates even for an admin', async () => {
     fakeDb({ questions: form });
-    (queries.requireReportWriter as jest.Mock).mockResolvedValue({ isAdmin: true });
+    (reportsQueries.requireReportWriter as jest.Mock).mockResolvedValue({ isAdmin: true });
     await expect(updateReport('42', { answers: { 21: '2023-02-30' } })).rejects.toMatchObject({ status: 400 });
-    expect(queries.updateSiteInspectionAnswers).not.toHaveBeenCalled();
+    expect(reportsQueries.updateSiteInspectionAnswers).not.toHaveBeenCalled();
   });
 
   it('getReportAnswers splits the Other text out and passes the hidden ids', async () => {
-    (queries.getFormResponseById as jest.Mock).mockResolvedValue({ 5: 'hi', 8: ['Other'], '8_comm': 'moss' });
-    (queries.getHiddenQuestionIdsByResponseId as jest.Mock).mockResolvedValue([5, 6]);
+    (reportsQueries.getFormResponseById as jest.Mock).mockResolvedValue({ 5: 'hi', 8: ['Other'], '8_comm': 'moss' });
+    (reportsQueries.getHiddenQuestionIdsByResponseId as jest.Mock).mockResolvedValue([5, 6]);
     expect(await getReportAnswers('42')).toEqual({ answers: { 5: 'hi', 8: ['Other'] }, comments: { 8: 'moss' }, hidden: [5, 6] });
-    (queries.getFormResponseById as jest.Mock).mockRejectedValue(new Error('You are not allowed to view this report.'));
+    (reportsQueries.getFormResponseById as jest.Mock).mockRejectedValue(new Error('You are not allowed to view this report.'));
     await expect(getReportAnswers('42')).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe('inspections retained after site deactivation (2.0.3 AT4)', () => {
+  const siteActiveFilter = ['or', ['is_active.eq.true,is_active.is.null', { referencedTable: 'sites_pa' }]];
+  const retainedReport = {
+    ...reportRow(1, 'other', [answer(7, 'private', true), answer(8, 'retained', false)]),
+    sites_pa: { ...site, is_active: false },
+  };
+
+  it('(2.0.3 AT4 success) opens an active inspection by ID for a steward and filters hidden answers', async () => {
+    fakeDb({ questions: questionsByPrefix, form_responses: [retainedReport] });
+
+    await expect(getReport(mine, '1')).resolves.toMatchObject({
+      id: 1,
+      isOwn: false,
+      answers: [expect.objectContaining({ value: 'retained' })],
+    });
+    expect(calls.form_responses).toContainEqual(['eq', ['id', 1]]);
+    expect(calls.form_responses).toContainEqual(['eq', ['is_active', true]]);
+    expect(calls.form_responses).toContainEqual(['is', ['archived_at', null]]);
+    expect(calls.form_responses).toContainEqual(['is', ['sites_pa.archived_at', null]]);
+    expect(calls.form_responses).not.toContainEqual(siteActiveFilter);
+  });
+
+  it('(2.0.3 AT4 failure) returns 404 when no active, unarchived inspection matches', async () => {
+    fakeDb({ questions: questionsByPrefix, form_responses: [] });
+    await expect(getReport(mine, '1')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('(2.0.3 AT4) keeps the active-site filter for report lists and default token reads', async () => {
+    fakeDb({ questions: questionsByPrefix, form_responses: [] });
+    await expect(listReports(mine)).resolves.toEqual([]);
+    expect(calls.form_responses).toContainEqual(siteActiveFilter);
+
+    const token = { id: 1, name: 'Export', expiresAt: '2026-12-31' };
+    await expect(getReport({ ...admin, token }, '1')).rejects.toMatchObject({ status: 404 });
+    expect(calls.form_responses).toContainEqual(siteActiveFilter);
   });
 });
 

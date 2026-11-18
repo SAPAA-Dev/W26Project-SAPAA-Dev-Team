@@ -3,13 +3,13 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom";
 import NewReportPage from "../../app/detail/[namesite]/new-report/page";
-import * as queries from "@/utils/supabase/queries";
-import {
-  uploadSiteInspectionAnswers,
-  getQuestionsOnline,
-  getQuestionResponseType,
-  addSiteInspectionReport,
-} from "@/utils/supabase/queries";
+import * as formsQueries from "@/utils/supabase/forms";
+import * as usersQueries from "@/utils/supabase/users";
+import * as reportsQueries from "@/utils/supabase/reports";
+import * as sitesQueries from "@/utils/supabase/sites";
+import * as mediaQueries from "@/utils/supabase/media";
+import { uploadSiteInspectionAnswers, addSiteInspectionReport } from "@/utils/supabase/reports";
+import { getQuestionsOnline, getQuestionResponseType } from "@/utils/supabase/forms";
 
 const PRIVATE = {
   uid:    "uid-123",
@@ -51,19 +51,27 @@ jest.mock("next/link", () => ({
 }));
 
 
-jest.mock("@/utils/supabase/queries", () => ({
+jest.mock("@/utils/supabase/forms", () => ({
   getQuestionsOnline:          jest.fn().mockResolvedValue([]),
+  getQuestionResponseType:     jest.fn().mockResolvedValue([]),
+  getDateOfVisitQuestionId:    jest.fn().mockResolvedValue(21),
+}));
+jest.mock("@/utils/supabase/users", () => ({
   isSteward:                   jest.fn().mockResolvedValue(true), // skip popup by default
+  getCurrentUserUid:           jest.fn().mockResolvedValue("uid-123"),
+}));
+jest.mock("@/utils/supabase/reports", () => ({
   addSiteInspectionReport:     jest.fn().mockResolvedValue({ id: 99 }),
   completeSiteInspectionSubmission: jest.fn(),
-  getSitesOnline:              jest.fn().mockResolvedValue([]),
-  getCurrentUserUid:           jest.fn().mockResolvedValue("uid-123"),
-  getCurrentSiteId:            jest.fn().mockResolvedValue("site-456"),
-  getQuestionResponseType:     jest.fn().mockResolvedValue([]),
   uploadSiteInspectionAnswers: jest.fn().mockResolvedValue({}),
-  insertInspectionAttachments: jest.fn().mockResolvedValue({}),
-  getDateOfVisitQuestionId:    jest.fn().mockResolvedValue(21), 
   rollbackSiteInspectionSubmission: jest.fn().mockResolvedValue({}),
+}));
+jest.mock("@/utils/supabase/sites", () => ({
+  getSitesOnline:              jest.fn().mockResolvedValue([]),
+  getCurrentSiteId:            jest.fn().mockResolvedValue("site-456"),
+}));
+jest.mock("@/utils/supabase/media", () => ({
+  insertInspectionAttachments: jest.fn().mockResolvedValue({}),
 }));
 
 jest.mock("@/utils/supabase/client", () => ({
@@ -100,7 +108,7 @@ afterAll(() => {
 
 // Clear mock call history between tests
 beforeEach(() => {
-  Object.values(queries).forEach((fn: unknown) => {
+  Object.values({ ...formsQueries, ...usersQueries, ...reportsQueries, ...sitesQueries, ...mediaQueries }).forEach((fn: unknown) => {
     if (jest.isMockFunction(fn)) fn.mockClear();
   });
 });

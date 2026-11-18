@@ -108,9 +108,9 @@ describe('middleware approval gate (US 3.0.8, #5)', () => {
     expect(from).not.toHaveBeenCalled();
   });
 
-  it('regression guard: redirects a signed-out status request without a database read (5.0.9 AT6)', async () => {
+  it.each(['/access-request', '/api/v1/me'])('regression guard: redirects signed-out %s without a database read (5.0.9 AT6)', async (path) => {
     const { from } = signedInAs(null);
-    expect(await middleware(makeRequest('/access-request'))).toEqual({
+    expect(await middleware(makeRequest(path))).toEqual({
       type: 'redirect',
       location: 'http://localhost/login',
     });

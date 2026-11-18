@@ -1,4 +1,4 @@
-import { FormResponse } from '@/utils/supabase/queries';
+import { FormResponse } from '@/utils/supabase/reports';
 
 // Mock all external dependencies before importing
 const mockGetSiteByName = jest.fn();
@@ -9,8 +9,10 @@ const mockGetFormResponsesForSiteIds = jest.fn();
 const mockGetAttachmentsForResponseIds = jest.fn();
 const mockGetReportQuestionKeyMap = jest.fn();
 
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/sites', () => ({
   getSiteByName: (...args: unknown[]) => mockGetSiteByName(...args),
+}));
+jest.mock('@/utils/supabase/reports', () => ({
   getFormResponsesBySite: (...args: unknown[]) => mockGetFormResponsesBySite(...args),
 }));
 

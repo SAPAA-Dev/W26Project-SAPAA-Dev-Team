@@ -152,6 +152,7 @@ export function ProfileEditor({
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [emailErrors, setEmailErrors] = useState<Record<number, string>>({});
   const fileRef = useRef<HTMLInputElement>(null);
 
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
@@ -163,6 +164,9 @@ export function ProfileEditor({
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setEmailErrors(Object.fromEntries(draft.emails
+      .filter((row) => row.email.trim() && !EMAIL.test(row.email.trim()))
+      .map((row) => [row.key, 'Enter a valid email address, like name@example.com.'])));
     const problem = validate(draft, admin);
     if (problem) return setError(problem);
     setSaving(true);
@@ -252,7 +256,7 @@ export function ProfileEditor({
           <Avatar name={draft.displayName || displayName} url={photo} size={72} />
           <div className="flex flex-wrap gap-2">
             <label
-              className={`${btn.secondary} min-h-11 cursor-pointer px-4 text-[15px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--honey)] ${photoBusy ? 'opacity-60' : ''}`}
+              className={`${btn.secondary} min-h-11 cursor-pointer px-4 text-[15px] focus-control ${photoBusy ? 'opacity-60' : ''}`}
             >
               {photoBusy ? <Loader2 size={16} aria-hidden className="animate-spin" /> : <Camera size={16} aria-hidden />}
               {photo ? 'Change photo' : 'Upload photo'}
@@ -313,7 +317,7 @@ export function ProfileEditor({
       </Section>
 
       <Section title="Email addresses" note="At least one is needed. The primary one is where SAPAA writes first.">
-        <EmailRows rows={draft.emails} onChange={(emails) => set({ emails })} group={id('email-primary')} />
+        <EmailRows rows={draft.emails} errors={emailErrors} onChange={(emails) => { set({ emails }); setEmailErrors({}); }} group={id('email-primary')} />
       </Section>
 
       <Section title="Phone numbers" note="Optional, with the kind of phone and a primary. Approved members see your emails and phones in the members roster, as the Societies Act asks.">
@@ -444,7 +448,7 @@ function withPrimary<T extends Row>(rows: T[], at: number): T[] {
   return rows.map((r, i) => ({ ...r, primary: i === at }));
 }
 
-function EmailRows({ rows, onChange, group }: { rows: EmailRow[]; onChange: (r: EmailRow[]) => void; group: string }) {
+function EmailRows({ rows, errors, onChange, group }: { rows: EmailRow[]; errors: Record<number, string>; onChange: (r: EmailRow[]) => void; group: string }) {
   const uid = useId();
   const edit = (i: number, patch: Partial<EmailRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   return (
@@ -452,9 +456,9 @@ function EmailRows({ rows, onChange, group }: { rows: EmailRow[]; onChange: (r: 
       {rows.length === 0 && <p className="text-[15px] text-[var(--ink-2)]">No email yet.</p>}
       {rows.map((r, i) => (
         <div key={r.key} className={ROW}>
-          <Field id={`${uid}-e${r.key}`} label={`Email ${i + 1}`}>
+          <Field id={`${uid}-e${r.key}`} label={`Email ${i + 1}`} error={errors[r.key]}>
             <input
-              {...fieldAria(`${uid}-e${r.key}`)}
+              {...fieldAria(`${uid}-e${r.key}`, errors[r.key])}
               type="email"
               inputMode="email"
               autoComplete="off"

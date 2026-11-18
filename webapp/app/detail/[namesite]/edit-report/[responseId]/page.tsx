@@ -1,18 +1,15 @@
 "use client";
 
+import { getQuestionsOnline, getQuestionResponseType, getDateOfVisitQuestionId } from '@/utils/supabase/forms';
+import { isSteward } from '@/utils/supabase/users';
 import {
-  getQuestionsOnline,
-  isSteward,
   getFormResponseById,
   getHiddenQuestionIdsByResponseId,
   updateSiteInspectionAnswers,
   getResponseOwnerId,
-  getQuestionResponseType,
-  updateAttachmentMetadata,
-  insertInspectionAttachments,
   getSiteIdForResponse,
-  getDateOfVisitQuestionId,
-} from '@/utils/supabase/queries';
+} from '@/utils/supabase/reports';
+import { updateAttachmentMetadata, insertInspectionAttachments } from '@/utils/supabase/media';
 import { createClient } from '@/utils/supabase/client';
 import { refreshReportViews } from '@/app/v2/_lib/useApi';
 import React, { useState, useEffect, useCallback } from "react";
@@ -516,25 +513,25 @@ export default function EditReportPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA] flex flex-col items-center justify-center gap-4">
-        <div className="w-16 h-16 border-4 border-[#E4EBE4] border-t-[#356B43] rounded-full animate-spin"></div>
-        <p className="text-[#5B655D] font-medium">Loading report...</p>
+      <div className="min-h-screen classic-page-gradient flex flex-col items-center justify-center gap-4">
+        <div className="w-16 h-16 border-4 border-border-soft border-t-brand-primary rounded-full animate-spin"></div>
+        <p className="text-text-muted font-medium">Loading report...</p>
       </div>
     );
   }
 
   if (!isAuthorized) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA] flex items-center justify-center p-6">
+      <div className="min-h-screen classic-page-gradient flex items-center justify-center p-6">
         <div className="bg-white rounded-2xl shadow-lg p-8 max-w-md w-full text-center">
-          <div className="w-16 h-16 bg-[#FEE2E2] rounded-full flex items-center justify-center mx-auto mb-4">
-            <AlertCircle className="w-8 h-8 text-[#B91C1C]" />
+          <div className="w-16 h-16 bg-error-surface rounded-full flex items-center justify-center mx-auto mb-4">
+            <AlertCircle className="w-8 h-8 text-error" />
           </div>
-          <h2 className="text-2xl font-bold text-[#254431] mb-2">Access Denied</h2>
-          <p className="text-[#5B655D] mb-6">You can only edit reports that you submitted.</p>
+          <h2 className="text-2xl font-bold text-brand-deep mb-2">Access Denied</h2>
+          <p className="text-text-muted mb-6">You can only edit reports that you submitted.</p>
           <button
             onClick={() => router.push(cancelHref)}
-            className="bg-gradient-to-r from-[#356B43] to-[#254431] text-white font-semibold px-6 py-3 rounded-xl hover:shadow-lg transition-all"
+            className="classic-action-gradient text-white font-semibold px-6 py-3 rounded-xl hover:shadow-lg transition-all"
           >
             Go Back
           </button>
@@ -546,27 +543,27 @@ export default function EditReportPage() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-[#F7F2EA] flex flex-col">
+    <div className="min-h-screen bg-page-cream flex flex-col">
 
       {/* Required fields popup */}
       {showRequiredPopup && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 sm:p-6">
-          <div className="absolute inset-0 bg-[#254431]/80 backdrop-blur-sm" />
+          <div className="absolute inset-0 bg-brand-deep/80 backdrop-blur-sm" />
           <div className="relative bg-white w-full max-w-lg sm:max-w-xl rounded-3xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-            <div className="p-6 border-b border-[#E4EBE4] flex items-center gap-3">
-              <div className="w-10 h-10 bg-[#F7F2EA] rounded-full flex items-center justify-center">
-                <AlertCircle className="w-6 h-6 text-[#B91C1C]" />
+            <div className="p-6 border-b border-border-soft flex items-center gap-3">
+              <div className="w-10 h-10 bg-page-cream rounded-full flex items-center justify-center">
+                <AlertCircle className="w-6 h-6 text-error" />
               </div>
-              <h2 className="text-xl font-bold text-[#254431]">Required Questions Missing</h2>
+              <h2 className="text-xl font-bold text-brand-deep">Required Questions Missing</h2>
             </div>
             <div className="p-6 space-y-4 overflow-y-auto">
-              <p className="text-[#254431] font-medium">
+              <p className="text-brand-deep font-medium">
                 You must answer all required questions and complete required image metadata before saving changes.
               </p>
               {missingRequiredQuestionNumbers.length > 0 && (
-                <div className="bg-[#F7F2EA] border border-[#E4EBE4] rounded-xl p-4 max-h-64 overflow-y-auto">
-                  <p className="text-sm font-semibold text-[#254431] mb-2">Missing required questions:</p>
-                  <ul className="list-disc pl-5 text-sm text-[#5B655D] space-y-1">
+                <div className="bg-page-cream border border-border-soft rounded-xl p-4 max-h-64 overflow-y-auto">
+                  <p className="text-sm font-semibold text-brand-deep mb-2">Missing required questions:</p>
+                  <ul className="list-disc pl-5 text-sm text-text-muted space-y-1">
                     {missingRequiredQuestionNumbers.map((n) => (
                       <li key={n}>{n}</li>
                     ))}
@@ -574,9 +571,9 @@ export default function EditReportPage() {
                 </div>
               )}
               {missingImageMetadataDetails.length > 0 && (
-                <div className="bg-[#F7F2EA] border border-[#E4EBE4] rounded-xl p-4 max-h-64 overflow-y-auto">
-                  <p className="text-sm font-semibold text-[#254431] mb-2">Missing required image fields:</p>
-                  <ul className="list-disc pl-5 text-sm text-[#5B655D] space-y-1">
+                <div className="bg-page-cream border border-border-soft rounded-xl p-4 max-h-64 overflow-y-auto">
+                  <p className="text-sm font-semibold text-brand-deep mb-2">Missing required image fields:</p>
+                  <ul className="list-disc pl-5 text-sm text-text-muted space-y-1">
                     {missingImageMetadataDetails.map((detail) => (
                       <li key={detail}>{detail}</li>
                     ))}
@@ -584,10 +581,10 @@ export default function EditReportPage() {
                 </div>
               )}
             </div>
-            <div className="p-6 border-t border-[#E4EBE4] bg-[#F7F2EA]/50">
+            <div className="p-6 border-t border-border-soft bg-page-cream/50">
               <button
                 onClick={() => setShowRequiredPopup(false)}
-                className="w-full py-3 bg-[#356B43] text-white font-bold rounded-xl shadow-lg hover:bg-[#254431] transition-all"
+                className="w-full py-3 bg-brand-primary text-white font-bold rounded-xl shadow-lg hover:bg-brand-deep transition-all"
               >
                 Back to Form
               </button>
@@ -598,13 +595,13 @@ export default function EditReportPage() {
 
       {/* Header */}
             {/* --- CONSOLIDATED HEADER --- */}
-            <header className="bg-gradient-to-r from-[#254431] to-[#356B43] text-white px-4 sm:px-6 py-4 shadow-lg">
+            <header className="classic-header-gradient text-white px-4 sm:px-6 py-4 shadow-lg">
         <div className="max-w-7xl mx-auto">
           <div className="float-right -mt-4"><UserNavBar /></div>
 
         <button
           onClick={() => router.push(cancelHref)}
-          className="flex items-center gap-1.5 text-[#86A98A] hover:text-white transition-colors mb-4 group"
+          className="flex items-center gap-1.5 text-on-brand hover:text-white transition-colors mb-4 group"
           data-testid="back-button"
         >
           <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
@@ -625,7 +622,7 @@ export default function EditReportPage() {
             />
             <div>
               <h1 className="text-3xl font-bold mt-2.5">Edit Inspection Report</h1>
-              <div className="text-[#E4EBE4]">
+              <div className="text-border-soft">
                 <span className="text-base">{namesite}</span>
               </div>
             </div>

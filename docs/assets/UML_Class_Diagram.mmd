@@ -41,13 +41,13 @@ classDiagram
         class WebAuthService {
             <<webapp/services/auth.ts>>
             +login(email, password) success, error
-            +signup(email, password) success, error, needsConfirmation
+            +signup(email, password, accessRequest) success, error, needsConfirmation, code
             +signInWithGoogle() success, error
             +signInWithMicrosoft() success, error
             +logout() success, error [CHANGE 5.0.4]
         }
         class SiteQueries {
-            <<webapp/utils/supabase/queries.ts>>
+            <<webapp/utils/supabase/sites.ts>>
             +getSitesOnline() SiteSummary[]
             +getSiteByName(namesite) SiteSummary[] [CHANGE 2.0.3, USED 2.0.8]
             +getCounties() County[]
@@ -66,19 +66,16 @@ classDiagram
             +restoreSite(siteId) SiteRestoreResult
             +permanentlyDeleteSite(siteId) SiteDeleteImpact
             +getArchivedSites() SiteSummary[]
-            +getGpxTracksForMap() GpxTrackForMap[]
         }
         class InspectionQueries {
-            <<webapp/utils/supabase/queries.ts>>
+            <<webapp/utils/supabase/reports.ts>>
             +addSiteInspectionReport(siteId, inspectionDate) any
             +uploadSiteInspectionAnswers(batchArray) any
-            +insertInspectionAttachments(rows) any [CHANGE 4.0.5]
             +rollbackSiteInspectionSubmission(responseId) void [CHANGE 7.0.5]
             +setFormResponseActive(responseId, isActive) void
             +getFormResponsesBySite(siteName) FormResponse[] [CHANGE 1.0.3, 7.0.4]
             +getFormResponsesBySiteAdmin(siteName) list of FormResponse and is_active
             +getFormResponseById(responseId) Record
-            +updateAttachmentMetadata(attachmentId, fields) void
             +updateSiteInspectionAnswers(responseId, batchArray, inspectionDate) any [CHANGE 4.0.4]
             +getResponseOwnerId(responseId) string or null
             +getSiteIdForResponse(responseId) number or null
@@ -88,9 +85,36 @@ classDiagram
             +permanentlyDeleteSiteInspectionReport(responseId) SiteInspectionReportDeleteOutcome
             +getArchivedSiteInspectionReports() ArchivedSiteInspectionReport[]
         }
-        class HomepageImageActions {
-            <<webapp/utils/supabase/queries.ts>>
+        class MediaQueries {
+            <<webapp/utils/supabase/media.ts>>
+            +insertInspectionAttachments(rows) any [CHANGE 4.0.5]
             +insertHomepageImageUpload(rows) any [CHANGE 1.0.5]
+            +updateAttachmentMetadata(attachmentId, fields) void
+        }
+        class FormQueries {
+            <<webapp/utils/supabase/forms.ts>>
+            +getQuestionResponseType() any
+            +getQuestionsOnline() question[]
+            +getDateOfVisitQuestionId() any
+        }
+        class TrackQueries {
+            <<webapp/utils/supabase/tracks.ts>>
+            +getGpxTracksBySite(siteId) GpxTrackSummary[]
+            +getGpxTrackPoints(trackId) GpxTrackPoint[]
+            +getGpxTracksForMap() GpxTrackForMap[]
+        }
+        class UserQueries {
+            <<webapp/utils/supabase/users.ts>>
+            +getCurrentUserUid() any
+            +isSteward() boolean
+        }
+        class StatisticsQueries {
+            <<webapp/utils/supabase/statistics.ts>>
+            +getTotalInspectionCount() number
+            +getLastInspectionDate() string or null
+            +getSirSummary(fromDate, toDate) SirSummary
+            +getNaturalnessDistribution() list of naturalness_score, count
+            +getTopSitesDistribution() list of namesite, count
         }
         class StewardActions {
             <<webapp/utils/steward-actions.ts>>
@@ -269,7 +293,6 @@ classDiagram
         }
         class ApiV1OrgConditions {
             <<webapp/lib/api/v1/server/orgConditions.ts>>
-            +requireAdmin(caller) void
             +listConditions(caller, request) SiteCondition[]
             +reviewCondition(caller, id, body) SiteCondition
         }
@@ -277,6 +300,17 @@ classDiagram
             <<webapp/lib/api/v1/server/workOrders.ts>>
             +listWorkOrders(caller, request) WorkOrder[]
             +createWorkOrder(caller, body) WorkOrder
+            +updateWorkOrder(caller, rawId, body) id, updated
+            +personIdOf(userId) number or null
+            +listAssignments(caller, rawId) WorkOrderAssignment[]
+            +assignPerson(caller, rawId, body) WorkOrderAssignment[]
+            +removeAssignment(caller, rawId, rawPersonId) WorkOrderAssignment[]
+            +setWorkOrderAudience(caller, rawId, body) audience
+            +closeWorkOrder(caller, rawId) id, status
+            +reopenWorkOrder(caller, rawId) id, status
+            +pickWorkOrder(caller, rawId) id, status, alreadyPicked
+            +deleteWorkOrder(caller, rawId) id, deleted
+            +reportWorkOrderDone(caller, rawId, body) id, status
         }
     }
 
@@ -308,10 +342,6 @@ classDiagram
             <<value from the server session>>
             +userId: string
             +isAdmin: boolean
-        }
-
-        class InspectionQueries {
-            +getSirSummary(fromDate, toDate) SirSummary [NEW 7.0.3]
         }
 
         class HiddenQuestionActions {
@@ -386,7 +416,7 @@ classDiagram
     }
 
     note for InspectionQueries "CHANGE 1.0.3: getFormResponsesBySite removes answers that the steward hides.<br>CHANGE 7.0.4: it also returns the question key of each answer.<br>The site page groups answers by that key. There is no separate query."
-    note for AccessChecks "Not a module. Each helper is a private function that reads the caller from the server session.<br>requireApprovedAdmin: queries.ts and form-actions.ts. requireApprovedCaller, requireReportWriter: queries.ts.<br>isApprovedAdmin: admin-actions.ts and kml-import-actions.ts. getAdminUserId: steward-actions.ts.<br>Approved = app_metadata.authenticated true. Admin = app_metadata.role admin. RLS reads the same keys.<br>The route handlers have inline copies. middleware.ts also blocks unapproved users (403 or redirect to /sites)."
+    note for AccessChecks "requireApprovedAdmin and requireApprovedCaller are in utils/auth-checks.ts, a server-only module.<br>requireReportWriter is in utils/supabase/reports.ts. The query domain modules keep their caller checks.<br>Approved = app_metadata.authenticated true. Admin = app_metadata.role admin. RLS reads the same keys.<br>middleware.ts also blocks unapproved users (403 or redirect to /sites)."
     note for SiteQueries "US 2.0.8 uses Site, getSiteByName and getFormResponsesBySite.<br>US 2.0.4: archiveSite hides a Site. permanentlyDeleteSite deletes only an archived sites_pa row.<br>SIRs, attachments and homepage images stay with no site. S3 files stay.<br>US 2.0.1: getProtectedAreaBoundaries. US 2.0.2: getSiteSuggestions."
     note for ExportRoute "POST /api/export makes a job and starts processExportJob after the response.<br>GET /api/export/status/[jobId] returns the URL only to an Admin or the job creator.<br>The ZIP includes inspection images, homepage images, GPX files and completed PDFs, up to 500 MB."
     note for PdfDataFetcher "CHANGE 7.0.7: removes the answers of options.hiddenQuestionIds.<br>CHANGE 7.0.6: processPdfJob reads the SIRs in batches.<br>The cause of the 50 SIR limit is an open question."
@@ -402,7 +432,13 @@ classDiagram
     HiddenQuestionActions --> AccessChecks : owner (proposed)
     StewardActions --> AccessChecks : getAdminUserId for search and assign
     KmlImportActions --> AccessChecks : isApprovedAdmin
-    HomepageImageActions --> AccessChecks : requireApprovedCaller
+    MediaQueries --> AccessChecks : requireApprovedCaller
+    MediaQueries --> InspectionQueries : requireReportWriter before attachment writes
+    InspectionQueries --> FormQueries : date-of-visit question
+    FormQueries --> AccessChecks : requireApprovedCaller
+    UserQueries --> AccessChecks : requireApprovedCaller for steward lookup
+    TrackQueries --> SupabaseBackend : approved steward or admin, gpx_tracks and files
+    StatisticsQueries --> AccessChecks : approved caller or admin for summary and charts
     SiteSafetyActions --> AccessChecks : Admin for writes (proposed)
     SitePriorityActions --> AccessChecks : Admin for writes
     GpxTrackActions --> SupabaseBackend : own check, approved steward or admin
@@ -427,7 +463,7 @@ classDiagram
     ApiV1Reports --> SupabaseBackend : form_responses, answers
     ApiV1Photos --> AwsS3 : presigned GET for photos
     ApiV1Tracks --> GpxTrackActions : saveGpxTrack
-    ApiV1Tracks --> SiteQueries : getGpxTracksForMap
+    ApiV1Tracks --> TrackQueries : getGpxTracksForMap
     ApiV1Sites --> SiteQueries : getSiteLinks
     ApiV1Boundaries --> SiteQueries : boundary colours
     NewReportPage --> INaturalistApi : reads observations and photos
@@ -435,6 +471,7 @@ classDiagram
     NewReportPage --> PresignRoute : POST file details
     NewReportPage --> AwsS3 : PUT image
     NewReportPage --> InspectionQueries : saves the SIR
+    NewReportPage --> MediaQueries : saves attachment rows
     PresignRoute --> AwsS3 : presigned PUT
     SiteImagesRoute --> AwsS3 : presigned GET
     SiteGalleryRoute --> AwsS3 : presigned GET
@@ -451,7 +488,10 @@ classDiagram
     ExportJobProcessor --> AwsS3 : reads images, GPX and PDFs and stores zip
     StewardLogGeocoder --> OpenCageApi : geocodes from the phone
     OfflineMapService --> ProtomapsApi : saves style, fonts, sprites and tiles in Cache Storage protomaps-tiles-v1
-    HomepageImageActions --> SupabaseBackend : homepage_image_uploads
+    MediaQueries --> SupabaseBackend : attachments and homepage_image_uploads
+    FormQueries --> SupabaseBackend : questions and options
+    UserQueries --> SupabaseBackend : session and luperson
+    StatisticsQueries --> SupabaseBackend : form_responses and summary RPCs
     ContributionMetrics --> SupabaseBackend : reads form_responses, sites_pa
     ProfileRoute --> ContributionMetrics : metrics (proposed)
     SiteSafetyActions --> SupabaseBackend : site_safety (proposed)

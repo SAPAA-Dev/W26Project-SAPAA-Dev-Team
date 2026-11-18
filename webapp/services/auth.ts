@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/client';
+import type { AccessRequestInput } from '@/lib/accessRequestReasons';
 
 const supabase = createClient();
 
@@ -92,7 +93,11 @@ export async function login(email: string, password: string): Promise<{ success:
 }
 
 // Signup function using Supabase Auth
-export async function signup(email: string, password: string): Promise<{ success: boolean; error?: string; needsConfirmation?: boolean }> {
+export async function signup(
+  email: string,
+  password: string,
+  accessRequest?: AccessRequestInput,
+): Promise<{ success: boolean; error?: string; needsConfirmation?: boolean; code?: 'TERMS_CHANGED' }> {
   if (!email || !email.includes('@')) {
     return { success: false, error: 'Please enter a valid email' };
   }
@@ -102,6 +107,23 @@ export async function signup(email: string, password: string): Promise<{ success
   }
 
   try {
+    if (accessRequest) {
+      const response = await fetch('/signup/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, accessRequest }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        return {
+          success: false,
+          error: result.error || 'Signup failed',
+          ...(result.code === 'TERMS_CHANGED' && { code: result.code }),
+        };
+      }
+      return { success: result.success === true, needsConfirmation: result.needsConfirmation === true };
+    }
+
     // The role and the approval flag live in app_metadata, which only the server can
     // write. They are not set here, so a new user reads as steward and unapproved
     // until an admin approves the account.

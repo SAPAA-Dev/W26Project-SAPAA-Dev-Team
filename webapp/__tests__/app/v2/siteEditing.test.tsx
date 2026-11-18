@@ -4,11 +4,11 @@ import { SiteSheet } from '@/app/v2/_components/admin/SiteSheet';
 import SapaaAbout from '@/app/v2/_components/site/SapaaAbout';
 import { useApi } from '@/app/v2/_lib/useApi';
 import { EMPTY_SITE_ABOUT, getDefaultSiteAbout } from '@/lib/sapaa/siteInfo';
-import { createSite, updateSite } from '@/utils/supabase/queries';
+import { createSite, updateSite } from '@/utils/supabase/sites';
 
 jest.mock('@/app/v2/_lib/useApi', () => ({ useApi: jest.fn() }));
 jest.mock('@/lib/api/v1/client', () => ({ api: { site: jest.fn() } }));
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/sites', () => ({
   createSite: jest.fn(), findSitesWithName: jest.fn().mockResolvedValue([]), updateSite: jest.fn(),
 }));
 

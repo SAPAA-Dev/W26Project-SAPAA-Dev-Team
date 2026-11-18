@@ -17,7 +17,7 @@ jest.mock('@/app/v2/_components/admin/lazy', () => ({
   AdminReportActions: jest.requireActual('@/app/v2/_components/admin/AdminReportActions').default,
 }));
 jest.mock('@/utils/admin-actions', () => ({ getAllUsers: jest.fn(), reassignReportOwner: jest.fn() }));
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/reports', () => ({
   archiveSiteInspectionReport: jest.fn(),
   getSiteInspectionReportDeleteImpact: jest.fn(),
   setFormResponseActive: jest.fn(),

@@ -30,6 +30,7 @@ jest.mock('@/utils/supabase/server', () => ({
 import { GET as getOptions, POST as schedule } from '@/app/api/v1/org/work-orders/[id]/work-parties/route';
 import { GET as getOrganizationParties } from '@/app/api/v1/org/work-parties/route';
 import { GET as getVolunteerParties } from '@/app/api/v1/work-parties/route';
+import { POST as signUpRoute } from '@/app/api/v1/work-parties/[id]/sign-up/route';
 import type { NewWorkPartyInput } from '@/lib/api/v1/types';
 
 const order = {
@@ -49,14 +50,18 @@ const input: NewWorkPartyInput = {
   ],
 };
 const certificates = [{ id: 10, name: 'Standard First Aid' }, { id: 12, name: 'Chainsaw Level 3' }];
+const roleIds: Record<string, number> = {
+  leader: 301, first_aider: 302, chainsaw_operator: 303, general_labourer: 304,
+};
 const party = {
   id: 23, work_order_id: 42, starts_at: '2026-11-28T15:00:00.000Z', ends_at: '2026-11-28T18:00:00.000Z',
   meeting_point: input.meetingPoint, hazard_briefing: input.hazardBriefing,
   work_party_roles: input.roles.map((role) => ({
-    role: role.role, spots: role.spots,
+    id: roleIds[role.role], role: role.role, spots: role.spots,
     work_party_role_certificates: role.certificateTypeIds.map((id) => ({
       certification_types: certificates.find((certificate) => certificate.id === id),
     })),
+    work_party_role_signups: [] as { count: number }[],
   })),
 };
 const context = { params: Promise.resolve({ id: '42' }) };
@@ -80,6 +85,7 @@ beforeEach(() => {
   mockRpc.mockReset().mockResolvedValue({ data: 23, error: null });
   read('work_orders', order);
   read('organization_admins', { organization_id: 3 });
+  read('work_party_role_signups', []);
 });
 
 it('(11.0.1 AT1, AT3) saves a later end, location and briefing in one call, and returns them on a new read', async () => {
@@ -205,10 +211,10 @@ it('(11.0.1 AT2, 9.0.4 AT1) lists certificate choices for the order organization
   const response = await getVolunteerParties(request('work-parties'), undefined);
   const [saved] = await response.json();
   expect(saved.roles).toEqual([
-    { role: 'leader', openSpots: 1, certificates: [] },
-    { role: 'first_aider', openSpots: 1, certificates: [certificates[0]] },
-    { role: 'chainsaw_operator', openSpots: 2, certificates: [certificates[1]] },
-    { role: 'general_labourer', openSpots: 4, certificates: [] },
+    { role: 'leader', openSpots: 1, signedUp: false, certificates: [] },
+    { role: 'first_aider', openSpots: 1, signedUp: false, certificates: [certificates[0]] },
+    { role: 'chainsaw_operator', openSpots: 2, signedUp: false, certificates: [certificates[1]] },
+    { role: 'general_labourer', openSpots: 4, signedUp: false, certificates: [] },
   ]);
 });
 
@@ -245,4 +251,120 @@ it('(11.0.1 AT3) refuses skipped and repeated Edmonton times and keeps both offs
   expect(mockRpc).toHaveBeenLastCalledWith('schedule_work_party', expect.objectContaining({
     party_starts_at: '2026-11-01T07:30:00.000Z', party_ends_at: '2026-11-01T08:30:00.000Z',
   }));
+});
+
+describe('(US 11.0.2) sign up for a work party role', () => {
+  const signUp = (body: unknown, id = '23') => signUpRoute(new Request(
+    `http://localhost/api/v1/work-parties/${id}/sign-up`,
+    { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) },
+  ), { params: Promise.resolve({ id }) });
+  const signedUp = { data: { signed_up: true, missing_certifications: [] }, error: null };
+  const missing = (...names: string[]) => ({ data: { signed_up: false, missing_certifications: names }, error: null });
+  // The list reads a count for every role and the caller's own rows, so a role with more
+  // sign-ups than the PostgREST row limit keeps the correct spots and held state.
+  const withSignUps = (counts: Partial<Record<string, string[]>>) => {
+    read('work_party_role_signups', party.work_party_roles
+      .filter((role) => counts[role.role]?.includes('caller'))
+      .map((role) => ({ work_party_role_id: role.id })));
+    return {
+      ...party,
+      work_party_roles: party.work_party_roles.map((role) => ({
+        ...role, work_party_role_signups: [{ count: counts[role.role]?.length ?? 0 }],
+      })),
+    };
+  };
+
+  beforeEach(() => {
+    caller('steward', true);
+    mockRpc.mockReset().mockResolvedValue(signedUp);
+  });
+
+  it('(US 11.0.2 AT1 success) signs the caller up when the database finds a valid Level 3 certificate', async () => {
+    const response = await signUp({ role: 'chainsaw_operator' });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ partyId: 23, role: 'chainsaw_operator', signedUp: true });
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+    expect(mockRpc).toHaveBeenCalledWith('sign_up_for_work_party_role', {
+      p_party: 23, p_role: 'chainsaw_operator', p_actor: 'caller',
+    });
+  });
+
+  it('(US 11.0.2 AT1 failure) refuses bad input and an unapproved or signed-out caller before the database', async () => {
+    expect((await signUp({ role: 'pilot' })).status).toBe(400);
+    expect((await signUp({})).status).toBe(400);
+    expect((await signUp('not json')).status).toBe(400);
+    expect((await signUp({ role: 'leader' }, 'abc')).status).toBe(400);
+    expect((await signUp({ role: 'leader' }, '0')).status).toBe(400);
+    caller('steward', false);
+    expect((await signUp({ role: 'leader' })).status).toBe(403);
+    mockUser.mockResolvedValue({ data: { user: null }, error: null });
+    expect((await signUp({ role: 'leader' })).status).toBe(401);
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it('(US 11.0.2) refuses an assigned-only order for a caller who is not on its assignment list', async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { code: '42501', message: 'This work order is only for the people an admin assigned.' },
+    });
+    const response = await signUp({ role: 'general_labourer' });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      error: 'This work order is only for the people an admin assigned.',
+    });
+  });
+
+  it.each([
+    ['chainsaw_operator', 'Chainsaw Level 3'],
+    ['first_aider', 'Standard First Aid'],
+  ])('(US 11.0.2 AT2 failure) refuses %s and names the missing certificate', async (role, name) => {
+    mockRpc.mockResolvedValue(missing(name));
+    const response = await signUp({ role });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      error: `You need an approved certificate that is valid on the work party date: ${name}.`,
+    });
+  });
+
+  it('(US 11.0.2 AT2 success) a role without a certificate needs no certificate', async () => {
+    expect((await signUp({ role: 'general_labourer' })).status).toBe(200);
+  });
+
+  it('(US 11.0.2 AT3 success) lets the caller hold two roles and shows both as held', async () => {
+    expect((await signUp({ role: 'first_aider' })).status).toBe(200);
+    expect((await signUp({ role: 'chainsaw_operator' })).status).toBe(200);
+    expect(mockRpc).toHaveBeenCalledTimes(2);
+    read('work_parties', [withSignUps({ first_aider: ['caller'], chainsaw_operator: ['other', 'caller'] })]);
+    const [saved] = await (await getVolunteerParties(request('work-parties'), undefined)).json();
+    expect(saved.roles).toEqual([
+      expect.objectContaining({ role: 'leader', openSpots: 1, signedUp: false }),
+      expect.objectContaining({ role: 'first_aider', openSpots: 0, signedUp: true }),
+      expect.objectContaining({ role: 'chainsaw_operator', openSpots: 0, signedUp: true }),
+      expect.objectContaining({ role: 'general_labourer', openSpots: 4, signedUp: false }),
+    ]);
+    expect(JSON.stringify(saved)).not.toContain('other');
+  });
+
+  it('(US 11.0.2 AT3 failure) does not show another person\'s sign-up as held by the caller', async () => {
+    read('work_parties', [withSignUps({ leader: ['other'] })]);
+    const [saved] = await (await getVolunteerParties(request('work-parties'), undefined)).json();
+    expect(saved.roles[0]).toEqual(expect.objectContaining({ role: 'leader', openSpots: 0, signedUp: false }));
+  });
+
+  it('(US 11.0.2 AT4 failure) refuses a full role and a party that is no longer open', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { code: 'PT409', message: 'This role is full.' } });
+    const full = await signUp({ role: 'leader' });
+    expect(full.status).toBe(409);
+    expect(await full.json()).toEqual({ error: 'This role is full.' });
+    mockRpc.mockResolvedValue({ data: null, error: { code: 'PT409', message: 'This work party is no longer open for sign-up.' } });
+    expect((await signUp({ role: 'leader' })).status).toBe(409);
+    mockRpc.mockResolvedValue({ data: null, error: { code: 'P0002', message: 'Work party role not found.' } });
+    expect((await signUp({ role: 'leader' })).status).toBe(404);
+  });
+
+  it('(US 11.0.2 AT4 success) counts sign-ups against the spots in the open spots', async () => {
+    read('work_parties', [withSignUps({ general_labourer: ['a', 'b', 'c'] })]);
+    const [saved] = await (await getVolunteerParties(request('work-parties'), undefined)).json();
+    expect(saved.roles[3]).toEqual(expect.objectContaining({ role: 'general_labourer', openSpots: 1 }));
+  });
 });

@@ -1,6 +1,31 @@
 # SAPAA Dev production deployment
 
-Verified on **October 31, 2026**. This guide describes the SAPAA Dev web app. It does not deploy StewardLog in `FNR/`.
+The original pipeline verification is dated **October 31, 2026**. For the current check,
+see the record below. This guide describes the SAPAA Dev web app.
+
+## November 17 deployment check
+
+The [stable SAPAA Dev app](https://w26-project-sapaa-dev-team.vercel.app/login) responded to
+anonymous GET requests on the November 17 follow-up (Edmonton time). Sign-in, sign-up and password recovery returned 200.
+`/v2/sites`, `/v2/me` and `/api/v1/me` returned 307 to `/login`. These were read-only checks.
+The [test plan](test-plan.md#november-17-execution-record) records the expected results and limits.
+
+Course `main` and `prod` and deployment `main` all reported `eb8dd2030f3f6a29b78eb3bff61dca5860685c52`.
+The [release sync](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/43621538637)
+and the [Vercel build](https://vercel.com/sapaa-devs-projects/w26-project-sapaa-dev-team/74UE5Dhf4DXiFjRF2k7GTUpAQDqC)
+reported success for that commit. The successful deployment status on GitHub names the generated
+deployment URL. It does not give the source SHA for the stable domain. The current reviewed
+`sprint-4` commit, `9da2055`, is later. Its promotion and migration state are unverified.
+The follow-up tested access terms version 2 and work party role sign-up on isolated PostgreSQL.
+The client terms migration is a release check. The role sign-up migration belongs in the approved
+PoC project and must precede the sign-up code there. Follow the
+[migration order](contributing.md#order) and the [work party schema](proposed-work-party-schema.md#role-sign-up-us-1102).
+
+Before acceptance, the deployment owner must confirm the stable domain's **Current** deployment
+and exact source SHA in Vercel, record the migration state, and identify authorized synthetic
+accounts and fixture data. Use an approved separate non-local environment for write tests. Its
+DB, storage and mailbox must be isolated from production. See [Vercel promotion](https://vercel.com/docs/deployments/promoting-a-deployment)
+and the [deployed acceptance plan](test-plan.md#deployed-acceptance-plan).
 
 ## 1. Accounts, projects, and source
 
@@ -328,6 +353,7 @@ The photo flow has three separate steps: read metadata from PostgreSQL, sign a U
 | Captions load but image requests fail | Browser Network panel, image GET | Check expired signed URLs, AWS region, credential permissions, key path, and object existence |
 | Upload fails before S3 request | `/api/s3/presign` or `/api/s3/presign-homepage-images` | Check approved session, allowed file size/type, and report ownership |
 | Browser upload fails at OPTIONS/PUT | S3 CORS and response | Check the exact production origin and required upload method/headers in the existing bucket configuration |
+| PUT returns 400 with `x-amz-checksum-crc32` | Photo checksum in the signing request | The current Add photos form computes CRC32 from the selected file and sends it as `checksumCRC32`. Reload the form after a client and server update. A URL with `x-amz-checksum-crc32=AAAAAA==` describes an empty file. Do not remove checksum parameters from a signed URL; submit again to obtain a new URL. |
 | Old signed URL stops working | URL age | Reload to obtain a new URL; do not commit signed URLs |
 
 The production gallery fix was checked with real existing S3 images. No new photo or boundary dataset was uploaded for that check. This does not verify every upload path or bucket permission.

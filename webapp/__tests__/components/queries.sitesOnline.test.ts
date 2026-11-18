@@ -1,5 +1,5 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { getSitesOnline } from "../../utils/supabase/queries";
+import { getSitesOnline } from "../../utils/supabase/sites";
 import { createClient, createServerSupabase } from "../../utils/supabase/server";
 
 jest.mock("../../utils/supabase/server", () => ({

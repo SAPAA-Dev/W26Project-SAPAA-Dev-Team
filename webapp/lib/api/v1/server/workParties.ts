@@ -1,15 +1,21 @@
 import 'server-only';
 
-import type { OrganizationWorkParties, WorkParty, WorkPartyCertificate, WorkPartyRoleKey, WorkPartyScheduleOptions } from '../types';
+import type {
+  OrganizationWorkParties, WorkParty, WorkPartyCertificate, WorkPartyRoleKey, WorkPartyScheduleOptions, WorkPartySignUp,
+} from '../types';
 import { HttpError, type Caller } from './auth';
 import { requireOrganizationAdmin } from './certificationTypes';
 import { db, fetchAll } from './db';
 import { requireAdmin } from './orgConditions';
 import { parseWorkPartyInput, WorkPartyInputError, workPartyRoles } from '@/lib/poc/workParties';
 
+// The embedded sign-up list stops at the PostgREST row limit, so read a count instead. The
+// caller's own rows come from readSignedUpRoleIds, which does not truncate.
 const partyFields = `
   id, work_order_id, starts_at, ends_at, meeting_point, hazard_briefing,
-  work_party_roles(role, spots, work_party_role_certificates(certification_types(id, name)))
+  work_party_roles(
+    id, role, spots, work_party_role_certificates(certification_types(id, name)), work_party_role_signups(count)
+  )
 `;
 const openRepairMessage = 'Only open repair orders at active sites can have a work party.';
 
@@ -21,9 +27,11 @@ interface PartyRow {
   meeting_point: string;
   hazard_briefing: string;
   work_party_roles: {
+    id: number;
     role: WorkPartyRoleKey;
     spots: number;
     work_party_role_certificates: { certification_types: WorkPartyCertificate }[];
+    work_party_role_signups: { count: number }[];
   }[];
 }
 
@@ -53,7 +61,7 @@ async function readOptionalRows<Row>(page: PostgrestPage): Promise<Row[] | null>
   return tableMissing ? null : rows;
 }
 
-function toParty(row: PartyRow): WorkParty {
+function toParty(row: PartyRow, signedUpRoleIds: Set<number>): WorkParty {
   return {
     id: row.id,
     workOrderId: row.work_order_id,
@@ -63,11 +71,21 @@ function toParty(row: PartyRow): WorkParty {
     hazardBriefing: row.hazard_briefing,
     roles: row.work_party_roles.map((role) => ({
       role: role.role,
-      openSpots: role.spots,
+      // The user ids stay on the server. The client gets only the count and its own sign-up.
+      openSpots: Math.max(0, role.spots - (role.work_party_role_signups[0]?.count ?? 0)),
+      signedUp: signedUpRoleIds.has(role.id),
       certificates: role.work_party_role_certificates.map((link) => link.certification_types)
         .sort((first, second) => first.name.localeCompare(second.name)),
     })).sort((first, second) => workPartyRoles.indexOf(first.role) - workPartyRoles.indexOf(second.role)),
   };
+}
+
+async function readSignedUpRoleIds(userId: string): Promise<Set<number>> {
+  const rows = await fetchAll<{ work_party_role_id: number }>((from, to) =>
+    db().from('work_party_role_signups').select('work_party_role_id').eq('user_id', userId)
+      .order('work_party_role_id').range(from, to),
+  );
+  return new Set(rows.map((row) => row.work_party_role_id));
 }
 
 export async function listOrganizationWorkParties(caller: Caller): Promise<OrganizationWorkParties> {
@@ -92,17 +110,23 @@ export async function listOrganizationWorkParties(caller: Caller): Promise<Organ
     ),
   ]);
   if (parties === null) return { schedulableOrderIds: [], parties: [] };
-  return { schedulableOrderIds: orders.map((order) => order.id), parties: parties.map(toParty) };
+  const signedUpRoleIds = await readSignedUpRoleIds(caller.userId);
+  return {
+    schedulableOrderIds: orders.map((order) => order.id),
+    parties: parties.map((party) => toParty(party, signedUpRoleIds)),
+  };
 }
 
-export async function listVolunteerWorkParties(now = new Date()): Promise<WorkParty[]> {
+export async function listVolunteerWorkParties(caller: Caller, now = new Date()): Promise<WorkParty[]> {
   const parties = await readOptionalRows<PartyRow>((from, to) =>
     db().from('work_parties').select(`${partyFields}, work_orders!inner(sites_pa!inner(id))`)
       .eq('work_orders.status', 'open').eq('work_orders.kind', 'repair').is('work_orders.sites_pa.archived_at', null)
       .or('is_active.eq.true,is_active.is.null', { referencedTable: 'work_orders.sites_pa' })
       .gt('ends_at', now.toISOString()).order('starts_at').order('id').range(from, to),
   );
-  return parties?.map(toParty) ?? [];
+  if (!parties) return [];
+  const signedUpRoleIds = await readSignedUpRoleIds(caller.userId);
+  return parties.map((party) => toParty(party, signedUpRoleIds));
 }
 
 async function requireSchedulableOrder(caller: Caller, rawId: string) {
@@ -162,4 +186,26 @@ export async function scheduleWorkParty(caller: Caller, rawId: string, value: un
   }
   if (error || !Number.isSafeInteger(data)) throw new Error(error?.message ?? 'The work party was not saved.');
   return { id: data as number };
+}
+
+export async function signUpForWorkPartyRole(caller: Caller, rawId: string, value: unknown): Promise<WorkPartySignUp> {
+  const partyId = /^\d+$/.test(rawId) ? Number(rawId) : NaN;
+  if (!Number.isSafeInteger(partyId) || partyId < 1) throw new HttpError(400, 'The work party id is not valid.');
+  const role = (value as { role?: unknown } | null)?.role;
+  if (typeof role !== 'string' || !workPartyRoles.includes(role as WorkPartyRoleKey)) {
+    throw new HttpError(400, 'Choose a work party role.');
+  }
+
+  const { data, error } = await db().rpc('sign_up_for_work_party_role', {
+    p_party: partyId, p_role: role, p_actor: caller.userId,
+  });
+  if (error?.code === 'P0002') throw new HttpError(404, 'Work party role not found.');
+  if (error?.code === 'PT409') throw new HttpError(409, error.message);
+  if (error?.code === '42501') throw new HttpError(403, error.message);
+  if (error) throw new Error(error.message);
+  const result = data as { signed_up: boolean; missing_certifications: string[] } | null;
+  if (result?.signed_up === true) return { partyId, role: role as WorkPartyRoleKey, signedUp: true };
+  if (!result?.missing_certifications?.length) throw new Error('The sign-up was not saved.');
+  throw new HttpError(403, `You need an approved certificate that is valid on the work party date: ${
+    result.missing_certifications.join(', ')}.`);
 }

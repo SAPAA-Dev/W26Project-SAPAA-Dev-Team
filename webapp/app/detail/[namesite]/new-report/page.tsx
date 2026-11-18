@@ -1,6 +1,15 @@
 "use client";
 
-import { getQuestionsOnline, isSteward, addSiteInspectionReport, completeSiteInspectionSubmission, getCurrentUserUid, getCurrentSiteId, getQuestionResponseType, uploadSiteInspectionAnswers, insertInspectionAttachments, rollbackSiteInspectionSubmission, getDateOfVisitQuestionId} from '@/utils/supabase/queries';
+import { getQuestionsOnline, getQuestionResponseType, getDateOfVisitQuestionId } from '@/utils/supabase/forms';
+import { isSteward, getCurrentUserUid } from '@/utils/supabase/users';
+import {
+  addSiteInspectionReport,
+  completeSiteInspectionSubmission,
+  uploadSiteInspectionAnswers,
+  rollbackSiteInspectionSubmission,
+} from '@/utils/supabase/reports';
+import { getCurrentSiteId } from '@/utils/supabase/sites';
+import { insertInspectionAttachments } from '@/utils/supabase/media';
 import { createClient } from '@/utils/supabase/client';
 import { invalidate } from '@/app/v2/_lib/useApi';
 import React, { useState, useEffect, useCallback, useRef } from "react";
@@ -676,6 +685,9 @@ export default function NewReportPage() {
       await completeSiteInspectionSubmission(responseId);
     } catch (error) {
       console.error(error);
+      if (isMountedRef.current) {
+        setSubmitFailed(true);
+      }
       if (siteInspectionReportId !== null) {
         try {
           await rollbackSiteInspectionSubmission(siteInspectionReportId);
@@ -684,7 +696,6 @@ export default function NewReportPage() {
         }
       }
       if (isMountedRef.current) {
-        setSubmitFailed(true);
         setIsSubmitting(false);
       }
       return;
@@ -713,9 +724,9 @@ export default function NewReportPage() {
   // draft lands on the section they left, with no verification popup flash.
   if (isLoading || !isDraftLoaded) {
     return (
-           <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA] flex flex-col items-center justify-center gap-4">
-        <div className="w-16 h-16 border-4 border-[#E4EBE4] border-t-[#356B43] rounded-full animate-spin"></div>
-        <p className="text-[#5B655D] font-medium">Loading inspection form...</p>
+           <div className="min-h-screen classic-page-gradient flex flex-col items-center justify-center gap-4">
+        <div className="w-16 h-16 border-4 border-border-soft border-t-brand-primary rounded-full animate-spin"></div>
+        <p className="text-text-muted font-medium">Loading inspection form...</p>
       </div>
     );
   }
@@ -725,11 +736,11 @@ export default function NewReportPage() {
     : toastMessage;
 
   return (
-    <div className={`min-h-screen bg-[#F7F2EA] flex flex-col ${showVerification ? 'overflow-hidden max-h-screen' : ''}`}>
+    <div className={`min-h-screen bg-page-cream flex flex-col ${showVerification ? 'overflow-hidden max-h-screen' : ''}`}>
 
       {notice && (
         <div role="alert" className="fixed top-5 right-5 z-[200] max-w-md animate-in slide-in-from-top-2 fade-in duration-300">
-          <div className="bg-[#B91C1C] text-white px-4 py-3 rounded-xl shadow-xl border border-red-300">
+          <div className="bg-error text-white px-4 py-3 rounded-xl shadow-xl border border-red-300">
             <p className="text-sm font-medium">{notice}</p>
           </div>
         </div>
@@ -740,23 +751,23 @@ export default function NewReportPage() {
         <div data-testid="fine-print-modal" className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
            <div 
             data-testid="fine-print-overlay"
-            className="absolute inset-0 bg-[#254431]/80 backdrop-blur-sm" 
+            className="absolute inset-0 bg-brand-deep/80 backdrop-blur-sm"
           />
           <div className="relative bg-white w-full max-w-lg sm:max-w-xl lg:max-w-2xl rounded-3xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden lg:max-h-none overflow-hidden animate-in fade-in zoom-in duration-300">
-            <div className="p-6 border-b border-[#E4EBE4] flex items-center gap-3">
-              <div className="w-10 h-10 bg-[#F7F2EA] rounded-full flex items-center justify-center">
-                <ShieldCheck className="w-6 h-6 text-[#356B43]" />
+            <div className="p-6 border-b border-border-soft flex items-center gap-3">
+              <div className="w-10 h-10 bg-page-cream rounded-full flex items-center justify-center">
+                <ShieldCheck className="w-6 h-6 text-brand-primary" />
               </div>
-              <h2 className="text-xl font-bold text-[#254431]">The Fine Print Up Front</h2>
+              <h2 className="text-xl font-bold text-brand-deep">The Fine Print Up Front</h2>
             </div>
 
             <div className="p-4 sm:p-6 space-y-4 overflow-y-auto">
-              <p className="font-medium text-[#254431]">Before proceeding with the site inspection form:</p>
+              <p className="font-medium text-brand-deep">Before proceeding with the site inspection form:</p>
               
-              <div className="bg-[#F7F2EA] p-4 rounded-xl flex gap-3 items-start">
-                <AlertCircle className="w-5 h-5 text-[#356B43] flex-shrink-0 mt-0.5" />
-                <div className="text-sm leading-relaxed text-[#5B655D]">
-                  <p className="font-semibold text-[#254431] mb-2">Important Notice:</p>
+              <div className="bg-page-cream p-4 rounded-xl flex gap-3 items-start">
+                <AlertCircle className="w-5 h-5 text-brand-primary flex-shrink-0 mt-0.5" />
+                <div className="text-sm leading-relaxed text-text-muted">
+                  <p className="font-semibold text-brand-deep mb-2">Important Notice:</p>
                   <section className="space-y-4">
                     <p>
                       This reporting system is <strong>not</strong> intended for emergencies.
@@ -775,7 +786,7 @@ export default function NewReportPage() {
                         <a
                           href="https://www.alberta.ca/report-illegal-activity-call-310-land"
                           target="_blank"
-                          className="underline text-[#356B43]"
+                          className="underline text-brand-primary"
                         >
                           310-LAND
                         </a>.
@@ -787,7 +798,7 @@ export default function NewReportPage() {
                         <a
                           href="https://www.alberta.ca/report-poacher"
                           target="_blank"
-                          className="underline text-[#356B43]"
+                          className="underline text-brand-primary"
                         >
                           online
                         </a>{" "}
@@ -804,9 +815,9 @@ export default function NewReportPage() {
                   data-testid="terms-checkbox" 
                   checked={hasAccepted}
                   onChange={(e) => setHasAccepted(e.target.checked)}
-                  className="w-5 h-5 mt-1 rounded border-[#E4EBE4] text-[#356B43] focus:ring-[#356B43]"
+                  className="w-5 h-5 mt-1 rounded border-border-soft text-brand-primary focus:ring-brand-primary"
                 />
-                <div className="text-sm text-[#4B5563] leading-relaxed">
+                <div className="text-sm text-text-gray leading-relaxed">
                   By agreeing to this, I understand that this form is being used solely for 
                   filling out <strong>Site Inspections</strong> and <strong>not for EMERGENCIES</strong>. I also
                   acknowledge that this Site Inspection is carried out on my own accord.
@@ -814,7 +825,7 @@ export default function NewReportPage() {
                   <div className="mt-3">
                     I have read and agree to the{" "}
                     <Link href={{ pathname: "/terms", query: { from: pathname } }}>
-                      <span className="text-[#356B43] underline font-medium hover:text-[#254431] transition-colors">
+                      <span className="text-brand-primary underline font-medium hover:text-brand-deep transition-colors">
                         terms and conditions
                       </span>
                     </Link>
@@ -823,12 +834,12 @@ export default function NewReportPage() {
               </label>
             </div>
 
-            <div className="p-6 border-t border-[#E4EBE4] bg-[#F7F2EA]/50 space-y-3">
+            <div className="p-6 border-t border-border-soft bg-page-cream/50 space-y-3">
               <div className="flex flex-col sm:flex-row gap-3">
                 <button
                   type="button"
                   onClick={() => router.push(`/detail/${encodeURIComponent(namesite)}`)}
-                  className="w-full sm:flex-1 py-3 text-[#5B655D] font-bold hover:bg-[#E4EBE4] rounded-xl transition-colors"
+                  className="w-full sm:flex-1 py-3 text-text-muted font-bold hover:bg-border-soft rounded-xl transition-colors"
                 >
                   Cancel
                 </button>
@@ -839,7 +850,7 @@ export default function NewReportPage() {
                     setShowVerification(false);
                     hasDismissedVerificationRef.current = true;
                   }}
-                  className="w-full sm:flex-[2] py-3 bg-[#356B43] text-white font-bold rounded-xl shadow-lg hover:bg-[#254431] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                  className="w-full sm:flex-[2] py-3 bg-brand-primary text-white font-bold rounded-xl shadow-lg hover:bg-brand-deep disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                 >
                   Continue to Form
                 </button>
@@ -853,26 +864,26 @@ export default function NewReportPage() {
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 sm:p-6">
           <div 
             data-testid="required-popup-overlay"
-            className="absolute inset-0 bg-[#254431]/80 backdrop-blur-sm" 
+            className="absolute inset-0 bg-brand-deep/80 backdrop-blur-sm"
           />
           <div className="relative bg-white w-full max-w-lg sm:max-w-xl rounded-3xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-            <div className="p-4 sm:p-6 border-b border-[#E4EBE4] flex items-center gap-3">
-              <div className="w-10 h-10 bg-[#F7F2EA] rounded-full flex items-center justify-center">
-                <AlertCircle className="w-6 h-6 text-[#B91C1C]" />
+            <div className="p-4 sm:p-6 border-b border-border-soft flex items-center gap-3">
+              <div className="w-10 h-10 bg-page-cream rounded-full flex items-center justify-center">
+                <AlertCircle className="w-6 h-6 text-error" />
               </div>
-              <h2 className="text-xl font-bold text-[#254431]">Required Questions Missing</h2>
+              <h2 className="text-xl font-bold text-brand-deep">Required Questions Missing</h2>
             </div>
 
             <div className="p-6 space-y-4 overflow-y-auto">
-              <p className="text-[#254431] font-medium">
+              <p className="text-brand-deep font-medium">
                 You must answer all required questions and complete required image metadata before submitting this report.
               </p>
               {missingRequiredQuestionNumbers.length > 0 && (
-                <div className="bg-[#F7F2EA] border border-[#E4EBE4] rounded-xl p-4 max-h-64 overflow-y-auto">
-                  <p className="text-sm font-semibold text-[#254431] mb-2">
+                <div className="bg-page-cream border border-border-soft rounded-xl p-4 max-h-64 overflow-y-auto">
+                  <p className="text-sm font-semibold text-brand-deep mb-2">
                     Missing required question numbers:
                   </p>
-                  <ul className="list-disc pl-5 text-sm text-[#5B655D] space-y-1">
+                  <ul className="list-disc pl-5 text-sm text-text-muted space-y-1">
                     {missingRequiredQuestionNumbers.map((questionNumber) => (
                       <li key={questionNumber}>{questionNumber}</li>
                     ))}
@@ -880,11 +891,11 @@ export default function NewReportPage() {
                 </div>
               )}
               {missingImageMetadataDetails.length > 0 && (
-                <div className="bg-[#F7F2EA] border border-[#E4EBE4] rounded-xl p-4 max-h-64 overflow-y-auto">
-                  <p className="text-sm font-semibold text-[#254431] mb-2">
+                <div className="bg-page-cream border border-border-soft rounded-xl p-4 max-h-64 overflow-y-auto">
+                  <p className="text-sm font-semibold text-brand-deep mb-2">
                     Missing required image fields:
                   </p>
-                  <ul className="list-disc pl-5 text-sm text-[#5B655D] space-y-1">
+                  <ul className="list-disc pl-5 text-sm text-text-muted space-y-1">
                     {missingImageMetadataDetails.map((detail) => (
                       <li key={detail}>{detail}</li>
                     ))}
@@ -893,11 +904,11 @@ export default function NewReportPage() {
               )}
             </div>
 
-            <div className="p-6 border-t border-[#E4EBE4] bg-[#F7F2EA]/50">
+            <div className="p-6 border-t border-border-soft bg-page-cream/50">
               <button
                 type="button"
                 onClick={() => setShowRequiredPopup(false)}
-                className="w-full py-3 bg-[#356B43] text-white font-bold rounded-xl shadow-lg hover:bg-[#254431] transition-all"
+                className="w-full py-3 bg-brand-primary text-white font-bold rounded-xl shadow-lg hover:bg-brand-deep transition-all"
               >
                 Back to Form
               </button>
@@ -907,14 +918,14 @@ export default function NewReportPage() {
       )}
 
       {/* --- CONSOLIDATED HEADER --- */}
-      <header className="bg-gradient-to-r from-[#254431] to-[#356B43] text-white px-4 sm:px-6 py-4 shadow-lg">
+      <header className="classic-header-gradient text-white px-4 sm:px-6 py-4 shadow-lg">
         <div className="max-w-7xl mx-auto">
           <div className="float-right -mt-4"><UserNavBar /></div>
 
         <button
           type="button"
           onClick={() => router.push(`/detail/${encodeURIComponent(namesite)}`)}
-          className="flex items-center gap-1.5 text-[#86A98A] hover:text-white transition-colors mb-4 group"
+          className="flex items-center gap-1.5 text-on-brand hover:text-white transition-colors mb-4 group"
           data-testid="back-button"
         >
           <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
@@ -935,7 +946,7 @@ export default function NewReportPage() {
             />
             <div>
               <h1 className="text-3xl font-bold mt-2.5">Site Inspection Form</h1>
-              <div className="text-[#E4EBE4]">
+              <div className="text-border-soft">
                 <span className="text-base">{namesite}</span>
               </div>
             </div>
@@ -946,8 +957,8 @@ export default function NewReportPage() {
 
       {hasDroppedDraftPhotos && (
         <div data-testid="draft-photos-note" role="status" className="max-w-7xl w-full mx-auto px-4 sm:px-6 mt-4">
-          <div className="bg-white border border-[#E4EBE4] rounded-xl px-4 py-3 flex items-start gap-3 text-sm text-[#254431]">
-            <AlertCircle className="w-5 h-5 text-[#356B43] flex-shrink-0 mt-0.5" />
+          <div className="bg-white border border-border-soft rounded-xl px-4 py-3 flex items-start gap-3 text-sm text-brand-deep">
+            <AlertCircle className="w-5 h-5 text-brand-primary flex-shrink-0 mt-0.5" />
             <p>Your saved draft was restored, but photos are not kept in a draft. Please add your photos again before you submit.</p>
           </div>
         </div>

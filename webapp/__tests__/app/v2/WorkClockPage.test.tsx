@@ -24,7 +24,14 @@ jest.mock('@/lib/api/v1/client', () => ({
       super(message);
     }
   },
-  api: { openWorkOrders: jest.fn(), clockIn: jest.fn(), clockOut: jest.fn(), volunteerWorkParties: jest.fn() },
+  api: {
+    openWorkOrders: jest.fn(),
+    clockIn: jest.fn(),
+    clockOut: jest.fn(),
+    volunteerWorkParties: jest.fn(),
+    uploadConditionPhoto: jest.fn(),
+    reportWorkOrderDone: jest.fn(),
+  },
 }));
 
 const order = (over: Partial<ClockedWorkOrder> = {}): ClockedWorkOrder => ({
@@ -37,6 +44,10 @@ const order = (over: Partial<ClockedWorkOrder> = {}): ClockedWorkOrder => ({
   targetDate: '2026-11-20',
   runningEntry: null,
   totalMinutes: 0,
+  audience: 'everyone',
+  tasks: [],
+  assignments: [],
+  myAssignment: null,
   ...over,
 });
 
@@ -96,6 +107,58 @@ it('(11.0.1 AT2) shows a retry for a failed party read and still lets the volunt
   expect(await screen.findByText('Work parties did not load')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Clock in' })).toBeEnabled();
+});
+
+it('(US 11.0.4 AT1) asks for an after photo before it reports the work done', async () => {
+  const myAssignment = {
+    id: 41,
+    personId: 9,
+    memberNo: 'M-1',
+    displayName: 'Pat Steward',
+    assignedBy: null,
+    status: 'assigned' as const,
+    completedConditionIds: [],
+    reportNote: '',
+    photoUrl: null,
+    reportedAt: null,
+    confirmedAt: null,
+  };
+  (api.openWorkOrders as jest.Mock).mockResolvedValue([
+    order({ myAssignment, assignments: [{ personId: 9, displayName: 'Pat Steward' }] }),
+  ]);
+
+  render(<WorkOrdersPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Report done' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Report done' }));
+
+  expect(await within(dialog).findByText('Add an after photo before you report the work done.')).toBeVisible();
+  expect(api.reportWorkOrderDone).not.toHaveBeenCalled();
+});
+
+it('(US 11.0.4) hides clock-in after the person reports the work done', async () => {
+  const myAssignment = {
+    id: 41,
+    personId: 9,
+    memberNo: 'M-1',
+    displayName: 'Pat Steward',
+    assignedBy: null,
+    status: 'reported_done' as const,
+    completedConditionIds: [],
+    reportNote: 'Gate fixed.',
+    photoUrl: null,
+    reportedAt: '2026-11-06T18:00:00.000Z',
+    confirmedAt: null,
+  };
+  (api.openWorkOrders as jest.Mock).mockResolvedValue([
+    order({ myAssignment, assignments: [{ personId: myAssignment.personId, displayName: myAssignment.displayName }] }),
+  ]);
+
+  render(<WorkOrdersPage />);
+
+  expect(await screen.findByText(/You reported this done/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Clock in' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Report done' })).not.toBeInTheDocument();
 });
 
 afterEach(() => {

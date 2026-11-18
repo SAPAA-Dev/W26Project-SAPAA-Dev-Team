@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Search, Trees, X } from "lucide-react";
-import type { ProtectedAreaChoice } from "@/utils/supabase/queries";
+import type { ProtectedAreaChoice } from "@/utils/supabase/sites";
 import { useListbox } from "@/hooks/useListbox";
 
 interface ProtectedAreaFieldProps {
@@ -56,18 +56,18 @@ export default function ProtectedAreaField({
 
   return (
     <div>
-      <label className="block text-sm font-semibold text-[#254431] mb-2 flex items-center gap-2">
-        <Trees className="w-4 h-4 text-[#356B43]" />
+      <label className="block text-sm font-semibold text-brand-deep mb-2 flex items-center gap-2">
+        <Trees className="w-4 h-4 text-brand-primary" />
         Protected Area
       </label>
 
       {selectedId !== null ? (
-        <div className="flex items-center justify-between w-full px-4 py-3 bg-[#F7F2EA] border-2 border-[#86A98A] rounded-xl">
+        <div className="flex items-center justify-between w-full px-4 py-3 bg-page-cream border-2 border-brand-sage rounded-xl">
           <div>
-            <p data-testid={`${testIdPrefix}-selected-name`} className="text-sm font-medium text-[#1E2520]">
+            <p data-testid={`${testIdPrefix}-selected-name`} className="text-sm font-medium text-text-primary">
               {selected?.name ?? "Unknown protected area"}
             </p>
-            <p data-testid={`${testIdPrefix}-selected-detail`} className="text-xs text-[#5B655D]">
+            <p data-testid={`${testIdPrefix}-selected-detail`} className="text-xs text-text-muted">
               {selected ? detailLine(selected) : `Id ${selectedId}`}
             </p>
           </div>
@@ -80,21 +80,21 @@ export default function ProtectedAreaField({
               setQuery("");
             }}
             disabled={disabled}
-            className="text-[#5B655D] hover:text-[#254431] transition-colors ml-2 flex-shrink-0"
+            className="text-text-muted hover:text-brand-deep transition-colors ml-2 flex-shrink-0"
           >
             <X size={14} />
           </button>
         </div>
       ) : (
         <div className="relative">
-          <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5B655D] pointer-events-none" />
+          <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
           <input
             data-testid={`${testIdPrefix}-search`}
             {...listbox.inputProps}
             type="text"
             aria-label="Search protected areas"
             autoComplete="off"
-            className="w-full pl-8 pr-3 py-3 text-sm bg-[#F7F2EA] border-2 border-[#86A98A] rounded-xl text-[#1E2520] placeholder:text-[#5B655D] focus:outline-none focus:ring-2 focus:ring-[#356B43] transition-all"
+            className="w-full pl-8 pr-3 py-3 text-sm bg-page-cream border-2 border-brand-sage rounded-xl text-text-primary placeholder:text-text-muted classic-field-focus transition-all"
             placeholder="Search by name, FID, or type"
             value={query}
             onChange={(event) => {
@@ -107,9 +107,9 @@ export default function ProtectedAreaField({
             disabled={disabled}
           />
           {open && (
-            <div className="mt-1 bg-white border-2 border-[#E4EBE4] rounded-xl shadow-lg z-10 max-h-40 overflow-y-auto">
+            <div className="mt-1 bg-white border-2 border-border-soft rounded-xl shadow-lg z-10 max-h-40 overflow-y-auto">
               {matches.length === 0 ? (
-                <p className="text-xs text-[#5B655D] text-center py-3">No protected areas found</p>
+                <p className="text-xs text-text-muted text-center py-3">No protected areas found</p>
               ) : (
                 <ul {...listbox.listProps} aria-label="Protected areas">
                   {matches.map((area, index) => (
@@ -119,8 +119,8 @@ export default function ProtectedAreaField({
                       data-testid={`${testIdPrefix}-option-${area.id}`}
                       className="w-full text-left px-3 py-2 cursor-pointer hover:bg-green-50 aria-selected:bg-green-50 transition-colors"
                     >
-                      <p className="text-sm font-medium text-[#1E2520]">{area.name}</p>
-                      <p className="text-xs text-[#5B655D]">{detailLine(area)}</p>
+                      <p className="text-sm font-medium text-text-primary">{area.name}</p>
+                      <p className="text-xs text-text-muted">{detailLine(area)}</p>
                     </li>
                   ))}
                 </ul>

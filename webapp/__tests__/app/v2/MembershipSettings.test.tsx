@@ -76,7 +76,7 @@ describe('(1.0.7 MA-levels) membership settings: levels', () => {
     expect(rows[2]).toHaveTextContent('Needs approval');
     expect(rows[2]).toHaveTextContent('Not in the roster');
     expect(rows[2]).toHaveTextContent('Inactive');
-    expect(screen.getByRole('link', { name: 'Back to settings' })).toHaveAttribute('href', '/v2/me/settings');
+    expect(screen.getByRole('link', { name: 'Back to manage' })).toHaveAttribute('href', '/v2/manage');
   });
 
   it('(1.0.7 MA-levels) refuses a non-admin and loads nothing', async () => {

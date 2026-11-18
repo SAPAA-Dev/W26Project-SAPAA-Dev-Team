@@ -1,4 +1,5 @@
 import React from 'react';
+jest.mock('@/app/v2/_components/people/Certificates', () => ({ Certificates: () => null }));
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import PeopleView from '@/app/v2/_components/admin/PeopleView';
 import { invalidate } from '@/app/v2/_lib/useApi';

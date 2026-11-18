@@ -15,6 +15,7 @@ export default function CertificationTypesPage() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [issuer, setIssuer] = useState('');
+  const [expiryRequired, setExpiryRequired] = useState(true);
   const [nameError, setNameError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -42,6 +43,7 @@ export default function CertificationTypesPage() {
     setName('');
     setDescription('');
     setIssuer('');
+    setExpiryRequired(true);
     setNameError(null);
     setFormError(null);
   }
@@ -51,6 +53,7 @@ export default function CertificationTypesPage() {
     setName(type.name);
     setDescription(type.description);
     setIssuer(type.issuer);
+    setExpiryRequired(type.expiryRequired);
     setSaved(null);
     setNameError(null);
     setFormError(null);
@@ -75,7 +78,7 @@ export default function CertificationTypesPage() {
     setNameError(null);
     setSaving(true);
     try {
-      const details = { organizationId: organization.id, description, issuer };
+      const details = { organizationId: organization.id, description, issuer, expiryRequired };
       const result = editing
         ? await api.editCertificationType(editing.id, details)
         : await api.createCertificationType({ ...details, name });
@@ -128,6 +131,11 @@ export default function CertificationTypesPage() {
                   <input id="certification-issuer" className={`${inputCls} min-h-12`} value={issuer}
                     onChange={(event) => setIssuer(event.target.value)} maxLength={200} readOnly={saving} />
                 </Field>
+                <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
+                  <input type="checkbox" checked={expiryRequired} disabled={saving}
+                    onChange={(event) => setExpiryRequired(event.target.checked)} className="size-5 accent-[var(--forest)]" />
+                  Expiry date required
+                </label>
                 {formError && <p role="alert" className="text-sm font-semibold text-[var(--clay-ink)]">{formError}</p>}
                 {saved && <p role="status" className="text-sm font-semibold">{saved}</p>}
                 <div className="flex flex-wrap gap-3">
@@ -147,6 +155,7 @@ export default function CertificationTypesPage() {
                       <div><p className="font-semibold">{type.name}</p>
                         {type.description && <p>{type.description}</p>}
                         {type.issuer && <p className="text-sm text-[var(--ink-2)]">Issuer: {type.issuer}</p>}
+                        <p className="text-sm">Expiry date: {type.expiryRequired ? 'Required' : 'Optional'}</p>
                       </div>
                       <button type="button" onClick={() => startEdit(type)} disabled={saving} className={btn.secondary}
                         aria-label={`Edit ${type.name}`}>Edit</button>

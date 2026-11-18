@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import BoundaryUpload from '@/app/v2/_components/site/BoundaryUpload';
 import { invalidate } from '@/app/v2/_lib/useApi';
 
@@ -31,6 +32,21 @@ beforeEach(() => {
 });
 
 describe('BoundaryUpload (US 8.0.3)', () => {
+  it('(v2 contrast AT3) reaches the file input with Tab inside the visible focus label', async () => {
+    const user = userEvent.setup();
+    render(<BoundaryUpload slug="Bunchberry Meadows" />);
+    const input = await screen.findByLabelText('Choose a .geojson, .json or .kml file');
+    const label = input.closest('label');
+    expect(label).toHaveClass('file-picker');
+    expect(label).toBeVisible();
+    expect(label).not.toHaveAttribute('tabindex');
+    await user.tab();
+    expect(input).toHaveFocus();
+    expect(mockApi.saveBoundary).not.toHaveBeenCalled();
+    await user.tab();
+    expect(input).not.toHaveFocus();
+  });
+
   it('(US 8.0.3) shows a preview of a valid polygon and saves it (AT1)', async () => {
     render(<BoundaryUpload slug="Bunchberry Meadows" />);
     await screen.findByText(/A boundary is saved/);

@@ -7,7 +7,7 @@ import Image from 'next/image';
 import { Archive, ClipboardList, Search } from 'lucide-react';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import UserNavBar from '@/components/HeaderDropdown';
-import { getAllSiteReportsPage, type SiteReportSummary } from '@/utils/supabase/queries';
+import { getAllSiteReportsPage, type SiteReportSummary } from '@/utils/supabase/reports';
 import { REPORT_FILTER_LENGTH } from '@/lib/reportList';
 import { ReportListFilters, ReportPageNav, useReportList, useReportPage } from '@/components/site-detail/ReportListControls';
 
@@ -64,8 +64,8 @@ function Reports() {
 
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA]">
-        <div className="bg-gradient-to-r from-[#254431] to-[#356B43] text-white px-6 py-4 shadow-lg">
+      <div className="min-h-screen classic-page-gradient">
+        <div className="classic-header-gradient text-white px-6 py-4 shadow-lg">
           <div className="max-w-7xl mx-auto flex items-center justify-between">
             <div className="flex items-center gap-4">
               <Image
@@ -78,7 +78,7 @@ function Reports() {
               />
               <div>
                 <h1 className="text-3xl font-bold mt-3">Inspection Reports</h1>
-                <p className="text-[#E4EBE4] text-base mt-0.5">
+                <p className="text-border-soft text-base mt-0.5">
                   Active inspection reports
                 </p>
               </div>
@@ -90,7 +90,7 @@ function Reports() {
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-6 mt-2">
           <div className="mb-4 relative max-w-md">
-            <Search aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#5B655D]" />
+            <Search aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
             <input
               type="search"
               value={list.text('q')}
@@ -99,42 +99,42 @@ function Reports() {
               aria-label="Search reports"
               placeholder="Search by site, report number, or steward"
               data-testid="reports-search"
-              className="w-full pl-12 pr-4 py-3 bg-white border-2 border-[#E4EBE4] rounded-xl text-[#1E2520] placeholder:text-[#5B655D] focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-transparent shadow-sm"
+              className="w-full pl-12 pr-4 py-3 bg-white border-2 border-border-soft rounded-xl text-text-primary placeholder:text-text-muted classic-field-focus focus:border-transparent shadow-sm"
             />
           </div>
           <ReportListFilters list={list} site />
           <ReportPageNav data={reports.error ? undefined : reports.data} updating={reports.updating} onPage={(page) => list.set('page', String(page))} />
 
           {reports.error ? (
-            <div role="alert" className="mt-6 rounded-2xl bg-white p-6 text-[#254431]">
+            <div role="alert" className="mt-6 rounded-2xl bg-white p-6 text-brand-deep">
               <h2 className="font-bold">Unable to Load Reports</h2>
               <p className="mt-2">{reports.error.message}</p>
               <button type="button" onClick={reports.refetch} className="mt-2 min-h-11 font-semibold underline">Try Again</button>
             </div>
           ) : !reports.data ? (
-            <p role="status" className="py-6 text-[#254431]">Loading inspection reports…</p>
+            <p role="status" className="py-6 text-brand-deep">Loading inspection reports…</p>
           ) : reports.data.items.length === 0 ? (
             <div className="mt-6 bg-white rounded-2xl shadow-sm p-10 text-center">
-              <ClipboardList className="w-10 h-10 text-[#5B655D] mx-auto mb-4" />
-              <p className="text-[#5B655D]">
+              <ClipboardList className="w-10 h-10 text-text-muted mx-auto mb-4" />
+              <p className="text-text-muted">
                 {list.filtered ? 'No reports match your filters.' : 'No inspection reports recorded yet.'}
               </p>
             </div>
           ) : (
-            <ul className="mt-6 bg-white rounded-2xl shadow-sm divide-y divide-[#E4EBE4]" data-testid="reports-list">
+            <ul className="mt-6 bg-white rounded-2xl shadow-sm divide-y divide-border-soft" data-testid="reports-list">
               {reports.data.items.map((report) => (
                 <li key={report.id} data-testid={`report-row-${report.id}`} className="flex flex-col gap-1 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                   <div>
-                    <p className="font-semibold text-[#254431]">
+                    <p className="font-semibold text-brand-deep">
                       <SiteName report={report} />
                     </p>
-                    <p className="mt-1 text-sm text-[#5B655D]">
+                    <p className="mt-1 text-sm text-text-muted">
                       {report.inspectionNo ?? `Report #${report.id}`} · {formatDate(report.inspectionDate ?? report.createdAt?.slice(0, 10), 'medium', { missingLabel: 'Date not recorded' })}
                     </p>
                   </div>
-                  <p className="text-sm text-[#5B655D]" data-testid={`report-submitter-${report.id}`}>
+                  <p className="text-sm text-text-muted" data-testid={`report-submitter-${report.id}`}>
                     {report.submitterId && report.submitterName ? (
-                      <Link href={`/people/${report.submitterId}`} className="font-semibold text-[#356B43] hover:underline">
+                      <Link href={`/people/${report.submitterId}`} className="font-semibold text-brand-primary hover:underline">
                         {report.submitterName}
                       </Link>
                     ) : (

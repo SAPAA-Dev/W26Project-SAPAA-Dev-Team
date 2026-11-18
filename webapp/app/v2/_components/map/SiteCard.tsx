@@ -1,5 +1,6 @@
 'use client';
 
+import { btn } from '../flows/ui';
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
@@ -186,7 +187,7 @@ export default function SiteCard({ site, index, total, direction, onStep, onClos
       <div className="mt-5 space-y-2">
         <Link
           href={`/v2/sites/${slug}/inspect`}
-          className="press flex h-[52px] items-center justify-center gap-2 rounded-[var(--radius-m)] bg-[var(--forest)] text-[16px] font-bold text-[var(--birch)] hover:bg-[var(--forest-2)]"
+          className={`${btn.primary} h-[52px] w-full`}
         >
           <ClipboardPen size={19} aria-hidden />
           Start inspection

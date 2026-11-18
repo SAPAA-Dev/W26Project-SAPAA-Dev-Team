@@ -109,10 +109,10 @@ function profileQuery(personId: string | undefined, page: number) {
 function TagList({ label, tags }: { label: string; tags: string[] }) {
   return (
     <div>
-      <p className="text-sm font-medium text-[#5B655D]">{label}</p>
+      <p className="text-sm font-medium text-text-muted">{label}</p>
       <ul className="mt-2 flex flex-wrap gap-2">
         {tags.map((tag) => (
-          <li key={tag} className="rounded-lg bg-[#E4EBE4] px-2.5 py-1 text-sm text-[#254431]">{tag}</li>
+          <li key={tag} className="rounded-lg bg-border-soft px-2.5 py-1 text-sm text-brand-deep">{tag}</li>
         ))}
       </ul>
     </div>
@@ -122,19 +122,19 @@ function TagList({ label, tags }: { label: string; tags: string[] }) {
 function ContactList({ socials }: { socials?: Socials }) {
   if (!SOCIAL_FIELDS.some(({ key }) => socials?.[key])) return null;
   return (
-    <div className="mt-6 border-t border-[#E4EBE4] pt-5" data-testid="profile-contact">
-      <p className="text-sm font-medium text-[#5B655D]">Contact</p>
+    <div className="mt-6 border-t border-border-soft pt-5" data-testid="profile-contact">
+      <p className="text-sm font-medium text-text-muted">Contact</p>
       <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
         {SOCIAL_FIELDS.map(({ key, label, kind }) => {
           const value = socials?.[key];
           if (!value) return null;
           return (
             <li key={key} className="text-sm">
-              <span className="font-semibold text-[#254431]">{label}: </span>
+              <span className="font-semibold text-brand-deep">{label}: </span>
               <a
                 href={socialHref(kind, value)}
                 {...(kind === 'link' ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                className="text-[#356B43] underline break-all"
+                className="text-brand-primary underline break-all"
               >
                 {value}
               </a>
@@ -163,14 +163,14 @@ function ProfileEditForm({
   saving: boolean;
   saveError: string | null;
 }) {
-  const inputClass = 'mt-1 block w-full rounded-lg border border-[#B9C8BC] px-3 py-2';
+  const inputClass = 'mt-1 block w-full rounded-lg border border-input-border px-3 py-2';
   const checkedInputClass = `${inputClass} user-invalid:border-red-600 user-invalid:bg-red-50`;
   return (
     <form onSubmit={onSubmit} className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
-      <h2 className="text-xl font-bold text-[#254431]">Edit profile</h2>
-      <p className="mt-1 text-sm text-[#5B655D]">Your role and account credentials are managed separately.</p>
+      <h2 className="text-xl font-bold text-brand-deep">Edit profile</h2>
+      <p className="mt-1 text-sm text-text-muted">Your role and account credentials are managed separately.</p>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <label className="text-sm font-semibold text-[#254431]">
+        <label className="text-sm font-semibold text-brand-deep">
           Display name
           <input
             value={form.displayName}
@@ -185,12 +185,12 @@ function ProfileEditForm({
         <TagPicker label="Skills" values={form.skills} options={options.skills} onChange={(skills) => onChange({ ...form, skills })} />
         <TagPicker label="Focus areas" values={form.focusAreas} options={options.focusAreas} onChange={(focusAreas) => onChange({ ...form, focusAreas })} />
       </div>
-      <h3 className="mt-6 text-base font-bold text-[#254431]">
-        Contact <span className="text-sm font-normal text-[#5B655D]">(email required, the rest optional, visible to signed-in members)</span>
+      <h3 className="mt-6 text-base font-bold text-brand-deep">
+        Contact <span className="text-sm font-normal text-text-muted">(email required, the rest optional, visible to signed-in members)</span>
       </h3>
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
         {SOCIAL_FIELDS.map(({ key, label, kind }) => (
-          <label key={key} className="text-sm font-semibold text-[#254431]">
+          <label key={key} className="text-sm font-semibold text-brand-deep">
             {label}
             <input
               type={kind === 'email' ? 'email' : kind === 'phone' ? 'tel' : 'url'}
@@ -207,11 +207,11 @@ function ProfileEditForm({
       </div>
       {saveError && <p role="alert" className="mt-5 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{saveError}</p>}
       <div className="mt-6 flex gap-3">
-        <button disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-[#356B43] px-4 py-2.5 font-semibold text-white disabled:opacity-60">
+        <button disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-brand-primary px-4 py-2.5 font-semibold text-white disabled:opacity-60">
           <Save className="h-4 w-4" />
           {saving ? 'Saving…' : 'Save changes'}
         </button>
-        <button type="button" onClick={onCancel} className="rounded-xl px-4 py-2.5 font-semibold text-[#254431]">Cancel</button>
+        <button type="button" onClick={onCancel} className="rounded-xl px-4 py-2.5 font-semibold text-brand-deep">Cancel</button>
       </div>
     </form>
   );
@@ -222,8 +222,8 @@ function StewardedSites({ sites }: { sites: StewardedSite[] }) {
   return (
     <section className="mt-6 rounded-2xl bg-white p-6 shadow-sm" data-testid="stewarded-sites">
       <div className="flex items-center gap-2">
-        <UserCheck className="h-5 w-5 text-[#356B43]" />
-        <h2 className="text-xl font-bold text-[#254431]">Steward of</h2>
+        <UserCheck className="h-5 w-5 text-brand-primary" />
+        <h2 className="text-xl font-bold text-brand-deep">Steward of</h2>
       </div>
       <ul className="mt-4 flex flex-wrap gap-2">
         {sites.map((site) => (
@@ -231,14 +231,14 @@ function StewardedSites({ sites }: { sites: StewardedSite[] }) {
             {site.isActive ? (
               <Link
                 href={`/detail/${encodeURIComponent(site.namesite)}`}
-                className="inline-block rounded-lg bg-[#E4EBE4] px-3 py-1.5 text-sm font-semibold text-[#254431] hover:underline"
+                className="inline-block rounded-lg bg-border-soft px-3 py-1.5 text-sm font-semibold text-brand-deep hover:underline"
               >
                 {site.namesite}
               </Link>
             ) : (
               <span
                 data-testid={`stewarded-site-inactive-${site.siteId}`}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#E4EBE4] px-3 py-1.5 text-sm font-semibold text-[#5B655D]"
+                className="inline-flex items-center gap-2 rounded-lg bg-border-soft px-3 py-1.5 text-sm font-semibold text-text-muted"
               >
                 {site.namesite}
                 <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-600">Inactive</span>
@@ -265,9 +265,9 @@ function StatCard({
   return (
     <div className="rounded-2xl bg-white p-5 shadow-sm">
       {icon}
-      <p className="mt-3 text-sm font-medium text-[#5B655D]">{label}</p>
-      <p className="text-2xl font-bold text-[#254431] sm:text-3xl">{value}</p>
-      {detail && <p className="mt-1 text-sm text-[#5B655D]">{detail}</p>}
+      <p className="mt-3 text-sm font-medium text-text-muted">{label}</p>
+      <p className="text-2xl font-bold text-brand-deep sm:text-3xl">{value}</p>
+      {detail && <p className="mt-1 text-sm text-text-muted">{detail}</p>}
     </div>
   );
 }
@@ -314,23 +314,23 @@ function InspectionHistory({
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
   const first = (page - 1) * pageSize + 1;
   const last = first + history.length - 1;
-  const navButtonClass = 'rounded-lg border border-[#B9C8BC] px-3 py-1.5 text-sm font-semibold text-[#254431] disabled:opacity-50';
+  const navButtonClass = 'rounded-lg border border-input-border px-3 py-1.5 text-sm font-semibold text-brand-deep disabled:opacity-50';
   return (
     <section className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
       <div className="flex items-center gap-2">
-        <Leaf className="h-5 w-5 text-[#356B43]" />
-        <h2 className="text-xl font-bold text-[#254431]">Inspection history</h2>
+        <Leaf className="h-5 w-5 text-brand-primary" />
+        <h2 className="text-xl font-bold text-brand-deep">Inspection history</h2>
       </div>
-      <p className="mt-1 text-sm text-[#5B655D]">Web inspection records only.</p>
+      <p className="mt-1 text-sm text-text-muted">Web inspection records only.</p>
       {history.length === 0 ? (
-        <p className="py-8 text-sm text-[#5B655D]">No inspection reports recorded yet.</p>
+        <p className="py-8 text-sm text-text-muted">No inspection reports recorded yet.</p>
       ) : (
-        <ul className="mt-5 divide-y divide-[#E4EBE4]">
+        <ul className="mt-5 divide-y divide-border-soft">
           {history.map((inspection) => {
             const content = (
               <>
-                <p className="font-semibold text-[#254431]"><HistorySiteName inspection={inspection} /></p>
-                <p className="mt-1 text-sm text-[#5B655D]">{formatDate(inspection.inspectionDate, 'medium', { missingLabel: 'Date not recorded' })}</p>
+                <p className="font-semibold text-brand-deep"><HistorySiteName inspection={inspection} /></p>
+                <p className="mt-1 text-sm text-text-muted">{formatDate(inspection.inspectionDate, 'medium', { missingLabel: 'Date not recorded' })}</p>
               </>
             );
             const canOpenReport = inspection.siteId !== null
@@ -342,7 +342,7 @@ function InspectionHistory({
                 {canOpenReport ? (
                   <Link
                     href={`/detail/${encodeURIComponent(inspection.siteName)}?report=${inspection.id}`}
-                    className="block w-full rounded-lg py-4 hover:bg-[#F7F2EA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#356B43]"
+                    className="block w-full rounded-lg py-4 hover:bg-page-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
                   >
                     {content}
                   </Link>
@@ -361,7 +361,7 @@ function InspectionHistory({
       )}
       {total > pageSize && (
         <nav aria-label="Inspection history pages" className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-[#5B655D]" aria-live="polite">
+          <p className="text-sm text-text-muted" aria-live="polite">
             Showing {first}–{last} of {total} reports.
           </p>
           <div className="flex gap-2">
@@ -490,19 +490,19 @@ export default function ProfilePage({ personId }: { personId?: string }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen grid place-items-center bg-[#F7F2EA]">
-        <Loader2 className="h-10 w-10 animate-spin text-[#356B43]" aria-label="Loading profile" />
+      <div className="min-h-screen grid place-items-center bg-page-cream">
+        <Loader2 className="h-10 w-10 animate-spin text-brand-primary" aria-label="Loading profile" />
       </div>
     );
   }
 
   if (error || !data) {
     return (
-      <main className="min-h-screen grid place-items-center bg-[#F7F2EA] p-6">
+      <main className="min-h-screen grid place-items-center bg-page-cream p-6">
         <div className="max-w-lg rounded-2xl bg-white p-8 text-center shadow-sm">
-          <h1 className="text-2xl font-bold text-[#254431]">Profile unavailable</h1>
-          <p className="mt-3 text-[#5B655D]">{error ?? 'Unable to load profile.'}</p>
-          <button onClick={() => void loadProfile()} className="mt-6 rounded-xl bg-[#356B43] px-5 py-3 font-semibold text-white">Try again</button>
+          <h1 className="text-2xl font-bold text-brand-deep">Profile unavailable</h1>
+          <p className="mt-3 text-text-muted">{error ?? 'Unable to load profile.'}</p>
+          <button onClick={() => void loadProfile()} className="mt-6 rounded-xl bg-brand-primary px-5 py-3 font-semibold text-white">Try again</button>
         </div>
       </main>
     );
@@ -510,8 +510,8 @@ export default function ProfilePage({ personId }: { personId?: string }) {
 
   const { profile, stats, history, pagination } = data;
   return (
-    <main className="min-h-screen bg-[#F7F2EA] text-[#1E2520]">
-      <header className="bg-gradient-to-r from-[#254431] to-[#356B43] px-6 py-5 text-white">
+    <main className="min-h-screen bg-page-cream text-text-primary">
+      <header className="classic-header-gradient px-6 py-5 text-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between">
           <button
             type="button"
@@ -530,19 +530,19 @@ export default function ProfilePage({ personId }: { personId?: string }) {
         <section className="rounded-2xl bg-white p-6 shadow-sm sm:p-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-5">
-              <div className="grid h-20 w-20 place-items-center overflow-hidden rounded-full bg-[#E4EBE4] text-[#356B43]">
+              <div className="grid h-20 w-20 place-items-center overflow-hidden rounded-full bg-border-soft text-brand-primary">
                 <UserRound className="h-9 w-9" />
               </div>
               <div>
-                <p className="text-sm font-semibold uppercase tracking-wide text-[#5B655D]">{profile.role}</p>
-                <h1 className="text-3xl font-bold text-[#254431]">{profile.displayName}</h1>
-                <p className="mt-1 text-sm text-[#5B655D]">SAPAA steward profile</p>
+                <p className="text-sm font-semibold uppercase tracking-wide text-text-muted">{profile.role}</p>
+                <h1 className="text-3xl font-bold text-brand-deep">{profile.displayName}</h1>
+                <p className="mt-1 text-sm text-text-muted">SAPAA steward profile</p>
               </div>
             </div>
             {data.isOwner && !editing && (
               <button
                 onClick={() => { setEditing(true); setSaved(false); }}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#356B43] px-4 py-2.5 font-semibold text-[#254431]"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-brand-primary px-4 py-2.5 font-semibold text-brand-deep"
               >
                 <Pencil className="h-4 w-4" />
                 Edit profile
@@ -550,14 +550,14 @@ export default function ProfilePage({ personId }: { personId?: string }) {
             )}
           </div>
           {(profile.skills.length > 0 || profile.focusAreas.length > 0) && (
-            <div className="mt-6 grid gap-5 border-t border-[#E4EBE4] pt-5 sm:grid-cols-2">
+            <div className="mt-6 grid gap-5 border-t border-border-soft pt-5 sm:grid-cols-2">
               {profile.skills.length > 0 && <TagList label="Skills" tags={profile.skills} />}
               {profile.focusAreas.length > 0 && <TagList label="Focus areas" tags={profile.focusAreas} />}
             </div>
           )}
           <ContactList socials={profile.socials} />
           {saved && (
-            <p role="status" className="mt-5 flex items-center gap-2 text-sm font-medium text-[#17633B]">
+            <p role="status" className="mt-5 flex items-center gap-2 text-sm font-medium text-confirmation-ink">
               <Check className="h-4 w-4" />
               Profile saved.
             </p>
@@ -579,37 +579,37 @@ export default function ProfilePage({ personId }: { personId?: string }) {
         <StewardedSites sites={stewardedSites} />
 
         <section className="mt-6 grid gap-4 sm:grid-cols-2">
-          <StatCard icon={<ClipboardList className="h-5 w-5 text-[#356B43]" />} label="Inspection reports submitted" value={stats.inspectionCount} />
-          <StatCard icon={<MapPin className="h-5 w-5 text-[#356B43]" />} label="Distinct sites inspected" value={stats.distinctSiteCount} />
+          <StatCard icon={<ClipboardList className="h-5 w-5 text-brand-primary" />} label="Inspection reports submitted" value={stats.inspectionCount} />
+          <StatCard icon={<MapPin className="h-5 w-5 text-brand-primary" />} label="Distinct sites inspected" value={stats.distinctSiteCount} />
           <StatCard
-            icon={<Star className="h-5 w-5 text-[#356B43]" />}
+            icon={<Star className="h-5 w-5 text-brand-primary" />}
             label="Top site visited"
             value={stats.topSite?.name ?? 'No visits yet'}
             detail={stats.topSite ? countLabel(stats.topSite.visitCount, 'visit', 'visits') : undefined}
           />
           <StatCard
-            icon={<Clock className="h-5 w-5 text-[#356B43]" />}
+            icon={<Clock className="h-5 w-5 text-brand-primary" />}
             label="Most recent site visited"
             value={stats.mostRecentSite?.name ?? 'No visits yet'}
             detail={stats.mostRecentSite ? formatDate(stats.mostRecentSite.inspectionDate) : undefined}
           />
           <StatCard
-            icon={<ChartNoAxesColumnIncreasing className="h-5 w-5 text-[#356B43]" />}
+            icon={<ChartNoAxesColumnIncreasing className="h-5 w-5 text-brand-primary" />}
             label="Reports submitted this year"
             value={stats.reportsThisYear}
           />
           <StatCard
-            icon={<Calendar className="h-5 w-5 text-[#356B43]" />}
+            icon={<Calendar className="h-5 w-5 text-brand-primary" />}
             label="Account age"
             value={formatAccountAge(stats.accountCreatedAt)}
           />
           <StatCard
-            icon={<MapIcon className="h-5 w-5 text-[#356B43]" />}
+            icon={<MapIcon className="h-5 w-5 text-brand-primary" />}
             label="Counties visited"
             value={stats.countyCount}
           />
           <StatCard
-            icon={<Flag className="h-5 w-5 text-[#356B43]" />}
+            icon={<Flag className="h-5 w-5 text-brand-primary" />}
             label="Top county visited"
             value={stats.topCounty?.name ?? 'No county data'}
             detail={stats.topCounty ? countLabel(stats.topCounty.reportCount, 'report', 'reports') : undefined}

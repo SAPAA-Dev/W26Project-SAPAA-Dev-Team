@@ -1,4 +1,6 @@
-import * as queries from "../../utils/supabase/queries";
+import * as reportsQueries from "../../utils/supabase/reports";
+import * as statisticsQueries from "../../utils/supabase/statistics";
+import * as sitesQueries from "../../utils/supabase/sites";
 import { createServerSupabase, createClient } from "../../utils/supabase/server";
 
 jest.mock("../../utils/supabase/server", () => ({
@@ -27,11 +29,11 @@ describe("Supabase admin-only actions", () => {
   });
 
   it.each([
-    ["setFormResponseActive", () => queries.setFormResponseActive(1, false)],
-    ["getFormResponsesBySiteAdmin", () => queries.getFormResponsesBySiteAdmin("Elk Island")],
-    ["getNaturalnessDistribution", () => queries.getNaturalnessDistribution()],
-    ["getTopSitesDistribution", () => queries.getTopSitesDistribution()],
-    ["getSiteByNameAdmin", () => queries.getSiteByNameAdmin("Elk Island")],
+    ["setFormResponseActive", () => reportsQueries.setFormResponseActive(1, false)],
+    ["getFormResponsesBySiteAdmin", () => reportsQueries.getFormResponsesBySiteAdmin("Elk Island")],
+    ["getNaturalnessDistribution", () => statisticsQueries.getNaturalnessDistribution()],
+    ["getTopSitesDistribution", () => statisticsQueries.getTopSitesDistribution()],
+    ["getSiteByNameAdmin", () => sitesQueries.getSiteByNameAdmin("Elk Island")],
   ])("%s rejects a steward and touches nothing", async (_name, call) => {
     mockCaller("steward");
 
@@ -41,11 +43,11 @@ describe("Supabase admin-only actions", () => {
   });
 
   it.each([
-    ["setFormResponseActive", () => queries.setFormResponseActive(1, false)],
-    ["getFormResponsesBySiteAdmin", () => queries.getFormResponsesBySiteAdmin("Elk Island")],
-    ["getNaturalnessDistribution", () => queries.getNaturalnessDistribution()],
-    ["getTopSitesDistribution", () => queries.getTopSitesDistribution()],
-    ["getSiteByNameAdmin", () => queries.getSiteByNameAdmin("Elk Island")],
+    ["setFormResponseActive", () => reportsQueries.setFormResponseActive(1, false)],
+    ["getFormResponsesBySiteAdmin", () => reportsQueries.getFormResponsesBySiteAdmin("Elk Island")],
+    ["getNaturalnessDistribution", () => statisticsQueries.getNaturalnessDistribution()],
+    ["getTopSitesDistribution", () => statisticsQueries.getTopSitesDistribution()],
+    ["getSiteByNameAdmin", () => sitesQueries.getSiteByNameAdmin("Elk Island")],
   ])("%s rejects an admin whose approval was revoked", async (_name, call) => {
     mockCaller("admin", false);
 
@@ -59,7 +61,7 @@ describe("Supabase admin-only actions", () => {
     const mockEq = jest.fn().mockReturnValue({ is: mockIs });
     mockFrom.mockReturnValue({ update: jest.fn().mockReturnValue({ eq: mockEq }) });
 
-    await expect(queries.setFormResponseActive(1, false)).resolves.toBeUndefined();
+    await expect(reportsQueries.setFormResponseActive(1, false)).resolves.toBeUndefined();
     expect(mockFrom).toHaveBeenCalledWith("form_responses");
     expect(mockIs).toHaveBeenCalledWith("archived_at", null);
   });
@@ -89,7 +91,7 @@ describe("Supabase admin-only actions", () => {
     }),
   });
 
-  const result = await queries.getSiteByNameAdmin("Inactive Site");
+  const result = await sitesQueries.getSiteByNameAdmin("Inactive Site");
 
   expect(result).toEqual([
     {

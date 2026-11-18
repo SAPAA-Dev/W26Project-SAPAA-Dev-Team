@@ -100,7 +100,7 @@ export interface GpxTrackForMap {
 
 // A saved track never changes, so a parsed track is reused until the server restarts.
 // ponytail: per-instance memo, move to a shared cache if the sites page is still slow.
-// This lives here, not in utils/supabase/queries.ts: that file is 'use server' and may export only async functions.
+// This lives here because utils/supabase/tracks.ts uses 'use server' and can export only async functions.
 export const MAP_TRACK_CACHE_LIMIT = 200;
 const MAP_TRACK_MAX_POINTS = 2000;
 export const mapTrackCache = new Map<string, GpxTrackPoint[]>();

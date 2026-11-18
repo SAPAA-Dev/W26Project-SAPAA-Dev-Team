@@ -17,7 +17,7 @@ import SiteRow, { StatusTag } from './SiteRow';
 import PhotoHero, { BrandMark } from './PhotoHero';
 import QuickActions, { type QuickAction } from './QuickActions';
 import Overview from './Overview';
-import { Sheet, useOpenKey } from '../flows/ui';
+import { btn, Sheet, useOpenKey } from '../flows/ui';
 import { BASE_QUERY, fmtDate, HEADING, shortCounty, sinceVisit, siteHref, TNUM } from './ui';
 
 const SORT_NOTE = { urgency: 'most urgent first', name: 'A to Z', 'name-desc': 'Z to A', recent: 'recently visited first' } as const;
@@ -161,7 +161,7 @@ function SitesHome({ onRetry }: { onRetry: () => void }) {
               <button
                 type="button"
                 onClick={clearAll}
-                className="press mt-4 h-11 rounded-full bg-[var(--forest)] px-5 text-[15px] font-bold text-[var(--birch)]"
+                className={`${btn.primaryCompact} mt-4`}
               >
                 Clear filters
               </button>
@@ -380,7 +380,7 @@ function LoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
       {signedOut ? (
         <Link
           href="/login"
-          className="press mt-4 inline-flex h-11 items-center rounded-full bg-[var(--forest)] px-5 text-[15px] font-bold text-[var(--birch)]"
+          className={`${btn.primaryCompact} mt-4`}
         >
           Sign in
         </Link>
@@ -388,7 +388,7 @@ function LoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
         <button
           type="button"
           onClick={onRetry}
-          className="press mt-4 h-11 rounded-full bg-[var(--forest)] px-5 text-[15px] font-bold text-[var(--birch)]"
+          className={`${btn.primaryCompact} mt-4`}
         >
           Try again
         </button>
@@ -416,7 +416,7 @@ function DraftBanner({ draft }: { draft: DraftEntry }) {
         </div>
         <Link
           href={inspectHref(draft.slug)}
-          className="press inline-flex h-11 shrink-0 items-center rounded-full bg-[var(--forest)] px-5 text-[15px] font-bold text-[var(--birch)]"
+          className={`${btn.primaryCompact} shrink-0`}
         >
           Resume
         </Link>
@@ -481,7 +481,7 @@ const PickerBody = memo(function PickerBody({ sites, mine }: { sites: SiteSummar
 
   return (
     <>
-      <label className="flex h-12 items-center gap-2 rounded-[var(--radius-m)] border border-[var(--line)] bg-[var(--surface)] px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--honey)]">
+      <label className="flex h-12 items-center gap-2 rounded-[var(--radius-m)] border border-[var(--line)] bg-[var(--surface)] px-3 focus-field">
         <Search aria-hidden size={18} className="shrink-0 text-[var(--ink-2)]" />
         <span className="sr-only">Search sites</span>
         <input
@@ -491,7 +491,6 @@ const PickerBody = memo(function PickerBody({ sites, mine }: { sites: SiteSummar
           placeholder="Search sites"
           autoComplete="off"
           className="h-full min-w-0 flex-1 bg-transparent text-base"
-          style={{ outline: 'none' }}
         />
       </label>
       {group('Your sites', yours)}

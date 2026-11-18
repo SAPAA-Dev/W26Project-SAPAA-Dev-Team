@@ -68,7 +68,6 @@ export const MODELS = {
 
 // One class per entry. `include` picks and orders the exported functions; without it,
 // every exported function is shown in source order. A route.ts file shows its handlers.
-const q = 'webapp/utils/supabase/queries.ts';
 export const SERVICES = {
   file: 'docs/assets/UML_Class_Diagram.mmd',
   marker: 'services',
@@ -76,20 +75,24 @@ export const SERVICES = {
     WebApp: [
       { class: 'WebAuthService', module: 'webapp/services/auth.ts',
         include: ['login', 'signup', 'signInWithGoogle', 'signInWithMicrosoft', 'logout'] },
-      { class: 'SiteQueries', module: q,
+      { class: 'SiteQueries', module: 'webapp/utils/supabase/sites.ts',
         include: ['getSitesOnline', 'getSiteByName', 'getCounties', 'getProtectedAreaChoices', 'getProtectedAreaBoundaries',
           'updateSite', 'toggleSiteActive', 'createSite', 'findSitesWithName', 'getSiteSuggestions', 'getSiteLinks',
           'getSitePageFields', 'updateSitePageFields', 'getSiteDeleteImpact', 'archiveSite', 'restoreSite',
-          'permanentlyDeleteSite', 'getArchivedSites', 'getGpxTracksForMap'] },
-      { class: 'InspectionQueries', module: q,
-        include: ['addSiteInspectionReport', 'uploadSiteInspectionAnswers', 'insertInspectionAttachments',
+          'permanentlyDeleteSite', 'getArchivedSites'] },
+      { class: 'InspectionQueries', module: 'webapp/utils/supabase/reports.ts',
+        include: ['addSiteInspectionReport', 'uploadSiteInspectionAnswers',
           'rollbackSiteInspectionSubmission', 'setFormResponseActive', 'getFormResponsesBySite',
           'getFormResponsesBySiteAdmin', 'getFormResponseById',
-          'updateAttachmentMetadata', 'updateSiteInspectionAnswers', 'getResponseOwnerId',
+          'updateSiteInspectionAnswers', 'getResponseOwnerId',
           'getSiteIdForResponse',
           'getSiteInspectionReportDeleteImpact', 'archiveSiteInspectionReport', 'restoreSiteInspectionReport',
           'permanentlyDeleteSiteInspectionReport', 'getArchivedSiteInspectionReports'] },
-      { class: 'HomepageImageActions', module: q, include: ['insertHomepageImageUpload'] },
+      { class: 'MediaQueries', module: 'webapp/utils/supabase/media.ts' },
+      { class: 'FormQueries', module: 'webapp/utils/supabase/forms.ts' },
+      { class: 'TrackQueries', module: 'webapp/utils/supabase/tracks.ts' },
+      { class: 'UserQueries', module: 'webapp/utils/supabase/users.ts' },
+      { class: 'StatisticsQueries', module: 'webapp/utils/supabase/statistics.ts' },
       { class: 'StewardActions', module: 'webapp/utils/steward-actions.ts' },
       { class: 'KmlImportActions', module: 'webapp/utils/kml-import-actions.ts' },
       { class: 'GpxTrackActions', module: 'webapp/utils/gpx-track-actions.ts' },

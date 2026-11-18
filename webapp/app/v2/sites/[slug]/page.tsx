@@ -26,6 +26,7 @@ import MotionProvider from '../../_lib/MotionProvider';
 import { STATUS_COLOR, STATUS_LABEL } from '../../_lib/siteQuery';
 import SitePriority from '@/app/detail/[namesite]/SitePriority';
 import PhotoHero from '../../_components/sites/PhotoHero';
+import { btn } from '../../_components/flows/ui';
 import QuickActions from '../../_components/sites/QuickActions';
 import { HEADING, sinceVisit, siteHref, TNUM } from '../../_components/sites/ui';
 import { MetaLine } from '../../_components/sites/SiteRow';
@@ -102,7 +103,7 @@ function SiteView({ slug }: { slug: string }) {
         <p className="mt-2 text-[var(--ink-2)]">It may have been renamed or removed.</p>
         <Link
           href="/v2/sites"
-          className="press mt-6 inline-flex h-12 items-center rounded-full bg-[var(--forest)] px-6 font-bold text-[var(--birch)]"
+          className={`${btn.primaryPill} mt-6 px-6`}
         >
           Back to all sites
         </Link>
@@ -154,7 +155,7 @@ function SiteView({ slug }: { slug: string }) {
               <button
                 type="button"
                 onClick={site.refetch}
-                className="press mt-3 h-11 rounded-full bg-[var(--honey)] px-5 font-bold text-[var(--canopy)]"
+                className={`${btn.onDark} mt-3 min-h-11`}
               >
                 Try again
               </button>
@@ -195,7 +196,7 @@ function SiteView({ slug }: { slug: string }) {
           {s && <div className="mt-5"><SitePriority siteId={s.id} isAdmin={me.data?.role === 'admin'} /></div>}
           <Link
             href={inspectHref}
-            className="press mt-6 hidden h-12 items-center gap-2 rounded-full bg-[var(--honey)] px-6 text-base font-bold text-[var(--canopy)] md:inline-flex"
+            className={`${btn.onDark} mt-6 hidden px-6 md:inline-flex`}
           >
             <ClipboardPen size={20} aria-hidden />
             Start inspection
@@ -319,7 +320,7 @@ function SiteView({ slug }: { slug: string }) {
       >
         <Link
           href={inspectHref}
-          className="press flex h-13 w-full items-center justify-center gap-2 rounded-[var(--radius-m)] bg-[var(--forest)] text-base font-bold text-[var(--birch)] [--press-scale:0.985] active:bg-[var(--forest-2)]"
+          className={`${btn.primary} h-13 w-full [--press-scale:0.985]`}
         >
           <ClipboardPen size={20} aria-hidden />
           Start inspection

@@ -1,19 +1,31 @@
-import type { ClockedWorkOrder, WorkOrderClockEntry } from '../types';
+import type {
+  ClockedWorkOrder,
+  WorkOrderAssignment,
+  WorkOrderAudience,
+  WorkOrderClockEntry,
+  WorkOrderParticipant,
+  WorkOrderTask,
+} from '../types';
 import { HttpError, type Caller } from './auth';
+import { signPhotoUrls } from './conditions';
 import { db, fetchAll } from './db';
+import { personIdOf } from './workOrders';
 
 // US 11.0.3: a volunteer clocks in and out of an open work order. An entry is keyed to the user and
 // the order, with no role, so two roles on a work party count once. One open entry per user and
 // order is also a unique partial index in the migration.
 
-const ORDER_COLUMNS = 'id, kind, title, location_note, target_date, status';
+const ORDER_COLUMNS = 'id, kind, title, location_note, target_date, status, audience';
 const ENTRY_COLUMNS = 'id, work_order_id, clocked_in_at, clocked_out_at';
+const ASSIGNMENT_COLUMNS =
+  'id, work_order_id, person_id, assigned_by, status, completed_condition_ids, report_note, photo_path, reported_at, confirmed_at, people!inner(member_no, display_name)';
 
 function visibleWorkOrders<Columns extends string>(columns: Columns) {
   return db()
     .from('work_orders')
     // The inner join also excludes the order when its site is hidden.
     .select(`${columns}, sites_pa!inner(namesite)`)
+    .is('deleted_at', null)
     .is('sites_pa.archived_at', null)
     .or('is_active.eq.true,is_active.is.null', { referencedTable: 'sites_pa' });
 }
@@ -25,7 +37,22 @@ interface OrderRow {
   location_note: string;
   target_date: string | null;
   status: string;
+  audience?: WorkOrderAudience;
   sites_pa: { namesite: string } | null;
+}
+
+interface AssignmentRow {
+  id: number;
+  work_order_id: number;
+  person_id: number;
+  assigned_by: string | null;
+  status: WorkOrderAssignment['status'];
+  completed_condition_ids: number[] | null;
+  report_note: string | null;
+  photo_path: string | null;
+  reported_at: string | null;
+  confirmed_at: string | null;
+  people: { member_no: string; display_name: string } | null;
 }
 
 interface EntryRow {
@@ -68,31 +95,116 @@ async function findOpenEntry(caller: Caller, workOrderId: number): Promise<Entry
   return (data as EntryRow | null) ?? null;
 }
 
-/** The open orders any approved user may work on, with the caller's own running entry and minutes. */
+/**
+ * The open orders the caller may work on: every order open to everyone, plus the assigned-only
+ * orders that name the caller's person.
+ */
 export async function listOpenWorkOrders(caller: Caller): Promise<ClockedWorkOrder[]> {
   const { data, error } = await visibleWorkOrders(ORDER_COLUMNS)
     .eq('status', 'open')
     .order('id', { ascending: false });
   if (error) throw new Error(error.message);
-  const rows = (data ?? []) as unknown as OrderRow[];
-  if (!rows.length) return [];
+  const allRows = (data ?? []) as unknown as OrderRow[];
+  if (!allRows.length) return [];
 
+  const personId = await personIdOf(caller.userId);
+  const orderIds = allRows.map((row) => row.id);
+
+  // Visibility needs only the caller's own rows, so this read stays small as orders grow.
+  const myOrderIds = new Set<number>();
+  if (personId !== null) {
+    const mine = await fetchAll<{ work_order_id: number }>((from, to) =>
+      db()
+        .from('work_order_assignments')
+        .select('work_order_id')
+        .eq('person_id', personId)
+        .in('work_order_id', orderIds)
+        .order('work_order_id')
+        .range(from, to),
+    );
+    for (const row of mine) myOrderIds.add(row.work_order_id);
+  }
+
+  // The caller keeps clock-out after an admin removes their assignment: a running entry keeps
+  // the order in the list.
   const entries = await fetchAll<EntryRow>((from, to) =>
     db()
       .from('work_order_time_entries')
       .select(ENTRY_COLUMNS)
       .eq('user_id', caller.userId)
-      .in('work_order_id', rows.map((row) => row.id))
+      .in('work_order_id', orderIds)
       .order('clocked_in_at', { ascending: false })
       .order('id', { ascending: false })
       .range(from, to),
   );
-
   const byOrder = new Map<number, EntryRow[]>();
   for (const entry of entries) {
     const orderEntries = byOrder.get(entry.work_order_id) ?? [];
     orderEntries.push(entry);
     byOrder.set(entry.work_order_id, orderEntries);
+  }
+
+  const rows = allRows.filter((row) =>
+    (row.audience ?? 'everyone') === 'everyone' ||
+    myOrderIds.has(row.id) ||
+    (byOrder.get(row.id) ?? []).some((entry) => entry.clocked_out_at === null),
+  );
+  if (!rows.length) return [];
+
+  // Other people on the order show as names only. Report notes, member numbers and signed photo
+  // URLs stay in the caller's own assignment and the admin response. Read the names only for the
+  // orders that are shown, and every page, so a large system cannot drop the caller's own row.
+  const assignmentRows = await fetchAll<AssignmentRow>((from, to) =>
+    db()
+      .from('work_order_assignments')
+      .select(ASSIGNMENT_COLUMNS)
+      .in('work_order_id', rows.map((row) => row.id))
+      .order('assigned_at')
+      .order('id')
+      .range(from, to),
+  );
+  const myAssignmentRows = assignmentRows.filter(
+    (row) => personId !== null && row.person_id === personId,
+  );
+  const photos = await signPhotoUrls(myAssignmentRows.map((row) => row.photo_path));
+  const participantsByOrder = new Map<number, WorkOrderParticipant[]>();
+  const myAssignmentByOrder = new Map<number, WorkOrderAssignment>();
+  for (const row of assignmentRows) {
+    participantsByOrder.set(row.work_order_id, [
+      ...(participantsByOrder.get(row.work_order_id) ?? []),
+      { personId: row.person_id, displayName: row.people?.display_name ?? 'A member' },
+    ]);
+    if (personId !== null && row.person_id === personId) {
+      myAssignmentByOrder.set(row.work_order_id, {
+        id: row.id,
+        personId: row.person_id,
+        memberNo: row.people?.member_no ?? '',
+        displayName: row.people?.display_name ?? 'A member',
+        assignedBy: row.assigned_by,
+        status: row.status,
+        completedConditionIds: row.completed_condition_ids ?? [],
+        reportNote: row.report_note,
+        photoUrl: row.photo_path ? photos.get(row.photo_path) ?? null : null,
+        reportedAt: row.reported_at,
+        confirmedAt: row.confirmed_at,
+      });
+    }
+  }
+
+  const tasksResult = await db()
+    .from('site_conditions')
+    .select('id, work_order_id, category, description')
+    .in('work_order_id', rows.map((row) => row.id))
+    .order('id');
+  if (tasksResult.error) throw new Error(tasksResult.error.message);
+  const tasksByOrder = new Map<number, WorkOrderTask[]>();
+  for (const task of (tasksResult.data ?? []) as {
+    id: number; work_order_id: number; category: WorkOrderTask['category']; description: string;
+  }[]) {
+    tasksByOrder.set(task.work_order_id, [
+      ...(tasksByOrder.get(task.work_order_id) ?? []),
+      { id: task.id, category: task.category, description: task.description },
+    ]);
   }
 
   return rows.map((row) => {
@@ -109,6 +221,10 @@ export async function listOpenWorkOrders(caller: Caller): Promise<ClockedWorkOrd
       targetDate: row.target_date,
       runningEntry: running ? toEntry(running) : null,
       totalMinutes: mine.reduce((sum, entry) => sum + minutesOf(entry), 0),
+      audience: row.audience ?? 'everyone',
+      tasks: tasksByOrder.get(row.id) ?? [],
+      assignments: participantsByOrder.get(row.id) ?? [],
+      myAssignment: myAssignmentByOrder.get(row.id) ?? null,
     };
   });
 }
@@ -119,10 +235,31 @@ export async function listOpenWorkOrders(caller: Caller): Promise<ClockedWorkOrd
  */
 export async function clockIn(caller: Caller, rawId: string, now = new Date()): Promise<WorkOrderClockEntry> {
   const orderId = parseId(rawId);
-  const { data: order, error } = await visibleWorkOrders('id, status').eq('id', orderId).maybeSingle();
+  const { data: order, error } = await visibleWorkOrders('id, status, audience').eq('id', orderId).maybeSingle();
   if (error) throw new Error(error.message);
   if (!order) throw new HttpError(404, 'Work order not found.');
   if ((order as { status: string }).status !== 'open') throw new HttpError(409, 'The work order is not open.');
+
+  const personId = await personIdOf(caller.userId);
+  if (personId === null) {
+    if ((order as { audience?: string }).audience === 'assigned') throw new HttpError(404, 'Work order not found.');
+  } else {
+    const { data: assignment, error: assignmentError } = await db()
+      .from('work_order_assignments')
+      .select('status')
+      .eq('work_order_id', orderId)
+      .eq('person_id', personId)
+      .maybeSingle();
+    if (assignmentError) throw new Error(assignmentError.message);
+    const status = (assignment as { status?: string } | null)?.status;
+    if ((order as { audience?: string }).audience === 'assigned' && !assignment) {
+      throw new HttpError(404, 'Work order not found.');
+    }
+    if (status === 'reported_done') {
+      throw new HttpError(409, 'You reported this work done. An admin must reopen it before you can clock in again.');
+    }
+    if (status === 'confirmed') throw new HttpError(409, 'An admin completed this work order.');
+  }
 
   const existing = await findOpenEntry(caller, orderId);
   if (existing) return toEntry(existing);
@@ -138,6 +275,8 @@ export async function clockIn(caller: Caller, rawId: string, now = new Date()): 
       const running = await findOpenEntry(caller, orderId);
       if (running) return toEntry(running);
     }
+    // A close held the order lock first, so the trigger refused this clock-in.
+    if (insertError.code === 'PT409') throw new HttpError(409, insertError.message);
     throw new Error(insertError.message);
   }
   return toEntry(data as EntryRow);

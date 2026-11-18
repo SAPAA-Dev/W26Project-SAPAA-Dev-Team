@@ -6,20 +6,71 @@ import { supabaseAdmin } from '../utils/supabase/admin';
 import { requireApprovedAdmin } from './auth-checks';
 import type { AdminUserAttributes, User as AuthUser } from '@supabase/supabase-js';
 
+export interface AccessRequestDetails {
+  fullName: string;
+  email: string;
+  phone: string | null;
+  reason: string;
+  otherDetails: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  termsVersion: number;
+  terms: [string, string] | null;
+  acceptedAt: string;
+  createdAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+}
+
 export interface User {
   id: string;
   email: string;
   role: string;
   authenticated: boolean;
   accessRejected?: boolean;
+  request?: AccessRequestDetails;
   /** F010 (#475): the person linked to this login, for the person profile route. */
   personId?: number;
   /** F010 (#475): the person link read failed, so the sheet cannot say if a link exists. */
   personLinkUnavailable?: boolean;
 }
 
+type AccessRequestRow = {
+  user_id: string;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  reason: string;
+  other_details: string | null;
+  status: AccessRequestDetails['status'];
+  terms_version: number;
+  accepted_at: string;
+  created_at: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  access_terms: { term_one: string; term_two: string } | null;
+};
+
 const NOT_ADMIN_ERROR = 'Only admins can manage user accounts.';
 const USERS_PER_PAGE = 1000;
+const REQUESTS_PER_PAGE = 1000;
+const REQUESTS_NOT_LOADED = 'Access requests could not load. Try again.';
+
+async function readAccessRequests(): Promise<AccessRequestRow[]> {
+  const rows: AccessRequestRow[] = [];
+  for (let from = 0; ; from += REQUESTS_PER_PAGE) {
+    const { data, error } = await supabaseAdmin
+      .from('access_requests')
+      .select('user_id, full_name, email, phone, reason, other_details, status, terms_version, accepted_at, created_at, decided_by, decided_at, access_terms(term_one, term_two)')
+      .order('created_at', { ascending: true })
+      .range(from, from + REQUESTS_PER_PAGE - 1);
+    if (error) {
+      console.error('Failed to read access requests', error);
+      throw new Error(REQUESTS_NOT_LOADED);
+    }
+    rows.push(...(data as unknown as AccessRequestRow[]));
+    if (data.length < REQUESTS_PER_PAGE) return rows;
+  }
+}
 
 function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -47,8 +98,12 @@ export async function getAllUsers(): Promise<User[]> {
     if (data.users.length < USERS_PER_PAGE) break;
   }
 
+  const requests = new Map((await readAccessRequests()).map((row) => [row.user_id, row]));
+  const emails = new Map(users.map((u) => [u.id, u.email ?? '']));
   const { links: personLinks, failed: personLinksFailed } = await readPersonLinks();
+
   return users.map((u) => {
+    const row = requests.get(u.id);
     const personId = personLinks.get(u.id);
     return {
       id: u.id,
@@ -56,10 +111,62 @@ export async function getAllUsers(): Promise<User[]> {
       role: u.app_metadata?.role ?? 'steward',
       authenticated: u.app_metadata?.authenticated ?? false,
       ...(u.app_metadata?.access_rejected === true && { accessRejected: true }),
+      ...(row && {
+        request: {
+          fullName: row.full_name,
+          email: row.email,
+          phone: row.phone,
+          reason: row.reason,
+          otherDetails: row.other_details,
+          status: row.status,
+          termsVersion: row.terms_version,
+          terms: row.access_terms ? [row.access_terms.term_one, row.access_terms.term_two] : null,
+          acceptedAt: row.accepted_at,
+          createdAt: row.created_at,
+          decidedBy: row.decided_by ? emails.get(row.decided_by) || 'A removed admin' : null,
+          decidedAt: row.decided_at,
+        },
+      }),
       ...(personId !== undefined && { personId }),
       ...(personLinksFailed && { personLinkUnavailable: true }),
     };
   });
+}
+
+const DECISION_FAILED = 'The decision was not saved. Reload and try again.';
+
+async function saveDecision(userId: string, decision: 'approved' | 'rejected' | 'pending', adminId: string) {
+  const { data, error } = await supabaseAdmin.rpc('decide_access_request', {
+    target_user_id: userId,
+    decision,
+    admin_user_id: adminId,
+  });
+  const row = Array.isArray(data) && data.length === 1 ? data[0] : null;
+  if (error || !row) {
+    console.error('Failed to save the access decision', error);
+    return { success: false as const, error: error?.code === 'P0002' ? 'User not found.' : DECISION_FAILED };
+  }
+  return { success: true as const, alreadyDecided: row.already_decided === true };
+}
+
+export async function decideAccessRequest(userId: string, decision: 'approved' | 'rejected') {
+  try {
+    const caller = await requireApprovedAdmin(NOT_ADMIN_ERROR);
+    if (typeof userId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
+      return { success: false, error: 'User not found.' };
+    }
+    if (decision !== 'approved' && decision !== 'rejected') {
+      return { success: false, error: 'Choose approve or reject.' };
+    }
+    if (decision === 'rejected' && caller.userId === userId) {
+      return { success: false, error: 'You cannot reject your own account.' };
+    }
+    return await saveDecision(userId, decision, caller.userId);
+  } catch (e) {
+    if (e instanceof Error && e.message === NOT_ADMIN_ERROR) return { success: false, error: NOT_ADMIN_ERROR };
+    console.error('Access decision failed', e);
+    return { success: false, error: DECISION_FAILED };
+  }
 }
 
 // F010 (#475): an account row opens the person profile of the login. A missing link is a clear
@@ -189,10 +296,14 @@ export async function updateUser(data: {
       return { success: false, error: lookupError?.message ?? 'User not found.' };
     }
 
-    // Preserve provider metadata. Approval clears any earlier account rejection.
-    const rejection = authenticated ? false : accessRejected;
-    const updateRejection = rejection === true ||
-      (rejection === false && existing.user.app_metadata?.access_rejected === true);
+    // Pending also goes through the database function, so the request and the account flags stay in step.
+    const decision = authenticated ? 'approved' : accessRejected ? 'rejected' : 'pending';
+    const saved = await saveDecision(id, decision, caller.userId);
+    if (!saved.success) return saved;
+
+    // Preserve provider metadata. The flags repeat what the database function just saved.
+    const rejection = decision === 'rejected';
+    const updateRejection = rejection || existing.user.app_metadata?.access_rejected === true;
     const attrs: AdminUserAttributes = {
       email,
       app_metadata: {
@@ -207,7 +318,14 @@ export async function updateUser(data: {
     const { data: updatedUser, error } =
       await supabaseAdmin.auth.admin.updateUserById(id, attrs);
 
-    if (error) return { success: false, error: error.message };
+    if (error) {
+      return {
+        success: false,
+        error: saved.alreadyDecided
+          ? error.message
+          : `The access decision was saved, but the other changes were not: ${error.message}`,
+      };
+    }
 
     return { success: true, data: updatedUser };
   } catch (e) {

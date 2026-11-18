@@ -3,6 +3,9 @@
 Every gap and defect found in the handover audit, written so it can be exported to GitHub
 Issues directly.
 
+For the November 17, 2026 sprint snapshot and proposed follow-ups, see the
+[Sprint 4 and 5 Issue Register](sprint-4-5-issues.md). The handover records below keep their dated status.
+
 **Effort**: S is under a day, M is one to three days, L is three to seven days, XL is over a week.
 
 **Impact** is 1 to 5, where 5 means the project is meaningfully worse without it.
@@ -508,12 +511,16 @@ bypass, after the CI steps ran locally on `main` at `ceb5188`. `pr-checks`, `rev
 Remaining: the rulesets require `reviewers`, not `reviewer-gate`, and `diagrams` and `cypress` are
 not required checks. See [Contributing](contributing.md#ci).
 
-Status on `sprint-4` (November 3, 2026): mostly done. Every workflow runs on the self-hosted runner
+Status on `sprint-4` (November 3, 2026): mostly done. The tracked workflows use the self-hosted runner
 on the team's Cybera instance ([PR #316](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/316), [PR #347](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/347)). A run on a
 GitHub-hosted runner was blocked by the account billing on October 31 (PR #347).
 `diagram-svg-check.yaml` fails a PR when a diagram SVG does not match its source
 ([PR #305](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/305)). The release workflow `sapaa-dev-release.yaml` runs after `prod` CI
 passes (item 25). The ruleset gap above was not checked again.
+
+On November 17 all 13 tracked jobs still specify `self-hosted`. The `563d031` CI passed on that
+runner. GitHub-managed Pages and Copilot jobs use hosted infrastructure. See the
+[runner audit](sprint-4-review.md#workflow-and-runner-audit) for run links and the proposed follow-up.
 
 #### 27. Record inspection edit history
 Editing an inspection deletes the old answers and inserts new ones with no record of what changed.

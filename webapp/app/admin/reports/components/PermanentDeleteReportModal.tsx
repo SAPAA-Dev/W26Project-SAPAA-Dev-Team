@@ -4,7 +4,7 @@ import { AlertTriangle, Trash2, X } from 'lucide-react';
 import type {
   ArchivedSiteInspectionReport,
   SiteInspectionReportDeleteImpact,
-} from '@/utils/supabase/queries';
+} from '@/utils/supabase/reports';
 
 interface PermanentDeleteReportModalProps {
   report: ArchivedSiteInspectionReport | null;

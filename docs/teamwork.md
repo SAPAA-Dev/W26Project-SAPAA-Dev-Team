@@ -69,15 +69,44 @@ From Sprint 2, the team works in mini-teams that change each sprint (see
 | Sprint 3 | Red | Saumya, Chris | Platform / CI/CD / releases, and the map work |
 | Sprint 3 | Blue | Aaron, Zanab, Abhinav | Quality / reliability / dev experience |
 | Sprint 3 | Green | Alissa, Jayden | Architecture / backend / data |
-| Sprint 4 | A | Saumya, Zanab | Proof of concept: sites, assets, site conditions and work orders |
-| Sprint 4 | B | Chris, Alissa | Proof of concept: volunteers, certificates and the PoC environment |
-| Sprint 4 | C | Jayden, Abhinav, Aaron | Proof of concept: work parties, time and the hours report |
+| Sprint 4 | A | Aaron, Alissa, Chris | Volunteers, certificates, terms, points and Sprint 3 AT follow-up |
+| Sprint 4 | B | Jayden, Abhinav | Work parties, orders, time, OAuth, inspection summary and release |
+| Sprint 4 | C | Saumya, Zanab | Email access, data access, person management and Product Owner work |
 
 The Sprint 2 and Sprint 3 teams are from [Project Management](project-management.md#sprint-2-teams).
-The Sprint 4 teams are a rough draft in the [PoC backlog review](poc-backlog-review.md#teams-rough-draft).
+The Sprint 4 rows use the [November 6 plan](project-management.md#sprint-4-teams). The [PoC backlog review](poc-backlog-review.md#teams-rough-draft) preserves the earlier draft.
 On November 2, US 10.0.5 moved from Aaron to Saumya and US 12.0.4 moved from Saumya to Aaron.
-Team A merged its seven Sprint 4 stories into `sprint-4` in
+The earlier PoC team merged seven Sprint 4 stories into `sprint-4` in
 [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) on November 2.
+
+## Sprint 4 contributions
+
+GitHub shows **60 merged PRs** into `sprint-4` through November 17 at `9da2055`, compared
+with 28 in Sprint 3. The count excludes direct commits and PRs into `main`. Reviews count a
+submitted human review of another member's PR before merge, once per reviewer per PR. This
+includes comments and change requests. It does not measure review quality or effort.
+
+| Member | Sprint 4 team | Authored merged PRs | Reviewed another team member’s PRs |
+| --- | --- | ---: | ---: |
+| Saumya | C | 6 | 50 |
+| Chris | A | 4 | 5 |
+| Alissa | A | 7 | 0 |
+| Abhinav | B | 14 | 29 |
+| Jayden | B | 10 | 20 |
+| Aaron | A | 11 | 1 |
+| Zanab | C | 8 | 0 |
+
+Saumya reviewed 50 of the 60 PRs in this sample. 34 PRs
+show fewer than two distinct team approvals before merge, counting the last recorded approval
+or change-request state for each reviewer. GitHub does not establish whether an offline review
+occurred. The team added the [review checklist](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/494), while [#376](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/376)
+remains open. Compare coverage with the [Sprint 3 review and release](sprint-3-release.md) and
+the [Sprint 4 TA evidence](sprint-4-review.md#revisions-and-ta-feedback).
+
+The role rotation list records Abhinav and Zanab for Sprint 4, and Alissa and Abhinav for Sprint 5.
+Sprint 4 review slides and speaker notes exist. The Sprint 4 retrospective and final Sprint 5
+availability and assignments still need a confirmed record. [Issue #218](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/218)
+is a carried Sprint 3 record and does not close this gap.
 
 ## Sprint 3 contributions
 

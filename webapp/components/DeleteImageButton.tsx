@@ -43,7 +43,7 @@ export default function DeleteImageButton({
         type="button"
         data-testid={`delete-image-${attachmentId}`}
         onClick={() => setConfirming(true)}
-        className="w-full inline-flex items-center justify-center gap-2 rounded-xl border-2 border-red-200 bg-white text-[#B91C1C] px-4 py-2.5 font-medium hover:bg-red-50 transition-colors"
+        className="w-full inline-flex items-center justify-center gap-2 rounded-xl border-2 border-red-200 bg-white text-error px-4 py-2.5 font-medium hover:bg-red-50 transition-colors"
       >
         <Trash2 className="w-4 h-4" />
         Delete image
@@ -53,7 +53,7 @@ export default function DeleteImageButton({
 
   return (
     <div className="space-y-2">
-      <p className="text-sm text-[#5B655D]">
+      <p className="text-sm text-text-muted">
         Delete this image? The file leaves storage for good.
       </p>
       <div className="flex gap-2">
@@ -62,7 +62,7 @@ export default function DeleteImageButton({
           data-testid={`confirm-delete-image-${attachmentId}`}
           onClick={handleConfirm}
           disabled={deleting}
-          className="flex-1 inline-flex items-center justify-center rounded-xl bg-[#B91C1C] text-white px-4 py-2.5 font-medium hover:bg-red-700 transition-colors disabled:opacity-50"
+          className="flex-1 inline-flex items-center justify-center rounded-xl bg-error text-white px-4 py-2.5 font-medium hover:bg-red-700 transition-colors disabled:opacity-50"
         >
           {deleting ? "Deleting..." : "Confirm delete"}
         </button>
@@ -70,12 +70,12 @@ export default function DeleteImageButton({
           type="button"
           onClick={() => setConfirming(false)}
           disabled={deleting}
-          className="flex-1 inline-flex items-center justify-center rounded-xl border-2 border-[#E4EBE4] bg-white text-[#254431] px-4 py-2.5 font-medium hover:bg-[#F7F2EA] transition-colors disabled:opacity-50"
+          className="flex-1 inline-flex items-center justify-center rounded-xl border-2 border-border-soft bg-white text-brand-deep px-4 py-2.5 font-medium hover:bg-page-cream transition-colors disabled:opacity-50"
         >
           Cancel
         </button>
       </div>
-      {errorMessage && <p className="text-sm text-[#B91C1C]">{errorMessage}</p>}
+      {errorMessage && <p className="text-sm text-error">{errorMessage}</p>}
     </div>
   );
 }

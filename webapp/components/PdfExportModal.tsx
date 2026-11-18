@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useDialog } from '@/app/v2/_components/flows/ui';
 import { edmontonToday } from '@/lib/dates';
 import {
   X,
@@ -20,7 +21,8 @@ import {
   MapPin,
   Search,
 } from 'lucide-react';
-import { FormResponse, getQuestionsOnline, question } from '@/utils/supabase/queries';
+import { FormResponse } from '@/utils/supabase/reports';
+import { getQuestionsOnline, question } from '@/utils/supabase/forms';
 import { formatPdfInspectionDate } from '@/lib/pdf/reportDates';
 import { inDateRange } from '@/lib/pdf/dateRange';
 import { fetchFormQuestions } from '@/utils/form-actions';
@@ -68,7 +70,9 @@ function PdfExportDialog({
   inspections = [],
 }: Omit<PdfExportModalProps, 'open'>) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const closedDuringExport = useRef(false);
   const titleId = useId();
+  const reopenDialog = useDialog(dialog, true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submittedJob, setSubmittedJob] = useState<{ id: string; requestBody: string } | null>(null);
@@ -93,23 +97,6 @@ function PdfExportDialog({
     pageSize: 'LETTER',
     selectedResponseIds: null,
   });
-
-  useEffect(() => {
-    const modal = dialog.current;
-    if (!modal) return;
-    const root = document.documentElement;
-    const overflow = root.style.overflow;
-    const previousFocus = document.activeElement;
-    modal.showModal();
-    root.style.overflow = 'hidden';
-    return () => {
-      modal.close();
-      root.style.overflow = overflow;
-      if (document.activeElement === document.body && previousFocus instanceof HTMLElement && previousFocus.isConnected) {
-        previousFocus.focus();
-      }
-    };
-  }, []);
 
   const loadQuestions = () => {
     if (questionsLoading || formQuestions.length > 0) return;
@@ -340,30 +327,43 @@ function PdfExportDialog({
   return (
     <dialog
       ref={dialog}
+      aria-modal="true"
       aria-labelledby={titleId}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-5xl overflow-y-auto overscroll-contain rounded-2xl bg-white p-0 shadow-2xl backdrop:bg-[#254431]/60 backdrop:backdrop-blur-md"
+      className="classic-surface fixed inset-0 m-0 h-dvh w-full max-h-none max-w-none border-0 bg-transparent p-4 items-center justify-center open:flex backdrop:bg-brand-deep/60 backdrop:backdrop-blur-md"
       onCancel={(event) => {
         event.preventDefault();
         if (!loading) onClose();
+        else if (!event.cancelable) closedDuringExport.current = true;
+      }}
+      onClose={(event) => {
+        const modal = event.currentTarget;
+        // Strict Mode can reopen the dialog before the close event from cleanup arrives.
+        if (modal.open || !modal.isConnected) return;
+
+        // The request can finish before the browser delivers the close event.
+        const shouldReopen = loading || closedDuringExport.current;
+        closedDuringExport.current = false;
+        if (shouldReopen) reopenDialog(event);
+        else onClose();
       }}
       onClick={(e) => e.target === e.currentTarget && !loading && onClose()}
     >
-      <div className="min-w-0">
+      <div className="bg-surface-white rounded-2xl shadow-2xl max-w-5xl w-full max-h-[90dvh] overflow-y-auto overscroll-contain flex flex-col">
 
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#254431] to-[#356B43] px-4 py-5 sm:px-6 flex items-center justify-between gap-2">
+        <div className="classic-header-gradient px-4 py-5 sm:px-6 flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-3">
             <div className="w-10 h-10 shrink-0 bg-white/20 rounded-xl flex items-center justify-center">
               <FileText className="w-5 h-5 text-white" />
             </div>
             <div className="min-w-0 break-words">
               <h2 id={titleId} className="text-xl font-bold text-white">Export PDF Report</h2>
-              <p className="text-sm text-[#E4EBE4]">{modeLabel}</p>
+              <p className="text-sm text-border-soft">{modeLabel}</p>
             </div>
           </div>
           <button
             type="button"
-            aria-label="Close"
+            aria-label="Close PDF export"
             onClick={onClose}
             disabled={loading}
             className="grid size-11 shrink-0 place-items-center rounded-xl text-white hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50"
@@ -373,22 +373,22 @@ function PdfExportDialog({
         </div>
 
         {/* Body */}
-        <div className="space-y-3 p-4 sm:p-6">
+        <div data-testid="pdf-export-scroll-region" className="min-h-0 flex-1 overflow-y-auto p-4 space-y-3 sm:p-6">
 
           {/* Quick Options */}
-          <div className="bg-[#F7F2EA] rounded-2xl border-2 border-[#E4EBE4]">
+          <div className="bg-page-cream rounded-2xl border-2 border-border-soft">
             <button
               onClick={() => setShowQuickOptions(!showQuickOptions)}
-              className="w-full flex items-center justify-between px-5 py-5 hover:bg-[#E4EBE4]/40 rounded-2xl transition-all"
+              className="w-full flex items-center justify-between px-5 py-5 hover:bg-border-soft/40 rounded-2xl transition-all"
             >
               <div className="flex items-center gap-2">
-                <Settings className="w-5 h-5 text-[#356B43]" />
-                <h3 className="text-sm font-bold text-[#254431] uppercase tracking-wide">Quick Options</h3>
+                <Settings className="w-5 h-5 text-brand-primary" />
+                <h3 className="text-sm font-bold text-brand-deep uppercase tracking-wide">Quick Options</h3>
               </div>
               {showQuickOptions ? (
-                <ChevronUp className="w-4 h-4 text-[#5B655D]" />
+                <ChevronUp className="w-4 h-4 text-text-muted" />
               ) : (
-                <ChevronDown className="w-4 h-4 text-[#5B655D]" />
+                <ChevronDown className="w-4 h-4 text-text-muted" />
               )}
             </button>
 
@@ -401,16 +401,16 @@ function PdfExportDialog({
                     onClick={() => setOptions((p) => ({ ...p, includeNaturalnessSummary: !p.includeNaturalnessSummary }))}
                     className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all text-left ${
                       options.includeNaturalnessSummary
-                        ? 'bg-[#F7F2EA] border-[#356B43] shadow-sm'
-                        : 'bg-[#F7F2EA] border-[#E4EBE4] hover:border-[#86A98A]'
+                        ? 'bg-page-cream border-brand-primary shadow-sm'
+                        : 'bg-page-cream border-border-soft hover:border-brand-sage'
                     }`}
                   >
-                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${options.includeNaturalnessSummary ? 'bg-[#356B43]' : 'bg-[#E4EBE4]'}`}>
-                      <span className={`text-sm font-bold ${options.includeNaturalnessSummary ? 'text-white' : 'text-[#5B655D]'}`}>N</span>
+                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${options.includeNaturalnessSummary ? 'bg-brand-primary' : 'bg-border-soft'}`}>
+                      <span className={`text-sm font-bold ${options.includeNaturalnessSummary ? 'text-white' : 'text-text-muted'}`}>N</span>
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-[#254431]">Score Summary</p>
-                      <p className="text-xs text-[#5B655D]">Naturalness table</p>
+                      <p className="text-sm font-semibold text-brand-deep">Score Summary</p>
+                      <p className="text-xs text-text-muted">Naturalness table</p>
                     </div>
                   </button>
 
@@ -419,16 +419,16 @@ function PdfExportDialog({
                     onClick={() => setOptions((p) => ({ ...p, includeCoverPage: !p.includeCoverPage }))}
                     className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all text-left ${
                       options.includeCoverPage
-                        ? 'bg-[#F7F2EA] border-[#356B43] shadow-sm'
-                        : 'bg-[#F7F2EA] border-[#E4EBE4] hover:border-[#86A98A]'
+                        ? 'bg-page-cream border-brand-primary shadow-sm'
+                        : 'bg-page-cream border-border-soft hover:border-brand-sage'
                     }`}
                   >
-                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${options.includeCoverPage ? 'bg-[#356B43]' : 'bg-[#E4EBE4]'}`}>
-                      <Sparkles className={`w-4 h-4 ${options.includeCoverPage ? 'text-white' : 'text-[#5B655D]'}`} />
+                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${options.includeCoverPage ? 'bg-brand-primary' : 'bg-border-soft'}`}>
+                      <Sparkles className={`w-4 h-4 ${options.includeCoverPage ? 'text-white' : 'text-text-muted'}`} />
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-[#254431]">Cover Page</p>
-                      <p className="text-xs text-[#5B655D]">Title page with summary</p>
+                      <p className="text-sm font-semibold text-brand-deep">Cover Page</p>
+                      <p className="text-xs text-text-muted">Title page with summary</p>
                     </div>
                   </button>
 
@@ -437,16 +437,16 @@ function PdfExportDialog({
                     onClick={() => setOptions((p) => ({ ...p, includeImages: !p.includeImages }))}
                     className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all text-left ${
                       options.includeImages
-                        ? 'bg-[#F7F2EA] border-[#356B43] shadow-sm'
-                        : 'bg-[#F7F2EA] border-[#E4EBE4] hover:border-[#86A98A]'
+                        ? 'bg-page-cream border-brand-primary shadow-sm'
+                        : 'bg-page-cream border-border-soft hover:border-brand-sage'
                     }`}
                   >
-                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${options.includeImages ? 'bg-[#356B43]' : 'bg-[#E4EBE4]'}`}>
-                      <ImageIcon className={`w-4 h-4 ${options.includeImages ? 'text-white' : 'text-[#5B655D]'}`} />
+                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${options.includeImages ? 'bg-brand-primary' : 'bg-border-soft'}`}>
+                      <ImageIcon className={`w-4 h-4 ${options.includeImages ? 'text-white' : 'text-text-muted'}`} />
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-[#254431]">Include Images</p>
-                      <p className="text-xs text-[#5B655D]">{options.includeImages ? `Max ${options.maxImagesPerInspection}/inspection` : 'Off'}</p>
+                      <p className="text-sm font-semibold text-brand-deep">Include Images</p>
+                      <p className="text-xs text-text-muted">{options.includeImages ? `Max ${options.maxImagesPerInspection}/inspection` : 'Off'}</p>
                     </div>
                   </button>
 
@@ -455,16 +455,16 @@ function PdfExportDialog({
                     onClick={() => setOptions((p) => ({ ...p, includeEmptyAnswers: !p.includeEmptyAnswers }))}
                     className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all text-left ${
                       options.includeEmptyAnswers
-                        ? 'bg-[#F7F2EA] border-[#356B43] shadow-sm'
-                        : 'bg-[#F7F2EA] border-[#E4EBE4] hover:border-[#86A98A]'
+                        ? 'bg-page-cream border-brand-primary shadow-sm'
+                        : 'bg-page-cream border-border-soft hover:border-brand-sage'
                     }`}
                   >
-                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${options.includeEmptyAnswers ? 'bg-[#356B43]' : 'bg-[#E4EBE4]'}`}>
-                      <span className={`text-sm font-bold ${options.includeEmptyAnswers ? 'text-white' : 'text-[#5B655D]'}`}>?</span>
+                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${options.includeEmptyAnswers ? 'bg-brand-primary' : 'bg-border-soft'}`}>
+                      <span className={`text-sm font-bold ${options.includeEmptyAnswers ? 'text-white' : 'text-text-muted'}`}>?</span>
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-[#254431]">Empty Answers</p>
-                      <p className="text-xs text-[#5B655D]">{options.includeEmptyAnswers ? 'Show all fields' : 'Only answered'}</p>
+                      <p className="text-sm font-semibold text-brand-deep">Empty Answers</p>
+                      <p className="text-xs text-text-muted">{options.includeEmptyAnswers ? 'Show all fields' : 'Only answered'}</p>
                     </div>
                   </button>
 
@@ -473,18 +473,19 @@ function PdfExportDialog({
                 {/* Max Images Slider - inline below grid when images enabled */}
                 {options.includeImages && (
                   <div className="px-1">
-                    <label className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide mb-2 block">
+                    <label htmlFor={`${titleId}-max-images`} className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-2 block">
                       Max images per inspection: {options.maxImagesPerInspection}
                     </label>
                     <input
+                      id={`${titleId}-max-images`}
                       type="range"
                       min={1}
                       max={20}
                       value={options.maxImagesPerInspection}
                       onChange={(e) => setOptions((p) => ({ ...p, maxImagesPerInspection: parseInt(e.target.value) }))}
-                      className="w-full accent-[#356B43]"
+                      className="w-full accent-brand-primary"
                     />
-                    <div className="flex justify-between text-xs text-[#5B655D]">
+                    <div className="flex justify-between text-xs text-text-muted">
                       <span>1</span>
                       <span>20</span>
                     </div>
@@ -496,26 +497,26 @@ function PdfExportDialog({
 
           {/* Site Selection (multi-site mode) */}
           {mode === 'multi-site' && siteNames && siteNames.length > 0 && (
-            <div className="bg-[#F7F2EA] rounded-2xl p-5 border-2 border-[#E4EBE4]">
+            <div className="bg-page-cream rounded-2xl p-5 border-2 border-border-soft">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
-                  <MapPin className="w-5 h-5 text-[#356B43]" />
-                  <h3 className="text-sm font-bold text-[#254431] uppercase tracking-wide">Select Sites</h3>
-                  <span className="text-xs text-[#5B655D] font-medium">
+                  <MapPin className="w-5 h-5 text-brand-primary" />
+                  <h3 className="text-sm font-bold text-brand-deep uppercase tracking-wide">Select Sites</h3>
+                  <span className="text-xs text-text-muted font-medium">
                     ({selectedSiteNames.length} of {siteNames.length} selected)
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={selectAllSites}
-                    className="text-xs font-semibold text-[#356B43] hover:text-[#254431] transition-colors"
+                    className="text-xs font-semibold text-brand-primary hover:text-brand-deep transition-colors"
                   >
                     Select all
                   </button>
-                  <span className="text-xs text-[#5B655D]">|</span>
+                  <span className="text-xs text-text-muted">|</span>
                   <button
                     onClick={deselectAllSites}
-                    className="text-xs font-semibold text-[#356B43] hover:text-[#254431] transition-colors"
+                    className="text-xs font-semibold text-brand-primary hover:text-brand-deep transition-colors"
                   >
                     Deselect all
                   </button>
@@ -523,21 +524,22 @@ function PdfExportDialog({
               </div>
 
               {selectedSiteNames.length === 0 && (
-                <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-[#FEE2E2] rounded-xl">
-                  <AlertCircle className="w-4 h-4 text-[#B91C1C] flex-shrink-0" />
-                  <p className="text-xs text-[#B91C1C]">No sites selected. Please select at least one site.</p>
+                <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-error-surface rounded-xl">
+                  <AlertCircle className="w-4 h-4 text-error flex-shrink-0" />
+                  <p className="text-xs text-error">No sites selected. Please select at least one site.</p>
                 </div>
               )}
 
               {siteNames.length > 10 && (
                 <div className="relative mb-3">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5B655D]" />
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
                   <input
+                    aria-label="Search sites"
                     type="text"
                     placeholder="Search sites..."
                     value={siteSearch}
                     onChange={(e) => setSiteSearch(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 border-2 border-[#E4EBE4] rounded-xl text-sm text-[#1E2520] placeholder:text-[#5B655D] focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-[#356B43] bg-white"
+                    className="w-full pl-9 pr-3 py-2 border-2 border-input-border-strong rounded-xl text-sm text-text-primary placeholder:text-text-muted classic-field-focus focus:border-brand-primary bg-white"
                   />
                 </div>
               )}
@@ -551,21 +553,21 @@ function PdfExportDialog({
                       onClick={() => toggleSiteName(name)}
                       className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all ${
                         isSelected
-                          ? 'bg-white border-2 border-[#356B43] shadow-sm'
-                          : 'bg-white/50 border-2 border-transparent hover:border-[#E4EBE4]'
+                          ? 'bg-white border-2 border-brand-primary shadow-sm'
+                          : 'bg-white/50 border-2 border-transparent hover:border-border-soft'
                       }`}
                     >
                       {isSelected ? (
-                        <CheckSquare className="w-4 h-4 text-[#356B43] flex-shrink-0" />
+                        <CheckSquare className="w-4 h-4 text-brand-primary flex-shrink-0" />
                       ) : (
-                        <Square className="w-4 h-4 text-[#5B655D] flex-shrink-0" />
+                        <Square className="w-4 h-4 text-text-muted flex-shrink-0" />
                       )}
-                      <p className="text-sm font-medium text-[#254431]">{name}</p>
+                      <p className="text-sm font-medium text-brand-deep">{name}</p>
                     </button>
                   );
                 })}
                 {filteredSiteList.length === 0 && siteSearch && (
-                  <p className="text-sm text-[#5B655D] text-center py-3">No sites match &ldquo;{siteSearch}&rdquo;</p>
+                  <p className="text-sm text-text-muted text-center py-3">No sites match &ldquo;{siteSearch}&rdquo;</p>
                 )}
               </div>
             </div>
@@ -573,16 +575,16 @@ function PdfExportDialog({
 
           {/* Date Range */}
           {mode !== 'single' && (
-            <div className="bg-[#F7F2EA] rounded-2xl p-5 border-2 border-[#E4EBE4]">
+            <div className="bg-page-cream rounded-2xl p-5 border-2 border-border-soft">
               <div className="flex items-center gap-2 mb-3">
-                <Calendar className="w-5 h-5 text-[#356B43]" />
-                <h3 className="text-sm font-bold text-[#254431] uppercase tracking-wide">Date Range</h3>
+                <Calendar className="w-5 h-5 text-brand-primary" />
+                <h3 className="text-sm font-bold text-brand-deep uppercase tracking-wide">Date Range</h3>
               </div>
               
               {dateRangeInvalid && (
-                <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-[#FEE2E2] rounded-xl">
-                  <AlertCircle className="w-4 h-4 text-[#B91C1C] flex-shrink-0" />
-                  <p className="text-xs text-[#B91C1C]">Start date cannot be after end date.</p>
+                <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-error-surface rounded-xl">
+                  <AlertCircle className="w-4 h-4 text-error flex-shrink-0" />
+                  <p className="text-xs text-error">Start date cannot be after end date.</p>
                 </div>
               )}
 
@@ -590,40 +592,40 @@ function PdfExportDialog({
                   Only shown when it's the date filter causing zero results,
                   not manual deselection by the user */}
               {dateRangeNoResults && (
-                <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-[#FEE2E2] rounded-xl">
-                  <AlertCircle className="w-4 h-4 text-[#B91C1C] flex-shrink-0" />
-                  <p className="text-xs text-[#B91C1C]">No inspections match this date range.</p>
+                <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-error-surface rounded-xl">
+                  <AlertCircle className="w-4 h-4 text-error flex-shrink-0" />
+                  <p className="text-xs text-error">No inspections match this date range.</p>
                 </div>
               )}
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor={`${titleId}-from`} className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide mb-1 block">From</label>
+                  <label htmlFor={`${titleId}-from`} className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-1 block">From</label>
                   <input
                     id={`${titleId}-from`}
                     type="date"
                     max={today}
                     value={options.dateFrom}
                     onChange={(e) => setOptions((p) => ({ ...p, dateFrom: e.target.value }))}
-                    className="w-full border-2 border-[#E4EBE4] rounded-xl px-3 py-2.5 text-sm text-[#1E2520] focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-[#356B43] bg-white"
+                    className="w-full border-2 border-input-border-strong rounded-xl px-3 py-2.5 text-sm text-text-primary classic-field-focus focus:border-brand-primary bg-white"
                   />
                 </div>
                 <div>
-                  <label htmlFor={`${titleId}-to`} className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide mb-1 block">To</label>
+                  <label htmlFor={`${titleId}-to`} className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-1 block">To</label>
                   <input
                     id={`${titleId}-to`}
                     type="date"
                     max={today}
                     value={options.dateTo}
                     onChange={(e) => setOptions((p) => ({ ...p, dateTo: e.target.value }))}
-                    className="w-full border-2 border-[#E4EBE4] rounded-xl px-3 py-2.5 text-sm text-[#1E2520] focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-[#356B43] bg-white"
+                    className="w-full border-2 border-input-border-strong rounded-xl px-3 py-2.5 text-sm text-text-primary classic-field-focus focus:border-brand-primary bg-white"
                   />
                 </div>
               </div>
               {(options.dateFrom || options.dateTo) && (
                 <button
                   onClick={() => setOptions((p) => ({ ...p, dateFrom: '', dateTo: '' }))}
-                  className="mt-2 text-xs text-[#356B43] hover:text-[#254431] font-medium underline"
+                  className="mt-2 text-xs text-brand-primary hover:text-brand-deep font-medium underline"
                 >
                   Clear dates
                 </button>
@@ -634,24 +636,24 @@ function PdfExportDialog({
           {/* Inspection Selection */}
           
           {mode === 'site' && inspections.length > 0 && (
-            <div className="bg-[#F7F2EA] rounded-2xl p-5 border-2 border-[#E4EBE4]">
+            <div className="bg-page-cream rounded-2xl p-5 border-2 border-border-soft">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4">
                 <div className="flex items-center gap-2">
-                  <FileText className="w-5 h-5 text-[#356B43]" />
-                  <h3 className="text-sm font-bold text-[#254431] uppercase tracking-wide">Select Inspections</h3>
+                  <FileText className="w-5 h-5 text-brand-primary" />
+                  <h3 className="text-sm font-bold text-brand-deep uppercase tracking-wide">Select Inspections</h3>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
                     onClick={() => setOptions((prev) => ({ ...prev, selectedResponseIds: null }))}
-                    className="min-h-11 text-sm font-semibold text-[#356B43] hover:underline"
+                    className="min-h-11 text-sm font-semibold text-brand-primary hover:underline"
                   >
                     Select all
                   </button>
                   <button
                     type="button"
                     onClick={() => setOptions((prev) => ({ ...prev, selectedResponseIds: [] }))}
-                    className="min-h-11 text-sm font-semibold text-[#356B43] hover:underline"
+                    className="min-h-11 text-sm font-semibold text-brand-primary hover:underline"
                   >
                     Deselect all
                   </button>
@@ -661,9 +663,9 @@ function PdfExportDialog({
               {/* Error: user explicitly deselected all inspections
                   but the date range itself still has results */}
               {noInspectionsSelected && (
-                <div role="status" className="flex items-center gap-2 mb-3 px-3 py-2 bg-[#FEE2E2] rounded-xl">
-                  <AlertCircle className="w-4 h-4 text-[#B91C1C] flex-shrink-0" />
-                  <p className="text-xs text-[#B91C1C]">No inspections selected. Please select at least one.</p>
+                <div role="status" className="flex items-center gap-2 mb-3 px-3 py-2 bg-error-surface rounded-xl">
+                  <AlertCircle className="w-4 h-4 text-error flex-shrink-0" />
+                  <p className="text-xs text-error">No inspections selected. Please select at least one.</p>
                 </div>
               )}
 
@@ -682,18 +684,18 @@ function PdfExportDialog({
                       onClick={() => toggleResponseId(r.id)}
                       className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all ${
                         isSelected
-                          ? 'bg-white border-2 border-[#356B43] shadow-sm'
-                          : 'bg-white/50 border-2 border-transparent hover:border-[#E4EBE4]'
+                          ? 'bg-white border-2 border-brand-primary shadow-sm'
+                          : 'bg-white/50 border-2 border-transparent hover:border-border-soft'
                       }`}
                     >
                       {isSelected ? (
-                        <CheckSquare className="w-4 h-4 text-[#356B43] flex-shrink-0" />
+                        <CheckSquare className="w-4 h-4 text-brand-primary flex-shrink-0" />
                       ) : (
-                        <Square className="w-4 h-4 text-[#5B655D] flex-shrink-0" />
+                        <Square className="w-4 h-4 text-text-muted flex-shrink-0" />
                       )}
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-[#254431]">{dateStr}</p>
-                        <p className="text-xs text-[#5B655D] truncate">
+                        <p className="text-sm font-medium text-brand-deep">{dateStr}</p>
+                        <p className="text-xs text-text-muted truncate">
                           {r.steward && `Steward: ${r.steward}`}
                           {r.steward && r.naturalness_score && ' · '}
                           {r.naturalness_score && `Score: ${r.naturalness_score}`}
@@ -707,23 +709,23 @@ function PdfExportDialog({
           )}
 
           {/* Advanced Options */}
-          <div className="bg-[#F7F2EA] rounded-2xl border-2 border-[#E4EBE4]">
+          <div className="bg-page-cream rounded-2xl border-2 border-border-soft">
             <button
               onClick={() => {
                 const nextOpen = !showAdvanced;
                 setShowAdvanced(nextOpen);
                 if (nextOpen) loadQuestions();
               }}
-              className="w-full flex items-center justify-between px-5 py-5 hover:bg-[#E4EBE4]/40 rounded-2xl transition-all"
+              className="w-full flex items-center justify-between px-5 py-5 hover:bg-border-soft/40 rounded-2xl transition-all"
             >
               <div className="flex items-center gap-2">
-                <Settings className="w-5 h-5 text-[#356B43]" />
-                <h3 className="text-sm font-bold text-[#254431] uppercase tracking-wide">Advanced Options</h3>
+                <Settings className="w-5 h-5 text-brand-primary" />
+                <h3 className="text-sm font-bold text-brand-deep uppercase tracking-wide">Advanced Options</h3>
               </div>
               {showAdvanced ? (
-                <ChevronUp className="w-4 h-4 text-[#5B655D]" />
+                <ChevronUp className="w-4 h-4 text-text-muted" />
               ) : (
-                <ChevronDown className="w-4 h-4 text-[#5B655D]" />
+                <ChevronDown className="w-4 h-4 text-text-muted" />
               )}
             </button>
 
@@ -732,7 +734,7 @@ function PdfExportDialog({
 
                 {/* Sort Order */}
                 <div>
-                  <label className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide mb-2 block">Sort Order</label>
+                  <label className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-2 block">Sort Order</label>
                   <div className="flex gap-2">
                     {(['newest', 'oldest'] as const).map((order) => (
                       <button
@@ -740,8 +742,8 @@ function PdfExportDialog({
                         onClick={() => setOptions((p) => ({ ...p, sortOrder: order }))}
                         className={`flex-1 px-4 py-2.5 rounded-xl text-sm font-medium transition-all border-2 ${
                           options.sortOrder === order
-                            ? 'bg-[#356B43] text-white border-[#356B43]'
-                            : 'bg-white text-[#5B655D] border-[#E4EBE4] hover:border-[#86A98A]'
+                            ? 'bg-brand-primary text-white border-brand-primary'
+                            : 'bg-white text-text-muted border-border-soft hover:border-brand-sage'
                         }`}
                       >
                         {order === 'newest' ? 'Newest First' : 'Oldest First'}
@@ -752,7 +754,7 @@ function PdfExportDialog({
 
                 {/* Page Size */}
                 <div>
-                  <label className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide mb-2 block">Page Size</label>
+                  <label className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-2 block">Page Size</label>
                   <div className="flex gap-2">
                     {(['LETTER', 'A4'] as const).map((size) => (
                       <button
@@ -760,8 +762,8 @@ function PdfExportDialog({
                         onClick={() => setOptions((p) => ({ ...p, pageSize: size }))}
                         className={`flex-1 px-4 py-2.5 rounded-xl text-sm font-medium transition-all border-2 ${
                           options.pageSize === size
-                            ? 'bg-[#356B43] text-white border-[#356B43]'
-                            : 'bg-white text-[#5B655D] border-[#E4EBE4] hover:border-[#86A98A]'
+                            ? 'bg-brand-primary text-white border-brand-primary'
+                            : 'bg-white text-text-muted border-border-soft hover:border-brand-sage'
                         }`}
                       >
                         {size === 'LETTER' ? 'US Letter' : 'A4'}
@@ -773,12 +775,12 @@ function PdfExportDialog({
                 {/* Sections and questions */}
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <label className="text-xs font-semibold text-[#5B655D] uppercase tracking-wide">Sections</label>
+                    <label className="text-xs font-semibold text-text-muted uppercase tracking-wide">Sections</label>
                     {personalQuestionIds.length > 0 && (
                       <button
                         type="button"
                         onClick={() => setOptions((p) => ({ ...p, hiddenQuestionIds: Array.from(new Set([...p.hiddenQuestionIds, ...personalQuestionIds])) }))}
-                        className="text-xs font-semibold text-[#356B43] hover:text-[#254431] transition-colors"
+                        className="text-xs font-semibold text-brand-primary hover:text-brand-deep transition-colors"
                       >
                         Leave out personal details
                       </button>
@@ -786,7 +788,7 @@ function PdfExportDialog({
                     {exportSections.length > 0 && (
                       <button
                         onClick={() => setOptions((p) => ({ ...p, hiddenQuestionIds: [] }))}
-                        className="text-xs font-semibold text-[#356B43] hover:text-[#254431] transition-colors"
+                        className="text-xs font-semibold text-brand-primary hover:text-brand-deep transition-colors"
                       >
                         {options.hiddenQuestionIds.length === 0 ? 'All selected' : 'Select all'}
                       </button>
@@ -794,20 +796,20 @@ function PdfExportDialog({
                   </div>
 
                   {questionsLoading && (
-                    <p className="text-xs text-[#5B655D]">Loading questions...</p>
+                    <p className="text-xs text-text-muted">Loading questions...</p>
                   )}
 
                   {questionsError && (
-                    <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-[#FEE2E2] rounded-xl">
-                      <AlertCircle className="w-4 h-4 text-[#B91C1C] flex-shrink-0" />
-                      <p className="text-xs text-[#B91C1C]">{questionsError}</p>
+                    <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-error-surface rounded-xl">
+                      <AlertCircle className="w-4 h-4 text-error flex-shrink-0" />
+                      <p className="text-xs text-error">{questionsError}</p>
                     </div>
                   )}
 
                   {noQuestionsSelected && (
-                    <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-[#FEE2E2] rounded-xl">
-                      <AlertCircle className="w-4 h-4 text-[#B91C1C] flex-shrink-0" />
-                      <p className="text-xs text-[#B91C1C]">At least one question must be selected.</p>
+                    <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-error-surface rounded-xl">
+                      <AlertCircle className="w-4 h-4 text-error flex-shrink-0" />
+                      <p className="text-xs text-error">At least one question must be selected.</p>
                     </div>
                   )}
 
@@ -815,8 +817,8 @@ function PdfExportDialog({
                     <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
                       {exportSections.map((section) => {
                         const selection = sectionSelection(section);
-                        const selectedBox = 'bg-white border-2 border-[#356B43] shadow-sm';
-                        const idleBox = 'bg-white/50 border-2 border-transparent hover:border-[#E4EBE4]';
+                        const selectedBox = 'bg-white border-2 border-brand-primary shadow-sm';
+                        const idleBox = 'bg-white/50 border-2 border-transparent hover:border-border-soft';
                         return (
                           <div key={section.title} className="space-y-2">
                             <button
@@ -826,13 +828,13 @@ function PdfExportDialog({
                               }`}
                             >
                               {selection === 'all' ? (
-                                <CheckSquare className="w-4 h-4 text-[#356B43] flex-shrink-0" />
+                                <CheckSquare className="w-4 h-4 text-brand-primary flex-shrink-0" />
                               ) : selection === 'some' ? (
-                                <MinusSquare className="w-4 h-4 text-[#356B43] flex-shrink-0" />
+                                <MinusSquare className="w-4 h-4 text-brand-primary flex-shrink-0" />
                               ) : (
-                                <Square className="w-4 h-4 text-[#5B655D] flex-shrink-0" />
+                                <Square className="w-4 h-4 text-text-muted flex-shrink-0" />
                               )}
-                              <p className={`text-sm ${selection === 'none' ? 'font-medium text-[#254431]' : 'font-bold text-[#356B43]'}`}>
+                              <p className={`text-sm ${selection === 'none' ? 'font-medium text-brand-deep' : 'font-bold text-brand-primary'}`}>
                                 {section.title}
                               </p>
                             </button>
@@ -848,11 +850,11 @@ function PdfExportDialog({
                                     className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all }`}
                                   >
                                     {selected ? (
-                                      <CheckSquare className="w-4 h-4 text-[#356B43] flex-shrink-0" />
+                                      <CheckSquare className="w-4 h-4 text-brand-primary flex-shrink-0" />
                                     ) : (
-                                      <Square className="w-4 h-4 text-[#5B655D] flex-shrink-0" />
+                                      <Square className="w-4 h-4 text-text-muted flex-shrink-0" />
                                     )}
-                                    <p className={`text-sm ${selected ? 'font-bold text-[#356B43]' : 'text-[#5B655D]'}`}>
+                                    <p className={`text-sm ${selected ? 'font-bold text-brand-primary' : 'text-text-muted'}`}>
                                       {item.text}
                                     </p>
                                   </button>
@@ -871,33 +873,33 @@ function PdfExportDialog({
         </div>
 
         {/* Footer */}
-        <div className="border-t-2 border-[#E4EBE4] px-4 py-4 sm:px-6">
+        <div data-testid="pdf-export-footer" className="border-t-2 border-border-soft px-4 py-4 sm:px-6 flex-shrink-0">
           {exportError && (
-            <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-[#FEE2E2] rounded-xl">
-              <AlertCircle className="w-4 h-4 text-[#B91C1C] flex-shrink-0" />
-              <p role="alert" className="text-sm text-[#B91C1C]">{exportError}</p>
+            <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-error-surface rounded-xl">
+              <AlertCircle className="w-4 h-4 text-error flex-shrink-0" />
+              <p role="alert" className="text-sm text-error">{exportError}</p>
             </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p role="status" className="text-sm text-[#5B655D]">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p role="status" className="text-sm text-text-muted">
               {mode === 'single'
                 ? '1 inspection'
                 : mode === 'multi-site'
                   ? `${selectedSiteNames.length} site${selectedSiteNames.length !== 1 ? 's' : ''} selected`
                   : `${previewCount} inspection${previewCount !== 1 ? 's' : ''}`}
             </p>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <button
                 onClick={onClose}
                 disabled={loading}
-                className="px-5 py-2.5 rounded-xl border-2 border-[#E4EBE4] text-[#5B655D] hover:bg-[#F7F2EA] font-medium transition-colors disabled:opacity-50"
+                className="px-5 py-2.5 rounded-xl border-2 border-border-soft text-text-muted hover:bg-page-cream font-medium transition-colors disabled:opacity-50"
               >
                 {jobId ? 'Close' : 'Cancel'}
               </button>
               <button
                 onClick={handleExport}
                 disabled={exportDisabled}
-                className="px-6 py-2.5 bg-gradient-to-r from-[#356B43] to-[#254431] text-white rounded-xl font-semibold hover:shadow-lg transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-6 py-2.5 classic-action-gradient text-white rounded-xl font-semibold hover:shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {preparing ? (
                   <>
@@ -914,9 +916,9 @@ function PdfExportDialog({
             </div>
           </div>
           {job.status === 'complete' && jobId && (
-            <div role="status" className="mt-3 text-sm text-[#254431]">
+            <div role="status" className="mt-3 text-sm text-brand-deep">
               <p>Your PDF is ready.</p>
-              <PdfOpenLink jobId={jobId} className="mt-1 inline-flex min-h-11 items-center font-semibold text-[#356B43] underline" />
+              <PdfOpenLink jobId={jobId} className="mt-1 inline-flex min-h-11 items-center font-semibold text-brand-primary underline" />
             </div>
           )}
         </div>

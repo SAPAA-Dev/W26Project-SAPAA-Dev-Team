@@ -4,7 +4,7 @@ import { Archive, X } from 'lucide-react';
 import type {
   FormResponse,
   SiteInspectionReportDeleteImpact,
-} from '@/utils/supabase/queries';
+} from '@/utils/supabase/reports';
 
 interface ArchiveReportModalProps {
   report: FormResponse | null;

@@ -91,7 +91,7 @@ describe("collectExportEntries (3.0.3 AT2)", () => {
       attachments: tableBuilder([[{ storage_key: "a/1.jpg" }, { storage_key: "a/1.jpg" }]]),
       homepage_image_uploads: tableBuilder([[{ storage_key: "h/2.jpg" }]]),
       gpx_tracks: tableBuilder([[{ storage_path: "u/t/walk.gpx" }]]),
-      S26_pdf_jobs: tableBuilder([[{ storage_path: "pdf-exports/u/j/r.pdf" }]]),
+      S26_pdf_jobs: tableBuilder([[{ id: "j", created_by: "u", storage_path: "pdf-exports/u/j/r.pdf" }]]),
     };
     const supabase = { from: (table: string) => tables[table] };
 
@@ -104,6 +104,26 @@ describe("collectExportEntries (3.0.3 AT2)", () => {
       "pdfs/pdf-exports/u/j/r.pdf",
     ]);
     expect(tables.S26_pdf_jobs.eq).toHaveBeenCalledWith("status", "complete");
+  });
+
+  it("(3.0.3 AT2) leaves forged PDF keys out of the Admin archive", async () => {
+    const pdfJobs = tableBuilder([[
+      { id: "j", created_by: "u", storage_path: "pdf-exports/u/j/report.pdf" },
+      ...[
+        "inspections/hidden/photo.jpg",
+        "exports/admin/job/archive.zip",
+        "pdf-exports/other/j/report.pdf",
+        "pdf-exports/u/other/report.pdf",
+        "pdf-exports/u/j/../other/report.pdf",
+        "pdf-exports/u/j/",
+      ].map((storage_path) => ({ id: "j", created_by: "u", storage_path })),
+    ]]);
+    const supabase = { from: (table: string) => table === "S26_pdf_jobs" ? pdfJobs : tableBuilder([[]]) };
+
+    const entries = await collectExportEntries(supabase as never);
+
+    expect(entries.map((entry) => entry.key)).toEqual(["pdf-exports/u/j/report.pdf"]);
+    expect(pdfJobs.select).toHaveBeenCalledWith("id, created_by, storage_path");
   });
 
   it("reads a table past the 1000 row limit of one request", async () => {

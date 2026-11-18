@@ -38,7 +38,7 @@ jest.mock("@/utils/supabase/client", () => ({
   }),
 }));
 
-jest.mock("@/utils/supabase/queries", () => ({
+jest.mock("@/utils/supabase/sites", () => ({
   getSiteByName: jest.fn().mockResolvedValue([
     {
       id: 1,
@@ -49,12 +49,15 @@ jest.mock("@/utils/supabase/queries", () => ({
       is_active: true,
     },
   ]),
-  getSiteReportPage: jest.fn().mockResolvedValue({ items: [], linkedReport: null, page: 1, pageSize: 20, total: 0 }),
-  getSiteReportStats: jest.fn().mockResolvedValue({ average: null, text: 'N/A', reportCount: 0 }),
-  getCurrentUserUid: jest.fn().mockResolvedValue("user-1"),
   getSiteLinks: jest.fn().mockResolvedValue({ sapaaWebsiteUrl: null, iNaturalistUrl: null }),
   getSitePageFields: jest.fn().mockResolvedValue([]),
-  daysSince: jest.fn().mockReturnValue(10),
+}));
+jest.mock("@/utils/supabase/reports", () => ({
+  getSiteReportPage: jest.fn().mockResolvedValue({ items: [], linkedReport: null, page: 1, pageSize: 20, total: 0 }),
+  getSiteReportStats: jest.fn().mockResolvedValue({ average: null, text: 'N/A', reportCount: 0 }),
+}));
+jest.mock("@/utils/supabase/users", () => ({
+  getCurrentUserUid: jest.fn().mockResolvedValue("user-1"),
 }));
 
 jest.mock("@/utils/supabase/server", () => ({

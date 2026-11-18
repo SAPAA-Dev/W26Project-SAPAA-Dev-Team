@@ -12,6 +12,7 @@ import type { PersonDetail, PersonProfile, PersonSummary } from '@/lib/personTyp
 
 let mockRole = 'admin';
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }), usePathname: () => '/v2/admin/people', useSearchParams: () => new URLSearchParams() }));
+jest.mock('@/app/v2/_components/people/Certificates', () => ({ Certificates: () => null }));
 jest.mock('@/app/v2/_components/sites/PhotoHero', () => ({ __esModule: true, default: ({ children }: React.PropsWithChildren) => <div>{children}</div> }));
 jest.mock('@/lib/api/v1/client', () => ({ ...jest.requireActual('@/lib/api/v1/client'), api: { me: () => Promise.resolve({ userId: 'u0', role: mockRole }) } }));
 jest.mock('@/app/v2/_components/admin/shared', () => ({ ...jest.requireActual('@/app/v2/_components/admin/shared'), toast: jest.fn(), downloadFile: jest.fn() }));

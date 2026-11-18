@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import BottomNav from '@/app/v2/_components/BottomNav';
 import AdminSiteTools from '@/app/v2/_components/admin/AdminSiteTools';
+import AdminSitesBar from '@/app/v2/_components/admin/AdminSitesBar';
 import AdminReportActions from '@/app/v2/_components/admin/AdminReportActions';
 import { getAllUsers, reassignReportOwner } from '@/utils/admin-actions';
 import { assignSiteSteward, searchStewards } from '@/utils/steward-actions';
@@ -12,12 +14,14 @@ jest.mock('@/app/v2/_lib/useApi', () => ({ useApi: (key: string) => ({ data: key
 jest.mock('@/app/v2/_components/sites/useSites', () => ({ whenIdle: () => () => {} }));
 jest.mock('@/utils/admin-actions', () => ({ getAllUsers: jest.fn(), reassignReportOwner: jest.fn() }));
 jest.mock('@/utils/steward-actions', () => ({ searchStewards: jest.fn(), assignSiteSteward: jest.fn() }));
-jest.mock('@/utils/supabase/queries', () => ({}));
-jest.mock('@/app/v2/_components/admin/SiteSheet', () => ({ SiteSheet: () => null }));
+jest.mock('@/utils/supabase/sites', () => ({}));
+jest.mock('@/utils/supabase/reports', () => ({}));
+jest.mock('@/app/v2/_components/admin/SiteSheet', () => ({ SiteSheet: () => null, useArchivedSites: () => ({ data: [] }) }));
 jest.mock('@/app/v2/_components/admin/BoundaryColorSheet', () => ({ BoundaryColorSheet: () => null }));
 jest.mock('@/app/v2/_components/admin/pdf', () => ({ PdfSheet: () => null }));
 jest.mock('@/app/v2/_components/flows/EditReport', () => ({ EditReportSheet: () => null }));
 jest.mock('@/app/v2/_components/flows/ui', () => ({
+  chip: jest.requireActual('@/app/v2/_components/flows/ui').chip,
   btn: {}, inputCls: '', ErrorState: () => null,
   Sheet: ({ open, children, title, description, onClose }: { open: boolean; children: React.ReactNode; title: string; description?: string; onClose: () => void }) => open ? <div role="dialog" aria-label={title}><p>{description}</p><button onClick={onClose}>Close dialog</button>{children}</div> : null,
 }));
@@ -32,12 +36,31 @@ const report = { id: 42, siteSlug: 'Northwest', siteName: 'Northwest', date: '20
 const account = { id: '11111111-1111-4111-8111-111111111111', email: 'owner@example.com', role: 'steward', authenticated: true };
 beforeEach(() => { jest.clearAllMocks(); mockRole = 'admin'; });
 
-it('(GL-10 AT1) shows Users in main navigation only for admins', () => {
+it('(v2 contrast AT1) keeps all six admin buttons inside the inset-focus toolbar in Tab order', async () => {
+  const user = userEvent.setup();
+  render(<AdminSitesBar sites={[site]} />);
+  const toolbar = screen.getByRole('toolbar', { name: 'Admin' });
+  expect(toolbar).toHaveClass('focus-inset', 'overflow-x-auto');
+  const buttons = Array.from(toolbar.querySelectorAll('button'));
+  expect(buttons).toHaveLength(6);
+  expect(buttons[4]).toHaveTextContent('Upload KML/KMZ');
+  for (const button of buttons) {
+    expect(button).toHaveClass('rounded-full');
+    await user.tab();
+    expect(button).toHaveFocus();
+  }
+  await user.tab();
+  expect(toolbar).not.toContainElement(document.activeElement as HTMLElement);
+});
+
+it('(GL-10 AT1) shows Manage in main navigation only for admins', () => {
   const view = render(<BottomNav />);
-  expect(screen.getByRole('link', { name: 'Users' })).toHaveAttribute('href', '/v2/admin/accounts');
+  expect(screen.getByRole('link', { name: 'Manage' })).toHaveAttribute('href', '/v2/manage');
   expect(screen.getByRole('link', { name: 'Sites' })).toHaveAttribute('href', '/v2/sites');
+  expect(screen.getByRole('link', { name: 'Work' })).toHaveAttribute('href', '/v2/work-orders');
   mockRole = 'steward'; view.rerender(<BottomNav />);
-  expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Manage' })).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Work' })).toHaveAttribute('href', '/v2/work-orders');
 });
 
 it('(GL-11S AT1) opens steward search directly and assigns the selected person', async () => {

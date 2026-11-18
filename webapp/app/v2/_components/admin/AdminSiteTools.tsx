@@ -20,14 +20,13 @@ import {
 import type { SiteSummary } from '@/lib/api/v1/types';
 import {
   archiveSite,
-  getFormResponsesBySiteAdmin,
   getSiteDeleteImpact,
   getSitePageFields,
   updateSitePageFields,
-  type FormResponse,
   type SiteDeleteImpact,
   type SitePageFieldValue,
-} from '@/utils/supabase/queries';
+} from '@/utils/supabase/sites';
+import { getFormResponsesBySiteAdmin, type FormResponse } from '@/utils/supabase/reports';
 import { assignSiteSteward, searchStewards, type StewardOption } from '@/utils/steward-actions';
 import { SITE_PAGE_FIELDS } from '@/lib/sitePageFields';
 import { invalidate, useApi } from '@/app/v2/_lib/useApi';
@@ -103,7 +102,7 @@ export default function AdminSiteTools({ slug, site }: { slug: string; site?: Si
             type="button"
             onClick={(event) => { trigger.current = event.currentTarget; setPanel('steward'); }}
             aria-haspopup="dialog"
-            className="press pointer-events-auto flex min-h-11 items-center rounded-full bg-[var(--forest)] px-4 text-[15px] font-semibold text-[var(--birch)]"
+            className={`${btn.onDark} pointer-events-auto min-h-11 px-4 text-[15px]`}
           >
             {site.steward ? 'Change steward' : 'Assign steward'}
           </button>

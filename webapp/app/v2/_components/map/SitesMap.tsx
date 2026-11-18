@@ -15,6 +15,7 @@ import { useApi } from '../../_lib/useApi';
 import MotionProvider from '../../_lib/MotionProvider';
 import QueryBar, { SiteSort } from '../sites/QueryBar';
 import SiteRow from '../sites/SiteRow';
+import { btn } from '../flows/ui';
 import { TNUM } from '../sites/ui';
 import { prefetchSite } from '../sites/useSites';
 import type { Inset } from './MapCanvas';
@@ -288,7 +289,7 @@ function SitesMapView() {
       <button
         type="button"
         onClick={clearFilters}
-        className="press mt-4 h-11 rounded-full bg-[var(--forest)] px-5 text-[15px] font-bold text-[var(--birch)]"
+        className={`${btn.primaryCompact} mt-4`}
       >
         Clear filters
       </button>
@@ -515,7 +516,7 @@ function LoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
       {signedOut ? (
         <Link
           href="/login"
-          className="press mt-4 inline-flex h-11 items-center rounded-full bg-[var(--forest)] px-5 text-[15px] font-bold text-[var(--birch)]"
+          className={`${btn.primaryCompact} mt-4`}
         >
           Sign in
         </Link>
@@ -523,7 +524,7 @@ function LoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
         <button
           type="button"
           onClick={onRetry}
-          className="press mt-4 h-11 rounded-full bg-[var(--forest)] px-5 text-[15px] font-bold text-[var(--birch)]"
+          className={`${btn.primaryCompact} mt-4`}
         >
           Try again
         </button>

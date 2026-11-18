@@ -172,6 +172,16 @@ function ConditionCard({ condition: c, checked, selectable, onPick }: { conditio
             {c.workOrderId !== null && <span className="rounded-full bg-[var(--bg-sunken)] px-2.5 py-1">Work order #{c.workOrderId}</span>}
           </p>
           {c.description && <p className="mt-1.5 text-sm">{c.description}</p>}
+          {c.status === 'resolved' && c.resolvedPhotoUrl && (
+            <a
+              href={c.resolvedPhotoUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-1.5 inline-block text-sm font-semibold underline"
+            >
+              See the after photo
+            </a>
+          )}
           <p className="mt-1.5 text-sm text-[var(--ink-2)]">
             Pin <span className="num">{c.latitude.toFixed(5)}, {c.longitude.toFixed(5)}</span>{' '}
             <a href={mapLink(c)} target="_blank" rel="noreferrer" className="font-semibold underline">

@@ -118,13 +118,13 @@ export default function GalleryPage() {
 
   return (
     <ProtectedRoute requireAdmin>
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA]">
-        <div className="bg-gradient-to-r from-[#254431] to-[#356B43] text-white px-4 sm:px-6 py-4 shadow-lg">
+      <div className="min-h-screen classic-page-gradient">
+        <div className="classic-header-gradient text-white px-4 sm:px-6 py-4 shadow-lg">
           <div className="max-w-7xl mx-auto">
             {/* Back button */}
             <button
               onClick = {handleBack}
-              className="flex items-center gap-1.5 text-[#86A98A] hover:text-white transition-colors mb-4 group"
+              className="flex items-center gap-1.5 text-on-brand hover:text-white transition-colors mb-4 group"
             >
               <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
               <span className="text-sm font-medium">Back</span>
@@ -143,7 +143,7 @@ export default function GalleryPage() {
                 />
                 <div>
                   <h1 className="text-2xl sm:text-3xl font-bold mt-1 sm:mt-3 leading-tight">Image Gallery</h1>
-                  <p className="text-[#E4EBE4] text-sm sm:text-base mt-0.5 max-w-md">
+                  <p className="text-border-soft text-sm sm:text-base mt-0.5 max-w-md">
                     View all uploaded inspection images and metadata
                   </p>
                 </div>
@@ -162,7 +162,7 @@ export default function GalleryPage() {
           <div className="mb-6 sm:mb-8">
             <div className="relative w-full">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Search className="h-5 w-5 text-[#5B655D]" />
+                <Search className="h-5 w-5 text-text-muted" />
               </div>
               <input
                 type="text"
@@ -170,7 +170,7 @@ export default function GalleryPage() {
                 data-testid="admin-gallery-search-bar"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="block w-full pl-10 pr-10 py-3 sm:py-2.5 border-2 border-[#E4EBE4] rounded-xl bg-white text-sm sm:text-base placeholder-[#5B655D] focus:outline-none focus:border-[#356B43] focus:ring-1 focus:ring-[#356B43] shadow-sm transition-all"
+                className="block w-full pl-10 pr-10 py-3 sm:py-2.5 border-2 border-border-soft rounded-xl bg-white text-sm sm:text-base placeholder-text-muted focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary shadow-sm transition-all"
               />
               {searchQuery && (
                 <button
@@ -178,7 +178,7 @@ export default function GalleryPage() {
                   onClick={() => setSearchQuery("")}
                   className="absolute inset-y-0 right-0 pr-3 flex items-center"
                 >
-                  <X className="h-4 w-4 text-[#5B655D] hover:text-red-500 transition-colors" />
+                  <X className="h-4 w-4 text-text-muted hover:text-red-500 transition-colors" />
                 </button>
               )}
             </div>
@@ -186,19 +186,19 @@ export default function GalleryPage() {
 
           {loading ? (
             <div className="flex flex-col items-center justify-center py-20 gap-4">
-              <Loader2 className="w-10 h-10 animate-spin text-[#356B43]" />
-              <p className="text-[#5B655D]">Loading gallery...</p>
+              <Loader2 className="w-10 h-10 animate-spin text-brand-primary" />
+              <p className="text-text-muted">Loading gallery...</p>
             </div>
           ) : filteredItems.length === 0 ? (
-            <div className="text-center py-16 sm:py-20 px-4 bg-white rounded-2xl border-2 border-dashed border-[#E4EBE4]">
-              <div className="bg-[#F7F2EA] w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Search className="text-[#5B655D]" size={32} />
+            <div className="text-center py-16 sm:py-20 px-4 bg-white rounded-2xl border-2 border-dashed border-border-soft">
+              <div className="bg-page-cream w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                <Search className="text-text-muted" size={32} />
               </div>
-              <p className="text-[#254431] font-semibold text-lg">
+              <p className="text-brand-deep font-semibold text-lg">
                 {items.length === 0 ? "No images found." : "No matching images found."}
               </p>
               {items.length > 0 && (
-                <p className="text-[#5B655D] mt-1">Try adjusting your search query.</p>
+                <p className="text-text-muted mt-1">Try adjusting your search query.</p>
               )}
             </div>
           ) : (
@@ -207,12 +207,12 @@ export default function GalleryPage() {
               {filteredItems.map((item) => (
                 <div
                   key={`${item.kind}-${item.id}`}
-                  className="bg-white rounded-2xl border-2 border-[#E4EBE4] shadow-sm overflow-hidden hover:shadow-lg transition-all"
+                  className="bg-white rounded-2xl border-2 border-border-soft shadow-sm overflow-hidden hover:shadow-lg transition-all"
                 >
                   <button
                     type="button"
                     onClick={() => setSelectedImage(item)}
-                    className="group relative block w-full h-56 sm:h-64 bg-[#F7F2EA] overflow-hidden"
+                    className="group relative block w-full h-56 sm:h-64 bg-page-cream overflow-hidden"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element -- S3 presigned URL, not served via next/image */}
                     <img
@@ -223,30 +223,30 @@ export default function GalleryPage() {
                     />
                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
                       <div className="opacity-0 group-hover:opacity-100 transition-opacity bg-white/90 rounded-full p-3 shadow-md">
-                        <Maximize2 className="w-5 h-5 text-[#254431]" />
+                        <Maximize2 className="w-5 h-5 text-brand-deep" />
                       </div>
                     </div>
                   </button>
 
                   <div className="p-4 sm:p-5 space-y-3">
-                    <div className="text-sm text-[#5B655D] flex items-start sm:items-center gap-2">
+                    <div className="text-sm text-text-muted flex items-start sm:items-center gap-2">
                       <MapPin className="w-4 h-4" />
                       <span>{item.site_name || "Unknown site"}</span>
                     </div>
 
-                    <div className="text-sm text-[#5B655D] flex items-start gap-2">
+                    <div className="text-sm text-text-muted flex items-start gap-2">
                       <ImageIcon className="w-4 h-4 mt-0.5" />
                       <div>
-                        <p className="font-semibold text-[#254431] break-words leading-snug">
+                        <p className="font-semibold text-brand-deep break-words leading-snug">
                           {item.identifier || item.caption || "No caption"}
                         </p>
                       </div>
                     </div>
 
-                    <div className="text-sm text-[#5B655D] flex items-start gap-2">
+                    <div className="text-sm text-text-muted flex items-start gap-2">
                         <Calendar className="w-4 h-4 mt-0.5" />
                         <div>
-                          <p className="text-xs text-[#5B655D] mt-0.5">
+                          <p className="text-xs text-text-muted mt-0.5">
                             {formatDate(item.date)}
                           </p>
                         </div>
@@ -270,7 +270,7 @@ export default function GalleryPage() {
               <button
                 type="button"
                 onClick={() => setSelectedImage(null)}
-                className="absolute top-4 right-4 z-10 bg-white/90 hover:bg-white text-[#254431] rounded-full p-2 shadow-md"
+                className="absolute top-4 right-4 z-10 bg-white/90 hover:bg-white text-brand-deep rounded-full p-2 shadow-md"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -285,49 +285,49 @@ export default function GalleryPage() {
                   />
                 </div>
 
-                <div className="min-w-0 min-h-0 p-4 sm:p-6 bg-white space-y-4 sm:space-y-5 border-t lg:border-t-0 lg:border-l border-[#E4EBE4] overflow-y-auto">
+                <div className="min-w-0 min-h-0 p-4 sm:p-6 bg-white space-y-4 sm:space-y-5 border-t lg:border-t-0 lg:border-l border-border-soft overflow-y-auto">
                   <div>
-                    <p className="text-xs uppercase tracking-wide text-[#5B655D] mb-1">
+                    <p className="text-xs uppercase tracking-wide text-text-muted mb-1">
                       Site
                     </p>
-                    <p className="text-base sm:text-lg font-semibold text-[#254431] break-words">
+                    <p className="text-base sm:text-lg font-semibold text-brand-deep break-words">
                       {selectedImage.site_name || "Unknown site"}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-xs uppercase tracking-wide text-[#5B655D] mb-1">
+                    <p className="text-xs uppercase tracking-wide text-text-muted mb-1">
                       Caption
                     </p>
-                    <p className="text-base font-medium text-[#254431]">
+                    <p className="text-base font-medium text-brand-deep">
                       {selectedImage.caption || "No caption"}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-xs uppercase tracking-wide text-[#5B655D] mb-1">
+                    <p className="text-xs uppercase tracking-wide text-text-muted mb-1">
                       Identifier
                     </p>
-                    <p className="text-sm text-[#4B5563] leading-6 break-words">
+                    <p className="text-sm text-text-gray leading-6 break-words">
                       {selectedImage.identifier || "No identifier"}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-xs uppercase tracking-wide text-[#5B655D] mb-1">
+                    <p className="text-xs uppercase tracking-wide text-text-muted mb-1">
                       Date
                     </p>
-                    <p className="text-sm text-[#4B5563] leading-6 break-words">
+                    <p className="text-sm text-text-gray leading-6 break-words">
                       {formatDate(selectedImage.date, 'long')}
                     </p>
                   </div>
 
                   {selectedImage.photographer && (
                     <div>
-                      <p className="text-xs uppercase tracking-wide text-[#5B655D] mb-1">
+                      <p className="text-xs uppercase tracking-wide text-text-muted mb-1">
                         Photographer
                       </p>
-                      <p className="text-sm text-[#4B5563]">
+                      <p className="text-sm text-text-gray">
                         {selectedImage.photographer}
                       </p>
                     </div>
@@ -335,19 +335,19 @@ export default function GalleryPage() {
 
 
                   <div>
-                    <p className="text-xs uppercase tracking-wide text-[#5B655D] mb-1">
+                    <p className="text-xs uppercase tracking-wide text-text-muted mb-1">
                       Filename
                     </p>
-                    <p className="text-sm text-[#4B5563] break-all">
+                    <p className="text-sm text-text-gray break-all">
                       {selectedImage.filename}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-xs uppercase tracking-wide text-[#5B655D] mb-1">
+                    <p className="text-xs uppercase tracking-wide text-text-muted mb-1">
                       Storage Path
                     </p>
-                    <p className="text-sm text-[#4B5563] break-all">
+                    <p className="text-sm text-text-gray break-all">
                       {selectedImage.storage_key}
                     </p>
                   </div>
@@ -357,7 +357,7 @@ export default function GalleryPage() {
                       href={selectedImage.imageUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-full inline-flex items-center justify-center rounded-xl bg-[#254431] text-white px-4 py-2.5 font-medium hover:bg-[#356B43] transition-colors"
+                      className="w-full inline-flex items-center justify-center rounded-xl bg-brand-deep text-white px-4 py-2.5 font-medium hover:bg-brand-primary transition-colors"
                     >
                       Open full image in new tab
                     </a>

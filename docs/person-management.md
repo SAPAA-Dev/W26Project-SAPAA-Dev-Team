@@ -1,6 +1,26 @@
 # Person Management (US 1.0.7)
 
-Status: **in review** on `feat/person-management` (November 8, 2026). The migrations
+Status update, November 16, 2026: the implementation merged in [PR #443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443). Client verification and person-management follow-up issues remain open in Sprint 5. Frank’s [PoC status report](https://docs.google.com/document/d/1pSwH9MB4FHdOq2eSD28KBl7QWJYYl91l5mbRQU6n74E/edit) describes further capabilities for review.
+
+## Source review update (November 16, 2026)
+
+Frank's folder and the supplied transcript are now recorded in the [source register](poc-source-register.md) and [requirements and app check](poc-client-requirements.md). The transcript has no confirmed meeting date. It supplements the dated November 9 answers below; it does not silently replace them.
+
+| Topic | Current record and remaining work |
+| --- | --- |
+| One People screen | The transcript asks to move user approvals into People. The current Manage page still has separate **Accounts and approvals** and **People** links. Approving a membership is not approving a login. |
+| Dashboard | People tiles now apply list filters. A tile without a supported filter is not a button. The transcript's request is present in code; client verification is still needed. |
+| Legacy reports | Keep a Person with no login, typed-email and typed-name credit, the match count, confirmation, and History undo. A login is not required to credit old reports. The suggestion to remove all people and import them again was withdrawn. |
+| Member number | Keep the permanent, automatically assigned number. Do not resequence records or reuse an old number for another person. Several logins can belong to one Person. |
+| Membership model | Frank mentions January 1, $20 annual membership, and ten volunteer hours over the next year for in-kind membership. The launch year, the four-policy-group versus five-level wording, and the approval of an in-kind pledge need confirmation. No automatic time-to-membership conversion is specified. |
+| Profile details | Nearest leap year is accepted as an approximate age indicator. The transcript calls the address optional, while the earlier Annex and current completeness check require street and city. This conflict remains open. |
+| Annual terms | Frank asks for a member click each year. The app has that action and also admin Record terms actions. Confirm whether admin recording remains; do not treat a private note as a member's click. |
+| Controls and CSV | The review accepts membership and custom-field controls, notes, history, bulk actions, and CSV export/import. Export is a starting point for mapping an import, not a full backup or automatic restoration of every exported field. |
+| Profile review | The status report calls gamification under review and describes a full photo-upload log and a printable card. The current recent-points list is limited to five entries; the card has no dedicated print action. Confirm the required outputs. |
+
+Person management is a core deliverable. The transcript treats work orders as optional PoC work and asks for reversible feature controls. The [gap list](poc-client-requirements.md#what-does-not-match-the-app) records the missing controls and other app differences. On November 16, the user deferred these gap items to **Sprint 5**. The related decisions remain open. These notes do not change the existing AT numbers or claim that open follow-ups are complete.
+
+Historical status, November 8: **in review** on `feat/person-management`. The migrations
 `webapp/supabase/migrations/20261108000000_person_identity.sql` and
 `20261108000100_person_profile.sql` (Project 2b), `20261108000200_membership_admin.sql` (membership
 administration) and `20261109000000_person_frank_answers.sql` (Frank's answers) are not applied in
@@ -873,7 +893,7 @@ The "Change needed" column says what is done (1.0.7 MA-connect) or what the owne
 | Clock in and out (US 11.0.3) | `work_order_time_entries.user_id` | No. The clock shows only the caller's own open entry. | Abhinav | Report to Abhinav: when a screen lists entries by volunteer, group them by person, not by login. |
 | Volunteer hours (US 13.0.1) | `work_order_time_entries.user_id` | Not built yet. | Aaron | Report to Aaron: sum the hours of all logins of the person (`person_logins`), and show `getPersonLabels`. Without this, the hours of a merged person split by login. |
 | Export of all files (US 3.0.3), PDF exports | `export_jobs.created_by`, `S26_pdf_jobs.created_by` | No. Used only for access checks and the storage path. | Chris | None. A job belongs to the login that started it, as principle 7 says. |
-| Access requests | `access_requests.user_id`, `decided_by`, `access_terms.updated_by` | No. Not shown. Approval is per login (principle 8). | Green | None. If a screen shows "decided by", use `getPersonLabels`. |
+| Access requests | `access_requests.user_id`, `decided_by`, `access_terms.updated_by` | The account screens (US 5.0.7) show `decided_by` as the admin's login email, not `getPersonLabels`. Approval is per login (principle 8), and the decision is an audit of which login acted, so the email names that login exactly. A deleted login shows `A removed admin`. `access_terms.updated_by` is not shown. | Green | None. |
 | Site page fields | `site_page_fields.updated_by` | No. Not shown. | Blue | None until a screen shows it. |
 | Accounts page and settings | `auth.users.email` (`AccountsView.tsx`, `account-management/page.tsx`, `me/settings`) | No, on purpose. An account is a login, so it shows the email. | Green | Optional: show the member number next to each login on the Accounts page. |
 
@@ -912,3 +932,56 @@ table that keeps a login id, and do not join `auth.users` for a name or an email
    `20261110000000_person_review_fixes.sql`, before this code is deployed. Without it every
    approval fails with the generic error. It is safe to run twice. It only adds the function
    `approve_person_membership`, so it can be applied before the deploy.
+
+## US 9.0.1: Contact and emergency details
+
+The owner can read their saved display name, contact emails, phone numbers, T-shirt size and
+emergency contact on You (`/v2/me`). The profile uses `getMyProfile` for the person details and
+`getMyFieldValues` for the size. Both server actions check the approved caller and resolve the
+person from the caller's login. The emergency contact is not added to another member's profile
+or to the roster.
+
+The existing Edit profile form lets a member change the display name. No display name field
+is added to Edit my details. T-shirt size is the only new form field. First, last and other names
+stay with admins. `updateMyProfile` refuses these three name fields on the server. It also keeps the
+existing owner check and person-type restriction. Contact email changes use `setMyEmails`;
+they do not change the sign-in email. Contact emails must have one `@`, no spaces and a domain
+with a dot. Invalid emails mark the input and stop the form before any save action.
+
+T-shirt size uses the existing custom field tables. No column or policy is added. The proposed
+setup is in `webapp/supabase/migrations/20261114000000_add_tshirt_size_custom_field.sql`. A human
+applies it in the Supabase dashboard. The file inserts one optional field:
+
+| Setting | Value |
+|---|---|
+| Key | `tshirt_size` |
+| Label | T-shirt size |
+| Type | Single choice (`select`) |
+| Choices | XS, S, M, L, XL, 2XL, 3XL |
+| Visibility | Member and admins (`member`); not the roster |
+| Members can edit | Yes |
+| Other answer | No |
+
+The insert leaves an existing field with the same key unchanged. Before the acceptance check,
+an admin must inspect an existing field and confirm these settings. No production query or
+write was run for this change.
+
+Profile details and custom fields retain their separate save buttons. Use **Save changes** for
+the contact and emergency details. Use **Save details** for T-shirt size under More details.
+Each successful save refreshes the profile data. A failed save shows an error and keeps the
+editor open. A contact-list failure can occur after other details have saved; the form states
+which part failed. The tests do not claim a single transaction across both forms.
+
+Human acceptance steps:
+
+1. Apply or check the field setup. Sign in as an approved volunteer. Save a display name in
+   **Edit profile**. In **Edit my details**, save email, phone and emergency contact with
+   **Save changes**. Save a size with **Save details**.
+   Check that You shows each value. Confirm that the volunteer cannot edit first, last or other
+   names. Confirm that another member cannot see the emergency details.
+2. Change the emergency phone. Save, leave You, then open You and Edit my details again.
+   Check that the new number appears in both places.
+3. Enter an email with no `@`. Select Save changes. Check that the sheet stays open, the email
+   field is marked, and the saved profile stays unchanged. Correct the email and save again.
+4. Check the size select and the email error with a keyboard and a screen reader. Check
+   contrast and narrow-screen text wrapping. A human owns this check; Cypress was not run.

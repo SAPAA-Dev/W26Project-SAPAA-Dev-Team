@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation';
 import { createAnonSupabase, createClient } from '@/utils/supabase/server';
 import { readAccessRequestStatus } from '@/lib/accessRequestStatus';
+import { readSavedSignupRequest } from '@/lib/accessRequestReasons';
+import { readSignupConsent, retrySignupCleanup } from '@/lib/signupAccessRequest';
 import AccessRequestClient from './AccessRequestClient';
 import AccessRequestStatusCard from './AccessRequestStatusCard';
 
@@ -43,6 +45,8 @@ export default async function AccessRequestPage() {
     return <AccessRequestStatusCard request={null} accountApproval />;
   }
 
+  if (request?.createdAt) retrySignupCleanup(user);
+
   const { data: termsData, error: termsError } = request || requestError
     ? { data: null, error: null }
     : await createAnonSupabase().rpc('get_active_access_terms');
@@ -68,6 +72,8 @@ export default async function AccessRequestPage() {
       initialFullName={displayName(metadata, email)}
       providerLabel={providerLabel(user.app_metadata?.provider)}
       terms={terms}
+      savedSignupRequest={!request && !requestError ? readSavedSignupRequest(metadata) : null}
+      signupConsentVersion={readSignupConsent(user)?.termsVersion}
       existingRequest={request}
       statusUnavailable={!!requestError}
     />

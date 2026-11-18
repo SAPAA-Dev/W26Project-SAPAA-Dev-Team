@@ -231,7 +231,7 @@ function LevelSheet({ level, onClose }: { level: MembershipLevel | null; onClose
               {LEVEL_COLOURS.map((c) => (
                 <label
                   key={c}
-                  className={`press relative flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-[15px] font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--honey)] ${
+                  className={`press relative flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-[15px] font-semibold focus-control ${
                     colour === c ? 'border-[var(--ink)] bg-[var(--bg-sunken)]' : 'border-[var(--line)] bg-[var(--surface)]'
                   }`}
                 >
@@ -251,7 +251,7 @@ function LevelSheet({ level, onClose }: { level: MembershipLevel | null; onClose
                 {MODES.map(({ value, title, body }) => (
                   <label
                     key={value}
-                    className={`press flex min-h-14 cursor-pointer items-center gap-3 rounded-[var(--radius-m)] border px-3.5 py-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--honey)] ${
+                    className={`press flex min-h-14 cursor-pointer items-center gap-3 rounded-[var(--radius-m)] border px-3.5 py-2 focus-control ${
                       mode === value ? 'border-[var(--forest)] bg-[var(--bg-sunken)]' : 'border-[var(--line)] bg-[var(--surface)]'
                     }`}
                   >

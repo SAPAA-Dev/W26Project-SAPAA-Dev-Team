@@ -1,4 +1,4 @@
-import { getSirSummary } from "../../utils/supabase/queries";
+import { getSirSummary } from "../../utils/supabase/statistics";
 import { createClient, createServerSupabase } from "../../utils/supabase/server";
 
 jest.mock("../../utils/supabase/server", () => ({

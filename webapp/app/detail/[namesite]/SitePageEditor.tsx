@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Eye, EyeOff, Pencil, Save, X } from "lucide-react";
 import { SITE_PAGE_FIELDS } from "@/lib/sitePageFields";
-import { SitePageFieldValue, updateSitePageFields } from "@/utils/supabase/queries";
+import { SitePageFieldValue, updateSitePageFields } from "@/utils/supabase/sites";
 
 interface SitePageEditorProps {
   siteId: number;
@@ -86,9 +86,9 @@ export default function SitePageEditor({ siteId, fields, onSaved }: SitePageEdit
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 backdrop-blur-sm p-4">
       <div
         data-testid="site-page-editor"
-        className="bg-white rounded-2xl shadow-2xl w-[560px] max-w-[95vw] border-2 border-[#E4EBE4] overflow-hidden text-[#1E2520]"
+        className="bg-white rounded-2xl shadow-2xl w-[560px] max-w-[95vw] border-2 border-border-soft overflow-hidden text-text-primary"
       >
-        <div className="bg-gradient-to-r from-[#254431] to-[#356B43] text-white px-6 py-5 flex items-center justify-between">
+        <div className="classic-header-gradient text-white px-6 py-5 flex items-center justify-between">
           <h2 className="text-2xl font-bold flex items-center gap-2">
             <Pencil className="w-6 h-6" />
             Edit site page
@@ -112,15 +112,15 @@ export default function SitePageEditor({ siteId, fields, onSaved }: SitePageEdit
               <div
                 key={definition.key}
                 data-testid={`site-page-field-${definition.key}`}
-                className={`rounded-xl border-2 p-4 ${draft.isVisible ? "border-[#86A98A] bg-[#F7F2EA]" : "border-gray-200 bg-gray-50"}`}
+                className={`rounded-xl border-2 p-4 ${draft.isVisible ? "border-brand-sage bg-page-cream" : "border-gray-200 bg-gray-50"}`}
               >
                 <div className="flex items-center justify-between gap-3">
                   {definition.kind === "url" ? (
-                    <label htmlFor={`site-page-${definition.key}`} className="font-semibold text-[#254431]">
+                    <label htmlFor={`site-page-${definition.key}`} className="font-semibold text-brand-deep">
                       {definition.label}
                     </label>
                   ) : (
-                    <span className="font-semibold text-[#254431]">{definition.label}</span>
+                    <span className="font-semibold text-brand-deep">{definition.label}</span>
                   )}
                   <button
                     type="button"
@@ -129,7 +129,7 @@ export default function SitePageEditor({ siteId, fields, onSaved }: SitePageEdit
                     onClick={() => changeDraft(definition.key, { isVisible: !draft.isVisible })}
                     disabled={saving}
                     className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${
-                      draft.isVisible ? "bg-[#356B43] text-white" : "bg-gray-300 text-gray-700"
+                      draft.isVisible ? "bg-brand-primary text-white" : "bg-gray-300 text-gray-700"
                     }`}
                   >
                     {draft.isVisible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
@@ -144,10 +144,10 @@ export default function SitePageEditor({ siteId, fields, onSaved }: SitePageEdit
                     value={draft.value ?? ""}
                     onChange={(event) => changeDraft(definition.key, { value: event.target.value })}
                     disabled={saving}
-                    className="mt-2 w-full px-3 py-2 bg-white border-2 border-[#E4EBE4] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#356B43]"
+                    className="mt-2 w-full px-3 py-2 bg-white border-2 border-border-soft rounded-lg classic-field-focus"
                   />
                 ) : (
-                  <p className="mt-2 text-sm text-[#5B655D]">
+                  <p className="mt-2 text-sm text-text-muted">
                     Assign the steward with the Steward control on the site page. This only shows or hides it.
                   </p>
                 )}
@@ -166,7 +166,7 @@ export default function SitePageEditor({ siteId, fields, onSaved }: SitePageEdit
             type="button"
             onClick={() => setEditing(false)}
             disabled={saving}
-            className="px-6 py-3 bg-[#E4EBE4] text-[#254431] rounded-xl font-semibold hover:bg-[#d4d4d4] transition-all"
+            className="px-6 py-3 bg-border-soft text-brand-deep rounded-xl font-semibold hover:bg-neutral-hover transition-all"
           >
             Cancel
           </button>
@@ -175,7 +175,7 @@ export default function SitePageEditor({ siteId, fields, onSaved }: SitePageEdit
             data-testid="site-page-save-button"
             onClick={save}
             disabled={saving}
-            className="px-6 py-3 bg-gradient-to-r from-[#356B43] to-[#254431] text-white rounded-xl font-semibold hover:shadow-lg transition-all flex items-center gap-2 disabled:opacity-50"
+            className="px-6 py-3 classic-action-gradient text-white rounded-xl font-semibold hover:shadow-lg transition-all flex items-center gap-2 disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
             {saving ? "Saving..." : "Save"}

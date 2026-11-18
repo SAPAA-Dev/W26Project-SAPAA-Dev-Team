@@ -39,8 +39,10 @@ const mockUpdateSiteInspectionAnswers = jest.fn();
 const mockGetReportDeleteImpact = jest.fn();
 const mockArchiveReport = jest.fn();
 
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/sites', () => ({
   getSiteByNameAdmin: (name: string) => mockGetSiteByName(name),
+}));
+jest.mock('@/utils/supabase/reports', () => ({
   getFormResponsesBySiteAdmin: (name: string) => mockGetFormResponsesBySiteAdmin(name),
   setFormResponseActive: (id: number, isActive: boolean) => mockSetFormResponseActive(id, isActive),
   updateSiteInspectionAnswers: (id: number, batch: unknown[]) => mockUpdateSiteInspectionAnswers(id, batch),
@@ -387,16 +389,19 @@ describe('AdminSiteDetails', () => {
       });
     });
 
-    it('should toggle Data Quality panel on click', async () => {
+    it('(#371 AT1) applies the selected style only while Data Quality is open', async () => {
       const user = userEvent.setup();
       render(<AdminSiteDetails />);
 
-      await waitFor(() => {
-        expect(screen.getByRole('button', { name: /Data Quality/i })).toBeInTheDocument();
-      });
-
-      await user.click(screen.getByRole('button', { name: /Data Quality/i }));
+      const dataQuality = await screen.findByRole('button', { name: /Data Quality/i, pressed: false });
+      expect(dataQuality).not.toHaveClass('choice-selected');
+      await user.click(dataQuality);
+      expect(dataQuality).toHaveClass('choice-selected');
+      expect(dataQuality).toHaveAttribute('aria-pressed', 'true');
       expect(screen.getByText('Data Quality Analysis')).toBeInTheDocument();
+      await user.click(dataQuality);
+      expect(dataQuality).not.toHaveClass('choice-selected');
+      expect(dataQuality).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('should render filter input', async () => {

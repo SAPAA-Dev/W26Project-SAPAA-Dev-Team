@@ -36,17 +36,23 @@ const mockScrollTo = jest.fn();
 const mockGetDateOfVisitQuestionId = jest.fn();
 const mockRollbackSiteInspectionSubmission = jest.fn();
 
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/forms', () => ({
   getQuestionsOnline: (...args: unknown[]) => mockGetQuestionsOnline(...args),
+  getQuestionResponseType: (...args: unknown[]) => mockGetQuestionResponseType(...args),
+  getDateOfVisitQuestionId: (...args: unknown[]) => mockGetDateOfVisitQuestionId(...args),
+}));
+jest.mock('@/utils/supabase/users', () => ({
   isSteward: (...args: unknown[]) => mockIsSteward(...args),
   getCurrentUserUid: (...args: unknown[]) => mockGetCurrentUserUid(...args),
+}));
+jest.mock('@/utils/supabase/sites', () => ({
   getCurrentSiteId: (...args: unknown[]) => mockGetCurrentSiteId(...args),
+  getSitesOnline: (...args: unknown[]) => mockGetSitesOnline(...args),
+}));
+jest.mock('@/utils/supabase/reports', () => ({
   addSiteInspectionReport: (...args: unknown[]) => mockAddSiteInspectionReport(...args),
   completeSiteInspectionSubmission: (...args: unknown[]) => mockCompleteSubmission(...args),
-  getQuestionResponseType: (...args: unknown[]) => mockGetQuestionResponseType(...args),
   uploadSiteInspectionAnswers: (...args: unknown[]) => mockUploadSiteInspectionAnswers(...args),
-  getSitesOnline: (...args: unknown[]) => mockGetSitesOnline(...args),
-  getDateOfVisitQuestionId: (...args: unknown[]) => mockGetDateOfVisitQuestionId(...args),
   rollbackSiteInspectionSubmission: (...args: unknown[]) => mockRollbackSiteInspectionSubmission(...args),
 }));
 
@@ -416,16 +422,24 @@ describe('W26 US 1.0.2 - Add Personal Information to Site Inspection Form', () =
     expect(mockOnChange.mock.calls[mockOnChange.mock.calls.length - 1][0][7]).toBe('Yes');
   });
 
-  it('footer tracks progress correctly', () => {
-    // No responses
-    const { unmount } = render(<StickyFooter questions={personalInfoQuestions} responses={{}} />);
-    expect(screen.getByText('0 / 6 answered')).toBeInTheDocument();
+  it('(#380 AT3) fills the progress bar only for answered questions', () => {
+    const { rerender } = render(<StickyFooter questions={WhereUGoQuestions} />);
+    const progress = screen.getByRole('progressbar', { name: 'Overall Progress' });
+    const fill = progress.firstElementChild;
+    expect(screen.getByText('0 / 3 answered')).toBeInTheDocument();
     expect(screen.getByText('Review & Submit')).toBeInTheDocument();
-    unmount();
+    expect(progress).toHaveAttribute('aria-valuenow', '0');
+    expect(fill).toHaveStyle({ width: '0%' });
+    expect(fill).toHaveClass('h-full bg-brand-primary transition-all duration-500', { exact: true });
 
-    // Some responses, empty values not counted
-    render(<StickyFooter questions={personalInfoQuestions} responses={{ 1: 'Jane', 5: 'test@example.com', 3: '', 4: [] }} />);
-    expect(screen.getByText('2 / 6 answered')).toBeInTheDocument();
+    rerender(<StickyFooter questions={WhereUGoQuestions} responses={{ 37: '2025-02-12', 38: 'Test Site', 39: '' }} />);
+    expect(screen.getByText('2 / 3 answered')).toBeInTheDocument();
+    expect(progress).toHaveAttribute('aria-valuenow', '67');
+    expect(fill).toHaveStyle({ width: `${(2 / 3) * 100}%` });
+
+    rerender(<StickyFooter questions={WhereUGoQuestions} responses={{ 37: '2025-02-12', 38: 'Test Site', 39: 'Steward' }} />);
+    expect(progress).toHaveAttribute('aria-valuenow', '100');
+    expect(fill).toHaveStyle({ width: '100%' });
   });
 
   it('disables submit when the user is not on the last section', () => {

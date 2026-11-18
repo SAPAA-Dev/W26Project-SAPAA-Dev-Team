@@ -6,7 +6,7 @@ import {
   restoreSiteInspectionReport,
   setFormResponseActive,
   type SiteInspectionReportDeleteImpact,
-} from '../../utils/supabase/queries';
+} from '../../utils/supabase/reports';
 import { deleteObjectsByKeys } from '../../utils/media/s3Delete';
 import { createClient, createServerSupabase } from '../../utils/supabase/server';
 

@@ -2,15 +2,14 @@ import { reduceAnswers, type RawAnswerRow } from '@/lib/pdf/reportQueries';
 import {
   addSiteInspectionReport,
   completeSiteInspectionSubmission,
-  getDateOfVisitQuestionId,
   getFormResponseById,
   getHiddenQuestionIdsByResponseId,
-  getQuestionResponseType,
   requireReportWriter,
   rollbackSiteInspectionSubmission,
   updateSiteInspectionAnswers,
   uploadSiteInspectionAnswers,
-} from '@/utils/supabase/queries';
+} from '@/utils/supabase/reports';
+import { getDateOfVisitQuestionId, getQuestionResponseType } from '@/utils/supabase/forms';
 import type { NewReportInput, Report, ReportAnswersForEdit, ReportUpdateInput } from '../types';
 import { HttpError, type Caller } from './auth';
 import { db, fetchAll, naturalnessOf, personalQuestionIds, questionIds, reportDate } from './db';
@@ -53,6 +52,8 @@ export async function listReports(
   const rows = await fetchAll<ReportRow>((from, to) => {
     const q = visibleReportRows(filter.withAnswers ? `${BASE}, ${ANSWERS}` : BASE, {
       view: 'v2', siteSlug: filter.siteSlug, includeInactive: filter.includeInactive,
+      // A saved report link stays valid after site deactivation for signed-in users (2.0.3 AT4).
+      includeInactiveSite: filter.reportId !== undefined && !caller.token,
     });
     if (filter.siteId !== undefined) q.eq('site_id', filter.siteId);
     if (filter.reportId !== undefined) q.eq('id', filter.reportId);

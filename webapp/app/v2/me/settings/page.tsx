@@ -2,12 +2,11 @@
 
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowUpRight, CalendarDays, ChevronRight, FileText, Loader2, LogOut, Mail, Pencil, ShieldCheck, UserRound, UsersRound } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, ChevronRight, FileText, Loader2, LogOut, Mail, Pencil, ShieldCheck, UserRound } from 'lucide-react';
 import { useSignOut } from '@/hooks/useSignOut';
 import { api } from '@/lib/api/v1/client';
 import { useApi } from '@/app/v2/_lib/useApi';
 import { PageHeader, SectionTitle, btn, card, tabBarPadding } from '@/app/v2/_components/flows/ui';
-import { AdminSettingsLinks } from '@/app/v2/_components/admin/lazy';
 
 const ROW = 'flex min-h-14 items-center gap-3 px-4 py-2 text-[15px]';
 const LINK_ROW = `${ROW} press font-semibold [--press-scale:0.99] hover:bg-[var(--bg)] active:bg-[var(--bg-sunken)]`;
@@ -57,32 +56,6 @@ export default function SettingsPage() {
           </li>
         </Group>
 
-        <Group title="Work">
-          <li>
-            <Link href="/v2/work-orders" className={LINK_ROW}>
-              <CalendarDays size={20} aria-hidden className="shrink-0 text-[var(--ink-2)]" />
-              <span className="flex-1">
-                Work orders and work parties
-                <span className="block text-[13px] font-normal text-[var(--ink-2)]">Find a work party and record time.</span>
-              </span>
-              <ChevronRight size={18} aria-hidden className="text-[var(--ink-2)]" />
-            </Link>
-          </li>
-        </Group>
-
-        <Group title="Community">
-          <li>
-            <Link href="/v2/members" className={LINK_ROW}>
-              <UsersRound size={20} aria-hidden className="shrink-0 text-[var(--ink-2)]" />
-              <span className="flex-1">
-                Members
-                <span className="block text-[13px] font-normal text-[var(--ink-2)]">The members roster, for approved members.</span>
-              </span>
-              <ChevronRight size={18} aria-hidden className="text-[var(--ink-2)]" />
-            </Link>
-          </li>
-        </Group>
-
         <Group title="Help">
           <li>
             <a href="mailto:devteams@sapaastewards.com" className={LINK_ROW}>
@@ -102,8 +75,6 @@ export default function SettingsPage() {
             </Link>
           </li>
         </Group>
-
-        <AdminSettingsLinks />
 
         {/* Destructive, and set apart from everything above. */}
         <div className={`${card} mt-12 overflow-hidden`}>

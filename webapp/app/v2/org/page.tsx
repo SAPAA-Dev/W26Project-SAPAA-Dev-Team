@@ -2,21 +2,25 @@
 
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
-import { PageHeader, card, tabBarPadding } from '@/app/v2/_components/flows/ui';
+import { PageHeader, btn, card, tabBarPadding } from '@/app/v2/_components/flows/ui';
 
 const LINKS = [
-  ['/v2/org/sites', 'Sites', 'Add a site, its boundary and its assets.'],
-  ['/v2/org/conditions', 'Conditions', 'Review the problems volunteers reported.'],
-  ['/v2/org/work-orders', 'Work orders', 'Plan the repairs: date, hours and skills.'],
-  ['/v2/org/certification-types', 'Certification types', 'Set up the certificates needed for work party roles.'],
+  ['/v2/org/work-orders', 'Manage work orders', 'Create orders, schedule work parties and assign people.'],
+  ['/v2/org/conditions', 'Site conditions', 'Review the problems volunteers reported.'],
   ['/v2/org/volunteer-hours', 'Volunteer hours', 'See completed and running volunteer time by work order.'],
+  ['/v2/org/sites', 'Organization sites', 'Add a site, its boundary and its assets.'],
+  ['/v2/org/certification-types', 'Certification types', 'Set up the certificates needed for work party roles.'],
 ] as const;
 
 /** Organization admin hub. The server refuses every call from a non-admin, so each page shows that message. */
 export default function OrgPage() {
   return (
     <>
-      <PageHeader eyebrow="Organization" title="Admin" />
+      <PageHeader
+        eyebrow="Manage"
+        title="Organization"
+        back={<Link href="/v2/manage" className={btn.onPhoto}>Manage</Link>}
+      />
       <main className="mx-auto max-w-3xl px-4 pt-4 md:px-8" style={tabBarPadding}>
         <ul className="space-y-2">
           {LINKS.map(([href, title, body]) => (

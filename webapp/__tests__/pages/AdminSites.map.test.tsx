@@ -2,21 +2,27 @@ import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AdminSitesPage from '../../app/admin/sites/page';
-import * as supabaseQueries from '@/utils/supabase/queries';
+import * as sitesQueries from '@/utils/supabase/sites';
+import * as statisticsQueries from '@/utils/supabase/statistics';
+import * as tracksQueries from '@/utils/supabase/tracks';
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
 
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/sites', () => ({
   getAllSites: jest.fn(),
   getArchivedSites: jest.fn(),
   getCounties: jest.fn(),
   getProtectedAreaChoices: jest.fn(),
-  getTotalInspectionCount: jest.fn(),
   getProtectedAreaBoundaries: jest.fn(),
   setSiteBoundaryColor: jest.fn(),
   setSiteTypeBoundaryColor: jest.fn(),
+}));
+jest.mock('@/utils/supabase/statistics', () => ({
+  getTotalInspectionCount: jest.fn(),
+}));
+jest.mock('@/utils/supabase/tracks', () => ({
   getGpxTracksForMap: jest.fn(),
 }));
 
@@ -68,7 +74,7 @@ jest.mock('@/components/map/SiteMap', () => ({
   },
 }));
 
-const queries = supabaseQueries as unknown as Record<string, jest.Mock>;
+const queries = { ...sitesQueries, ...statisticsQueries, ...tracksQueries } as unknown as Record<string, jest.Mock>;
 
 function area(id: number, name: string) {
   return {
@@ -119,6 +125,22 @@ describe('Admin Sites map view', () => {
         ],
       },
     ]);
+  });
+
+  it('(#371 AT1) uses the selected style on only the current site view', async () => {
+    const user = userEvent.setup();
+    render(<AdminSitesPage />);
+
+    const cards = await screen.findByRole('button', { name: 'Cards View', pressed: true });
+    const map = screen.getByRole('button', { name: 'Map View', pressed: false });
+    expect(cards).toHaveClass('choice-selected');
+    expect(map).not.toHaveClass('choice-selected');
+
+    await user.click(map);
+    expect(map).toHaveClass('choice-selected');
+    expect(map).toHaveAttribute('aria-pressed', 'true');
+    expect(cards).not.toHaveClass('choice-selected');
+    expect(cards).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('US 2.0.6: counts protected areas, not sites, in the map view', async () => {

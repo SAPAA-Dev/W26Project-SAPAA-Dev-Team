@@ -4,7 +4,7 @@ import { Archive, X } from 'lucide-react';
 import {
   SiteDeleteImpact,
   SiteSummary,
-} from '@/utils/supabase/queries';
+} from '@/utils/supabase/sites';
 
 interface ArchiveSiteModalProps {
   site: SiteSummary | null;

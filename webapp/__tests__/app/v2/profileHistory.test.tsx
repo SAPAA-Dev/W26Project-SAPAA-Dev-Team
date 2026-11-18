@@ -5,6 +5,7 @@ import type { ActivityPointAward } from '@/lib/activityPoints';
 import YouPage from '@/app/v2/me/page';
 
 const mockKeys: (string | null)[] = [];
+jest.mock('@/app/v2/_components/people/Certificates', () => ({ Certificates: ({ personId }: { personId?: number }) => <section data-testid="certificates" data-person={personId ?? 'mine'} /> }));
 const mockHistoryRows = Array.from({ length: 22 }, (_, index) => ({
   id: 7 + index, siteId: 5 + index, siteSlug: `Park ${index + 1}`, siteName: `Park ${index + 1}`,
   siteArchived: false, siteInactive: false, canOpen: true, date: `2026-09-${30 - index}`,
@@ -18,6 +19,7 @@ let mockPointsRecent: ActivityPointAward[] = [
   { key: 'photo-3', action: 'photo', siteId: 5, siteName: 'Park', points: 2, date: '2026-09-11' },
 ];
 let mockPerson: string | null = null;
+let mockViewerRole = 'steward';
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ back: jest.fn() }),
   usePathname: () => '/v2/me',
@@ -47,7 +49,7 @@ jest.mock('@/app/v2/_lib/useApi', () => ({
     const history = { items, page, pageSize: 10, total };
     const profile = { profile: { id: 1, displayName: 'Owner', skills: ['Botany'], focusAreas: ['Wetlands'], socials: { email: 'owner@example.test', website: 'https://example.test' }, role: 'Steward' }, isOwner: true, history: mockLegacyProfile ? history.items.map(({ id, siteId, siteName, siteArchived, siteInactive, date }) => ({ id, siteId, siteName, siteArchived, siteInactive, inspectionDate: date })) : history.items, pagination: { page: 1, pageSize: 10, total: 12 }, stats: { inspectionCount: 12, distinctSiteCount: 1 } };
     return {
-      data: key === 'me' ? { email: 'owner@example.test', role: 'steward', person: { id: 1, name: 'Owner' }, stats: { reports: 12, sites: 1 }, assignedSiteIds: [5] }
+      data: key === 'me' ? { email: 'owner@example.test', role: mockViewerRole, person: { id: 1, name: 'Owner' }, stats: { reports: 12, sites: 1 }, assignedSiteIds: [5] }
         : key === 'profile:me' ? mockProfileFailed && !mockHasStaleProfile ? undefined : { ...profile, activityPoints: { total: mockActivityPoints, recent: mockPointsRecent } }
         : key === 'profile:42' ? { ...profile, profile: { ...profile.profile, id: 42, displayName: 'Other Steward' }, isOwner: false, pagination: { page: 1, pageSize: 10, total }, stats: { inspectionCount: total, distinctSiteCount: 1 } }
         : key?.startsWith('profile:history:') ? history : key === 'sites' ? [{ id: 5, name: 'Park', slug: 'Park', steward: { id: 1, name: 'Owner' }, status: 'recent', daysSince: 5 }] : key === 'reports' ? [{ id: 7, isOwn: true, date: '2026-09-12', siteId: 5, siteName: 'Park' }] : key ? [] : undefined,
@@ -62,11 +64,38 @@ beforeEach(() => {
   mockHasStaleProfile = false;
   mockLegacyProfile = false;
   mockPerson = null;
+  mockViewerRole = 'steward';
   mockActivityPoints = 25;
   mockPointsRecent = [
     { key: 'sir-7', action: 'sir', siteId: 5, siteName: 'Park', points: 5, date: '2026-09-12', inspectionId: 7, inspectionNo: '2026-007' },
     { key: 'photo-3', action: 'photo', siteId: 5, siteName: 'Park', points: 2, date: '2026-09-11' },
   ];
+});
+
+it('(9.0.1 AT1) saves the display name through Edit profile and refreshes the membership details', () => {
+  render(<YouPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Saved Owner');
+  expect(invalidate).toHaveBeenCalledWith('my-person');
+});
+
+it('(9.0.6 AT1) shows the private certificate section on the owner profile', () => {
+  render(<YouPage />);
+  expect(screen.getByTestId('certificates')).toHaveAttribute('data-person', 'mine');
+});
+
+it('(9.0.6 AT1) hides another person’s certificates from a steward', () => {
+  mockPerson = '42';
+  render(<YouPage />);
+  expect(screen.queryByTestId('certificates')).not.toBeInTheDocument();
+});
+
+it('(9.0.6 AT1) shows another person’s certificates to an admin', () => {
+  mockPerson = '42';
+  mockViewerRole = 'admin';
+  render(<YouPage />);
+  expect(screen.getByTestId('certificates')).toHaveAttribute('data-person', '42');
 });
 
 function expectHistoryPage(rows: typeof mockHistoryRows) {

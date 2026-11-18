@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import AdminSitesPage from '../../app/admin/sites/page';
-import * as supabaseQueries from '@/utils/supabase/queries';
+import * as supabaseQueries from '@/utils/supabase/sites';
 import { useRouter } from 'next/navigation';
 
 // Mock next/router
@@ -10,13 +10,15 @@ jest.mock('next/navigation', () => ({
 }));
 
 // Mock supabase queries
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/sites', () => ({
   getAllSites: jest.fn(),
   getArchivedSites: jest.fn().mockResolvedValue([]),
   getCounties: jest.fn().mockResolvedValue([]),
   getProtectedAreaChoices: jest.fn().mockResolvedValue([]),
   updateSite: jest.fn().mockResolvedValue({ ok: true }),
   toggleSiteActive: jest.fn().mockResolvedValue(undefined),
+}));
+jest.mock('@/utils/supabase/statistics', () => ({
   getTotalInspectionCount: jest.fn().mockResolvedValue(0),
 }));
 

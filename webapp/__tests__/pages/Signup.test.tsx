@@ -23,15 +23,31 @@ jest.mock('next/image', () => function MockImage(props: React.ImgHTMLAttributes<
   return <img {...props} alt={props.alt} />;
 });
 
+const activeTerms = { version: 3, terms: ['I accept term one.', 'I accept term two.'] };
+
+function mockTerms(response: { ok: boolean; body: unknown }) {
+  global.fetch = jest.fn().mockResolvedValue({ ok: response.ok, json: async () => response.body }) as jest.Mock;
+}
+
+async function fillAccessRequest({ reason = 'Current SAPAA Member', acceptTerms = true } = {}) {
+  fireEvent.change(screen.getByLabelText(/Full name/i), { target: { value: 'Pat Steward' } });
+  fireEvent.change(screen.getByLabelText(/Reason for access/i), { target: { value: reason } });
+  if (acceptTerms) {
+    fireEvent.click(await screen.findByLabelText('I accept term one.'));
+    fireEvent.click(screen.getByLabelText('I accept term two.'));
+  }
+}
+
 describe('SignupPage', () => {
   const mockPush = jest.fn();
 
   beforeEach(() => {
     (useRouter as jest.Mock).mockReturnValue({ push: mockPush });
     jest.clearAllMocks();
+    mockTerms({ ok: true, body: activeTerms });
   });
 
-  it('renders email, password, confirm inputs and buttons', () => {
+  it('(371 AT1) renders the sign-up form with a shared green primary action', () => {
     render(<SignupPage />);
 
     expect(screen.getByLabelText(/Email Address/i)).toBeInTheDocument();
@@ -39,7 +55,7 @@ describe('SignupPage', () => {
     expect(screen.getByLabelText(/Confirm Password/i)).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /Create Account/i })
-    ).toBeInTheDocument();
+    ).toHaveClass('primary-action');
     expect(
       screen.getByRole('button', { name: /Continue with Google/i })
     ).toBeInTheDocument();
@@ -65,6 +81,7 @@ describe('SignupPage', () => {
     fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
     fireEvent.change(passwordInput, { target: { value: 'Abc123!' } });
     fireEvent.change(confirmInput, { target: { value: 'Mismatch123!' } });
+    await fillAccessRequest();
     fireEvent.click(submitBtn);
 
     expect(await screen.findByText(/Passwords do not match/i)).toBeInTheDocument();
@@ -80,6 +97,7 @@ describe('SignupPage', () => {
     fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
     fireEvent.change(passwordInput, { target: { value: '123' } });
     fireEvent.change(confirmInput, { target: { value: '123' } });
+    await fillAccessRequest();
     fireEvent.click(submitBtn);
 
     expect(await screen.findByText(/Password must be at least 6 characters/i)).toBeInTheDocument();
@@ -96,13 +114,14 @@ describe('SignupPage', () => {
     fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
     fireEvent.change(passwordInput, { target: { value: 'Abc123!' } });
     fireEvent.change(confirmInput, { target: { value: 'Abc123!' } });
+    await fillAccessRequest();
     fireEvent.click(submitBtn);
 
-    await waitFor(() => expect(auth.signup).toHaveBeenCalledWith('test@example.com', 'Abc123!'));
+    await waitFor(() => expect(auth.signup).toHaveBeenCalledWith('test@example.com', 'Abc123!', expect.any(Object)));
     expect(mockPush).toHaveBeenCalledWith('/sites');
   });
 
-  it('shows email confirmation dialog if needed', async () => {
+  it('(371 AT1) uses the shared primary action in the email confirmation dialog', async () => {
     (auth.signup as jest.Mock).mockResolvedValue({ success: true, needsConfirmation: true });
     render(<SignupPage />);
     const emailInput = screen.getByLabelText(/Email Address/i);
@@ -113,11 +132,13 @@ describe('SignupPage', () => {
     fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
     fireEvent.change(passwordInput, { target: { value: 'Abc123!' } });
     fireEvent.change(confirmInput, { target: { value: 'Abc123!' } });
+    await fillAccessRequest();
     fireEvent.click(submitBtn);
 
     expect(await screen.findByText(/One more step to go/i)).toBeInTheDocument();
 
     const goToLoginBtn = screen.getByRole('button', { name: /Go to login/i });
+    expect(goToLoginBtn).toHaveClass('primary-action');
     fireEvent.click(goToLoginBtn);
     expect(mockPush).toHaveBeenCalledWith('/login');
   });
@@ -156,6 +177,15 @@ describe('SignupPage', () => {
     );
   });
 
+  it.each([
+    ['abcdefgh', 'Fair', '--warning-ink'],
+    ['Abcdefgh', 'Good', '--brand-primary'],
+  ])('(#371 AT2) gives the %s password an accessible %s label', (password, label, token) => {
+    render(<SignupPage />);
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: password } });
+    expect(screen.getByText(label)).toHaveStyle({ color: `var(${token})` });
+  });
+
   it('calculates password strength correctly', async () => {
     render(<SignupPage />);
     const passwordInput = screen.getByLabelText(/^Password$/i);
@@ -175,5 +205,175 @@ describe('SignupPage', () => {
     if (strongIndicator) {
       expect(strongIndicator).toBeInTheDocument();
     }
+  });
+
+  describe('request access during sign-up (5.0.5)', () => {
+    const fillAccount = () => {
+      fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'new@example.com' } });
+      fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'Abc123!' } });
+      fireEvent.change(screen.getByLabelText(/Confirm Password/i), { target: { value: 'Abc123!' } });
+    };
+
+    it('(5.0.5 AT1) shows the access request fields with the required ones marked', async () => {
+      render(<SignupPage />);
+
+      expect(screen.getByLabelText(/Full name.*required/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/Email Address/i)).toBeInTheDocument();
+      expect(screen.queryByLabelText(/Phone/i)).not.toBeInTheDocument();
+      expect(screen.getByLabelText(/Reason for access.*required/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/Other details.*optional/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/^Password$/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/Confirm Password/i)).toBeInTheDocument();
+      await screen.findByLabelText('I accept term one.');
+    });
+
+    it('(5.0.5 AT12) explains where to add contact details after approval', async () => {
+      render(<SignupPage />);
+
+      expect(screen.getByText(
+        'Once you are approved, edit your profile to tell us more about you such as your phone number, emergency contacts, and social media links.',
+      )).toBeInTheDocument();
+      await screen.findByLabelText('I accept term one.');
+    });
+
+    it('(5.0.5 AT1) asks the browser not to fill a saved password into the new account', async () => {
+      render(<SignupPage />);
+
+      expect(screen.getByLabelText(/Email Address/i)).toHaveAttribute('autocomplete', 'email');
+      expect(screen.getByLabelText(/^Password$/i)).toHaveAttribute('autocomplete', 'new-password');
+      expect(screen.getByLabelText(/Confirm Password/i)).toHaveAttribute('autocomplete', 'new-password');
+      await screen.findByLabelText('I accept term one.');
+    });
+
+    it('(5.0.5 AT2) shows both access terms unchecked', async () => {
+      render(<SignupPage />);
+
+      expect(await screen.findByLabelText('I accept term one.')).not.toBeChecked();
+      expect(screen.getByLabelText('I accept term two.')).not.toBeChecked();
+    });
+
+    it('(5.0.5 AT2) blocks sign-up when the terms cannot be loaded', async () => {
+      mockTerms({ ok: false, body: { error: 'The access terms are not available.' } });
+      render(<SignupPage />);
+
+      expect(await screen.findByText(/has not published the access terms/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Create Account/i })).toBeDisabled();
+    });
+
+    it('(5.0.5 AT3) keeps Create Account disabled until both terms are accepted', async () => {
+      render(<SignupPage />);
+      const submit = screen.getByRole('button', { name: /Create Account/i });
+
+      fireEvent.click(await screen.findByLabelText('I accept term one.'));
+      expect(submit).toBeDisabled();
+
+      fireEvent.click(screen.getByLabelText('I accept term two.'));
+      expect(submit).toBeEnabled();
+    });
+
+    it('(5.0.5 AT4) shows an error for each missing required value and does not sign up', async () => {
+      render(<SignupPage />);
+      fillAccount();
+      fireEvent.click(await screen.findByLabelText('I accept term one.'));
+      fireEvent.click(screen.getByLabelText('I accept term two.'));
+      fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+
+      expect(await screen.findByText('Enter your full name.')).toBeInTheDocument();
+      expect(screen.getByText('Choose a reason for access.')).toBeInTheDocument();
+      expect(screen.getByLabelText(/Full name/)).toHaveFocus();
+      expect(auth.signup).not.toHaveBeenCalled();
+    });
+
+    it('(5.0.5 AT4) requires other details when the reason is Other', async () => {
+      render(<SignupPage />);
+      fillAccount();
+      await fillAccessRequest({ reason: 'Other' });
+      fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+
+      expect(await screen.findByText('Enter other details for your reason for access.')).toBeInTheDocument();
+      expect(auth.signup).not.toHaveBeenCalled();
+    });
+
+    it('(5.0.5 AT5, AT6) sends the request answers and the accepted terms version with the sign-up', async () => {
+      (auth.signup as jest.Mock).mockResolvedValue({ success: true, needsConfirmation: true });
+      render(<SignupPage />);
+      fillAccount();
+      await fillAccessRequest();
+      fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+
+      await waitFor(() => expect(auth.signup).toHaveBeenCalledWith('new@example.com', 'Abc123!', {
+        fullName: 'Pat Steward',
+        reason: 'Current SAPAA Member',
+        otherDetails: '',
+        termsVersion: 3,
+        acceptedTermOne: true,
+        acceptedTermTwo: true,
+      }));
+    });
+
+    it('(5.0.5 AT7) explains email verification and administrator approval after sign-up', async () => {
+      (auth.signup as jest.Mock).mockResolvedValue({ success: true, needsConfirmation: true });
+      render(<SignupPage />);
+      fillAccount();
+      await fillAccessRequest();
+      fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+
+      expect(await screen.findByText(/Verify your email/i)).toBeInTheDocument();
+      expect(screen.getByText(/An administrator will review and grant access/i)).toBeInTheDocument();
+    });
+
+    it('(5.0.5 AT8) does not report success when the sign-up fails', async () => {
+      (auth.signup as jest.Mock).mockResolvedValue({ success: false, error: 'Email rate limit exceeded' });
+      render(<SignupPage />);
+      fillAccount();
+      await fillAccessRequest();
+      fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+
+      expect(await screen.findByText('Email rate limit exceeded')).toBeInTheDocument();
+      expect(screen.queryByText(/One more step to go/i)).not.toBeInTheDocument();
+      expect(screen.getByLabelText(/Full name/)).toHaveValue('Pat Steward');
+      expect(screen.getByLabelText(/Reason for access/)).toHaveValue('Current SAPAA Member');
+      expect(screen.getByRole('button', { name: /Create Account/i })).toBeEnabled();
+    });
+
+    it('(US 5.0.8 AT9) shows the active terms and replaces them with a newly published version', async () => {
+      const published = { version: 4, terms: ['I accept the new term one.', 'I accept the new term two.'] };
+      global.fetch = jest.fn()
+        .mockResolvedValueOnce({ ok: true, json: async () => activeTerms })
+        .mockResolvedValueOnce({ ok: true, json: async () => published }) as jest.Mock;
+      (auth.signup as jest.Mock)
+        .mockResolvedValueOnce({ success: false, code: 'TERMS_CHANGED', error: 'The terms changed. Review and accept the current terms.' })
+        .mockResolvedValueOnce({ success: true, needsConfirmation: true });
+      render(<SignupPage />);
+      fillAccount();
+      await fillAccessRequest();
+      expect(global.fetch).toHaveBeenCalledWith('/api/access-terms', { cache: 'no-store' });
+      fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+
+      expect(await screen.findByText('The terms changed. Review and accept the current terms.')).toBeInTheDocument();
+      expect(await screen.findByLabelText('I accept the new term one.')).not.toBeChecked();
+      expect(screen.getByLabelText('I accept the new term two.')).not.toBeChecked();
+      expect(screen.queryByText('I accept term one.')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Create Account/i })).toBeDisabled();
+
+      fireEvent.click(screen.getByLabelText('I accept the new term one.'));
+      fireEvent.click(screen.getByLabelText('I accept the new term two.'));
+      fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+      await waitFor(() => expect(auth.signup).toHaveBeenLastCalledWith('new@example.com', 'Abc123!', expect.objectContaining({ termsVersion: 4 })));
+    });
+
+    it.each([
+      ['the read fails', () => jest.fn().mockRejectedValue(new Error('network'))],
+      ['no terms are active', () => jest.fn().mockResolvedValue({ ok: false, json: async () => ({ error: 'The access terms are not available.' }) })],
+      ['a term is empty', () => jest.fn().mockResolvedValue({ ok: true, json: async () => ({ version: 3, terms: ['I accept term one.', ' '] }) })],
+    ])('(US 5.0.8 AT9) shows no terms and blocks sign-up when %s', async (_case, makeFetch) => {
+      global.fetch = makeFetch() as jest.Mock;
+      render(<SignupPage />);
+
+      expect(await screen.findByText(/has not published the access terms/i)).toBeInTheDocument();
+      expect(screen.queryByText('I accept term one.')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Create Account/i })).toBeDisabled();
+      expect(auth.signup).not.toHaveBeenCalled();
+    });
   });
 });

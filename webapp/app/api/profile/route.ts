@@ -335,7 +335,13 @@ export async function GET(request: NextRequest) {
     stats: {
       inspectionCount: count ?? 0,
       // Counted from the reports already read, because the database count takes only one login (1.0.7).
-      distinctSiteCount: new Set(aggregateReports.map((report) => report.site_id)).size,
+      // A report of a permanently deleted site keeps its row with no site. It counts as an
+      // inspection, but it is not a distinct site (2.0.4 AT3).
+      distinctSiteCount: new Set(
+        aggregateReports
+          .map((report) => report.site_id)
+          .filter((siteId): siteId is number => siteId !== null),
+      ).size,
       ...contributionStats,
     },
     ...(isOwner && { activityPoints: buildActivityPoints(aggregateReports, photos) }),

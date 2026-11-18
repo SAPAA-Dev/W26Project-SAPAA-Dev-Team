@@ -73,7 +73,7 @@ export function BulkBar({ selected, people, onClear, onExit }: { selected: numbe
             </button>
           );
         })}
-        <button type="button" disabled={n === 0 || exporting} onClick={exportSelected} className="press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-[var(--honey)] px-3.5 text-sm font-bold whitespace-nowrap text-[var(--canopy)] disabled:opacity-40">
+        <button type="button" disabled={n === 0 || exporting} onClick={exportSelected} className={`${btn.onDark} min-h-11 shrink-0 whitespace-nowrap`}>
           {exporting ? <Loader2 size={15} aria-hidden className="animate-spin" /> : <Download size={15} aria-hidden />}
           Export selected
         </button>

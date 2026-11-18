@@ -28,5 +28,4 @@ export function AdminPhotoActions(props: ComponentProps<typeof PhotoActions>) {
   const isAdmin = useApi('me', api.me).data?.role === 'admin';
   return props.photo.canEdit || isAdmin ? <PhotoActions {...props} /> : null;
 }
-export const AdminSettingsLinks = adminOnly(() => import('./AdminSettingsLinks'));
 export const AdminPeopleCard = adminOnly(() => import('./AdminPeopleCard'));

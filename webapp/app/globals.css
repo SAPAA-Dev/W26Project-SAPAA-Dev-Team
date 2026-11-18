@@ -3,11 +3,243 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #ffffff;
+  --brand-deep: #254431;
+  --brand-primary: #356B43;
+  --text-muted: #5B655D;
+  --border-soft: #E4EBE4;
+  --page-cream: #F7F2EA;
+  --error: #B91C1C;
+  --text-primary: #1E2520;
+  --brand-sage: #86A98A;
+  --error-surface: #FEE2E2;
+  --success-ink: #065F46;
+  --text-gray: #4B5563;
+  --accent-gold: #E0A63A;
+  --menu-icon: #555;
+  --success: #1C7C4D;
+  --success-surface: #D1FAE5;
+  --status-green: #4CAF50;
+  --menu-hover: #F5F5F3;
+  --input-ink: #1A1A1A;
+  --error-strong: #7F1D1D;
+  --status-blue: #2196F3;
+  --menu-surface: #F0EFEB;
+  --signout: #C0392B;
+  --warning-surface: #FEF3C7;
+  --status-orange: #FF9800;
+  --warning-ink: #92400E;
+  --neutral-hover: #D4D4D4;
+  --surface-white: #FFFFFF;
+  --accent-rust: #C76930;
+  --accent-surface: #FCE5B8;
+  --error-surface-soft: #FDF0F0;
+  --input-border: #B9C8BC;
+  --input-border-strong: #65796C;
+  --map-hover: #E1E8DA;
+  --warning-surface-soft: #FEF3E2;
+  --warning: #B8711F;
+  --notice-ink: #6E5412;
+  --success-surface-soft: #EEF5EF;
+  --map-border: #DCE4D4;
+  --google-blue: #4285F4;
+  --google-green: #34A853;
+  --google-yellow: #FBBC05;
+  --google-red: #EA4335;
+  --microsoft-surface: #F3F3F3;
+  --microsoft-red: #F35325;
+  --microsoft-green: #81BC06;
+  --microsoft-blue: #05A6F0;
+  --microsoft-yellow: #FFBA08;
+  --accent-orange: #D98C30;
+  --notice-surface: #FFFBF3;
+  --never-ink: #475569;
+  --never-surface: #F1F5F9;
+  --overdue-ink: #9A3412;
+  --overdue-surface: #FFEDD5;
+  --disabled-surface: #C9D3C5;
+  --disabled-ink: #6B7280;
+  --notice-border: #D7C48F;
+  --status-blue-deep: #1565C0;
+  --naturalness-fair: #FFA726;
+  --naturalness-unknown: #78909C;
+  --naturalness-poor: #E53935;
+  --chart-neutral: #999999;
+  --chart-orange: #FFB74D;
+  --chart-purple: #9C27B0;
+  --chart-red: #F44336;
+  --error-border: #FECACA;
+  --positive-surface: #DCFCE7;
+  --positive-border: #BBF7D0;
+  --positive-ink: #166534;
+  --menu-info-surface: #EEF4FB;
+  --menu-info-ink: #2A6DB5;
+  --map-label: #6B7A6B;
+  --export-divider: #F0EDE8;
+  --text-gray-strong: #374151;
+  --confirmation-ink: #17633B;
+  --confirmation-surface: #F0F7F3;
+  --confirmation-border: #C8DFD2;
+  --track-line: #C2410C;
+  --map-popup-surface: #F1F5EB;
+  --naturalness-good: #84CC16;
+  --notice-field-surface: #FFF8DF;
+  --status-orange-deep: #F57C00;
+  --status-green-deep: #2E7D32;
+  --disabled-border: #D9E1D5;
+  --disabled-surface-soft: #EDF2EA;
+  --disabled-ink-soft: #9AA49B;
+  --reminder-ink: #FFE9A8;
+  --strength-fair: #D97706;
+  --text-on-brand: var(--surface-white);
+  --boreal-canopy: #122a1c;
+  --boreal-forest: #1b3a2a;
+  --boreal-forest-2: #2a4a38;
+  --boreal-moss: #4f9d69;
+  --boreal-sage: #a9bfa3;
+  --boreal-lichen: #7f9a86;
+  --boreal-shale: #5b6b61;
+  --boreal-birch: #f4f1e8;
+  --boreal-birch-2: #ebe7da;
+  --boreal-bark: #d9d5c7;
+  --boreal-line: #788477;
+  --boreal-honey: #e9b44c;
+  --boreal-clay: #d08a55;
+  --boreal-clay-ink: #9a5a2b;
+  --boreal-lake: #3fa9ae;
+  --boreal-sky: #6c8cc4;
+  --boreal-st-recent-ink: #2f6b43;
+  --boreal-st-due-ink: #8a6210;
+  --boreal-st-never-ink: #4f6155;
+  --boreal-nat-1: #c2cfb9;
+  --boreal-nat-2: #8fab88;
+  --boreal-nat-3: #4f7d5d;
+  --boreal-surface: #fbfaf5;
+  --boreal-level-sky: #4A6FA5;
+  --boreal-level-stone: #85847A;
+  --boreal-map-boundary-border: #A7A08B;
+  --boreal-map-boundary-fill: #8F8C78;
+
+  --background: var(--surface-white);
+  --foreground: var(--surface-white);
 }
 
 @theme inline {
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-primary: var(--brand-primary);
+  --color-text-muted: var(--text-muted);
+  --color-border-soft: var(--border-soft);
+  --color-page-cream: var(--page-cream);
+  --color-error: var(--error);
+  --color-text-primary: var(--text-primary);
+  --color-brand-sage: var(--brand-sage);
+  --color-error-surface: var(--error-surface);
+  --color-success-ink: var(--success-ink);
+  --color-text-gray: var(--text-gray);
+  --color-accent-gold: var(--accent-gold);
+  --color-menu-icon: var(--menu-icon);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-status-green: var(--status-green);
+  --color-menu-hover: var(--menu-hover);
+  --color-input-ink: var(--input-ink);
+  --color-error-strong: var(--error-strong);
+  --color-status-blue: var(--status-blue);
+  --color-menu-surface: var(--menu-surface);
+  --color-signout: var(--signout);
+  --color-warning-surface: var(--warning-surface);
+  --color-status-orange: var(--status-orange);
+  --color-warning-ink: var(--warning-ink);
+  --color-neutral-hover: var(--neutral-hover);
+  --color-surface-white: var(--surface-white);
+  --color-accent-rust: var(--accent-rust);
+  --color-accent-surface: var(--accent-surface);
+  --color-error-surface-soft: var(--error-surface-soft);
+  --color-input-border: var(--input-border);
+  --color-input-border-strong: var(--input-border-strong);
+  --color-map-hover: var(--map-hover);
+  --color-warning-surface-soft: var(--warning-surface-soft);
+  --color-warning: var(--warning);
+  --color-notice-ink: var(--notice-ink);
+  --color-success-surface-soft: var(--success-surface-soft);
+  --color-map-border: var(--map-border);
+  --color-google-blue: var(--google-blue);
+  --color-google-green: var(--google-green);
+  --color-google-yellow: var(--google-yellow);
+  --color-google-red: var(--google-red);
+  --color-microsoft-surface: var(--microsoft-surface);
+  --color-microsoft-red: var(--microsoft-red);
+  --color-microsoft-green: var(--microsoft-green);
+  --color-microsoft-blue: var(--microsoft-blue);
+  --color-microsoft-yellow: var(--microsoft-yellow);
+  --color-accent-orange: var(--accent-orange);
+  --color-notice-surface: var(--notice-surface);
+  --color-never-ink: var(--never-ink);
+  --color-never-surface: var(--never-surface);
+  --color-overdue-ink: var(--overdue-ink);
+  --color-overdue-surface: var(--overdue-surface);
+  --color-disabled-surface: var(--disabled-surface);
+  --color-disabled-ink: var(--disabled-ink);
+  --color-notice-border: var(--notice-border);
+  --color-status-blue-deep: var(--status-blue-deep);
+  --color-naturalness-fair: var(--naturalness-fair);
+  --color-naturalness-unknown: var(--naturalness-unknown);
+  --color-naturalness-poor: var(--naturalness-poor);
+  --color-chart-neutral: var(--chart-neutral);
+  --color-chart-orange: var(--chart-orange);
+  --color-chart-purple: var(--chart-purple);
+  --color-chart-red: var(--chart-red);
+  --color-error-border: var(--error-border);
+  --color-positive-surface: var(--positive-surface);
+  --color-positive-border: var(--positive-border);
+  --color-positive-ink: var(--positive-ink);
+  --color-menu-info-surface: var(--menu-info-surface);
+  --color-menu-info-ink: var(--menu-info-ink);
+  --color-map-label: var(--map-label);
+  --color-export-divider: var(--export-divider);
+  --color-text-gray-strong: var(--text-gray-strong);
+  --color-confirmation-ink: var(--confirmation-ink);
+  --color-confirmation-surface: var(--confirmation-surface);
+  --color-confirmation-border: var(--confirmation-border);
+  --color-track-line: var(--track-line);
+  --color-map-popup-surface: var(--map-popup-surface);
+  --color-naturalness-good: var(--naturalness-good);
+  --color-notice-field-surface: var(--notice-field-surface);
+  --color-status-orange-deep: var(--status-orange-deep);
+  --color-status-green-deep: var(--status-green-deep);
+  --color-disabled-border: var(--disabled-border);
+  --color-disabled-surface-soft: var(--disabled-surface-soft);
+  --color-disabled-ink-soft: var(--disabled-ink-soft);
+  --color-reminder-ink: var(--reminder-ink);
+  --color-strength-fair: var(--strength-fair);
+  --color-text-on-brand: var(--text-on-brand);
+  --color-boreal-canopy: var(--boreal-canopy);
+  --color-boreal-forest: var(--boreal-forest);
+  --color-boreal-forest-2: var(--boreal-forest-2);
+  --color-boreal-moss: var(--boreal-moss);
+  --color-boreal-sage: var(--boreal-sage);
+  --color-boreal-lichen: var(--boreal-lichen);
+  --color-boreal-shale: var(--boreal-shale);
+  --color-boreal-birch: var(--boreal-birch);
+  --color-boreal-birch-2: var(--boreal-birch-2);
+  --color-boreal-bark: var(--boreal-bark);
+  --color-boreal-line: var(--boreal-line);
+  --color-boreal-honey: var(--boreal-honey);
+  --color-boreal-clay: var(--boreal-clay);
+  --color-boreal-clay-ink: var(--boreal-clay-ink);
+  --color-boreal-lake: var(--boreal-lake);
+  --color-boreal-sky: var(--boreal-sky);
+  --color-boreal-st-recent-ink: var(--boreal-st-recent-ink);
+  --color-boreal-st-due-ink: var(--boreal-st-due-ink);
+  --color-boreal-st-never-ink: var(--boreal-st-never-ink);
+  --color-boreal-nat-1: var(--boreal-nat-1);
+  --color-boreal-nat-2: var(--boreal-nat-2);
+  --color-boreal-nat-3: var(--boreal-nat-3);
+  --color-boreal-surface: var(--boreal-surface);
+  --color-boreal-level-sky: var(--boreal-level-sky);
+  --color-boreal-level-stone: var(--boreal-level-stone);
+  --color-boreal-map-boundary-border: var(--boreal-map-boundary-border);
+  --color-boreal-map-boundary-fill: var(--boreal-map-boundary-fill);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
 
@@ -56,14 +288,14 @@ h4.font-bold, h5.font-bold, h6.font-bold {
 input, 
 textarea, 
 select {
-  color: #1a1a1a !important; /* Very dark gray/black */
-  background-color: #ffffff !important;
+  color: var(--input-ink) !important; /* Very dark gray/black */
+  background-color: var(--surface-white) !important;
 }
 
 /* Ensure placeholder text is still visible but distinct */
 input::placeholder, 
 textarea::placeholder {
-  color: #6b7280 !important; /* Standard gray-500 */
+  color: var(--disabled-ink) !important; /* Standard gray-500 */
 }
 
 /* Specific fix for the focused state to ensure readability while typing */
@@ -75,14 +307,14 @@ textarea:focus {
 /* Keep a visible focus ring for every keyboard-reachable control. Inputs that draw their
    own ring still get this outline, which is the same green and does not hide it. */
 :focus-visible {
-  outline: 2px solid #356B43;
+  outline: 2px solid var(--brand-primary);
   outline-offset: 2px;
 }
 
 /* The site map popup draws its own card, so the MapLibre frame adds no padding. */
 .site-detail-popup .maplibregl-popup-content {
   padding: 0;
-  border: 1px solid #e4ebe4;
+  border: 1px solid var(--border-soft);
   border-radius: 1rem;
   overflow: hidden;
   box-shadow: 0 12px 32px rgb(37 68 49 / 18%);
@@ -92,33 +324,47 @@ textarea:focus {
 .site-detail-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip,
 .site-detail-popup.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
 .site-detail-popup.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
-  border-bottom-color: #ffffff;
+  border-bottom-color: var(--surface-white);
 }
 
 .site-detail-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
 .site-detail-popup.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
 .site-detail-popup.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
-  border-top-color: #f1f5eb;
+  border-top-color: var(--map-popup-surface);
 }
 
-/* The site map popup draws its own card, so the MapLibre frame adds no padding. */
-.site-detail-popup .maplibregl-popup-content {
-  padding: 0;
-  border: 1px solid #e4ebe4;
-  border-radius: 1rem;
-  overflow: hidden;
-  box-shadow: 0 12px 32px rgb(37 68 49 / 18%);
+@utility classic-page-gradient {
+  @apply bg-gradient-to-br from-page-cream via-border-soft to-page-cream;
 }
 
-/* The tip must match the half of the card that meets it. */
-.site-detail-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip,
-.site-detail-popup.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
-.site-detail-popup.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
-  border-bottom-color: #ffffff;
+@utility classic-header-gradient {
+  @apply bg-gradient-to-r from-brand-deep to-brand-primary;
 }
 
-.site-detail-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
-.site-detail-popup.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
-.site-detail-popup.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
-  border-top-color: #f1f5eb;
+@utility classic-action-gradient {
+  @apply primary-action;
+}
+
+@utility primary-action {
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-primary px-5 py-3 text-base font-bold text-white transition-colors hover:bg-brand-deep disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+@utility choice-selected {
+  @apply border-boreal-forest bg-boreal-forest text-boreal-birch;
+}
+
+@utility classic-icon-gradient {
+  @apply bg-gradient-to-br from-brand-primary to-brand-deep;
+}
+
+@utility classic-field-focus {
+  @apply focus:outline-none focus:ring-2 focus:ring-brand-primary;
+}
+
+@utility classic-surface {
+  --ink: var(--text-primary);
+  --ink-2: var(--text-muted);
+  --surface: var(--surface-white);
+  color: var(--text-primary);
+  color-scheme: light;
 }

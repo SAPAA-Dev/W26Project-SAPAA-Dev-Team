@@ -40,3 +40,17 @@ Closes #
 - [ ] I assigned at least 2 reviewers.
 - [ ] Reviewers: read **every changed file, top to bottom**, before approving. No skimming.
 - [ ] Reviewers: check the PR against the ATs above, run it or read the tests, and say in the review what you checked. "LGTM" alone is not a review.
+
+### Reviewer checklist
+<!-- Reviewers: copy this into your review and fill in each line. See "How to review" in docs/contributing.md. -->
+
+```
+Scope: what I checked (ran it locally / read which files):
+ATs: AT1 - test? passes? / AT2 - ... (name any missing success or failure case)
+Edge cases: empty input, wrong role, unapproved user, large file, deleted or inactive site, no network:
+Tests: do they check real behaviour, not only a mock?
+Security (auth, server actions, API routes, uploads, SQL): caller check and input validation:
+Specific comment: at least one line comment on a named part of the change (what is good and why, or what to fix):
+Ideas: Not for this PR: ...
+Decision: Approve / Request changes / Comment
+```

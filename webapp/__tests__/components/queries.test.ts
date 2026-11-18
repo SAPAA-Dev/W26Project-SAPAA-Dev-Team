@@ -1,4 +1,6 @@
-import * as queries from "../../utils/supabase/queries";
+import * as sitesQueries from "../../utils/supabase/sites";
+import * as reportsQueries from "../../utils/supabase/reports";
+import * as formsQueries from "../../utils/supabase/forms";
 import { createClient, createServerSupabase } from "../../utils/supabase/server";
 
 jest.mock("../../utils/supabase/server", () => ({
@@ -65,7 +67,7 @@ describe("Supabase site functions", () => {
       const mockIs = jest.fn().mockReturnThis();
       mockFrom.mockReturnValueOnce(sitesQuery({ data: mockData, error: null }, mockIs));
 
-      const result = await queries.getSitesOnline();
+      const result = await sitesQueries.getSitesOnline();
 
       expect(mockIs).toHaveBeenCalledWith("archived_at", null);
       expect(result).toEqual([
@@ -77,7 +79,7 @@ describe("Supabase site functions", () => {
     it("throws error if Supabase returns error", async () => {
       mockFrom.mockReturnValueOnce(sitesQuery({ data: null, error: { message: "Failed" } }));
 
-      await expect(queries.getSitesOnline()).rejects.toThrow("Failed");
+      await expect(sitesQueries.getSitesOnline()).rejects.toThrow("Failed");
     });
   });
 
@@ -98,7 +100,7 @@ describe("Supabase site functions", () => {
       const query = sitesQuery({ data: mockData, error: null }, mockIs);
       mockFrom.mockReturnValueOnce(query);
 
-      const result = await queries.getSiteByName("Alpha");
+      const result = await sitesQueries.getSiteByName("Alpha");
       expect(mockIs).toHaveBeenCalledWith("archived_at", null);
       expect(query.limit).toHaveBeenCalledWith(1, { referencedTable: 'latest_dated' });
       expect(query.limit).toHaveBeenCalledWith(1, { referencedTable: 'latest_undated' });
@@ -108,7 +110,7 @@ describe("Supabase site functions", () => {
     it("throws error if Supabase fails", async () => {
       mockFrom.mockReturnValueOnce(sitesQuery({ data: null, error: { message: "Error" } }));
 
-      await expect(queries.getSiteByName("Alpha")).rejects.toThrow("Error");
+      await expect(sitesQueries.getSiteByName("Alpha")).rejects.toThrow("Error");
     });
   });
 
@@ -133,7 +135,7 @@ describe("Supabase site functions", () => {
         order: jest.fn().mockResolvedValue({ data: mockData, error: null }),
       });
 
-      const result = await queries.getInspectionDetailsOnline("Alpha");
+      const result = await reportsQueries.getInspectionDetailsOnline("Alpha");
 
       expect(result).toEqual([
         {
@@ -157,7 +159,7 @@ describe("Supabase site functions", () => {
         order: jest.fn().mockResolvedValue({ data: null, error: { message: "Failed" } }),
       });
 
-      await expect(queries.getInspectionDetailsOnline("Alpha")).rejects.toThrow("Failed");
+      await expect(reportsQueries.getInspectionDetailsOnline("Alpha")).rejects.toThrow("Failed");
     });
   });
 
@@ -206,7 +208,7 @@ describe("Supabase site functions", () => {
 
       mockFrom.mockReturnValueOnce({ select });
 
-      const result = await queries.getQuestionsOnline();
+      const result = await formsQueries.getQuestionsOnline();
 
       expect(eqFirst).toHaveBeenCalledWith("is_active", true);
       expect(eqSecond).toHaveBeenCalledWith("question_options.is_active", true);
@@ -222,7 +224,7 @@ describe("Supabase site functions", () => {
     
       mockFrom.mockReturnValueOnce({ select });
     
-      await expect(queries.getQuestionsOnline()).rejects.toThrow("Failed to fetch questions");
+      await expect(formsQueries.getQuestionsOnline()).rejects.toThrow("Failed to fetch questions");
     });
   });
 

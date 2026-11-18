@@ -37,9 +37,146 @@ Rules:
 
 ## Sprint 4 test plan
 
-Sprint 4 ends with the GitHub release on November 17, 2026. The code freeze is on November 15.
+The planned Sprint 4 release date is November 17, 2026. The code freeze was scheduled for November 15.
 The stories are in [User Stories](user-stories.md#story-status) and in the
 [proof of concept backlog](poc-backlog-polished.md).
+
+### November 17 execution record
+
+Use the [current matrix](traceability-matrix.md#sprint-4-and-sprint-5-acceptance-evidence) for
+the story IDs, numbered ATs, test paths and gaps. The earlier plan below records the evidence
+at its stated dates.
+
+| Evidence | Revision and target | Result | What remains |
+| --- | --- | --- | --- |
+| Local Jest, Node 22.23.5 | `9da2055`, credentials excluded | 252 suites passed, 18 skipped. 4,132 tests passed, 289 skipped, zero failed. Includes the updated API, component, PDF and local E2E guard tests. | The general run used no database URL. The opt-in check below covers selected SQL suites. |
+| Opt-in Jest database suites, PostgreSQL 17.6 | `9da2055`, isolated local schema with synthetic fixtures | 41 cases passed across `work-parties-signup.test.ts`, `access-terms.test.ts` and `decide-access-requests.test.ts`. The cases include two connection guard checks. | Full database, signed-in browser and non-local checks remain separate. |
+| Local static checks | `9da2055`, Node 22.23.5 | TypeScript and ESLint passed. | GitHub CI also checks the production build. |
+| CI for reviewed head | `9da2055`, [run 44202275407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/44202275407) | Queued at the follow-up check. | Record the full result for the release SHA. |
+| Latest passing CI at the follow-up | `6554459`, [run 44164137655](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/44164137655) | Web app type check, Jest, production build and lint, MkDocs and hooks passed. All three jobs ran on the self-hosted runner. | This is the prior docs commit, before PRs #508–#513. |
+| Earlier local check | `2fca7bc` | Jest passed 4,061 and skipped 269. The [associated CI](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/44160563420) was cancelled. | Historical result before the follow-up changes. |
+| Browser automation history | `896f542`, [run 43502270803](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/43502270803) | Original organization site cases passed 3/3 on local Supabase. The overall job failed, including the boundary spec before it reached its checks. The job skipped the deployed step. | No passing deployed browser run was found. Expanded specs at the reviewed head still need a run. |
+| Deployed public pages | [SAPAA Dev](https://w26-project-sapaa-dev-team.vercel.app) | Anonymous GET of `/login`, `/signup` and `/forgot-password` returned 200 on the follow-up. | No submission or email delivery was checked. |
+| Deployed access refusal | Same stable domain without a session | GET of `/v2/sites`, `/v2/me` and `/api/v1/me` returned 307 to `/login`. | Signed-in acceptance needs approved synthetic accounts. The deployed revision and migration state remain open. |
+
+The general command was `node node_modules/jest/bin/jest.js --maxWorkers=2 --forceExit` with
+JSON and cache output outside the checkout. TypeScript used `tsc --noEmit --incremental false`.
+ESLint used `--max-warnings 0 --ignore-pattern 'coverage/**'`.
+
+The separate database check ran the three named Jest suites with `--runInBand`, using a
+schema-only copy of the disposable local Supabase PostgreSQL database plus the reference rows
+for GoA staff and Invited guest. The PostgreSQL client was bound to that review database.
+No user rows were copied. The terms tests publish version 2 twice, retain version 1 and refuse
+a stale acceptance. The work party tests cover the last-spot race, refusals and a single open
+clock for a person holding two roles. The access-decision tests cover approvals and refusals,
+including the two membership levels. The real checks used synthetic test rows. See the
+[deployment check](sapaa-dev-production-deployment.md#november-17-deployment-check) for the separate
+HTTP evidence.
+
+### US 2.0.3 browser follow-up — November 17, 2026
+
+[PR #509](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/509) adds success and
+refusal/cancellation coverage for AT1–AT5 in `cypress/e2e/deactivate_site.cy.ts`. The spec and
+its cleanup tasks require the disposable local seed. The earlier six cases passed in local
+[E2E run 43502270803](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/43502270803).
+The steward AT4 case checks that the seed site is inactive, opens the retained inspection as
+a steward, and checks for a 200 response and the report answer. A human must run the expanded
+spec against the disposable local seed to verify the browser cases.
+
+The November 17 review fix also checks the database target used by every Node task in
+`cypress.config.ts`. Before a client is created, `NEXT_PUBLIC_SUPABASE_URL` and the Cypress
+`SUPABASE_URL` must identify the same local HTTP origin, including the port. Missing, remote
+or mismatched targets are refused before reads, updates or cleanup. The browser's local-seed
+check and cleanup guard remain in place. Mocked tests cover a remote Node target with local
+browser settings for all seven tasks. The deployed workflow excludes all specs that call
+these local-only tasks. The local workflow runs those specs with the same seed.
+
+### Local PoC browser follow-up — November 17, 2026
+
+Merged [PR #513](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/513) covers AT1–AT3 of US 8.0.2, 8.0.3, 8.0.6, 10.0.2 and
+10.0.3 with success and failure cases. The five specs are listed in the local E2E job, never in
+the deployed list. Each calls the shared local-seed guard before any fixtures or mutations.
+A human uses the disposable stack, seeded admin, organization and local condition-photo bucket.
+No live Supabase or S3 object is needed. Fixtures are reset with the local database.
+
+The original `org_sites.cy.ts` cases passed 3/3 at `896f542` in [run 43502270803](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/43502270803).
+#452 is complete for that recorded revision. `org_boundary_upload.cy.ts` failed before it
+reached the new site's heading. Its navigation and map selector are updated, but #453 remains
+open pending a successful run. #454–#458 also remain open. The new asset, reporting and review
+specs and the added site/boundary cases are written, not executed. Type checks, lint and mocked
+Jest checks do not change that browser status. See the [AT rows](traceability-matrix.md#browser-acceptance-follow-up-november-17-2026).
+
+**PR #513 review update.** The asset AT2 failure case first saves a locked gate and its three
+signs, then checks the visible summary before the failed reload. The reload must answer 500
+and show the read error without the gate name or sign count. The boundary test keeps one
+saved-boundary check after Cancel. The condition reporting AT2 case checks the saved coordinates
+of both reports under the same inspection order. The revised browser cases still need a human run.
+
+### Deployed acceptance plan
+
+1. Ask the deployment owner to record the environment URL, source SHA, migration state and
+   test accounts and fixtures approved for it. A preview URL alone does not isolate the data.
+   The deployment guide records a shared production Supabase project. Use a separate non-local
+   DB, storage and test mailbox for write tests. Use only approved synthetic records.
+2. On that deployment, start the human-run acceptance checks with one
+   correct and one incorrect password for a designated synthetic steward, then verify that the
+   rejected sign-in stays signed out. Check `You`, Sites, membership privacy and admin refusal
+   with the corresponding accounts. Record the error or absence of data for each refusal. Use
+   existing labelled browser specs only when their target and fixtures meet the workflow conditions below.
+3. Run the tests below with one known fixture per expected result. Use the same app revision
+   for the browser and API checks. Verify that a failure does not change the saved state.
+4. Attach the run summary and case results to the related issues. Record the browser and device,
+   verified app SHA, environment, test names, expected result, actual result and pass, fail or
+   skip. Remove identifiers and credentials from screenshots and logs. Review changes before
+   changing a milestone or closing an issue.
+
+| User task and ATs | Expected success | Ordinary failure or refusal | Environment and fixture |
+| --- | --- | --- | --- |
+| Sign in and sign out, US 5.0.4 and US 5.0.9 AT1–7 | Approved account opens Sites. Sign out and reload or use Back. Pending or rejected fixture sees its own status. | One bad password stays signed out. A pending or signed-out user gets no protected profile. | Synthetic approved and pending or rejected accounts and a controlled sign-in attempt. |
+| Request or review access, US 5.0.5–5.0.8 | Submit both terms, verify by test email, and approve or reject. Confirm decision, audit time and terms version. | Missing terms or invalid input does not save. A steward cannot decide a request. Failure preserves previous data. | Isolated DB and mailbox. Test Google and Microsoft only with approved test identities. Cypress cannot prove provider login by itself. |
+| People and membership, US 1.0.7 and 9.0.1 | Open one synthetic membership from two test logins. In the isolated copy, edit the contact, reopen it and verify the updated value. | Stewards cannot merge or view another person's private contact. Invalid email is marked and the stored value stays the same. | Individual, household and duplicate-looking synthetic records. Test merge, undo and terms with disposable records only. |
+| Reports, maps and points, US 7.0.3, 2.0.1 AT1 and 1.0.5 | Find a fixture site with and without a boundary. Read its report counts by date and its eligible contribution points. | An empty filter reports zero and a steward gets no admin summary. | Fixture sites and reports. Use the existing summary or map spec on its approved target. |
+| Read-only API and CLI, US 6.0.2–6.0.3 | Page through the permitted fixture dataset with a pre-issued token. Compare JSON and CSV counts, and verify personal fields are absent. | Expired or revoked test token is refused. Test the write restriction in the isolated route suite. | Approved synthetic token and data only. Token use can change last-used metadata. |
+| Site, boundary and assets, US 8.0.2, 8.0.3 and 8.0.6 | Create a fixture site, show the saved polygon and list a fixed asset. | Blank name, non-polygon file or missing asset type is refused. | Isolated organization, map and storage. Run [#452–#454](sprint-4-5-issues.md#sprint-5-tasks-and-revisions). |
+| Conditions and repair, US 10.0.1–10.0.5 | Save a pinned condition, review it, link same-site conditions and display an open standing order's visits. | Missing pin, invalid date or a condition from another site is refused. | Two isolated sites, synthetic report and approved photo. Cross-check [#455–#458](sprint-4-5-issues.md#sprint-5-tasks-and-revisions). |
+| Certificates, parties, time and close, US 9.0.4, 9.0.6–9.0.7, 11.0.1–11.0.4 and 13.0.1 | Review a fixture certificate, schedule a party, sign up for two qualified roles and record one clock. Close the order with an after photo and check the hours report. | A missing certificate, assigned-only refusal or full role leaves the saved spots unchanged. Invalid dates or open clocks prevent the relevant action. | Isolated storage, two synthetic organizations and known time entries. |
+| PDF dialog and inspection retry, [#366](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/366) and [#422](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/422) | Open the PDF dialog over the site controls, Tab to **Cancel** and **Export PDF**, and close with Escape. A successful inspection retry clears the draft and opens Sites. | At 568 × 320 with a mocked export error, the dialog stays scrollable and the footer remains reachable. A refused submit preserves answers and waits for cleanup before enabling retry. | Read-only PDF check with mocked responses. Run the inspection cases only with synthetic reports and isolated storage. |
+| Photo upload and dialog accessibility, [#413](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/413) | With a keyboard and screen reader, open the file picker, choose an approved image, select its Site with arrow keys and Enter, and hear the form and field names. Closing returns focus to the original control. Confirm a synthetic upload appears with the correct Site. | Cancel the picker, choose a refused file or simulate an upload error. An invalid input leaves Upload unavailable, and a failed request leaves the entered details available for retry. | Test both themes on narrow and wide viewports. Use synthetic photos and isolated storage for uploads. |
+
+**Workflow follow-up.** The [current E2E workflow](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9da2055/.github/workflows/e2e.yaml)
+runs seven shared specs and 15 local-only specs on the disposable stack. With a deployed URL it
+selects only the seven shared specs. PR #509 moved site creation, archive, deactivation, report
+editing and other seed-dependent checks into the local-only list. Its tests verify the matching
+loopback Supabase origin before a local Node task creates a client.
+
+The deployed list still includes `profile.cy.ts`, which changes profile data, and
+`password_reset_wrong_code.cy.ts`, which requests recovery codes. Treat both as write checks.
+For a shared target, use an explicitly reviewed read-only set with approved synthetic accounts.
+Before automating deployed acceptance, move or split the two specs and require a separate
+isolated database, storage and mailbox for write cases. Work order creation and combination
+specs exist at this revision and still need local workflow registration or a human-run local result.
+
+### Earlier Sprint 4 plan and checks
+
+The sections below retain the earlier plans, local checks and their boundaries. Later issue and
+merge states are in the [issue register](sprint-4-5-issues.md).
+
+### Client source review (November 16, 2026)
+
+The [client requirements and app check](poc-client-requirements.md) and [source register](poc-source-register.md)
+record the full `0531` folder and supplied transcript. IDs I01–I10, P01–P10, O01–O03, R01–R04,
+G01–G08, and T01–T12 identify source requirements and decisions, not new passed ATs.
+
+The user deferred the ten recorded app gaps to **Sprint 5** on November 16. Their implementation
+tests and client-decision follow-ups belong with that work. Existing AT results and release checks
+retain their recorded status.
+
+Before a related implementation is called complete, check People versus login approval, clickable
+dashboard filters, membership policy, member terms, required-address rules, legacy credit and undo,
+CSV import limits, role capacity and multiple roles, certificate eligibility, optional-feature
+controls, and the agreed history/print outputs. Give each new or changed AT a success and failure
+test. Update the story and matrix after the required client decision, rather than treating a
+mock-up as approval. This docs-only review did not run application or database tests.
 
 ### Scope
 
@@ -58,6 +195,22 @@ and mock MapLibre to check the exact features it receives. They also check site 
 normal site card and the admin KML import button. These component tests cover the v2 map change
 without a seeded browser environment. For US 2.0.8 AT3, the popup and site page tests check
 the link, the past SIR list, and the empty cases. The existing popup Cypress spec was not run.
+
+### US 5.0.9 browser acceptance follow-up — November 17, 2026
+
+`cypress/e2e/authorized_check.cy.ts` now contains AT1–AT7 with success and refusal or
+opposite-state checks. Use the seeded pending, rejected and approved steward accounts. The
+private decision-column test requires local Supabase and uses the applicant's own session.
+No test changes another account's approval or request. The expanded Cypress suite is written,
+not executed; `AGENTS.md` requires a human run. Existing Jest tests cover server errors and
+owner filtering. These tests do not establish a new deployed acceptance result.
+
+**PR #508 review update (November 17).** The local seed exports `STATUS_PENDING` and
+`STATUS_REJECTED` logins and their `USER_ID` values. Both have real request rows with different
+statuses; AT4 checks own-row success and other-row refusal in both directions. The original
+`UNAPPROVED` fixture remains available to the empty onboarding tests. AT6 checks a 3xx response
+to `/api/v1/me` with `followRedirect: false` and a `/login` location. Following that redirect
+would return login HTML with status 200. The new browser cases still require a human run.
 
 ### Course stories (Planned)
 
@@ -117,7 +270,7 @@ Rules for the proof of concept:
   starts a disposable Supabase, applies the PoC migration, and seeds the test admin. The local
   job includes `org_sites.cy.ts` for #452 and `org_boundary_upload.cy.ts` for #453. Record both
   browser results in the matrix before updating the story checklists.
-- The field test at Riverlot 56 on November 28, 2026, is the manual check of the full path, from the
+- The field test at Riverlot 56 on **November 29, 2026** (time to be confirmed), is the manual check of the full path, from the
   condition report to the closed work order.
 
 ### Sprint 4 regression checks
@@ -292,8 +445,10 @@ filter. The local Jest run passed. The matrix records the CI status separately.
 
 ### 6.0.1 Store Each Site's Geometry From the Shared Source (Blue)
 
-The tests in `__tests__/db/` run the real SQL function on a local Supabase. `npm test` skips them. Run them with
-`npm run test:db -- --runInBand` after `supabase start`.
+The tests in `__tests__/db/` run the real SQL function on a local Supabase. `npm test` skips them
+when `SUPABASE_LOCAL_URL` is absent. Run them with `npm run test:db` after `supabase start`.
+Jest uses one worker when `SUPABASE_LOCAL_URL` is set because these suites change shared
+schemas and seed records. SQL suites can also require `SUPABASE_LOCAL_DB_URL` and `psql`.
 
 | AT | Type | Test | Status |
 |---|---|---|---|
@@ -387,6 +542,6 @@ From `webapp/`:
 
 - Jest (unit and integration): `npm test`. This includes the proof of concept tests.
 - One file: `npx jest __tests__/components/SiteMap.test.tsx`
-- Database tests: `npm run test:db -- --runInBand` after `supabase start`. `npm test` skips them.
+- Database tests: `npm run test:db` after `supabase start`. `npm test` also runs them when `SUPABASE_LOCAL_URL` is set. Jest then uses one worker to prevent conflicts between suites. See the [web app setup](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/main/webapp/README.md#database-rule-tests) for the local database variables and required services.
 - Local browser checks: follow [Sprint 3 release checks](sprint-3-release.md). The October 26 run used a local Supabase, local SMTP and disposable accounts and made no Cypress run. The October 27 local run above did run Cypress.
 - Existing Cypress CI jobs are in `.github/workflows/e2e.yaml`. `AGENTS.md` says an agent never runs Cypress; the October 27 run was made at the user's explicit request, against the local Supabase only.

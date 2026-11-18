@@ -31,7 +31,7 @@ export default function AuthCodeErrorPage() {
           <div className="space-y-3">
             <Link 
               href="/signup"
-              className="block w-full bg-blue-600 hover:bg-blue-700 text-white text-center font-medium py-3 px-4 rounded-lg transition-colors"
+              className="primary-action w-full text-center"
             >
               Try Signing Up Again
             </Link>

@@ -10,7 +10,7 @@ import {
   getSiteDeleteImpact,
   SiteSummary,
   SiteDeleteImpact,
-} from '@/utils/supabase/queries';
+} from '@/utils/supabase/sites';
 import {
   Search,
   MapPin,
@@ -147,16 +147,16 @@ export default function ArchivedSitesPage() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA] flex items-center justify-center p-6">
+      <div className="min-h-screen classic-page-gradient flex items-center justify-center p-6">
         <div className="bg-white rounded-2xl shadow-lg p-8 max-w-md w-full text-center">
-          <div className="w-16 h-16 bg-[#FEE2E2] rounded-full flex items-center justify-center mx-auto mb-4">
-            <AlertCircle className="w-8 h-8 text-[#B91C1C]" />
+          <div className="w-16 h-16 bg-error-surface rounded-full flex items-center justify-center mx-auto mb-4">
+            <AlertCircle className="w-8 h-8 text-error" />
           </div>
-          <h2 className="text-2xl font-bold text-[#254431] mb-2">Unable to Load Archived Sites</h2>
-          <p className="text-[#5B655D] mb-6">{error}</p>
+          <h2 className="text-2xl font-bold text-brand-deep mb-2">Unable to Load Archived Sites</h2>
+          <p className="text-text-muted mb-6">{error}</p>
           <button
             onClick={() => window.location.reload()}
-            className="bg-gradient-to-r from-[#356B43] to-[#254431] text-white font-semibold px-6 py-3 rounded-xl hover:shadow-lg transition-all"
+            className="classic-action-gradient text-white font-semibold px-6 py-3 rounded-xl hover:shadow-lg transition-all"
           >
             Try Again
           </button>
@@ -167,22 +167,22 @@ export default function ArchivedSitesPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA] flex flex-col items-center justify-center gap-4">
-        <div className="w-16 h-16 border-4 border-[#E4EBE4] border-t-[#356B43] rounded-full animate-spin"></div>
-        <p className="text-[#5B655D] font-medium">Loading archived sites...</p>
+      <div className="min-h-screen classic-page-gradient flex flex-col items-center justify-center gap-4">
+        <div className="w-16 h-16 border-4 border-border-soft border-t-brand-primary rounded-full animate-spin"></div>
+        <p className="text-text-muted font-medium">Loading archived sites...</p>
       </div>
     );
   }
 
   return (
     <ProtectedRoute requireAdmin>
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA]">
-        <div className="bg-gradient-to-r from-[#254431] to-[#356B43] text-white px-4 sm:px-6 py-4 shadow-lg">
+      <div className="min-h-screen classic-page-gradient">
+        <div className="classic-header-gradient text-white px-4 sm:px-6 py-4 shadow-lg">
           <div className="max-w-7xl mx-auto">
             {/* Back button */}
             <button
               onClick={() => router.push('/admin/sites')}
-              className="flex items-center gap-1.5 text-[#86A98A] hover:text-white transition-colors mb-4 group"
+              className="flex items-center gap-1.5 text-on-brand hover:text-white transition-colors mb-4 group"
             >
               <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
               <span className="text-sm font-medium">Back</span>
@@ -201,7 +201,7 @@ export default function ArchivedSitesPage() {
                 />
                 <div>
                   <h1 className="text-2xl sm:text-3xl font-bold mt-1 sm:mt-3 leading-tight">Admin: Archived Sites</h1>
-                  <p className="text-[#E4EBE4] text-sm sm:text-base mt-0.5 max-w-md">
+                  <p className="text-border-soft text-sm sm:text-base mt-0.5 max-w-md">
                     Restore archived sites or permanently delete them
                   </p>
                 </div>
@@ -219,17 +219,17 @@ export default function ArchivedSitesPage() {
           {/* Search */}
           <div className="mb-6 space-y-4">
             <div className="relative">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#5B655D]" />
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
               <input
                 type="text"
                 placeholder="Search by site name or county..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-12 pr-4 py-3 sm:py-4 bg-white border-2 border-[#E4EBE4] rounded-xl text-[#1E2520] placeholder:text-[#5B655D] focus:outline-none focus:ring-2 focus:ring-[#356B43] focus:border-transparent transition-all shadow-sm"
+                className="w-full pl-12 pr-4 py-3 sm:py-4 bg-white border-2 border-border-soft rounded-xl text-text-primary placeholder:text-text-muted classic-field-focus focus:border-transparent transition-all shadow-sm"
               />
             </div>
 
-            <p className="text-[#5B655D] font-medium">
+            <p className="text-text-muted font-medium">
               {filteredSites.length} {filteredSites.length === 1 ? 'site' : 'sites'} archived
             </p>
           </div>
@@ -243,28 +243,28 @@ export default function ArchivedSitesPage() {
           {/* Archived Sites Grid */}
           {filteredSites.length === 0 ? (
             <div className="text-center py-16">
-              <div className="w-20 h-20 bg-[#E4EBE4] rounded-full flex items-center justify-center mx-auto mb-4">
-                <Archive className="w-10 h-10 text-[#5B655D]" />
+              <div className="w-20 h-20 bg-border-soft rounded-full flex items-center justify-center mx-auto mb-4">
+                <Archive className="w-10 h-10 text-text-muted" />
               </div>
-              <h3 className="text-xl font-bold text-[#254431] mb-2">No archived sites</h3>
-              <p className="text-[#5B655D]">Archived sites will show up here</p>
+              <h3 className="text-xl font-bold text-brand-deep mb-2">No archived sites</h3>
+              <p className="text-text-muted">Archived sites will show up here</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredSites.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-2xl p-4 sm:p-6 border-2 bg-white border-[#E4EBE4] transition-all group relative"
+                  className="rounded-2xl p-4 sm:p-6 border-2 bg-white border-border-soft transition-all group relative"
                 >
                   <span className="absolute top-3 right-3 text-xs font-semibold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
                     Archived
                   </span>
                   <div className="mb-4">
-                    <h3 className="text-base sm:text-lg font-bold mb-1 leading-snug text-[#254431]">
+                    <h3 className="text-base sm:text-lg font-bold mb-1 leading-snug text-brand-deep">
                       {item.namesite}
                     </h3>
                     {item.county && (
-                      <div className="flex items-start sm:items-center gap-1.5 text-[#5B655D]">
+                      <div className="flex items-start sm:items-center gap-1.5 text-text-muted">
                         <MapPin className="w-4 h-4" />
                         <span className="text-sm">{item.county}</span>
                       </div>
@@ -272,7 +272,7 @@ export default function ArchivedSitesPage() {
                   </div>
 
                   <div className="space-y-3">
-                    <div className="flex items-center gap-2 text-sm text-[#5B655D]">
+                    <div className="flex items-center gap-2 text-sm text-text-muted">
                       <Calendar className="w-4 h-4" />
                       <span>
                         Archived{' '}
@@ -280,7 +280,7 @@ export default function ArchivedSitesPage() {
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 text-sm text-[#5B655D]">
+                    <div className="flex items-center gap-2 text-sm text-text-muted">
                       <Calendar className="w-4 h-4" />
                       <span>
                         {item.inspectdate
@@ -291,13 +291,13 @@ export default function ArchivedSitesPage() {
                   </div>
 
                   {/* Admin Actions */}
-                  <div className="mt-4 pt-4 border-t border-[#E4EBE4] flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <div className="mt-4 pt-4 border-t border-border-soft flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                     <button
                       type="button"
                       data-testid={`restore-site-button-${item.id}`}
                       onClick={() => void handleRestore(item)}
                       disabled={restoringId === item.id}
-                      className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-[#F7F2EA] hover:bg-[#E4EBE4] text-[#254431] rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
+                      className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-page-cream hover:bg-border-soft text-brand-deep rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
                     >
                       <RotateCcw className="w-4 h-4" />
                       {restoringId === item.id ? 'Restoring...' : 'Restore'}

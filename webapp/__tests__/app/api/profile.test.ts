@@ -363,6 +363,55 @@ describe('/api/profile', () => {
       );
     });
 
+    it('(2.0.4 AT3) keeps visit counts for an archived site and leaves out a deleted site', async () => {
+      const peopleQuery = makeQuery({ data: PERSON, error: null });
+      const historyQuery: Record<string, unknown> = { data: [], error: null, count: 3 };
+      const aggregateQuery: Record<string, unknown> = {
+        data: [
+          {
+            id: 1,
+            site_id: 5,
+            inspection_date: '2026-09-01',
+            created_at: null,
+            sites_pa: { id: 5, namesite: 'Duck Lake', archived_at: '2026-10-08T20:00:00.000Z', ab_counties: null },
+          },
+          {
+            id: 2,
+            site_id: 5,
+            inspection_date: '2026-09-02',
+            created_at: null,
+            sites_pa: { id: 5, namesite: 'Duck Lake', archived_at: '2026-10-08T20:00:00.000Z', ab_counties: null },
+          },
+          // The site delete keeps this report and sets site_id and the joined site to null.
+          {
+            id: 3,
+            site_id: null,
+            inspection_date: '2026-09-03',
+            created_at: null,
+            sites_pa: null,
+          },
+        ],
+        error: null,
+      };
+      [historyQuery, aggregateQuery].forEach((query) => {
+        ['select', 'eq', 'not', 'is', 'in', 'order', 'range', 'limit', 'overrideTypes'].forEach((method) => {
+          query[method] = jest.fn(() => query);
+        });
+      });
+      let responseQueryCount = 0;
+      mockAdminFrom.mockImplementation((table: string) => {
+        if (table !== 'form_responses') return peopleQuery;
+        responseQueryCount += 1;
+        return responseQueryCount === 1 ? historyQuery : aggregateQuery;
+      });
+
+      const body = await (await GET(makeRequest({ personId: '42' }) as never)).json();
+
+      expect(body.stats.inspectionCount).toBe(3);
+      expect(body.stats.distinctSiteCount).toBe(1);
+      expect(body.stats.topSite).toEqual({ name: 'Duck Lake', visitCount: 2 });
+    });
+
     it('answers 500 when the contribution statistics cannot be loaded (1.0.4 AT1)', async () => {
       const peopleQuery = makeQuery({ data: PERSON, error: null });
       const historyQuery: Record<string, unknown> = { data: [], error: null, count: 0 };

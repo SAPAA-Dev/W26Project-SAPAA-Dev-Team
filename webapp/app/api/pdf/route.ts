@@ -76,6 +76,10 @@ export async function GET() {
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (user.app_metadata?.authenticated !== true
+    || !['steward', 'admin'].includes(user.app_metadata?.role)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
 
   const { data, error } = await supabase.from('S26_pdf_jobs')
     .select('id, mode, status, created_at, request_payload, error, created_by')
@@ -157,7 +161,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Select at least one valid inspection.' }, { status: 400 });
     }
 
-    const { data: job, error: insertError } = await supabase
+    const { data: job, error: insertError } = await createServerSupabase()
       .from('S26_pdf_jobs')
       .insert({
         status: 'pending',

@@ -1,4 +1,4 @@
-import * as queries from "../../utils/supabase/queries";
+import * as queries from "../../utils/supabase/sites";
 import { createServerSupabase, createClient } from "../../utils/supabase/server";
 
 jest.mock("../../utils/supabase/server", () => ({

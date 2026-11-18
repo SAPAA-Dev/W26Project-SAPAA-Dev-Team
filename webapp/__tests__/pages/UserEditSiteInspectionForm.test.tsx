@@ -2,7 +2,10 @@
 import { render, renderHook, screen, waitFor, fireEvent } from '@testing-library/react';
 import EditReportPage from '@/app/detail/[namesite]/edit-report/[responseId]/page';
 import { invalidate, useApi } from '@/app/v2/_lib/useApi';
-import * as queries from '@/utils/supabase/queries';
+import * as reportsQueries from '@/utils/supabase/reports';
+import * as formsQueries from '@/utils/supabase/forms';
+import * as usersQueries from '@/utils/supabase/users';
+import * as mediaQueries from '@/utils/supabase/media';
 
 const mockPush = jest.fn();
 let mockSearch = new URLSearchParams();
@@ -23,7 +26,10 @@ jest.mock('next/image', () => ({
 }));
 
 // - Queries
-jest.mock('@/utils/supabase/queries');
+jest.mock('@/utils/supabase/reports');
+jest.mock('@/utils/supabase/forms');
+jest.mock('@/utils/supabase/users');
+jest.mock('@/utils/supabase/media');
 let mockRole = 'steward';
 jest.mock('@/utils/supabase/client', () => ({
   createClient: () => ({
@@ -554,7 +560,7 @@ export const mockQuestions = [
     },
   ];
 
-const mockResponses: Awaited<ReturnType<typeof queries.getFormResponseById>> = {
+const mockResponses: Awaited<ReturnType<typeof reportsQueries.getFormResponseById>> = {
     1:  "4 = Great",
     4:  "1",
     6:  [
@@ -600,16 +606,16 @@ beforeEach(() => {
   mockRole = 'steward';
   mockSearch = new URLSearchParams();
   // Default mock returns - override per test as needed
-  (queries.getQuestionsOnline as jest.Mock).mockResolvedValue([]);
-  (queries.getFormResponseById as jest.Mock).mockResolvedValue({});
-  (queries.getHiddenQuestionIdsByResponseId as jest.Mock).mockResolvedValue([]);
-  (queries.getResponseOwnerId as jest.Mock).mockResolvedValue('user-123'); // matches auth user → authorized
-  (queries.getSiteIdForResponse as jest.Mock).mockResolvedValue(5);
-  (queries.isSteward as jest.Mock).mockResolvedValue(false);
-  (queries.getQuestionResponseType as jest.Mock).mockResolvedValue([]);
-  (queries.updateSiteInspectionAnswers as jest.Mock).mockResolvedValue(undefined);
-  (queries.updateAttachmentMetadata as jest.Mock).mockResolvedValue(undefined);
-  (queries.insertInspectionAttachments as jest.Mock).mockResolvedValue(undefined);
+  (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue([]);
+  (reportsQueries.getFormResponseById as jest.Mock).mockResolvedValue({});
+  (reportsQueries.getHiddenQuestionIdsByResponseId as jest.Mock).mockResolvedValue([]);
+  (reportsQueries.getResponseOwnerId as jest.Mock).mockResolvedValue('user-123'); // matches auth user → authorized
+  (reportsQueries.getSiteIdForResponse as jest.Mock).mockResolvedValue(5);
+  (usersQueries.isSteward as jest.Mock).mockResolvedValue(false);
+  (formsQueries.getQuestionResponseType as jest.Mock).mockResolvedValue([]);
+  (reportsQueries.updateSiteInspectionAnswers as jest.Mock).mockResolvedValue(undefined);
+  (mediaQueries.updateAttachmentMetadata as jest.Mock).mockResolvedValue(undefined);
+  (mediaQueries.insertInspectionAttachments as jest.Mock).mockResolvedValue(undefined);
   window.scrollTo = jest.fn();
 });
 
@@ -620,21 +626,21 @@ describe('W26 US 1.0.22 – (User) Edit My Site Inspections Form', () => {
     });
 
     it('renders the edit form when user is authorized (4.0.4 AT1)', async () => {
-        (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
-        (queries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
+        (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
+        (reportsQueries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
         render(<EditReportPage />);
         await waitFor(() => expect(screen.getByText('Edit Inspection Report')).toBeInTheDocument());
     });
 
     it('shows access denied when user is not the owner (4.0.4 AT2)', async () => {
-        (queries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
-        (queries.getResponseOwnerId as jest.Mock).mockResolvedValue('different-user');
+        (reportsQueries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
+        (reportsQueries.getResponseOwnerId as jest.Mock).mockResolvedValue('different-user');
         render(<EditReportPage />);
         await waitFor(() => expect(screen.getByText('Access Denied')).toBeInTheDocument());
     });
 
     it('shows access denied when the server refuses the answers of the report (4.0.4 AT2, #251)', async () => {
-        (queries.getFormResponseById as jest.Mock).mockRejectedValue(
+        (reportsQueries.getFormResponseById as jest.Mock).mockRejectedValue(
           new Error('You are not allowed to view this report.')
         );
         const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -645,8 +651,8 @@ describe('W26 US 1.0.22 – (User) Edit My Site Inspections Form', () => {
     });
 
     it("all previous responses are filled correctly (4.0.4 AT1)", async () => {
-        (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
-        (queries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
+        (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
+        (reportsQueries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
       
         render(<EditReportPage />);
         await waitFor(() => expect(screen.getByText('Edit Inspection Report')).toBeInTheDocument());
@@ -727,8 +733,8 @@ describe('W26 US 1.0.22 – (User) Edit My Site Inspections Form', () => {
       });
 
     it("shows required popup if user clears a required question and attempts to submit (4.0.4 AT3)", async () => {
-        (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
-        (queries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
+        (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
+        (reportsQueries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
         
         render(<EditReportPage />);
         
@@ -750,12 +756,12 @@ describe('W26 US 1.0.22 – (User) Edit My Site Inspections Form', () => {
         await waitFor(() =>
             expect(screen.getByText('Required Questions Missing')).toBeInTheDocument()
         );
-        expect(queries.updateSiteInspectionAnswers).not.toHaveBeenCalled();
+        expect(reportsQueries.updateSiteInspectionAnswers).not.toHaveBeenCalled();
     });
 
     it("blocks saving when a newly uploaded image is missing required metadata fields (4.0.6 AT1)", async () => {
-        (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
-        (queries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
+        (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
+        (reportsQueries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
 
         render(<EditReportPage />);
 
@@ -790,14 +796,14 @@ describe('W26 US 1.0.22 – (User) Edit My Site Inspections Form', () => {
           ).toBeInTheDocument();
         });
 
-        expect(queries.updateSiteInspectionAnswers).not.toHaveBeenCalled();
-        expect(queries.insertInspectionAttachments).not.toHaveBeenCalled();
+        expect(reportsQueries.updateSiteInspectionAnswers).not.toHaveBeenCalled();
+        expect(mediaQueries.insertInspectionAttachments).not.toHaveBeenCalled();
     });
 
     it("if user changes a required question, submission is changed (4.0.4 AT4)", async () => {
-        (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
-        (queries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
-        (queries.getQuestionResponseType as jest.Mock).mockResolvedValue([
+        (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
+        (reportsQueries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
+        (formsQueries.getQuestionResponseType as jest.Mock).mockResolvedValue([
             { question_id: 32, obs_value: null, obs_comm: true },  
           ]);
 
@@ -817,10 +823,10 @@ describe('W26 US 1.0.22 – (User) Edit My Site Inspections Form', () => {
         await waitFor(() => expect(saveButton).toBeEnabled());
         fireEvent.click(saveButton);
     
-        await waitFor(() => expect(queries.updateSiteInspectionAnswers).toHaveBeenCalled());
+        await waitFor(() => expect(reportsQueries.updateSiteInspectionAnswers).toHaveBeenCalled());
 
         // Extract the answers array passed to the update call
-        const answersArray = (queries.updateSiteInspectionAnswers as jest.Mock).mock.calls[0][1];
+        const answersArray = (reportsQueries.updateSiteInspectionAnswers as jest.Mock).mock.calls[0][1];
       
         // Find the answer for question 32 (email)
         const emailAnswer = answersArray.find((a: { question_id: number }) => a.question_id === 32);
@@ -846,9 +852,9 @@ describe('W26 US 1.0.22 – (User) Edit My Site Inspections Form', () => {
         await waitFor(() => expect(before.result.current).toEqual(Array(7).fill('2026-09-12')));
         before.unmount();
 
-        (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
-        (queries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
-        jest.mocked(queries.updateSiteInspectionAnswers).mockImplementationOnce(async () => {
+        (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
+        (reportsQueries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
+        jest.mocked(reportsQueries.updateSiteInspectionAnswers).mockImplementationOnce(async () => {
           savedDate = '2026-09-15';
         });
 
@@ -870,8 +876,8 @@ describe('W26 US 1.0.22 – (User) Edit My Site Inspections Form', () => {
 
     it('(#363 AC1) a save that started on the v2 report page returns to /v2/reports/42', async () => {
         mockSearch = new URLSearchParams('from=v2');
-        (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
-        (queries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
+        (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
+        (reportsQueries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
 
         render(<EditReportPage />);
         await waitFor(() => expect(screen.getByText('Edit Inspection Report')).toBeInTheDocument());
@@ -886,8 +892,8 @@ describe('W26 US 1.0.22 – (User) Edit My Site Inspections Form', () => {
 
     it('(#363 AC2) Cancel from the v2 report page returns to /v2/reports/42', async () => {
         mockSearch = new URLSearchParams('from=v2');
-        (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
-        (queries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
+        (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
+        (reportsQueries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
 
         render(<EditReportPage />);
         await waitFor(() => expect(screen.getByText('Edit Inspection Report')).toBeInTheDocument());
@@ -899,8 +905,8 @@ describe('W26 US 1.0.22 – (User) Edit My Site Inspections Form', () => {
 
     it('(#363 AC1) a save from a disabled report keeps the includeInactive flag', async () => {
         mockSearch = new URLSearchParams({ from: 'v2', returnTo: '/v2/reports/42?includeInactive=1' });
-        (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
-        (queries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
+        (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
+        (reportsQueries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
 
         render(<EditReportPage />);
         await waitFor(() => expect(screen.getByText('Edit Inspection Report')).toBeInTheDocument());
@@ -915,8 +921,8 @@ describe('W26 US 1.0.22 – (User) Edit My Site Inspections Form', () => {
 
     it('(#363 AC2) Cancel from the v2 site timeline returns to the site page', async () => {
         mockSearch = new URLSearchParams({ from: 'v2', returnTo: '/v2/sites/Test%20Site' });
-        (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
-        (queries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
+        (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
+        (reportsQueries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
 
         render(<EditReportPage />);
         await waitFor(() => expect(screen.getByText('Edit Inspection Report')).toBeInTheDocument());
@@ -927,10 +933,10 @@ describe('W26 US 1.0.22 – (User) Edit My Site Inspections Form', () => {
     });
 
     it("keeps an answer hidden when its owner edits the report (4.0.4 AT4)", async () => {
-        (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
-        (queries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
-        (queries.getHiddenQuestionIdsByResponseId as jest.Mock).mockResolvedValue([32]);
-        (queries.getQuestionResponseType as jest.Mock).mockResolvedValue([
+        (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
+        (reportsQueries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
+        (reportsQueries.getHiddenQuestionIdsByResponseId as jest.Mock).mockResolvedValue([32]);
+        (formsQueries.getQuestionResponseType as jest.Mock).mockResolvedValue([
           { question_id: 32, obs_value: null, obs_comm: true },
         ]);
 
@@ -942,8 +948,8 @@ describe('W26 US 1.0.22 – (User) Edit My Site Inspections Form', () => {
         fireEvent.click(screen.getByRole('button', { name: /Close/i }));
         fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
 
-        await waitFor(() => expect(queries.updateSiteInspectionAnswers).toHaveBeenCalled());
-        const answersArray = (queries.updateSiteInspectionAnswers as jest.Mock).mock.calls[0][1];
+        await waitFor(() => expect(reportsQueries.updateSiteInspectionAnswers).toHaveBeenCalled());
+        const answersArray = (reportsQueries.updateSiteInspectionAnswers as jest.Mock).mock.calls[0][1];
         expect(answersArray).toContainEqual(expect.objectContaining({ question_id: 32, is_hidden: true }));
     });
 });
@@ -951,14 +957,14 @@ describe('W26 US 1.0.22 – (User) Edit My Site Inspections Form', () => {
 
 it('(V3-04 AT1) lets an admin save a historic correction without filling new required answers', async () => {
   mockRole = 'admin';
-  (queries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
-  (queries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
+  (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
+  (reportsQueries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);
   render(<EditReportPage />);
   const email = await screen.findByTestId('question-input-32');
   fireEvent.change(email, { target: { value: 'orgbio@gmail.com' } });
   fireEvent.click(await screen.findByRole('button', { name: /Close/i }));
   const save = screen.getByRole('button', { name: /Save Changes/i });
   await waitFor(() => expect(save).toBeEnabled()); fireEvent.click(save);
-  await waitFor(() => expect(queries.updateSiteInspectionAnswers).toHaveBeenCalled());
+  await waitFor(() => expect(reportsQueries.updateSiteInspectionAnswers).toHaveBeenCalled());
   expect(screen.queryByText('Required Questions Missing')).not.toBeInTheDocument();
 });

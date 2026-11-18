@@ -1,4 +1,4 @@
-import type { FormResponse } from '@/utils/supabase/queries';
+import type { FormResponse } from '@/utils/supabase/reports';
 
 type InspectionDates = Pick<FormResponse, 'inspection_date' | 'created_at'>;
 

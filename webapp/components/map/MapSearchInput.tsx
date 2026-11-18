@@ -64,17 +64,17 @@ export default function MapSearchInput({
         <ul
           {...listbox.listProps}
           aria-label="Matching protected areas"
-          className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-xl border-2 border-[#E4EBE4] bg-white shadow-lg"
+          className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-xl border-2 border-border-soft bg-white shadow-lg"
         >
           {options.map((area, index) => (
             <li
               key={area.id}
               {...listbox.optionProps(index)}
-              className="cursor-pointer px-4 py-2 hover:bg-[#F7F2EA] aria-selected:bg-[#F7F2EA]"
+              className="cursor-pointer px-4 py-2 hover:bg-page-cream aria-selected:bg-page-cream"
             >
-              <span className="block text-sm font-medium text-[#254431]">{area.properties.name}</span>
+              <span className="block text-sm font-medium text-brand-deep">{area.properties.name}</span>
               {area.properties.oc_name && (
-                <span className="block text-xs text-[#5B655D]">{area.properties.oc_name}</span>
+                <span className="block text-xs text-text-muted">{area.properties.oc_name}</span>
               )}
             </li>
           ))}

@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import FormEditorPage from '../../app/admin/form-editor/page';
 import * as formActions from '../../utils/form-actions';
-import * as queries from '../../utils/supabase/queries';
+import * as queries from '../../utils/supabase/forms';
 
 // Mock next/navigation
 jest.mock('next/navigation', () => ({
@@ -69,17 +69,23 @@ jest.mock('../../utils/form-actions', () => ({
 }));
 
 // Mock user-facing query functions
-jest.mock('../../utils/supabase/queries', () => ({
+jest.mock('../../utils/supabase/forms', () => ({
   getQuestionsOnline: jest.fn(),
-  getFormResponseById: jest.fn(),
   getQuestionResponseType: jest.fn(),
-  isSteward: jest.fn(),
-  getCurrentUserUid: jest.fn(),
-  getCurrentSiteId: jest.fn(),
+}));
+jest.mock('../../utils/supabase/reports', () => ({
+  getFormResponseById: jest.fn(),
   addSiteInspectionReport: jest.fn(),
   uploadSiteInspectionAnswers: jest.fn(),
   updateSiteInspectionAnswers: jest.fn(),
   getResponseOwnerId: jest.fn(),
+}));
+jest.mock('../../utils/supabase/users', () => ({
+  isSteward: jest.fn(),
+  getCurrentUserUid: jest.fn(),
+}));
+jest.mock('../../utils/supabase/sites', () => ({
+  getCurrentSiteId: jest.fn(),
   getSitesOnline: jest.fn(),
 }));
 

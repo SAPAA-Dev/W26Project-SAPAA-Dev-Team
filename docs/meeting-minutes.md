@@ -9,6 +9,78 @@ are the previous team's records. We keep them for reference.
 
 The TA (Alex) is CC'd on all client communication, including all client meeting invitations and emails.
 
+### Client source addendum (recorded November 16, 2026; meeting date not recorded)
+
+| Field | Details |
+| --- | --- |
+| **Company** | SAPAA |
+| **Project** | SAPAA SIR and organizational-steward PoC |
+| **Date** | Meeting date not recorded. This addendum was written on November 16, 2026. |
+| **Time** | Not recorded |
+| **Location** | Screen-share call; location not recorded |
+| **Attendees** | Frank and team speakers are heard; the full attendance and exact speaker list are not recorded. |
+| **Absentees** | Not recorded |
+| **Minute-taker** | Not recorded; this is a summary of the supplied sources. |
+| **Source** | Supplied `Pasted text.txt`; Frank's `0531 - SIR-SAPAA V4 PoC` folder. See the [source register](poc-source-register.md). |
+
+#### Agenda and summary
+
+The call reviews Person management, membership controls, legacy-report assignment, work orders,
+the original PoC mock-ups, optional organization features, and the field-test plan. The status
+report files named November 15 have an internal November 14 heading; neither proves this call's
+date. The [full decision record](poc-client-requirements.md#transcript-decisions) gives searchable
+phrases T01–T12.
+
+#### Key discussions and decisions
+
+* Use one People screen for finding a person and approving a new applicant. Make clickable
+  dashboard tiles filter the people they count.
+* Keep permanent member numbers, several logins for one Person, and legacy-report credit without
+  requiring that person to sign in. Show a match count and confirm the assignment. Keep typed-name
+  assignment and a way to undo changes. The idea to remove all people and re-import was withdrawn.
+* Discuss the new membership model for January 1: $20 annually or ten volunteer hours over the
+  next year. Confirm the year and full level policy. The transcript says four types while the
+  reviewed controls show five levels.
+* Use nearest leap year for approximate age, rather than a date of birth. The address is called
+  optional, which differs from the earlier Annex. Members must click to accept terms annually;
+  the existing admin recording action still needs a decision.
+* Keep administrator control of membership levels and custom fields. The CSV export can help
+  prepare an import; the current importer supports fewer fields than the export.
+* Volunteers need to sign up before a work party, with vacancies, certificates, multiple roles,
+  and arrival notes. Picking up an order does not reserve a work-party role.
+* Let a visitor choose whether to see optional organization work, and change that choice later.
+  Frank accepts the disclaimer idea for the PoC and asks for Super-User control to withdraw PoC
+  features. The wider organization data model is left for later work.
+* Person management, map management, and the earlier fixes are the core delivery focus. Make the
+  tested Person-management package available for panel review; continue work-order refinement.
+  The discussion is not proof that a deployment or migration occurred.
+* Remove agreed test data before handover. The call does not establish a final list of records
+  to delete. No cleanup was performed for this documentation update.
+* Move the Riverlot 56 field test to **Sunday, November 29, 2026**. November 28 is Frank's AGM.
+  A time of about 10:30–13:30 with lunch is proposed; the final time and attendance are open.
+
+#### Status of previous action items
+
+The transcript says earlier fixes and map work are close to complete, and Person management
+needs more checks. The November 14 status report describes the first two resource/contact
+processes as ready for panel review. These statements are feedback, not a new test result or
+acceptance sign-off. The [app check](poc-client-requirements.md#what-does-not-match-the-app)
+records the remaining differences.
+
+#### Action items and next agenda
+
+| Action | Owner in the source | Due |
+| --- | --- | --- |
+| Combine the approval and People entry points and check the main admin tasks. | Not assigned by name | Not set |
+| Confirm membership levels, in-kind approval, address rules, and admin recording of terms. | Frank; exact follow-up owner not recorded | Not set |
+| Finish role signup and confirm certificate-equivalence rules and optional-feature controls. | Not assigned by name | Not set |
+| Verify the release environment and the version available to panelists. | Not assigned by name | Before panel review |
+| Agree and check the test-data cleanup list. | Team; no named owner confirmed | Before handover |
+| Confirm the November 29 field-test time and team attendance. | Frank and team; no named coordinator recorded | Before the field test |
+
+The next discussion must answer these open items. The call does not set a next meeting date.
+Earlier dated minutes below retain the decisions that were made at those meetings.
+
 ### Template
 
 Each Fall 2026 meeting uses this table. Write "Not recorded" when a value is not known.

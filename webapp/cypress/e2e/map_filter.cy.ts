@@ -66,6 +66,31 @@ function clickMapCentre() {
 }
 
 describe('Map search and county filter (US 2.0.6)', () => {
+  it('(v2 contrast AT1) gives site search and sort one rounded forest/birch ring', () => {
+    cy.visit('/v2/sites');
+    const assertFieldRing = (selector: string) => {
+      cy.get(selector).should('be.focused').and('match', ':focus-visible')
+        .and('have.css', 'outline-style', 'none').and('have.css', 'box-shadow', 'none');
+      cy.get(selector).closest('label').should('have.css', 'outline-color', 'rgb(27, 58, 42)')
+        .and('have.css', 'outline-width', '2px')
+        .should(($label) => {
+          const label = $label[0];
+          const style = label.ownerDocument.defaultView!.getComputedStyle(label);
+          expect(style.boxShadow).to.contain('rgb(244, 241, 232) 0px 0px 0px 2px');
+          const radius = parseFloat(style.borderTopLeftRadius);
+          expect(radius).to.be.at.least(label.getBoundingClientRect().height / 2);
+        });
+    };
+    cy.get('#site-search').focus();
+    assertFieldRing('#site-search');
+    cy.contains('button', /^Filter/).focus();
+    cy.get('#site-search').closest('label').should('have.css', 'outline-style', 'none');
+    cy.press(Cypress.Keyboard.Keys.TAB);
+    assertFieldRing('select[aria-label="Sort sites"]');
+    cy.press(Cypress.Keyboard.Keys.TAB);
+    cy.get('select[aria-label="Sort sites"]').closest('label').should('have.css', 'outline-style', 'none');
+  });
+
   it('(2.0.6 AT1) only areas in the chosen counties stay on the map', () => {
     openFilter();
     countySection().contains('button', 'Select all').click(); // clears every county

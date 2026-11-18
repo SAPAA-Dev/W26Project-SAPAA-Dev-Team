@@ -10,11 +10,29 @@ jest.mock('@/lib/api/v1/client', () => ({
 }));
 
 const names = ['Chainsaw Level 1', 'Chainsaw Level 2', 'Chainsaw Level 3', 'Standard First Aid', 'ATV Operator'];
-const types = names.map((name, index) => ({ id: index + 1, organizationId: 1, name, description: '', issuer: '' }));
+const types = names.map((name, index) => ({ id: index + 1, organizationId: 1, name, description: '', issuer: '', expiryRequired: true }));
 
 beforeEach(() => {
   jest.clearAllMocks();
   (api.certificationTypes as jest.Mock).mockResolvedValue([{ id: 1, name: 'Riverlot', types }]);
+});
+
+it('(9.0.6 AT1) lets an admin make expiry optional and keeps the setting when an edit fails', async () => {
+  (api.editCertificationType as jest.Mock).mockResolvedValueOnce({ ...types[0], expiryRequired: false });
+  render(<CertificationTypesPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Chainsaw Level 1' }));
+  const toggle = screen.getByRole('checkbox', { name: 'Expiry date required' });
+  expect(toggle).toBeChecked();
+  fireEvent.click(toggle);
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(api.editCertificationType).toHaveBeenCalledWith(1, expect.objectContaining({ expiryRequired: false })));
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Chainsaw Level 1' }));
+  expect(screen.getByRole('checkbox', { name: 'Expiry date required' })).not.toBeChecked();
+  (api.editCertificationType as jest.Mock).mockRejectedValueOnce(new Error('Save failed'));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Expiry date required' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Save failed');
+  expect(screen.getAllByText('Expiry date: Optional')).toHaveLength(1);
 });
 
 it('(9.0.4 AT1) shows the separate certification types of the admin organization', async () => {
@@ -33,7 +51,7 @@ it('(9.0.4 AT1) cannot add a type when no organization is assigned', async () =>
 
 it('(9.0.4 AT1) adds a type with its description and issuer', async () => {
   (api.createCertificationType as jest.Mock).mockResolvedValue({
-    id: 6, organizationId: 1, name: 'Boat Safety', description: 'Water safety', issuer: 'Trainer',
+    id: 6, organizationId: 1, name: 'Boat Safety', description: 'Water safety', issuer: 'Trainer', expiryRequired: true,
   });
   render(<CertificationTypesPage />);
   await screen.findByLabelText('Organization');
@@ -42,7 +60,7 @@ it('(9.0.4 AT1) adds a type with its description and issuer', async () => {
   fireEvent.change(screen.getByLabelText('Issuer'), { target: { value: 'Trainer' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add type' }));
   await waitFor(() => expect(api.createCertificationType).toHaveBeenCalledWith({
-    organizationId: 1, name: 'Boat Safety', description: 'Water safety', issuer: 'Trainer',
+    organizationId: 1, name: 'Boat Safety', description: 'Water safety', issuer: 'Trainer', expiryRequired: true,
   }));
   expect(await screen.findByText('Boat Safety was saved.')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Edit Boat Safety' })).toBeInTheDocument();
@@ -56,7 +74,7 @@ it('(9.0.4 AT2) edits the description and issuer and shows the saved values', as
   fireEvent.change(screen.getByLabelText('Issuer'), { target: { value: 'New issuer' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(api.editCertificationType).toHaveBeenCalledWith(1, {
-    organizationId: 1, description: 'Updated description', issuer: 'New issuer',
+    organizationId: 1, description: 'Updated description', issuer: 'New issuer', expiryRequired: true,
   }));
   expect(await screen.findByText('Updated description')).toBeInTheDocument();
   expect(screen.getByText('Issuer: New issuer')).toBeInTheDocument();

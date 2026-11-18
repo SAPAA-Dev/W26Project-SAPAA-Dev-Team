@@ -122,6 +122,57 @@ describe('Access-request page (US 5.0.6)', () => {
     }));
   });
 
+  it('(5.0.5 AT11) shows the client confidentiality terms and sends the accepted version', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      json: async () => ({ request: { status: 'pending', createdAt: '2026-11-17T12:00:00.000Z' } }),
+    });
+    const clientTerms = {
+      version: 2,
+      termOne:
+        "By accessing SIR-SAPAA, I acknowledge and agree that I may have access to confidential, private, or protected information within the SIR-SAPAA application. I will not disclose, share, or distribute any information obtained through SIR-SAPAA without prior written authorization from the Stewards of Alberta's Protected Areas Association (SAPAA).",
+      termTwo:
+        "I will use information contained within SIR-SAPAA only for purposes consistent with SAPAA's mission and objectives. I will not use information obtained through SIR-SAPAA for commercial purposes or for activities that are inconsistent with, or detrimental to, the objectives of SAPAA.",
+    };
+    renderPage({ terms: clientTerms });
+
+    expect(screen.getByRole('checkbox', { name: clientTerms.termOne })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: clientTerms.termTwo })).not.toBeChecked();
+
+    fireEvent.change(screen.getByLabelText(/Reason for access/), {
+      target: { value: 'Current SAPAA Member' },
+    });
+    const checkboxes = screen.getAllByRole('checkbox');
+    fireEvent.click(checkboxes[0]);
+    fireEvent.click(checkboxes[1]);
+    fireEvent.click(screen.getByRole('button', { name: /Send access request/ }));
+
+    await screen.findByText('Your request is waiting for review');
+    expect(JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body)).toMatchObject({
+      acceptedTermOne: true,
+      acceptedTermTwo: true,
+      termsVersion: 2,
+    });
+  });
+
+  it('(5.0.5 AT11 failure) does not send a request when only one client term is accepted', () => {
+    const clientTerms = {
+      version: 2,
+      termOne: 'I accept the confidentiality and disclosure terms.',
+      termTwo: 'I accept the purposes and commercial-use terms.',
+    };
+    renderPage({ terms: clientTerms });
+
+    fireEvent.change(screen.getByLabelText(/Reason for access/), {
+      target: { value: 'Current SAPAA Member' },
+    });
+    fireEvent.click(screen.getAllByRole('checkbox')[0]);
+    fireEvent.click(screen.getByRole('button', { name: /Send access request/ }));
+
+    expect(screen.getByText('Accept both terms to continue.')).toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   it('(5.0.5 AT1) does not show or require a phone number', () => {
     renderPage();
 
@@ -317,5 +368,103 @@ describe('Access-request page (US 5.0.6)', () => {
     expect(await screen.findByText('Access requests are not available yet')).toBeInTheDocument();
     expect(screen.queryByText('I accept the Terms and Conditions.')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Send access request/ })).not.toBeInTheDocument();
+  });
+
+  describe('saved sign-up answers (5.0.5)', () => {
+    const saved = {
+      fullName: 'Pat Steward',
+      reason: 'Current SAPAA Member',
+      otherDetails: '',
+      termsVersion: 1,
+    };
+
+    it('(5.0.5 AT5, AT6) sends the saved request with the accepted terms version after sign-in', async () => {
+      (global.fetch as jest.Mock).mockResolvedValue({
+        ok: true,
+        json: async () => ({ request: { status: 'pending', createdAt: '2026-11-10T18:05:00.000Z' } }),
+      });
+      renderPage({ savedSignupRequest: saved, signupConsentVersion: 1, providerLabel: null });
+
+      await screen.findByText('Your request is waiting for review');
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect(global.fetch).toHaveBeenCalledWith('/api/access-request', expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          fullName: 'Pat Steward',
+          reason: 'Current SAPAA Member',
+          otherDetails: '',
+          acceptedTermOne: true,
+          acceptedTermTwo: true,
+          termsVersion: 1,
+          useSignupConsent: true,
+        }),
+      }));
+    });
+
+    it('(5.0.5 AT8) keeps the saved answers in the form to retry when the request fails', async () => {
+      (global.fetch as jest.Mock).mockResolvedValue({
+        ok: false,
+        status: 503,
+        json: async () => ({ error: 'The request could not be confirmed. Try again.' }),
+      });
+      renderPage({ savedSignupRequest: saved, signupConsentVersion: 1, providerLabel: null });
+
+      expect(await screen.findByText('The request could not be confirmed. Try again.')).toBeInTheDocument();
+      expect(screen.getByLabelText(/Full name/)).toHaveValue('Pat Steward');
+      expect(screen.getByLabelText(/Reason for access/)).toHaveValue('Current SAPAA Member');
+      expect(screen.getByRole('button', { name: /Send access request/ })).toBeEnabled();
+      expect(screen.queryByText('Your request is waiting for review')).not.toBeInTheDocument();
+    });
+
+    it('(5.0.5 AT8) restores corrected details after a failed send and reload', async () => {
+      const submit = (global.fetch as jest.Mock)
+        .mockResolvedValueOnce({
+          ok: false, status: 503, json: async () => ({ error: 'Try again later.' }),
+        })
+        .mockResolvedValueOnce({
+          ok: true, json: async () => ({ request: { status: 'pending', createdAt: '2026-11-11T18:00:00.000Z' } }),
+        });
+      const props = { savedSignupRequest: saved, signupConsentVersion: 1, providerLabel: null };
+      const firstVisit = renderPage(props);
+      await screen.findByText('Try again later.');
+      fireEvent.change(screen.getByLabelText(/Other details/), { target: { value: 'Corrected details' } });
+      firstVisit.unmount();
+
+      renderPage(props);
+
+      expect(screen.getByLabelText(/Other details/)).toHaveValue('Corrected details');
+      expect(submit).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByRole('button', { name: /Send access request/ }));
+      await screen.findByText('Your request is waiting for review');
+      expect(JSON.parse(submit.mock.calls[1][1].body)).toMatchObject({
+        otherDetails: 'Corrected details', useSignupConsent: true,
+      });
+      expect(window.localStorage.getItem(`sapaa-access-request-draft:${baseProps.userId}`)).toBeNull();
+    });
+
+    it('(5.0.5 AT6) prefills editable answers without treating them as consent', () => {
+      renderPage({ savedSignupRequest: saved });
+
+      expect(screen.getByLabelText(/Full name/)).toHaveValue('Pat Steward');
+      expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+      screen.getAllByRole('checkbox').forEach((checkbox) => expect(checkbox).not.toBeChecked());
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it('(5.0.5 AT6) asks for the terms again when they changed after sign-up', () => {
+      renderPage({ savedSignupRequest: { ...saved, termsVersion: 2 }, providerLabel: null });
+
+      expect(screen.getByText('The terms changed after you signed up. Review and accept the current terms.')).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: terms.termOne })).not.toBeChecked();
+      expect(screen.getByRole('checkbox', { name: terms.termTwo })).not.toBeChecked();
+      expect(screen.getByLabelText(/Full name/)).toHaveValue('Pat Steward');
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it('(5.0.5 AT10) does not send anything for an account without saved answers', () => {
+      renderPage();
+
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
   });
 });

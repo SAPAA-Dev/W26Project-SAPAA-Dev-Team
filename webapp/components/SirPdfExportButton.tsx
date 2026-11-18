@@ -59,7 +59,7 @@ export default function SirPdfExportButton({ responseId }: { responseId: number 
         type="button"
         onClick={handleExport}
         disabled={preparing}
-        className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-[#F7F2EA] text-[#254431] hover:bg-[#E4EBE4] transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+        className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-page-cream text-brand-deep hover:bg-border-soft transition-all disabled:opacity-60 disabled:cursor-not-allowed"
         title="Export this report as a PDF"
         data-testid="export-pdf-button"
       >
@@ -71,17 +71,17 @@ export default function SirPdfExportButton({ responseId }: { responseId: number 
         {preparing ? 'Preparing…' : 'Export PDF'}
       </button>
       {preparing && (
-        <p role="status" className="mt-2 text-sm text-[#254431]">
+        <p role="status" className="mt-2 text-sm text-brand-deep">
           Keep this report page open until your PDF is ready.
         </p>
       )}
       {errorMessage && (
-        <span role="alert" className="text-xs text-[#B91C1C] mt-1" data-testid="export-pdf-error">
+        <span role="alert" className="text-xs text-error mt-1" data-testid="export-pdf-error">
           {errorMessage}
         </span>
       )}
       {job.status === 'complete' && jobId && (
-        <div role="status" className="mt-2 text-sm text-[#254431]">
+        <div role="status" className="mt-2 text-sm text-brand-deep">
           <p>Your PDF is ready.</p>
           <PdfOpenLink jobId={jobId} className="inline-flex min-h-11 items-center font-semibold underline" />
         </div>

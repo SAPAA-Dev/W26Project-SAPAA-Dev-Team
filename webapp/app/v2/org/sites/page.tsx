@@ -56,7 +56,7 @@ export default function OrgSitesPage() {
         eyebrow="Organization"
         title="Organization sites"
         back={
-          <Link href="/v2/me/settings" aria-label="Back to settings" className={`${btn.onPhoto} -ml-1`}>
+          <Link href="/v2/org" aria-label="Back to organization tools" className={`${btn.onPhoto} -ml-1`}>
             <ArrowLeft size={22} aria-hidden />
           </Link>
         }

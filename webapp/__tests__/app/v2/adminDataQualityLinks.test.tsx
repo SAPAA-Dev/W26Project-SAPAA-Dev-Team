@@ -13,7 +13,8 @@ jest.mock('@/app/v2/_lib/useApi', () => ({
   invalidate: jest.fn(),
 }));
 jest.mock('@/utils/steward-actions', () => ({ searchStewards: jest.fn(), assignSiteSteward: jest.fn() }));
-jest.mock('@/utils/supabase/queries', () => ({}));
+jest.mock('@/utils/supabase/sites', () => ({}));
+jest.mock('@/utils/supabase/reports', () => ({}));
 jest.mock('@/app/v2/_components/admin/SiteSheet', () => ({ SiteSheet: () => null }));
 jest.mock('@/app/v2/_components/admin/BoundaryColorSheet', () => ({ BoundaryColorSheet: () => null }));
 jest.mock('@/app/v2/_components/admin/pdf', () => ({ PdfSheet: () => null }));

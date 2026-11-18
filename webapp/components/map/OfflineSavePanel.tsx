@@ -218,42 +218,42 @@ export default function OfflineSavePanel({
     <div className="pointer-events-none absolute inset-0 z-10">
       <div
         ref={rectangleRef}
-        className="pointer-events-none absolute left-[14%] top-[14%] h-[72%] w-[72%] border-2 border-dashed border-[#356B43]"
+        className="pointer-events-none absolute left-[14%] top-[14%] h-[72%] w-[72%] border-2 border-dashed border-brand-primary"
       >
-        <span className="absolute -top-3 left-3 rounded-full bg-[#356B43] px-2.5 py-0.5 text-xs font-medium text-[#F7F2EA]">
+        <span className="absolute -top-3 left-3 rounded-full bg-brand-primary px-2.5 py-0.5 text-xs font-medium text-page-cream">
           Saved area
         </span>
       </div>
 
       <div className="absolute left-0 right-0 top-[calc(86%+0.5rem)] flex justify-center">
         {bounds === null ? (
-          <span className="rounded-full border border-[#E4EBE4] bg-white/95 px-3 py-1 text-xs text-[#5B655D] shadow-sm">
+          <span className="rounded-full border border-border-soft bg-white/95 px-3 py-1 text-xs text-text-muted shadow-sm">
             Pan or zoom the map to set the area.
           </span>
         ) : (
-          <span className="rounded-full border border-[#E4EBE4] bg-white/95 px-3 py-1 text-xs text-[#254431] shadow-sm">
+          <span className="rounded-full border border-border-soft bg-white/95 px-3 py-1 text-xs text-brand-deep shadow-sm">
             <span>{tileCount} tiles</span>
-            <span className="mx-1.5 text-[#5B655D]">·</span>
+            <span className="mx-1.5 text-text-muted">·</span>
             <span>{formatBytes(bytes)}</span>
           </span>
         )}
       </div>
 
-      <section className="pointer-events-auto absolute right-4 top-4 w-80 rounded-xl border border-[#E4EBE4] bg-white/95 p-4 shadow-lg">
+      <section className="pointer-events-auto absolute right-4 top-4 w-80 rounded-xl border border-border-soft bg-white/95 p-4 shadow-lg">
         <header className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-[#254431]">Save map area</h3>
+          <h3 className="text-sm font-bold text-brand-deep">Save map area</h3>
           <button
             type="button"
             onClick={handleClose}
             aria-label="Close panel"
-            className="rounded p-1 text-[#5B655D] hover:bg-[#E4EBE4] hover:text-[#254431]"
+            className="rounded p-1 text-text-muted hover:bg-border-soft hover:text-brand-deep"
           >
             <X className="h-4 w-4" />
           </button>
         </header>
 
         <div className="mt-3 flex items-center gap-2">
-          <label htmlFor="offline-zoom-min" className="text-xs font-medium text-[#5B655D]">
+          <label htmlFor="offline-zoom-min" className="text-xs font-medium text-text-muted">
             From zoom
           </label>
           <select
@@ -261,7 +261,7 @@ export default function OfflineSavePanel({
             value={zoomMin}
             disabled={downloading}
             onChange={(event) => handleZoomMinChange(Number(event.target.value))}
-            className="rounded-lg border border-[#E4EBE4] bg-[#F7F2EA] px-2 py-1 text-xs text-[#254431]"
+            className="rounded-lg border border-border-soft bg-page-cream px-2 py-1 text-xs text-brand-deep"
           >
             {ZOOM_OPTIONS.map((zoom) => (
               <option key={zoom} value={zoom}>
@@ -269,7 +269,7 @@ export default function OfflineSavePanel({
               </option>
             ))}
           </select>
-          <label htmlFor="offline-zoom-max" className="text-xs font-medium text-[#5B655D]">
+          <label htmlFor="offline-zoom-max" className="text-xs font-medium text-text-muted">
             To zoom
           </label>
           <select
@@ -277,7 +277,7 @@ export default function OfflineSavePanel({
             value={zoomMax}
             disabled={downloading}
             onChange={(event) => handleZoomMaxChange(Number(event.target.value))}
-            className="rounded-lg border border-[#E4EBE4] bg-[#F7F2EA] px-2 py-1 text-xs text-[#254431]"
+            className="rounded-lg border border-border-soft bg-page-cream px-2 py-1 text-xs text-brand-deep"
           >
             {ZOOM_OPTIONS.map((zoom) => (
               <option key={zoom} value={zoom}>
@@ -293,11 +293,11 @@ export default function OfflineSavePanel({
               type="button"
               onClick={() => void handleSave()}
               disabled={saveDisabled}
-              className="w-full rounded-lg bg-[#356B43] px-3 py-2 text-sm font-semibold text-[#F7F2EA] disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full rounded-lg bg-brand-primary px-3 py-2 text-sm font-semibold text-page-cream disabled:cursor-not-allowed disabled:opacity-60"
             >
               Save area
             </button>
-            {saveMessage !== null && <p className="mt-2 text-xs text-[#5B655D]">{saveMessage}</p>}
+            {saveMessage !== null && <p className="mt-2 text-xs text-text-muted">{saveMessage}</p>}
           </div>
         )}
 
@@ -305,26 +305,26 @@ export default function OfflineSavePanel({
           <div className="mt-3">
             {progress !== null ? (
               <>
-                <div className="h-2 w-full rounded-full bg-[#E4EBE4]">
+                <div className="h-2 w-full rounded-full bg-border-soft">
                   <div
-                    className="h-2 rounded-full bg-[#356B43]"
+                    className="h-2 rounded-full bg-brand-primary"
                     style={{ width: `${progressPercent}%` }}
                   />
                 </div>
-                <p className="mt-1.5 text-xs text-[#254431]">
+                <p className="mt-1.5 text-xs text-brand-deep">
                   {`${progress.phase}: ${progress.done}/${progress.total}`}
                 </p>
                 {progress.failed > 0 && (
-                  <p className="text-xs text-[#5B655D]">{`${progress.failed} failed`}</p>
+                  <p className="text-xs text-text-muted">{`${progress.failed} failed`}</p>
                 )}
               </>
             ) : (
-              <p className="text-xs text-[#254431]">Starting download.</p>
+              <p className="text-xs text-brand-deep">Starting download.</p>
             )}
             <button
               type="button"
               onClick={handleCancel}
-              className="mt-2 w-full rounded-lg border border-[#356B43] px-3 py-2 text-sm font-semibold text-[#356B43]"
+              className="mt-2 w-full rounded-lg border border-brand-primary px-3 py-2 text-sm font-semibold text-brand-primary"
             >
               Cancel
             </button>
@@ -333,13 +333,13 @@ export default function OfflineSavePanel({
 
         {status === 'success' && (
           <div className="mt-3">
-            <p className="rounded-lg bg-[#E4EBE4] px-3 py-2 text-xs font-medium text-[#254431]">
+            <p className="rounded-lg bg-border-soft px-3 py-2 text-xs font-medium text-brand-deep">
               {`Saved ${savedTileCount} tiles. This area works offline now.`}
             </p>
             <button
               type="button"
               onClick={handleClose}
-              className="mt-2 w-full rounded-lg border border-[#356B43] px-3 py-2 text-sm font-semibold text-[#356B43]"
+              className="mt-2 w-full rounded-lg border border-brand-primary px-3 py-2 text-sm font-semibold text-brand-primary"
             >
               Close
             </button>
@@ -349,7 +349,7 @@ export default function OfflineSavePanel({
         {error !== null && (
           <p
             role="alert"
-            className="mt-3 rounded-lg bg-[#F7F2EA] px-3 py-2 text-xs text-[#254431]"
+            className="mt-3 rounded-lg bg-page-cream px-3 py-2 text-xs text-brand-deep"
           >
             {error}
           </p>
@@ -357,20 +357,20 @@ export default function OfflineSavePanel({
 
         {savedRegions.length > 0 && (
           <div className="mt-4">
-            <h4 className="text-xs font-bold uppercase tracking-wide text-[#5B655D]">
+            <h4 className="text-xs font-bold uppercase tracking-wide text-text-muted">
               Saved areas
             </h4>
             <ul className="mt-2 space-y-1.5">
               {savedRegions.map((region) => (
                 <li
                   key={region.id}
-                  className="flex items-center justify-between gap-2 rounded-lg bg-[#F7F2EA] px-3 py-2"
+                  className="flex items-center justify-between gap-2 rounded-lg bg-page-cream px-3 py-2"
                 >
                   <div>
-                    <p className="text-xs font-medium text-[#254431]">
+                    <p className="text-xs font-medium text-brand-deep">
                       {`z${region.zoomMin} to z${region.zoomMax}`}
                     </p>
-                    <p className="text-xs text-[#5B655D]">
+                    <p className="text-xs text-text-muted">
                       {`${region.tileCount} tiles · ${formatSavedDate(region.savedAt)}`}
                     </p>
                   </div>
@@ -379,7 +379,7 @@ export default function OfflineSavePanel({
                     aria-label="Delete saved area"
                     disabled={downloading}
                     onClick={() => void handleRemove(region.id)}
-                    className="rounded p-1 text-[#5B655D] hover:bg-[#E4EBE4] hover:text-[#254431] disabled:opacity-50"
+                    className="rounded p-1 text-text-muted hover:bg-border-soft hover:text-brand-deep disabled:opacity-50"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>

@@ -14,31 +14,29 @@ An admin can do all the steward tasks too. For those tasks, see the steward guid
 
 | Screen | Steward | Admin |
 | --- | --- | --- |
-| Tab bar | **Sites**, **Reports**, **Photos**, **You** | Also **Users** |
+| Tab bar | **Sites**, **Reports**, **Work**, **Photos**, **You** | Also **Manage** |
 | Sites list | Search, filters, list and map | Also the admin bar: **Add site**, **Inactive**, **Archived**, **PDF of N**, **Upload KML/KMZ** and **More admin tools** (...) |
 | Site page | **Start inspection**, photos, map | Also **Assign steward** (or **Change steward**), **Manage**, and **Score site** for the to-visit priority |
 | Report page | **Edit report** and **Export PDF** for own reports | Also **Manage** for all reports |
 | Reports tab | Reports | Also **Archived** |
 | Photo viewer | **Edit photo details** for own photos | Also **Delete photo** for all photos |
-| Settings | Account and help | Also **Admin tools** |
+| Settings | Account and help | - |
+| Manage | Admin tools | Accounts, People, Membership settings, Certificate reviews, Organization tools and API tokens |
 
-![Sites list for an admin. The admin bar under the search shows Add site, Inactive, Archived, PDF of 37, Upload KML/KMZ and a More button. The tab bar shows a Users tab.](../images/user-guide/admin/01-sites-admin-bar.png)
+![Sites list for an admin. The admin bar under the search shows Add site, Inactive, Archived, PDF of 37, Upload KML/KMZ and a More button. The screenshot predates the Work and Manage tabs.](../images/user-guide/admin/01-sites-admin-bar.png)
 
-### Open the admin tools in Settings
+### Open the Manage page
 
-1. Select **You** in the tab bar.
-2. Select **Settings** (the button at the top of the page).
-3. Go to **Admin tools**.
+1. Select **Manage** in the tab bar.
+2. The page has these links:
+   * **Accounts and approvals**. It shows how many people wait for approval.
+   * **People**. Member numbers and duplicate people. See [People and member numbers](#people-and-member-numbers).
+   * **Membership settings**. Levels, custom fields and groups. See [Membership settings](#membership-settings).
+   * **Organization tools**. Sites, conditions and work orders for the proof of concept.
+   * **API tokens**. Read-only data access for outside groups.
+   * **Access terms**, **Inspection form editor** and **Dashboard**. These open the classic views.
 
-The **Admin tools** group has these links:
-
-* **Accounts and approvals**. It shows how many people wait for approval.
-* **People**. Member numbers and duplicate people. See [People and member numbers](#people-and-member-numbers).
-* **Membership settings**. Levels, custom fields and groups. See [Membership settings](#membership-settings).
-* **Inspection form editor**. This link opens the classic view.
-* **Dashboard**. This link opens the classic view.
-
-![Settings page. The Admin tools group shows Accounts and approvals with 2 people waiting for approval, Inspection form editor and Dashboard. The last two show Opens classic view.](../images/user-guide/admin/02-settings-admin-tools.png)
+![The Manage page. The People and accounts group shows Accounts and approvals with 2 people waiting for approval.](../images/user-guide/admin/02-settings-admin-tools.png)
 
 ## Accounts and approvals
 
@@ -49,12 +47,15 @@ They cannot use the app until you approve them.
 
 ### Approve a new account
 
-1. Select **Users** in the tab bar. The **Accounts** page opens.
+1. Select **Manage**, then **Accounts and approvals**. The **Accounts** page opens.
 2. Select **Waiting**. The list shows only the accounts that wait for approval.
 3. Find the account. To find it fast, type the email in **Search by email**.
-4. Select **Approve**.
+4. To read the request first, select the person. **Edit account** shows the **Access request**: the full name,
+   email, phone, reason, other details, when they asked, the two terms they accepted and the decision so far.
+5. Select **Approve**.
 
-The app shows "... approved. They can sign in now." The account moves to **Approved**.
+The app shows "... approved. They can sign in now." The account moves to **Approved**. The request records
+your email and the time of the decision.
 
 ![Accounts page with the Waiting filter. One account shows Steward, Waiting for approval and an Approve button.](../images/user-guide/admin/04-accounts-waiting.png)
 
@@ -66,7 +67,12 @@ The app shows "... approved. They can sign in now." The account moves to **Appro
 2. Turn on **Rejected**, below **Approved**.
 3. Select **Save account**. The person can still sign in and use **Check status** to see the decision.
 
-To change the decision, find the person under **People**, turn on **Approved**, and save.
+The account moves to **Rejected**. Select **Rejected** at the top of **Accounts** to list every rejected account.
+To change the decision, find the person under **People**, turn on **Approved**, and save. If you turn off both
+**Approved** and **Rejected** and save, the account and its request go back to **Waiting**.
+
+On the classic Account Management page, open the account, select **Rejected**, and save. **Filter** has a
+**Rejected Users** choice.
 
 ### Open the person profile of an account
 
@@ -111,13 +117,16 @@ person record; it does not change the account decision.
 > **Tip:** If a volunteer has a second account that they no longer use, do not delete it. Merge it
 > into their person on the **People** page. Their reports from that account then stay with them.
 
-## Access terms (in progress)
+## Access terms
 
-This editor needs the [database migration](../proposed-access-terms-contract.md) before it can save
-to the live database. The OAuth access-request form uses the active terms. The email sign-up request
-flow is still in progress.
+The sign-up and access-request forms show the active terms. An email applicant accepts them on
+the sign-up form. The request reaches the review list after the applicant verifies the email
+address and the app sends the request. If you publish new terms before that request is saved,
+the applicant must accept the new version.
 
-1. Open **Settings**, then select **Access terms** under **Admin tools**.
+See the [access-terms contract](../proposed-access-terms-contract.md) for the required database functions.
+
+1. Open **Manage**, then select **Access terms**.
 2. Edit both terms. Neither term can be empty.
 3. Select **Save terms**. The page says when the terms were saved, and shows your name or email
    and the save time under **Updated by** and **Updated at**.
@@ -138,10 +147,15 @@ no login, for example a member who moved away or died.
 
 The design is in [Person Management](../person-management.md).
 
+Frank's supplied transcript asks for one People screen that also handles login approvals. The
+current app still has **Accounts and approvals** and **People** as separate entries. Follow the
+steps for the current screen below. The [source review](../poc-client-requirements.md#what-does-not-match-the-app)
+records the remaining work.
+
 ### Find a person
 
-1. Select **You** in the tab bar, then **Settings**.
-2. In **Admin tools**, select **People**.
+1. Select **Manage** in the tab bar.
+2. Select **People**.
 3. Type a name, an email or a member number in **Search by name, email or member number**.
 4. Select the person. The person sheet opens.
 
@@ -290,6 +304,22 @@ in, with:
 Approval and role belong to each login, not to the person. To change them, use the
 [Accounts](#accounts-and-approvals) page. The tab also shows the **SIR-SAPAA role**: Member,
 Administrator or Super-User.
+
+### Read activity points
+
+The person sheet shows the **Activity points** of one person. The server calculates the points
+when the sheet opens. It does not store a balance. To compare people, open each person sheet.
+There is no leaderboard and no master gamification dashboard.
+
+The **Dashboard** in the admin tools shows the counts of inspection reports, not the points. It
+has the total reports, the naturalness distribution, the top sites and the Active SIR summary by
+site, by steward name and by visit reason, with a date range.
+
+No export contains the activity points. The People CSV, the site report files, the PDFs and the
+all-files ZIP have no points column. Only the signed-in member can read their own points from the
+profile API.
+
+See [Activity points and the gamification questions](activity-points.md).
 
 ### Make a Super-User
 
@@ -473,7 +503,9 @@ browser does not allow storage, the page says so.
       [Set the membership and its expiry](#set-the-membership-and-its-expiry)).
     * **Add to group** or **Remove from group**: a group, and an optional **Role** when you add.
       These are hidden while groups are switched off (2026).
-    * **Record terms**: a **Year**, for members who agreed outside the app.
+    * **Record terms**: a **Year**. This current admin action records acceptance. Frank's later
+      transcript asks for a member click each year; whether admin recording remains is an
+      [open decision](../poc-client-requirements.md#source-conflicts-and-open-decisions).
     * **Export selected**: a CSV file of the checked people.
 4. Select the action's button in the dialog, for example **Set level**. The app changes each person on their own. If some people could not be changed, the
    dialog lists them with the reason and stays open.
@@ -552,8 +584,11 @@ member number, the details, the membership level and state, **Member since**, th
 number of logins and one column for each custom field. To export
 only some people, use **Export selected** in Select mode.
 
-The file opens in a spreadsheet, and the import reads it back without changes to the mapping. It
-has personal details. Store it safely.
+The file opens in a spreadsheet. You can use its supported columns as a starting point for an
+import. Check **Match the columns** and the preview before you save. The importer does not restore
+every exported field: member number, nickname, other names/emails, waiver, terms state, groups,
+and login count have no matching built-in import target. An export is not a full backup.
+The file has personal details. Store it safely.
 
 ### Keep notes on a person
 
@@ -581,8 +616,8 @@ nothing.
 Membership settings set what membership means in SAPAA: the levels, the custom fields and the
 groups. Only admins can open it.
 
-1. Select **You**, then **Settings**.
-2. In **Admin tools**, select **Membership settings**. You can also select **Membership settings**
+1. Select **Manage**.
+2. Select **Membership settings**. You can also select **Membership settings**
    at the top of the **People** page.
 
 The page has three tabs: **Levels**, **Custom fields** and **Groups**. For 2026 SAPAA does not use
@@ -930,7 +965,7 @@ A steward can export a PDF of a report that they submitted. An admin can do this
 This export puts all stored images, GPX tracks and finished PDF exports in one ZIP file, for backup.
 It is on the classic dashboard.
 
-1. In Settings, select **Dashboard** (classic view).
+1. In **Manage**, select **Dashboard** (classic view).
 2. In **Export all files**, select **Export all files**.
 3. Keep the page open. The button shows **Preparing the ZIP...**. This can take some minutes.
 4. When the ZIP is ready, select **Download the ZIP**.
@@ -945,8 +980,8 @@ It is on the classic dashboard.
 
 The form editor changes the questions of the inspection form. It opens the classic view.
 
-1. Select **You**, then **Settings**.
-2. In **Admin tools**, select **Inspection form editor**.
+1. Select **Manage** in the tab bar.
+2. Select **Inspection form editor**.
 3. Select a section in **Sections**.
 4. To add a question, select **Add Question**.
 5. To change a question, select the pencil button. To hide or show a question, select the eye button.
@@ -956,9 +991,10 @@ The form editor changes the questions of the inspection form. It opens the class
 
 ### Dashboard
 
-The dashboard shows statistics about the inspection data. It opens the classic view.
+The dashboard shows statistics about the inspection data. It does not show activity points.
+It opens the classic view.
 
-1. In **Admin tools**, select **Dashboard**.
+1. In **Manage**, select **Dashboard**.
 2. Read **Total records**, **Image gallery**, **Last record** and the charts.
 3. To see all images, select **Image gallery**.
 

@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import MainContent from '@/app/detail/[namesite]/new-report/MainContent';
-import { getQuestionsOnline } from '@/utils/supabase/queries';
-jest.mock('@/utils/supabase/queries', () => ({ getQuestionsOnline: jest.fn() }));
+import { getQuestionsOnline } from '@/utils/supabase/forms';
+jest.mock('@/utils/supabase/forms', () => ({ getQuestionsOnline: jest.fn() }));
 const questions = [
   { id: 11, title: 'Email (Q11)', text: null, question_type: 'text', section: 3, answers: [], is_required: true, autofill_key: 'user_email' },
   { id: 21, title: 'Visit date (Q21)', text: null, question_type: 'date', section: 3, answers: [], is_required: true, autofill_key: 'visit_date' },

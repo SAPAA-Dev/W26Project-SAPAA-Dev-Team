@@ -87,70 +87,48 @@ US 2.0.1 AT1 ([#329](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issue
 
 ## Sprint 4
 
-On November 3, 2026, these seven stories are not started. US 5.0.8 has the issue
-[#306](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/306). The other stories have no issue yet.
+November 17 snapshot. Sprint 4 has 14 closed story issues (55 points) plus 8 points of merged
+person-management work without a dedicated story issue. Test results are in the [matrix](traceability-matrix.md#sprint-4-and-sprint-5-acceptance-evidence).
 
-- **US 1.0.5 - Earn Points for Inspection Activity** (Charter 2b)
-    - Steward earns points for visits, photos, and inspection activity.
-- **US 5.0.5 - Request Access During Email Sign-Up** (Charter 2b)
-    - Prospective user requests access while creating an email and password account.
-- **US 5.0.6 - Complete an Access Request With Google or Microsoft** (Charter 2b)
-    - Prospective user completes the access request after Google or Microsoft sign-in.
-- **US 5.0.7 - Review and Decide Access Requests** (Charter 2b)
-    - Admin reviews private request details and approves or rejects access.
-- **US 5.0.8 - Manage Access Terms** (Charter 2b)
-    - Admin edits the two access terms for new requests.
-- **US 5.0.9 - View My Access-Request Status** (Charter 2b)
-    - Applicant sees whether a request is pending, approved, or rejected.
-- **US 7.0.3 - See All Inspections in One View** (Charter 1)
-    - Admin views summary counts across all SIRs.
-- **US 1.0.7 - Keep One Person Record per Volunteer** (Charter 2b)
-    - Owner: Saumya. Added on November 8, 2026, for Frank's F016. In review.
-    - Each volunteer is one person with a permanent member number and several logins. Admin merges, undoes, detaches a login and gives old reports by typed email. See [Person Management](person-management.md).
-
-### Sprint 4: Proof of Concept (v4.0)
-
-The full stories are in the [proof of concept backlog](poc-backlog-polished.md). The plan is in the
-[backlog review](poc-backlog-review.md). These stories have no charter project.
-
-Done. Merged into `sprint-4` by [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356):
-
-- **US 8.0.2 - Add a site that is not in the government data**
-    - Organizational Admin adds a site by hand to the organization's site list.
-- **US 8.0.3 - Upload a GeoJSON site boundary**
-    - Organizational Admin uploads a GeoJSON or KML boundary, sees a preview and saves it.
-- **US 8.0.6 - Record fixed site assets**
-    - Organizational Admin records gates, signs and trails with their type and location.
-- **US 10.0.2 - Report a site condition with a pin and photo**
-    - Volunteer reports a problem with a map pin, a severity and a photo.
-- **US 10.0.3 - Review site conditions**
-    - Organizational Admin filters the reported conditions and sets their severity and status.
-- **US 10.0.4 - Create a work order**
-    - Organizational Admin creates a work order with a target date and an estimate, linked to conditions.
-- **US 10.0.5 - Combine nearby conditions into one work order**
-    - Organizational Admin puts the conditions of one site into one work order.
-
-In review in [PR #428](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/428):
-
-- **US 10.0.1 - Standing work order**
-    - Organizational Admin creates a standing trail inspection order with no end date. Volunteers log visits on it and the order stays open.
-
-Not started:
-
-- **US 9.0.1 - Contact and emergency details**
-- **US 9.0.4 - Certification types**
-- **US 9.0.6 - Upload my certificate**
-- **US 9.0.7 - Approve a certificate**
-- **US 11.0.1 - Schedule a work party**
-- **US 11.0.2 - Sign up only for roles I am certified for**
-- **US 11.0.3 - Clock in and out on a work order**
-- **US 11.0.4 - Close a work order with an after photo**
-- **US 13.0.1 - Volunteer hours report**
+| Story | Points | GitHub issue and state | Implementation in `sprint-4` |
+| --- | ---: | --- | --- |
+| [US 1.0.5 Earn Points for Inspection Activity](user-stories.md#us-105-earn-points-for-inspection-activity-story-points-5) | 5 | [#381](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/381) closed in Sprint 4 | [PR #431](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/431) merged. |
+| [US 1.0.7 Keep One Person Record per Volunteer](user-stories.md#us-107-keep-one-person-record-per-volunteer-story-points-8) | 8 | No dedicated story issue found. See [metadata follow-ups](sprint-4-5-issues.md#proposed-issue-updates). | [PR #443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) and later membership updates. Client acceptance remains open. |
+| [US 5.0.6 Complete an Access Request With Google or Microsoft](user-stories.md#us-506-complete-an-access-request-with-google-or-microsoft-story-points-5) | 5 | [#383](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/383) closed in Sprint 4 | [PR #405](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/405) merged. |
+| [US 5.0.9 View My Access-Request Status](user-stories.md#us-509-view-my-access-request-status-story-points-3) | 3 | [#386](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/386) closed in Sprint 4 | [PR #432](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/432) merged. |
+| [US 7.0.3 See All Inspections in One View](user-stories.md#us-703-see-all-inspections-in-one-view-story-points-5) | 5 | [#387](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/387) closed in Sprint 4 | [PR #445](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/445) merged. |
+| [US 8.0.2 Add a site that is not in the government data](user-stories.md#us-802-add-a-site-that-is-not-in-the-government-data-story-points-2) | 2 | [#388](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/388) closed in Sprint 4 | [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) merged. |
+| [US 8.0.3 Upload a GeoJSON or KML site boundary](user-stories.md#us-803-upload-a-geojson-or-kml-site-boundary-story-points-5) | 5 | [#389](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/389) closed in Sprint 4 | [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) merged. |
+| [US 8.0.6 Record fixed site assets](user-stories.md#us-806-record-fixed-site-assets-story-points-3) | 3 | [#390](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/390) closed in Sprint 4 | [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) merged. |
+| [US 10.0.1 Standing work order](user-stories.md#us-1001-standing-work-order-story-points-3) | 3 | [#395](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/395) closed in Sprint 4 | [PR #428](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/428) merged. |
+| [US 10.0.2 Report a site condition with a pin and photo](user-stories.md#us-1002-report-a-site-condition-with-a-pin-and-photo-story-points-5) | 5 | [#396](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/396) closed in Sprint 4 | [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) merged. |
+| [US 10.0.3 Review site conditions](user-stories.md#us-1003-review-site-conditions-story-points-3) | 3 | [#397](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/397) closed in Sprint 4 | [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) merged. |
+| [US 10.0.4 Create a work order](user-stories.md#us-1004-create-a-work-order-story-points-3) | 3 | [#398](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/398) closed in Sprint 4 | [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) merged. |
+| [US 10.0.5 Combine nearby conditions into one work order](user-stories.md#us-1005-combine-nearby-conditions-into-one-work-order-story-points-5) | 5 | [#399](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/399) closed in Sprint 4 | [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) merged. |
+| [US 11.0.3 Clock in and out on a work order](user-stories.md#us-1103-clock-in-and-out-on-a-work-order-story-points-5) | 5 | [#402](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/402) closed in Sprint 4 | [PR #429](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/429) adds the clock. PR #511 adds the AT2 two-role database check. The full browser path still needs a run. |
+| [US 13.0.1 Volunteer hours report](user-stories.md#us-1301-volunteer-hours-report-story-points-3) | 3 | [#404](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/404) closed in Sprint 4 | [PR #440](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/440) merged. |
 
 ## Sprint 5
 
-No stories planned yet. The proof of concept plans its Should Have and Could Have stories for
-Sprint 5 ([backlog review](poc-backlog-review.md)). The field test is on November 28, 2026.
+Seven Sprint 5 story issues closed on November 17 (35 points). Five remain open (26 points).
+Existing code can have open acceptance work. See the [task plan](project-management.md#current-sprint-5-tasks)
+and [issue register](sprint-4-5-issues.md#sprint-5-issues) for details and unpointed work.
+
+| Story | Points | GitHub issue and state | Implementation in `sprint-4` |
+| --- | ---: | --- | --- |
+| [US 5.0.5 Request Access During Email Sign-Up](user-stories.md#us-505-request-access-during-email-sign-up-story-points-8) | 8 | [#382](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/382) open in Sprint 5 | [PR #469](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/469) and [PR #512](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/512). Client terms version 2 is in the migration. End-to-end email sign-up still needs verification. |
+| [US 5.0.7 Review and Decide Access Requests](user-stories.md#us-507-review-and-decide-access-requests-story-points-8) | 8 | [#384](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/384) closed in Sprint 5 | [PR #493](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/493) and later acceptance checks. See the [local results](test-plan.md#november-17-execution-record). Browser approval remains open. |
+| [US 5.0.8 Manage Access Terms](user-stories.md#us-508-manage-access-terms-story-points-5) | 5 | [#385](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/385) open in Sprint 5 | [PR #407](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/407) Terms editor merged. Confirm approved wording and active version in the deployed app. |
+| [US 6.0.2 Read SAPAA Data Through the API With a Personal Access Token](user-stories.md#us-602-read-sapaa-data-through-the-api-with-a-personal-access-token-story-points-8) | 8 | [#434](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/434) closed in Sprint 5 | [PR #437](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/437) API and token UI merged. Production migration and controlled verification remain open. |
+| [US 6.0.3 Read SAPAA Data From a Command-Line Tool](user-stories.md#us-603-read-sapaa-data-from-a-command-line-tool-story-points-5) | 5 | [#435](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/435) closed in Sprint 5 | [PR #438](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/438) CLI merged. Run deployed acceptance only with an authorized synthetic dataset and token. |
+| [US 9.0.1 Contact and emergency details](poc-backlog-polished.md#us-901-contact-and-emergency-details-story-points-3) | 3 | [#391](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/391) closed in Sprint 5 | [PR #506](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/506) merged. |
+| [US 9.0.4 Certification types](poc-backlog-polished.md#us-904-certification-types-story-points-3) | 3 | [#392](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/392) open in Sprint 5 | [PR #406](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/406) Type controls merged. Confirm organization-scoped browser checks. |
+| [US 9.0.6 Upload my certificate](poc-backlog-polished.md#us-906-upload-my-certificate-story-points-3) | 3 | [#393](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/393) closed in Sprint 5 | [PR #499](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/499) merged. |
+| [US 9.0.7 Approve a certificate](poc-backlog-polished.md#us-907-approve-a-certificate-story-points-3) | 3 | [#394](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/394) closed in Sprint 5 | [PR #499](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/499) merged. |
+| [US 11.0.1 Schedule a work party](poc-backlog-polished.md#us-1101-schedule-a-work-party-story-points-5) | 5 | [#400](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/400) closed in Sprint 5 | [PR #484](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/484) Scheduling merged. Verify the complete scheduled-party path. |
+| [US 11.0.2 Sign up only for roles I am certified for](poc-backlog-polished.md#us-1102-sign-up-only-for-roles-i-am-certified-for-story-points-5) | 5 | [#401](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/401) open in Sprint 5 | [PR #511](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/511) adds the UI, API and migration. Check the isolated [test results](test-plan.md#november-17-execution-record) and confirm rollout and browser acceptance. |
+| [US 11.0.4 Close a work order with an after photo](poc-backlog-polished.md#us-1104-close-a-work-order-with-an-after-photo-story-points-5) | 5 | [#403](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/403) open in Sprint 5 | [PR #496](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/496) Completion controls merged. Verify close, linked conditions and time on an isolated deployment. |
+
 
 ## Proposed
 

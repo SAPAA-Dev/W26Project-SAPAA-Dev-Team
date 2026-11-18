@@ -4,15 +4,17 @@ import AdminSiteTools from '@/app/v2/_components/admin/AdminSiteTools';
 import AdminReportActions from '@/app/v2/_components/admin/AdminReportActions';
 import {
   archiveSite,
-  archiveSiteInspectionReport,
-  getFormResponsesBySiteAdmin,
   getSiteDeleteImpact,
-  getSiteInspectionReportDeleteImpact,
   getSitePageFields,
-  setFormResponseActive,
   updateSitePageFields,
   type SitePageFieldValue,
-} from '@/utils/supabase/queries';
+} from '@/utils/supabase/sites';
+import {
+  archiveSiteInspectionReport,
+  getFormResponsesBySiteAdmin,
+  getSiteInspectionReportDeleteImpact,
+  setFormResponseActive,
+} from '@/utils/supabase/reports';
 import { getAllUsers } from '@/utils/admin-actions';
 import { downloadFile, refreshSite, toast } from '@/app/v2/_components/admin/shared';
 import { invalidate } from '@/app/v2/_lib/useApi';
@@ -22,12 +24,14 @@ import type { Report, SiteSummary } from '@/lib/api/v1/types';
 
 const mockPush = jest.fn();
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush, replace: jest.fn() }) }));
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/sites', () => ({
   archiveSite: jest.fn(),
-  getFormResponsesBySiteAdmin: jest.fn(),
   getSiteDeleteImpact: jest.fn(),
   getSitePageFields: jest.fn(),
   updateSitePageFields: jest.fn(),
+}));
+jest.mock('@/utils/supabase/reports', () => ({
+  getFormResponsesBySiteAdmin: jest.fn(),
   setFormResponseActive: jest.fn(),
   getSiteInspectionReportDeleteImpact: jest.fn(),
   archiveSiteInspectionReport: jest.fn(),

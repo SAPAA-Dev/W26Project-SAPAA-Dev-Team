@@ -43,7 +43,7 @@ jest.mock('@/lib/api/v1/client', () => ({
 
 const condition = (id: number, extra: Partial<SiteCondition> = {}): SiteCondition => ({
   id, siteId: 1, siteSlug: 'Riverlot 56', siteName: 'Riverlot 56', assetId: null, category: 'missing_sign', description: '',
-  severity: null, status: 'reported', latitude: 53.5, longitude: -113.5, photoUrl: null, reporterName: 'Ana',
+  severity: null, status: 'reported', latitude: 53.5, longitude: -113.5, photoUrl: null, resolvedPhotoUrl: null, reporterName: 'Ana',
   observedAt: '2026-11-02T18:00:00Z', inspectionOrderId: null, workOrderId: null, ...extra,
 });
 const photo = new File(['x'], 'gate.jpg', { type: 'image/jpeg' });

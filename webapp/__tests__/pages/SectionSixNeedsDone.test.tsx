@@ -4,7 +4,7 @@ import MainContent, { type ResponseValue } from '../../app/detail/[namesite]/new
 
 const mockGetQuestionsOnline = jest.fn();
 
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/forms', () => ({
   getQuestionsOnline: (...args: unknown[]) => mockGetQuestionsOnline(...args),
 }));
 

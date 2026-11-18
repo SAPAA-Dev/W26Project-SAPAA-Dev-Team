@@ -11,15 +11,16 @@ import { naturalColor } from '../site/Naturalness';
 
 /* ---------- tokens as classes (the site page's language) ---------- */
 
+const primaryButton = 'press primary-action py-0';
+
 /** `.press` (forest.css) gives every button the same squeeze and colour transitions, so no transition-* here. */
 export const btn = {
-  primary:
-    'press inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-m)] bg-[var(--accent)] px-5 text-[16px] font-bold text-[var(--on-accent)] disabled:cursor-not-allowed disabled:opacity-45',
+  primary: `${primaryButton} rounded-[var(--radius-m)]`,
+  primaryPill: `${primaryButton} rounded-full`,
+  primaryCompact: `${primaryButton} min-h-11 rounded-full text-[15px]`,
   secondary:
     'press inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-m)] border border-[var(--line)] bg-[var(--surface)] px-5 text-[16px] font-semibold text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45',
-  /** Honey on canopy: the deck's call to action on dark surfaces. */
-  onDark:
-    'press inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--honey)] px-5 text-[16px] font-bold text-[var(--canopy)]',
+  onDark: `${primaryButton} rounded-full border-2 border-boreal-birch`,
   onDarkQuiet:
     'press inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[var(--sage)]/50 px-5 text-[16px] font-semibold text-[var(--birch)]',
   /** Round icon or label button on the photo hero (Back, Settings, Edit). */
@@ -165,7 +166,7 @@ export function SearchField({
 }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
-    <label className="flex h-12 min-w-0 grow items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] pr-1 pl-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--honey)]">
+    <label className="flex h-12 min-w-0 grow items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] pr-1 pl-4 focus-field">
       <Search size={18} aria-hidden className="shrink-0 text-[var(--ink-2)]" />
       <span className="sr-only">{label}</span>
       <input
@@ -176,7 +177,6 @@ export function SearchField({
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        style={{ outline: 'none' }}
         className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-[var(--ink)] [&::-webkit-search-cancel-button]:appearance-none"
       />
       {value && (
@@ -325,17 +325,34 @@ export function Sheet({
 /** Opens a <dialog> as a modal and locks page scroll while it is open. */
 export function useDialog(ref: React.RefObject<HTMLDialogElement | null>, open: boolean) {
   useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-    if (!open) return;
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (!open) {
+      if (dialog.open) dialog.close();
+      return;
+    }
+    const previousFocus = document.activeElement;
+    if (!dialog.open) dialog.showModal();
+    if (!dialog.contains(document.activeElement)) {
+      dialog.querySelector<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]')?.focus();
+    }
     const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
     root.style.overflow = 'hidden';
     return () => {
-      root.style.overflow = '';
+      // Call close before a conditional dialog is removed so native modal state is released.
+      if (dialog.open) dialog.close();
+      root.style.overflow = previousOverflow;
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
     };
   }, [ref, open]);
+
+  return (event: React.SyntheticEvent<HTMLDialogElement>) => {
+    const dialog = event.currentTarget;
+    // A second Escape can close the native dialog during a request. The form
+    // can still need to show an error when the queued close event arrives.
+    if (open && dialog.isConnected && !dialog.open) dialog.showModal();
+  };
 }
 
 /* ---------- toast ---------- */

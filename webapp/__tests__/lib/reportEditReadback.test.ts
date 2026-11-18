@@ -5,7 +5,8 @@ import { getSiteDetail } from '@/lib/api/v1/server/sites';
 import { fetchReportData } from '@/lib/pdf/pdfDataFetcher';
 import type { PdfOptions } from '@/lib/pdf/types';
 import { EMPTY_SITE_ABOUT } from '@/lib/sapaa/siteInfo';
-import { getAllSiteReports, getFormResponsesBySite, getSiteByName, updateSiteInspectionAnswers } from '@/utils/supabase/queries';
+import { getAllSiteReports, getFormResponsesBySite, updateSiteInspectionAnswers } from '@/utils/supabase/reports';
+import { getSiteByName } from '@/utils/supabase/sites';
 import { createClient, createServerSupabase } from '@/utils/supabase/server';
 
 jest.mock('@/utils/supabase/server', () => ({ createClient: jest.fn(), createServerSupabase: jest.fn() }));

@@ -1,21 +1,23 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ChevronRight, FileCheck2, Loader2, Pencil, TriangleAlert, UsersRound } from 'lucide-react';
 import { GROUPS_ENABLED } from '@/lib/membershipFeatures';
 import { edmontonToday } from '@/lib/dates';
-import { getMyGroups } from '@/utils/membership-actions';
+import { getMyFieldValues, getMyGroups } from '@/utils/membership-actions';
 import { acceptTermsThisYear, getMyProfile } from '@/utils/person-actions';
 import { invalidate, useApi } from '@/app/v2/_lib/useApi';
 import { btn, card, ErrorState, SectionTitle, Toast, useToast } from '@/app/v2/_components/flows/ui';
 import { MemberCard, run } from '@/app/v2/_components/people/bits';
+import { applicable, CustomFieldValueText } from '@/app/v2/_components/people/CustomFields';
 import { EditMyDetailsSheet } from './EditMyDetailsSheet';
 
 /* US 1.0.7 (F016d, F016g): your membership card, this year's terms, your own details, and the way to the members roster. */
 
 export default function MyMembership() {
   const my = useApi('my-person', getMyProfile);
+  const fields = useApi('my-fields', getMyFieldValues);
   const groups = useApi(GROUPS_ENABLED ? 'my-groups' : null, getMyGroups);
   const [editing, setEditing] = useState(false);
   const [toast, setToast] = useToast();
@@ -24,6 +26,8 @@ export default function MyMembership() {
   const year = Number(edmontonToday().slice(0, 4));
 
   const refresh = () => {
+    invalidate('me');
+    invalidate('profile:');
     invalidate('my-person');
     invalidate('roster');
     invalidate('my-groups');
@@ -51,6 +55,7 @@ export default function MyMembership() {
   if (!my.data) return <div aria-hidden className="mt-6 h-52 animate-pulse rounded-[var(--radius-l)] bg-[var(--bg-sunken)]" />;
   const { memberNo, displayName, profile } = my.data;
   const missing = my.data.missingRequired ?? [];
+  const shirtSize = applicable(fields.data ?? [], profile.personType).find((value) => value.field.key === 'tshirt_size');
 
   return (
     <section aria-labelledby="my-membership" className="mt-6">
@@ -107,6 +112,27 @@ export default function MyMembership() {
 
       <MemberCard memberNo={memberNo} displayName={displayName} personType={profile.personType} membership={profile.membership} photoUrl={profile.photoUrl} groups={GROUPS_ENABLED ? groups.data?.map((g) => ({ name: g.name, role: g.role })) : undefined} />
 
+      <section aria-labelledby="my-contact-details" className={`${card} mt-3 p-4`}>
+        <h3 id="my-contact-details" className="text-[17px] font-bold">Contact details</h3>
+        <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+          <Detail label="Name">{displayName}</Detail>
+          <Detail label="Email">{profile.emails.length ? profile.emails.map((email) => <span key={email.id} className="block">{email.email}{email.isPrimary ? ' (primary)' : ''}</span>) : null}</Detail>
+          <Detail label="Phone">{profile.phones.length ? profile.phones.map((phone) => <span key={phone.id} className="block">{phone.number} ({phone.kind}{phone.isPrimary ? ', primary' : ''})</span>) : null}</Detail>
+          {shirtSize && <Detail label={shirtSize.field.label}><CustomFieldValueText type={shirtSize.field.fieldType} value={shirtSize.value} /></Detail>}
+        </dl>
+        {fields.error && <div className="mt-3"><ErrorState title="T-shirt size did not load" error={fields.error} onRetry={fields.refetch} /></div>}
+      </section>
+
+      <section aria-labelledby="my-emergency-contact" className={`${card} mt-3 p-4`}>
+        <h3 id="my-emergency-contact" className="text-[17px] font-bold">Emergency contact</h3>
+        <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+          <Detail label="Name">{profile.emergencyContact.name}</Detail>
+          <Detail label="Relationship">{profile.emergencyContact.relationship}</Detail>
+          <Detail label="Phone">{profile.emergencyContact.phone}</Detail>
+          <Detail label="Notes">{profile.emergencyContact.notes}</Detail>
+        </dl>
+      </section>
+
       <ul className={`${card} mt-3 overflow-hidden`}>
         <li>
           <Link
@@ -138,4 +164,8 @@ export default function MyMembership() {
       <Toast message={toast} />
     </section>
   );
+}
+
+function Detail({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="min-w-0"><dt className="text-sm text-[var(--ink-2)]">{label}</dt><dd className="break-words whitespace-pre-wrap font-semibold">{children || 'Not set'}</dd></div>;
 }

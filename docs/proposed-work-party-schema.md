@@ -29,3 +29,27 @@ PostgreSQL URL and use `npm run test:db -- --runInBand work-parties.test.ts` in 
 It checks that the migration can run twice, that parties on different dates save, and that the
 index refuses a second party on the same Edmonton date. After the proof of concept rollout,
 verify the admin and volunteer screens in the browser.
+
+## Role sign-up (US 11.0.2)
+
+`20261117000000_work_party_role_signups.sql` adds one table and one function. Apply it by hand
+in the proof of concept project before the sign-up code deploys. The apply order is in
+[Production database migrations](contributing.md).
+
+| Table | Columns | Rules |
+|---|---|---|
+| `work_party_role_signups` | `work_party_role_id` (references `work_party_roles`, cascade), `user_id` (references `auth.users`, cascade), `created_at` | Primary key on the role and the user. RLS on with no policies. `anon` and `authenticated` have no access; `service_role` can only read. |
+
+`sign_up_for_work_party_role(p_party, p_role, p_actor)` is `security definer` with an empty
+`search_path`, and only `service_role` can run it. It refuses an unapproved account, locks the
+role row, checks that the party has not ended and its order and site are still open, refuses an
+assigned-only order when the caller's person is not on its assignment list, checks the caller's
+approved certificates on `starts_on` with the rules of `checkRoleCertifications`, and refuses a
+full role. A repeated sign-up returns success and adds no row.
+
+The volunteer and admin work party lists read this table to count open spots. Unlike the work
+party table above, a missing sign-up table is not tolerated: both lists return 500 until the
+migration is applied.
+
+The opt-in database test is `webapp/__tests__/db/work-parties-signup.test.ts`. Its race test
+needs the migration already applied to the local database.

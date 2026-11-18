@@ -7,12 +7,16 @@ jest.mock("next/server", () => ({
   },
 }));
 
-import { DELETE } from "@/app/api/site-images/route";
-import { createClient } from "@/utils/supabase/server";
+import { DELETE, GET } from "@/app/api/site-images/route";
+import { GET as galleryGET } from "@/app/api/sites/[siteId]/gallery/route";
+import { getAttachmentsByResponseId } from "@/lib/pdf/reportQueries";
+import { createClient, createServerSupabase } from "@/utils/supabase/server";
 import { deleteObjectsByKeys } from "@/utils/media/s3Delete";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 jest.mock("@/utils/supabase/server", () => ({
   createClient: jest.fn(),
+  createServerSupabase: jest.fn(),
 }));
 
 jest.mock("@aws-sdk/client-s3", () => ({
@@ -207,7 +211,7 @@ describe("DELETE /api/site-images (US 7.0.5)", () => {
     );
   });
 
-  it("returns 500 when the row delete fails", async () => {
+  it("returns 500 when the row delete fails (7.0.5 AT3 failure)", async () => {
     mockAttachmentRow({ id: 14, storage_key: "inspections/207/3226/27/file1.jpg" });
     mockAttachmentDelete(null, { message: "DB down" });
 
@@ -216,9 +220,11 @@ describe("DELETE /api/site-images (US 7.0.5)", () => {
 
     expect(response.status).toBe(500);
     expect(body).toEqual({ error: "Failed to delete site image" });
+    // The S3 file must stay while its row still exists.
+    expect(deleteObjectsByKeys).not.toHaveBeenCalled();
   });
 
-  it("returns 500 when the row delete silently removes nothing", async () => {
+  it("returns 500 when the row delete silently removes nothing (7.0.5 AT3 failure)", async () => {
     mockAttachmentRow({ id: 14, storage_key: "inspections/207/3226/27/file1.jpg" });
     mockAttachmentDelete([]);
 
@@ -227,6 +233,158 @@ describe("DELETE /api/site-images (US 7.0.5)", () => {
 
     expect(response.status).toBe(500);
     expect(body).toEqual({ error: "Failed to delete site image" });
+    expect(deleteObjectsByKeys).not.toHaveBeenCalled();
+  });
+
+  it("(7.0.5 AT1) removes the deleted image from the gallery and report image list", async () => {
+    const rows = [
+      {
+        id: 14,
+        response_id: 900,
+        question_id: 3,
+        storage_key: "inspections/207/3226/27/file1.jpg",
+        filename: "file1.jpg",
+        content_type: "image/jpeg",
+        file_size_bytes: 100,
+        caption: "Tree",
+        identifier: "Tree",
+        site_id: 207,
+        form_responses: { archived_at: null, is_active: true, user_id: "steward-1", answers: [] },
+      },
+    ];
+    const admin = {
+      from: () => {
+        const filters: Array<[string, unknown]> = [];
+        const builder: Record<string, unknown> = {};
+        builder.select = jest.fn(() => builder);
+        builder.is = jest.fn(() => builder);
+        builder.eq = jest.fn((column: string, value: unknown) => {
+          filters.push([column, value]);
+          return builder;
+        });
+        builder.then = (resolve: (value: unknown) => unknown) => Promise.resolve({
+          data: rows.filter((row) => filters.every(([column, value]) => (row as Record<string, unknown>)[column] === value)),
+          error: null,
+        }).then(resolve);
+        return builder;
+      },
+    };
+    const clientFrom = jest.fn(() => ({
+      select: () => ({
+        eq: (_column: string, value: unknown) => ({
+          single: async () => ({ data: rows.find((row) => row.id === value) ?? null, error: null }),
+        }),
+      }),
+      delete: () => ({
+        eq: (_column: string, value: unknown) => ({
+          select: async () => {
+            const index = rows.findIndex((row) => row.id === value);
+            const removed = index >= 0 ? rows.splice(index, 1)[0] : null;
+            return { data: removed ? [{ id: removed.id }] : [], error: null };
+          },
+        }),
+      }),
+    }));
+    (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, from: clientFrom });
+    (createServerSupabase as jest.Mock).mockReturnValue(admin);
+
+    const listRequest = () => new Request("http://localhost/api/site-images?responseid=900");
+    const before = await (await GET(listRequest())).json();
+    expect(before.items).toHaveLength(1);
+
+    const response = await DELETE(deleteRequest("14"));
+    expect(response.status).toBe(200);
+
+    const after = await (await GET(listRequest())).json();
+    expect(after.items).toEqual([]);
+  });
+
+  it("(7.0.5 AT1) removes the deleted image from the site gallery route and the report reader", async () => {
+    const rows: Array<Record<string, unknown>> = [
+      {
+        id: 14,
+        response_id: 900,
+        question_id: 3,
+        storage_key: "inspections/207/3226/27/file1.jpg",
+        filename: "file1.jpg",
+        content_type: "image/jpeg",
+        file_size_bytes: 100,
+        caption: "Tree",
+        identifier: "Tree",
+        site_id: 207,
+        form_responses: { archived_at: null, is_active: true, user_id: "steward-1", answers: [] },
+      },
+    ];
+    const clientFrom = jest.fn(() => ({
+      select: () => ({
+        eq: (_column: string, value: unknown) => ({
+          single: async () => ({ data: rows.find((row) => row.id === value) ?? null, error: null }),
+        }),
+      }),
+      delete: () => ({
+        eq: (_column: string, value: unknown) => ({
+          select: async () => {
+            const index = rows.findIndex((row) => row.id === value);
+            const removed = index >= 0 ? rows.splice(index, 1)[0] : null;
+            return { data: removed ? [{ id: removed.id }] : [], error: null };
+          },
+        }),
+      }),
+    }));
+    const adminFrom = jest.fn((table: string) => {
+      if (table === "sites_pa") {
+        return {
+          select: () => ({
+            eq: () => ({
+              single: async () => ({ data: { namesite: "Riverlot 56 (NA)" }, error: null }),
+            }),
+          }),
+        };
+      }
+      if (table !== "attachments") throw new Error(`Unexpected table: ${table}`);
+      const filters: Array<[string, unknown]> = [];
+      const valueOf = (row: Record<string, unknown>, column: string) =>
+        column.split(".").reduce<unknown>((value, key) =>
+          value && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined, row);
+      const builder: Record<string, unknown> = {};
+      builder.select = jest.fn(() => builder);
+      builder.eq = jest.fn((column: string, value: unknown) => {
+        filters.push([column, value]);
+        return builder;
+      });
+      builder.is = jest.fn((column: string, value: unknown) => {
+        filters.push([column, value]);
+        return builder;
+      });
+      builder.in = jest.fn((column: string, values: unknown[]) => {
+        filters.push([column, values]);
+        return builder;
+      });
+      const matchingRows = () => rows.filter((row) => filters.every(([column, value]) =>
+        Array.isArray(value) ? value.includes(valueOf(row, column)) : valueOf(row, column) === value));
+      builder.order = jest.fn(async () => ({ data: matchingRows(), error: null }));
+      // getAttachmentsByResponseId awaits the builder after .eq, without .order.
+      builder.then = (resolve: (value: unknown) => unknown) =>
+        Promise.resolve({ data: matchingRows(), error: null }).then(resolve);
+      return builder;
+    });
+    (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: mockGetUser }, from: clientFrom });
+    (createServerSupabase as jest.Mock).mockReturnValue({ from: adminFrom });
+    (getSignedUrl as jest.Mock).mockResolvedValue("https://signed-url.example.com/file1.jpg");
+
+    const galleryRequest = () => new Request("http://localhost/api/sites/207/gallery");
+    const galleryParams = () => ({ params: Promise.resolve({ siteId: "207" }) });
+
+    const before = await (await galleryGET(galleryRequest(), galleryParams())).json();
+    expect(before.items).toHaveLength(1);
+    expect(await getAttachmentsByResponseId(900)).toHaveLength(1);
+
+    const response = await DELETE(deleteRequest("14"));
+    expect(response.status).toBe(200);
+
+    const after = await (await galleryGET(galleryRequest(), galleryParams())).json();
+    expect(after.items).toEqual([]);
+    expect(await getAttachmentsByResponseId(900)).toEqual([]);
   });
 
   it("reads and deletes from the attachments table when kind is missing", async () => {

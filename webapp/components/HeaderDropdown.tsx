@@ -117,13 +117,13 @@ export default function UserNavBar({ onStartTutorial }: UserNavBarProps) {
                     </p>
                     <button
                     onClick={() => { setMenuOpen(false); router.push('/admin/dashboard'); }}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-[#f5f5f3] transition-colors"
+                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-menu-hover transition-colors"
                     >
-                    <span className="w-8 h-8 rounded-lg bg-[#f0efeb] flex items-center justify-center flex-shrink-0">
-                        <ShieldUser className="w-4 h-4 text-[#555]" />
+                    <span className="w-8 h-8 rounded-lg bg-menu-surface flex items-center justify-center flex-shrink-0">
+                        <ShieldUser className="w-4 h-4 text-menu-icon" />
                     </span>
                     <div className="text-left">
-                    <span className="text-sm font-medium text-[#1a1a1a]">Admin</span>
+                    <span className="text-sm font-medium text-input-ink">Admin</span>
                     <p className="text-xs text-black/40">Go to admin dashboard</p>
                     </div>
                     
@@ -140,15 +140,15 @@ export default function UserNavBar({ onStartTutorial }: UserNavBarProps) {
                         setMenuOpen(false);
                         router.push(ROUTES.home);
                     }}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-[#f5f5f3] transition-colors"
+                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-menu-hover transition-colors"
                     >
-                    <span className="w-8 h-8 rounded-lg bg-[#f0efeb] flex items-center justify-center flex-shrink-0">
-                        <House className="w-4 h-4 text-[#555]" />
+                    <span className="w-8 h-8 rounded-lg bg-menu-surface flex items-center justify-center flex-shrink-0">
+                        <House className="w-4 h-4 text-menu-icon" />
                     </span>
 
                     <div className="text-left">
                         <span
-                        className={`text-sm text-[#1a1a1a] ${
+                        className={`text-sm text-input-ink ${
                             pathname == ROUTES.home ? "font-bold" : "font-medium"
                         }`}
                         >
@@ -159,13 +159,13 @@ export default function UserNavBar({ onStartTutorial }: UserNavBarProps) {
                     </button>
                     <button
                     onClick={() => { setMenuOpen(false); router.push(ROUTES.profile); }}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-[#f5f5f3] transition-colors"
+                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-menu-hover transition-colors"
                     >
-                    <span className="w-8 h-8 rounded-lg bg-[#f0efeb] flex items-center justify-center flex-shrink-0">
-                        <UserRound className="w-4 h-4 text-[#555]" />
+                    <span className="w-8 h-8 rounded-lg bg-menu-surface flex items-center justify-center flex-shrink-0">
+                        <UserRound className="w-4 h-4 text-menu-icon" />
                     </span>
                     <div className="text-left">
-                    <span className={`text-sm text-[#1a1a1a] ${pathname == ROUTES.profile ? "font-bold" : "font-medium"}`}>
+                    <span className={`text-sm text-input-ink ${pathname == ROUTES.profile ? "font-bold" : "font-medium"}`}>
                         My profile
                     </span>
                     <p className="text-xs text-black/40">View your contributions</p>
@@ -173,13 +173,13 @@ export default function UserNavBar({ onStartTutorial }: UserNavBarProps) {
                     </button>
                     <button
                     onClick={() => { setMenuOpen(false); router.push(ROUTES.reports); }}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-[#f5f5f3] transition-colors"
+                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-menu-hover transition-colors"
                     >
-                    <span className="w-8 h-8 rounded-lg bg-[#f0efeb] flex items-center justify-center flex-shrink-0">
-                        <ClipboardList className="w-4 h-4 text-[#555]" />
+                    <span className="w-8 h-8 rounded-lg bg-menu-surface flex items-center justify-center flex-shrink-0">
+                        <ClipboardList className="w-4 h-4 text-menu-icon" />
                     </span>
                     <div className="text-left">
-                    <span className={`text-sm text-[#1a1a1a] ${
+                    <span className={`text-sm text-input-ink ${
                             pathname == ROUTES.reports ? "font-bold" : "font-medium"
                     }`}>
                         All reports
@@ -189,13 +189,13 @@ export default function UserNavBar({ onStartTutorial }: UserNavBarProps) {
                     </button>
                     <button
                     onClick={() => { setMenuOpen(false);router.push(ROUTES.gallery); }}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-[#f5f5f3] transition-colors"
+                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-menu-hover transition-colors"
                     >
-                    <span className="w-8 h-8 rounded-lg bg-[#f0efeb] flex items-center justify-center flex-shrink-0">
-                        <Images className="w-4 h-4 text-[#555]" />
+                    <span className="w-8 h-8 rounded-lg bg-menu-surface flex items-center justify-center flex-shrink-0">
+                        <Images className="w-4 h-4 text-menu-icon" />
                     </span>
                     <div className="text-left">
-                    <span className={`text-sm text-[#1a1a1a] ${
+                    <span className={`text-sm text-input-ink ${
                             pathname == ROUTES.gallery ? "font-bold" : "font-medium"
                     }`}>
                         Image gallery
@@ -213,26 +213,26 @@ export default function UserNavBar({ onStartTutorial }: UserNavBarProps) {
                 </p>
                 <button
                     onClick={() => { setMenuOpen(false); onStartTutorial?.(); }}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-[#f5f5f3] transition-colors"
+                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-menu-hover transition-colors"
                 >
-                    <span className="w-8 h-8 rounded-lg bg-[#eef4fb] flex items-center justify-center flex-shrink-0">
-                    <BadgeInfo className="w-4 h-4 text-[#2a6db5]" />
+                    <span className="w-8 h-8 rounded-lg bg-menu-info-surface flex items-center justify-center flex-shrink-0">
+                    <BadgeInfo className="w-4 h-4 text-menu-info-ink" />
                     </span>
                     <div className="text-left">
-                    <p className="text-sm font-medium text-[#1a1a1a]">App tutorial</p>
+                    <p className="text-sm font-medium text-input-ink">App tutorial</p>
                     <p className="text-xs text-black/40">Replay the walkthrough</p>
                     </div>
                 </button>
                 <a
                     href="mailto:devteams@sapaastewards.com"
                     onClick={() => setMenuOpen(false)}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-[#f5f5f3] transition-colors"
+                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-menu-hover transition-colors"
                 >
-                    <span className="w-8 h-8 rounded-lg bg-[#eef4fb] flex items-center justify-center flex-shrink-0">
-                    <Mail className="w-4 h-4 text-[#2a6db5]" />
+                    <span className="w-8 h-8 rounded-lg bg-menu-info-surface flex items-center justify-center flex-shrink-0">
+                    <Mail className="w-4 h-4 text-menu-info-ink" />
                     </span>
                     <div className="text-left">
-                    <p className="text-sm font-medium text-[#1a1a1a]">Contact us</p>
+                    <p className="text-sm font-medium text-input-ink">Contact us</p>
                     <p className="text-xs text-black/40">Send us a message</p>
                     </div>
                 </a>
@@ -244,15 +244,15 @@ export default function UserNavBar({ onStartTutorial }: UserNavBarProps) {
                     onClick={async () => {
                     if (await signOut()) setMenuOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-[#fdf0f0] transition-colors"
+                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-error-surface-soft transition-colors"
                 >
-                    <span className="w-8 h-8 rounded-lg bg-[#fdf0f0] flex items-center justify-center flex-shrink-0">
-                    <LogOut className="w-4 h-4 text-[#c0392b]" />
+                    <span className="w-8 h-8 rounded-lg bg-error-surface-soft flex items-center justify-center flex-shrink-0">
+                    <LogOut className="w-4 h-4 text-signout" />
                     </span>
-                    <span className="text-sm font-medium text-[#c0392b]">Logout</span>
+                    <span className="text-sm font-medium text-signout">Logout</span>
                 </button>
                 {signOutError && (
-                    <p role="alert" className="px-4 pb-2 text-xs text-[#c0392b]">{signOutError}</p>
+                    <p role="alert" className="px-4 pb-2 text-xs text-signout">{signOutError}</p>
                 )}
                 </div>
 

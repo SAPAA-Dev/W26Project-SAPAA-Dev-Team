@@ -1,8 +1,9 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import * as queries from "@/utils/supabase/queries";
+import * as queries from "@/utils/supabase/statistics";
+import { Pie } from 'react-chartjs-2';
 
-jest.mock("@/utils/supabase/queries", () => ({
+jest.mock("@/utils/supabase/statistics", () => ({
   getSirSummary: jest.fn(),
 }));
 
@@ -32,7 +33,7 @@ jest.mock("@/components/ProtectedRoute", () => function MockProtectedRoute({
 });
 
 jest.mock("react-chartjs-2", () => ({
-  Pie: () => <div data-testid="pie-chart">PieChartMock</div>,
+  Pie: jest.fn(() => <div data-testid="pie-chart">PieChartMock</div>),
 }));
 
 jest.mock("chart.js", () => ({
@@ -236,5 +237,19 @@ describe("Admin Dashboard", () => {
     expect(screen.getByTestId("active-sir-total")).toHaveTextContent("3");
     expect(screen.getByLabelText("From date")).toHaveValue("");
     expect(queries.getSirSummary).toHaveBeenLastCalledWith(undefined, undefined);
+  });
+
+  it('(#380 AT3) uses current tokens for the incoming summary charts', async () => {
+    document.documentElement.style.setProperty('--status-green', '#123456');
+    try {
+      render(<Dashboard />);
+      await screen.findByText("Active SIRs by Site");
+      const chart = jest.mocked(Pie).mock.calls.find(([props]) => props.data.labels?.includes('Good'))?.[0];
+      expect(chart?.data.datasets[0].backgroundColor).toEqual(['#123456', '#E53935']);
+      expect(chart?.data.datasets[0].borderColor).toBe('#FFFFFF');
+      expect(chart?.options?.plugins?.tooltip?.backgroundColor).toBe('#254431');
+    } finally {
+      document.documentElement.style.removeProperty('--status-green');
+    }
   });
 });

@@ -83,7 +83,7 @@ export function NewPersonSheet({ onClose, onCreated, onOpen }: { onClose: () => 
             {TYPES.map((t) => (
               <label
                 key={t}
-                className={`press flex cursor-pointer flex-col gap-1 rounded-[var(--radius-m)] border p-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--honey)] ${
+                className={`press flex cursor-pointer flex-col gap-1 rounded-[var(--radius-m)] border p-3 focus-control ${
                   type === t ? 'border-[var(--forest)] bg-[var(--bg-sunken)] shadow-[inset_0_0_0_1px_var(--forest)]' : 'border-[var(--line)] bg-[var(--surface)]'
                 }`}
               >

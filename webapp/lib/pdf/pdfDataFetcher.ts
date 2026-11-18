@@ -1,4 +1,5 @@
-import { getFormResponsesBySite, getSiteByName } from '@/utils/supabase/queries';
+import { getFormResponsesBySite } from '@/utils/supabase/reports';
+import { getSiteByName } from '@/utils/supabase/sites';
 import {
   getAttachmentsByResponseId,
   getSitesByNames,
@@ -112,7 +113,7 @@ function exportableImageRows<T extends { content_type: string | null; question_i
 }
 
 function filterResponsesByOptions(
-  responses: import('@/utils/supabase/queries').FormResponse[],
+  responses: import('@/utils/supabase/reports').FormResponse[],
   options: PdfOptions,
   keyMap: Record<string, number>
 ) {

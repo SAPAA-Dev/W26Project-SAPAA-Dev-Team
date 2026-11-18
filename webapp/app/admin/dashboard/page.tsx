@@ -72,13 +72,13 @@ export default function Dashboard() {
 
   return (
     <ProtectedRoute requireAdmin>
-      <div className="min-h-screen bg-gradient-to-br from-[#F7F2EA] via-[#E4EBE4] to-[#F7F2EA]">
-        <div className="bg-gradient-to-r from-[#254431] to-[#356B43] text-white px-4 sm:px-6 py-4 shadow-lg">
+      <div className="min-h-screen classic-page-gradient">
+        <div className="classic-header-gradient text-white px-4 sm:px-6 py-4 shadow-lg">
           <div className="max-w-7xl mx-auto">
             {/* Back button */}
             <button
               onClick = {handleBack}
-              className="flex items-center gap-1.5 text-[#86A98A] hover:text-white transition-colors mb-4 group"
+              className="flex items-center gap-1.5 text-on-brand hover:text-white transition-colors mb-4 group"
             >
               <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
               <span className="text-sm font-medium">Back</span>
@@ -97,7 +97,7 @@ export default function Dashboard() {
                 />
                 <div>
                   <h1 className="text-2xl sm:text-3xl font-bold mt-3">Admin Dashboard</h1>
-                  <p className="text-[#E4EBE4] text-sm sm:text-base mt-0.5 max-w-md">
+                  <p className="text-border-soft text-sm sm:text-base mt-0.5 max-w-md">
                     Monitor and analyze site inspection data
                   </p>
                 </div>

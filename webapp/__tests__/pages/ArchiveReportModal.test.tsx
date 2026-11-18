@@ -4,7 +4,7 @@ import ArchiveReportModal from '../../app/admin/reports/components/ArchiveReport
 import type {
   FormResponse,
   SiteInspectionReportDeleteImpact,
-} from '@/utils/supabase/queries';
+} from '@/utils/supabase/reports';
 
 const report: FormResponse = {
   id: 41,

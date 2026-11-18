@@ -1,43 +1,49 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import AdminSettingsLinks from '@/app/v2/_components/admin/AdminSettingsLinks';
+import ManageView from '@/app/v2/_components/admin/ManageView';
 import AdminPeopleCard from '@/app/v2/_components/admin/AdminPeopleCard';
 import { useIsAdmin } from '@/app/v2/_components/admin/shared';
 
 let mockDupes: unknown[] = [];
+let mockRole = 'admin';
 jest.mock('@/utils/person-actions', () => ({ findDuplicates: jest.fn() }));
 jest.mock('@/app/v2/_components/admin/shared', () => ({ ...jest.requireActual('@/app/v2/_components/admin/shared'), useIsAdmin: jest.fn() }));
 jest.mock('@/app/v2/_lib/useApi', () => ({
-  useApi: (key: string | null) => ({ data: key === 'admin:people-dupes' ? mockDupes : key === 'admin-inbox' ? { pendingUsers: [] } : undefined, error: null, refetch: jest.fn() }),
+  useApi: (key: string | null) => ({
+    data: key === 'me' ? { role: mockRole } : key === 'admin:people-dupes' ? mockDupes : key === 'admin-inbox' ? { pendingUsers: [] } : undefined,
+    error: null,
+    refetch: jest.fn(),
+  }),
 }));
 beforeEach(() => {
   mockDupes = [];
+  mockRole = 'admin';
   (useIsAdmin as jest.Mock).mockReturnValue(true);
 });
 
-it('(1.0.7 AT1) Settings lists People for an admin, next to Accounts', () => {
-  render(<AdminSettingsLinks />);
+it('(1.0.7 AT1) Manage lists People for an admin, next to Accounts', () => {
+  render(<ManageView />);
   const link = screen.getByRole('link', { name: /^People/ });
   expect(link).toHaveAttribute('href', '/v2/admin/people');
   expect(link).toHaveTextContent('Member numbers, merge duplicates');
 });
 
-it('(1.0.7 MA-entry) Settings lists Membership settings for an admin', () => {
-  render(<AdminSettingsLinks />);
+it('(1.0.7 MA-entry) Manage lists Membership settings for an admin', () => {
+  render(<ManageView />);
   const link = screen.getByRole('link', { name: /^Membership settings/ });
   expect(link).toHaveAttribute('href', '/v2/admin/membership');
   expect(link).toHaveTextContent('Levels, custom fields and groups');
 });
 
-it('(1.0.7 MA-entry) Settings shows no Membership settings row to a steward', () => {
-  (useIsAdmin as jest.Mock).mockReturnValue(false);
-  render(<AdminSettingsLinks />);
+it('(1.0.7 MA-entry) Manage shows no Membership settings row to a steward', () => {
+  mockRole = 'steward';
+  render(<ManageView />);
   expect(screen.queryByRole('link', { name: /^Membership settings/ })).not.toBeInTheDocument();
 });
 
-it('(1.0.7 AT7) Settings shows no People row to a steward', () => {
-  (useIsAdmin as jest.Mock).mockReturnValue(false);
-  render(<AdminSettingsLinks />);
+it('(1.0.7 AT7) Manage shows no People row to a steward', () => {
+  mockRole = 'steward';
+  render(<ManageView />);
   expect(screen.queryByRole('link', { name: /^People/ })).not.toBeInTheDocument();
 });
 

@@ -22,7 +22,7 @@ const FLOATING = {
   '--bg-sunken': 'var(--forest)',
   '--ink': 'var(--birch)',
   '--ink-2': 'var(--sage)',
-  '--line': 'rgba(169, 191, 163, 0.28)',
+  '--line': 'var(--sage)',
   '--accent': 'var(--honey)',
   '--on-accent': 'var(--canopy)',
 } as CSSProperties;
@@ -84,7 +84,7 @@ export default function QueryBar({ tone, compact = false, onClearFilters }: { to
     <div style={floating ? FLOATING : undefined} className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <label
-          className={`flex h-13 min-w-0 flex-1 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] pr-1 pl-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--honey)] ${lift}`}
+          className={`flex h-13 min-w-0 flex-1 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] pr-1 pl-4 focus-field ${lift}`}
         >
           <Search aria-hidden size={18} className="shrink-0 text-[var(--ink-2)]" />
           <span className="sr-only">Search sites</span>
@@ -98,7 +98,6 @@ export default function QueryBar({ tone, compact = false, onClearFilters }: { to
             autoComplete="off"
             enterKeyHint="search"
             className="h-full min-w-0 flex-1 bg-transparent text-base [&::-webkit-search-cancel-button]:appearance-none"
-            style={{ outline: 'none' }}
           />
           {text && (
             <button
@@ -242,7 +241,7 @@ function ChipRail({ padY, children }: { padY: boolean; children: React.ReactNode
         data-more-end={more.end || undefined}
         className="edge-fade overflow-x-auto overscroll-x-contain"
       >
-        <div ref={track} className={`flex w-max gap-2 px-4 ${padY ? 'pt-1 pb-2' : ''}`}>
+        <div ref={track} className={`flex w-max gap-2 px-4 pt-1 ${padY ? 'pb-2' : 'pb-1'}`}>
           {children}
         </div>
       </div>
@@ -254,7 +253,7 @@ function ChipRail({ padY, children }: { padY: boolean; children: React.ReactNode
 
 export function SiteSort() {
   const { query, update } = useSiteQuery();
-  return <label className="flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 text-sm font-semibold text-[var(--ink)]">
+  return <label className="focus-field flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 text-sm font-semibold text-[var(--ink)]">
     <span className="sr-only">Sort sites</span>
     <select aria-label="Sort sites" value={query.sort} onChange={(event) => update({ sort: event.target.value as SortKey })} className="max-w-36 bg-transparent py-2">
       <option value="name">Name (A–Z)</option><option value="name-desc">Name (Z–A)</option><option value="urgency">Most urgent</option><option value="recent">Recently visited</option>

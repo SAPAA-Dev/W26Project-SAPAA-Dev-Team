@@ -45,22 +45,33 @@ sequenceDiagram
     actor Admin
     participant Pages as Browser pages<br/>/signup, /login,<br/>services/auth.ts
     participant MW as middleware.ts
-    participant Routes as Route handlers<br/>/auth/confirm, /auth/callback
+    participant Routes as Route handlers<br/>/signup/request, /auth/confirm,<br/>/auth/callback, /api/access-request
     participant Auth as Supabase Auth
-    participant DB as Supabase DB<br/>people
+    participant DB as Supabase DB<br/>people, access_requests
     participant AdminPage as Account Management<br/>utils/admin-actions.ts
 
-    Note over User,AdminPage: Covers sign-up, sign-in and the approval gate. All steps exist on main as of October 11, 2026.<br/>Role and approval are in app_metadata (role, authenticated). Only the server can write app_metadata.
+    Note over User,AdminPage: Covers sign-up, sign-in and the approval gate.<br/>Role and approval are in app_metadata (role, authenticated). Only the server can write app_metadata.
 
     alt Sign up with email and password
-        User->>Pages: Enter email and password on /signup
-        Pages->>Pages: signup(): the email has @, the password has 6 characters or more
-        Pages->>Auth: supabase.auth.signUp(email, password,<br/>emailRedirectTo /auth/confirm)
-        Auth->>DB: Trigger create_person_on_signup inserts a people row
-        Auth-->>Pages: User. No role and no approval flag are set
-        User->>Routes: Open the link in the confirmation email
+        User->>Pages: Enter account and request details. Accept both terms
+        Pages->>Routes: POST /signup/request
+        Routes->>DB: Check the active terms version
+        Routes->>Auth: signUp with answers and /auth/confirm
+        Auth->>DB: Create the person and link the login
+        Routes->>Auth: Save server acceptance time and version in app_metadata
+        User->>Routes: Open the link in the verification email
         Routes->>Auth: GET /auth/confirm: exchangeCodeForSession(code)
         Routes-->>User: Redirect to /sites, or to /auth/auth-code-error
+        Pages-->>User: /sites sends applicants with saved answers to /access-request
+        alt Server consent matches active terms
+            Pages->>Routes: POST /api/access-request with saved answers
+            Routes->>DB: Save the request and original acceptance time
+        else Fresh consent needed
+            User->>Pages: Accept current terms and send
+            Pages->>Routes: POST /api/access-request
+            Routes->>DB: Save the request and current acceptance time
+        end
+        Routes->>Auth: Clear saved answers and consent after a confirmed write
     else Sign in with Google or Microsoft (OAuth)
         User->>Pages: Select Google or Microsoft on /login or /signup
         Pages->>Auth: signInWithOAuth(provider, redirectTo /auth/callback)
@@ -84,7 +95,9 @@ sequenceDiagram
         MW-->>User: Redirect to /login (not for /login, /signup, /auth, /error)
     else app_metadata.authenticated is not true
         alt GET /sites
-            MW-->>User: Page loads. ProtectedRoute shows "Awaiting Admin Approval" and a Sign Out button
+            MW-->>User: /sites shows approval status or redirects to /access-request
+        else GET /access-request or POST /api/access-request
+            MW-->>User: The access-request route checks the applicant
         else Other GET page
             MW-->>User: Redirect to /sites
         else /api/* or a non-GET request (server action)

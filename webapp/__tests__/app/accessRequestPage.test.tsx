@@ -1,3 +1,5 @@
+jest.mock('next/server', () => ({ after: jest.fn() }));
+
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import AccessRequestPage from '@/app/access-request/page';
@@ -167,6 +169,27 @@ describe('Access-request status page (US 5.0.9)', () => {
       expect(screen.queryByText('private-admin-id')).not.toBeInTheDocument();
       expect(mockFrom).not.toHaveBeenCalledWith('access_terms');
       expect(mockRefresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('(5.0.5 AT5) sends a new email account with saved answers to finish its request', async () => {
+      mockGetUser.mockResolvedValue({ data: { user: { ...applicant, user_metadata: {
+        full_name: 'Pat Steward',
+        access_request: { fullName: 'Pat Steward', reason: 'Current SAPAA Member', otherDetails: '', termsVersion: 1, acceptedAt: '2026-11-10T18:00:00.000Z' },
+      } } } });
+      mockFrom.mockReturnValue(query({ data: null }));
+
+      await expect(SitesLayout()).rejects.toThrow('redirect:/access-request');
+    });
+
+    it('(5.0.5 AT10) does not redirect an account that already has a request', async () => {
+      mockGetUser.mockResolvedValue({ data: { user: { ...applicant, user_metadata: {
+        access_request: { fullName: 'Pat Steward', reason: 'Current SAPAA Member', termsVersion: 1 },
+      } } } });
+      setRequest('pending');
+
+      render(await SitesLayout());
+
+      expect(screen.getByRole('heading', { name: 'Awaiting Admin Approval' })).toBeInTheDocument();
     });
 
     it('shows a retry for a failed status read (5.0.9 AT1, AT2 failure)', async () => {

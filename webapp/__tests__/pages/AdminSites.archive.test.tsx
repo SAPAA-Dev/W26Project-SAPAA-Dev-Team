@@ -8,28 +8,31 @@ import {
 } from '@testing-library/react';
 import { useRouter } from 'next/navigation';
 import AdminSitesPage from '../../app/admin/sites/page';
-import * as supabaseQueries from '@/utils/supabase/queries';
+import * as sitesQueries from '@/utils/supabase/sites';
+import * as statisticsQueries from '@/utils/supabase/statistics';
 import type {
   SiteArchiveResult,
   SiteDeleteImpact,
   SiteSummary,
-} from '@/utils/supabase/queries';
+} from '@/utils/supabase/sites';
 
 jest.mock('next/navigation', () => ({
   useRouter: jest.fn(),
 }));
 
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/sites', () => ({
   getAllSites: jest.fn(),
   getArchivedSites: jest.fn(),
   getCounties: jest.fn(),
   getProtectedAreaChoices: jest.fn(),
-  getTotalInspectionCount: jest.fn(),
   getSiteDeleteImpact: jest.fn(),
   archiveSite: jest.fn(),
   updateSite: jest.fn(),
   toggleSiteActive: jest.fn(),
   createSite: jest.fn(),
+}));
+jest.mock('@/utils/supabase/statistics', () => ({
+  getTotalInspectionCount: jest.fn(),
 }));
 
 jest.mock('next/image', () => {
@@ -143,23 +146,23 @@ describe('Admin Sites archive flow (US 2.0.4)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (useRouter as jest.Mock).mockReturnValue({ push: mockPush });
-    (supabaseQueries.getAllSites as jest.Mock).mockResolvedValue(sites);
-    (supabaseQueries.getArchivedSites as jest.Mock).mockResolvedValue([]);
-    (supabaseQueries.getCounties as jest.Mock).mockResolvedValue([]);
-    (supabaseQueries.getProtectedAreaChoices as jest.Mock).mockResolvedValue([]);
-    (supabaseQueries.getTotalInspectionCount as jest.Mock).mockResolvedValue(10);
-    (supabaseQueries.getSiteDeleteImpact as jest.Mock).mockResolvedValue(impact);
-    (supabaseQueries.archiveSite as jest.Mock).mockResolvedValue(archiveResult);
-    (supabaseQueries.updateSite as jest.Mock).mockResolvedValue({ ok: true });
-    (supabaseQueries.toggleSiteActive as jest.Mock).mockResolvedValue(undefined);
-    (supabaseQueries.createSite as jest.Mock).mockResolvedValue({ ok: true });
+    (sitesQueries.getAllSites as jest.Mock).mockResolvedValue(sites);
+    (sitesQueries.getArchivedSites as jest.Mock).mockResolvedValue([]);
+    (sitesQueries.getCounties as jest.Mock).mockResolvedValue([]);
+    (sitesQueries.getProtectedAreaChoices as jest.Mock).mockResolvedValue([]);
+    (statisticsQueries.getTotalInspectionCount as jest.Mock).mockResolvedValue(10);
+    (sitesQueries.getSiteDeleteImpact as jest.Mock).mockResolvedValue(impact);
+    (sitesQueries.archiveSite as jest.Mock).mockResolvedValue(archiveResult);
+    (sitesQueries.updateSite as jest.Mock).mockResolvedValue({ ok: true });
+    (sitesQueries.toggleSiteActive as jest.Mock).mockResolvedValue(undefined);
+    (sitesQueries.createSite as jest.Mock).mockResolvedValue({ ok: true });
   });
 
   it('opens the dialog and explains the records that stay with the site (2.0.4 AT1, 2.0.4 AT2)', async () => {
     await renderLoadedPage();
     await openArchiveDialog();
 
-    expect(supabaseQueries.getSiteDeleteImpact).toHaveBeenCalledWith(27);
+    expect(sitesQueries.getSiteDeleteImpact).toHaveBeenCalledWith(27);
     expect(await screen.findByText('3 inspection reports')).toBeInTheDocument();
     expect(screen.getByText('5 answers')).toBeInTheDocument();
     expect(screen.getByText('6 images')).toBeInTheDocument();
@@ -172,7 +175,7 @@ describe('Admin Sites archive flow (US 2.0.4)', () => {
 
   it('keeps confirmation disabled until the impact arrives (2.0.4 AT2)', async () => {
     const pendingImpact = deferred<SiteDeleteImpact>();
-    (supabaseQueries.getSiteDeleteImpact as jest.Mock).mockReturnValue(
+    (sitesQueries.getSiteDeleteImpact as jest.Mock).mockReturnValue(
       pendingImpact.promise
     );
     await renderLoadedPage();
@@ -193,7 +196,7 @@ describe('Admin Sites archive flow (US 2.0.4)', () => {
   });
 
   it('ignores impact counts that belong to a different site (2.0.4 AT2)', async () => {
-    (supabaseQueries.getSiteDeleteImpact as jest.Mock).mockResolvedValue({
+    (sitesQueries.getSiteDeleteImpact as jest.Mock).mockResolvedValue({
       ...impact,
       siteId: 28,
       siteName: 'Goose Marsh',
@@ -203,7 +206,7 @@ describe('Admin Sites archive flow (US 2.0.4)', () => {
     await openArchiveDialog();
 
     await waitFor(() => {
-      expect(supabaseQueries.getSiteDeleteImpact).toHaveBeenCalledWith(27);
+      expect(sitesQueries.getSiteDeleteImpact).toHaveBeenCalledWith(27);
     });
     expect(screen.queryByText('3 inspection reports')).not.toBeInTheDocument();
     expect(screen.getByTestId('confirm-archive-site')).toBeDisabled();
@@ -217,7 +220,7 @@ describe('Admin Sites archive flow (US 2.0.4)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(supabaseQueries.archiveSite).not.toHaveBeenCalled();
+    expect(sitesQueries.archiveSite).not.toHaveBeenCalled();
     expect(screen.getByText('Duck Lake')).toBeInTheDocument();
   });
 
@@ -229,7 +232,7 @@ describe('Admin Sites archive flow (US 2.0.4)', () => {
     fireEvent.click(screen.getByTestId('confirm-archive-site'));
 
     await waitFor(() => {
-      expect(supabaseQueries.archiveSite).toHaveBeenCalledWith(27);
+      expect(sitesQueries.archiveSite).toHaveBeenCalledWith(27);
       expect(screen.queryByText('Duck Lake')).not.toBeInTheDocument();
     });
     expect(screen.getByText('Goose Marsh')).toBeInTheDocument();
@@ -239,7 +242,7 @@ describe('Admin Sites archive flow (US 2.0.4)', () => {
   });
 
   it('keeps the site and dialog visible when the archive fails (2.0.4 AT4)', async () => {
-    (supabaseQueries.archiveSite as jest.Mock).mockRejectedValue(
+    (sitesQueries.archiveSite as jest.Mock).mockRejectedValue(
       new Error('Site 27 is already archived')
     );
     await renderLoadedPage();
@@ -256,7 +259,7 @@ describe('Admin Sites archive flow (US 2.0.4)', () => {
   });
 
   it('shows an impact error and never enables confirmation (2.0.4 AT2)', async () => {
-    (supabaseQueries.getSiteDeleteImpact as jest.Mock).mockRejectedValue(
+    (sitesQueries.getSiteDeleteImpact as jest.Mock).mockRejectedValue(
       new Error('Impact query failed')
     );
     await renderLoadedPage();
@@ -267,12 +270,12 @@ describe('Admin Sites archive flow (US 2.0.4)', () => {
       'Impact query failed'
     );
     expect(screen.getByTestId('confirm-archive-site')).toBeDisabled();
-    expect(supabaseQueries.archiveSite).not.toHaveBeenCalled();
+    expect(sitesQueries.archiveSite).not.toHaveBeenCalled();
   });
 
   it('prevents a second confirmation while archiving is pending (2.0.4 AT1)', async () => {
     const pendingArchive = deferred<SiteArchiveResult>();
-    (supabaseQueries.archiveSite as jest.Mock).mockReturnValue(
+    (sitesQueries.archiveSite as jest.Mock).mockReturnValue(
       pendingArchive.promise
     );
     await renderLoadedPage();
@@ -284,7 +287,7 @@ describe('Admin Sites archive flow (US 2.0.4)', () => {
 
     expect(confirmButton).toBeDisabled();
     fireEvent.click(confirmButton);
-    expect(supabaseQueries.archiveSite).toHaveBeenCalledTimes(1);
+    expect(sitesQueries.archiveSite).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       pendingArchive.resolve(archiveResult);
@@ -297,7 +300,7 @@ describe('Admin Sites archive flow (US 2.0.4)', () => {
   });
 
   it('links to the archived sites page with the archived count', async () => {
-    (supabaseQueries.getArchivedSites as jest.Mock).mockResolvedValue([
+    (sitesQueries.getArchivedSites as jest.Mock).mockResolvedValue([
       { ...sites[0], archived_at: '2026-10-08T20:00:00.000Z' },
     ]);
     await renderLoadedPage();

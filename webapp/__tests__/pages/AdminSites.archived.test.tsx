@@ -9,18 +9,18 @@ import {
 } from '@testing-library/react';
 import { useRouter } from 'next/navigation';
 import ArchivedSitesPage from '../../app/admin/sites/archived/page';
-import * as supabaseQueries from '@/utils/supabase/queries';
+import * as supabaseQueries from '@/utils/supabase/sites';
 import type {
   SiteDeleteImpact,
   SiteRestoreResult,
   SiteSummary,
-} from '@/utils/supabase/queries';
+} from '@/utils/supabase/sites';
 
 jest.mock('next/navigation', () => ({
   useRouter: jest.fn(),
 }));
 
-jest.mock('@/utils/supabase/queries', () => ({
+jest.mock('@/utils/supabase/sites', () => ({
   getArchivedSites: jest.fn(),
   restoreSite: jest.fn(),
   permanentlyDeleteSite: jest.fn(),
