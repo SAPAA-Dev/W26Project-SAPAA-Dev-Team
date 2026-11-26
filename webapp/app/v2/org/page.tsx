@@ -5,6 +5,7 @@ import { ChevronRight } from 'lucide-react';
 import { PageHeader, btn, card, tabBarPadding } from '@/app/v2/_components/flows/ui';
 
 const LINKS = [
+  ['/v2/org/organizations', 'Organizations', 'Find organizations and see their linked sites.'],
   ['/v2/org/work-orders', 'Manage work orders', 'Create orders, schedule work parties and assign people.'],
   ['/v2/org/conditions', 'Site conditions', 'Review the problems volunteers reported.'],
   ['/v2/org/volunteer-hours', 'Volunteer hours', 'See completed and running volunteer time by work order.'],

@@ -284,6 +284,7 @@ classDiagram
         +original_file_name: string
         +track_point_count: number
         +created_at: timestamp
+        +form_response_id: number?
     }
 
     class ExportJob {
@@ -385,6 +386,7 @@ classDiagram
         +sortOrder: 'newest' or 'oldest'
         +pageSize: 'LETTER' or 'A4'
         +selectedResponseIds: number[]?
+        +includeInactiveReports: boolean?
     }
 
     County "0..1" <-- "0..*" Site : ab_county
@@ -407,6 +409,7 @@ classDiagram
     Site "0..1" *-- "0..*" HomepageImageUpload : site_id
     Site "1" *-- "0..*" SitePageField : site_id
     Site "1" *-- "0..*" GpxTrack : site_id
+    FormResponse "0..1" <-- "0..*" GpxTrack : form_response_id
     Site "1" *-- "0..*" SiteAsset : site_id
     SiteAsset "0..1" *-- "0..*" SiteAsset : parent_asset_id
     Site "1" *-- "0..*" SiteCondition : site_id

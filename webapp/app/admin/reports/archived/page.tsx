@@ -16,6 +16,7 @@ import {
 import AdminNavBar from '../../AdminNavBar';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import PermanentDeleteReportModal from '../components/PermanentDeleteReportModal';
+import ReportArchiveReason from '../components/ReportArchiveReason';
 import {
   getArchivedSiteInspectionReports,
   getSiteInspectionReportDeleteImpact,
@@ -192,7 +193,7 @@ export default function ArchivedReportsPage() {
             <ul className="divide-y divide-border-soft rounded-2xl bg-white shadow-sm">
               {filteredReports.map((report) => (
                 <li key={report.id} data-testid={`archived-report-row-${report.id}`} className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-bold text-brand-deep">
                       {report.inspectionNo ?? `Report #${report.id}`}
                     </p>
@@ -204,6 +205,7 @@ export default function ArchivedReportsPage() {
                       <Calendar className="h-3 w-3" /> Archived {formatDate(report.archivedAt, 'medium', { missingLabel: 'Date not recorded' })}
                       {!report.isActive && ' · Was inactive'}
                     </p>
+                    <ReportArchiveReason note={report.archiveNote} />
                   </div>
                   <div className="flex gap-2">
                     <button

@@ -12,7 +12,7 @@ import { siteHref } from '@/app/v2/_components/sites/ui';
 export default function OrgSitesPage() {
   const orgs = useApi('org:organizations', api.organizations);
   const [picked, setPicked] = useState<number | null>(null);
-  const organizationId = picked ?? orgs.data?.[0]?.id ?? null;
+  const organizationId = orgs.data?.find((org) => org.id === picked)?.id ?? orgs.data?.[0]?.id ?? null;
   const sites = useApi(organizationId ? `org:sites:${organizationId}` : null, () => api.orgSites(organizationId!));
 
   const [name, setName] = useState('');
@@ -40,6 +40,7 @@ export default function OrgSitesPage() {
       setAdded(site.name);
       setName('');
       invalidate('org:sites:');
+      invalidate(`org:organization:${organizationId}`);
     } catch (e) {
       // The server names the field in its message (for example "The name field is required.").
       const message = e instanceof Error ? e.message : 'The site was not saved.';
@@ -64,6 +65,10 @@ export default function OrgSitesPage() {
       <main className="mx-auto max-w-3xl px-4 pt-6 md:px-8" style={tabBarPadding}>
         {orgs.error ? (
           <ErrorState title="The organizations didn’t load" error={orgs.error} onRetry={orgs.refetch} />
+        ) : !orgs.data ? (
+          <p role="status">Loading organizations…</p>
+        ) : orgs.data.length === 0 ? (
+          <p role="status">There are no organizations to link to a site.</p>
         ) : (
           <>
             <Field id="org-picker" label="Organization">
@@ -72,9 +77,8 @@ export default function OrgSitesPage() {
                 className={`${inputCls} min-h-12`}
                 value={organizationId ?? ''}
                 onChange={(e) => setPicked(Number(e.target.value))}
-                disabled={!orgs.data}
               >
-                {orgs.data?.map((org) => (
+                {orgs.data.map((org) => (
                   <option key={org.id} value={org.id}>
                     {org.name}
                   </option>

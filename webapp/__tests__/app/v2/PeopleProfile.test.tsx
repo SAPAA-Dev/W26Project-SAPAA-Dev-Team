@@ -16,6 +16,8 @@ jest.mock('@/app/v2/_components/people/Certificates', () => ({ Certificates: () 
 jest.mock('@/app/v2/_components/sites/PhotoHero', () => ({ __esModule: true, default: ({ children }: React.PropsWithChildren) => <div>{children}</div> }));
 jest.mock('@/lib/api/v1/client', () => ({ ...jest.requireActual('@/lib/api/v1/client'), api: { me: () => Promise.resolve({ userId: 'u0', role: mockRole }) } }));
 jest.mock('@/app/v2/_components/admin/shared', () => ({ ...jest.requireActual('@/app/v2/_components/admin/shared'), toast: jest.fn(), downloadFile: jest.fn() }));
+// T01: People also lists logins waiting for approval; none here.
+jest.mock('@/utils/admin-actions', () => ({ getAllUsers: async () => [], decideAccessRequest: jest.fn() }));
 jest.mock('@/utils/person-actions', () => {
   const names = [
     'listPeople', 'getPerson', 'findDuplicates', 'getSuperUserAccess', 'getMergePreview', 'approveMembership', 'setSuperUser', 'mergePeople', 'detachLogin', 'countReportsByEmail', 'assignReportsByEmail', 'undoIdentityAction',

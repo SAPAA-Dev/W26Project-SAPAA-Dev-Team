@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight, FileCheck2, Loader2, Pencil, TriangleAlert, UsersRound } from 'lucide-react';
 import { GROUPS_ENABLED } from '@/lib/membershipFeatures';
 import { edmontonToday } from '@/lib/dates';
@@ -24,6 +24,15 @@ export default function MyMembership() {
   const [accepting, setAccepting] = useState(false);
   const [termsError, setTermsError] = useState<string | null>(null);
   const year = Number(edmontonToday().slice(0, 4));
+  const termsAccepted = my.data?.profile.termsAcceptances.some((acceptance) => acceptance.year === year) ?? false;
+  const termsHeading = useRef<HTMLHeadingElement>(null);
+  const restoreTermsFocus = useRef(false);
+
+  useEffect(() => {
+    if (!termsAccepted || !restoreTermsFocus.current) return;
+    restoreTermsFocus.current = false;
+    if (document.activeElement === document.body) termsHeading.current?.focus();
+  }, [termsAccepted]);
 
   const refresh = () => {
     invalidate('me');
@@ -33,17 +42,21 @@ export default function MyMembership() {
     invalidate('my-groups');
     invalidate('my-fields');
   };
-  const accept = async () => {
+  const accept = async (button: HTMLButtonElement) => {
+    restoreTermsFocus.current = document.activeElement === button;
     setAccepting(true);
     setTermsError(null);
     const r = await run(acceptTermsThisYear, 'The terms were not accepted. Try again.');
     setAccepting(false);
-    if (!r.ok) return setTermsError(r.error);
-    setToast(`Thank you. The ${year} terms are accepted.`);
+    if (!r.ok) {
+      restoreTermsFocus.current = false;
+      return setTermsError(r.error);
+    }
+    setToast('Thank you. Your membership terms are accepted.');
     refresh();
   };
 
-  if (my.error) {
+  if (my.error && (!editing || !my.data)) {
     return (
       <div className="mt-6">
         <ErrorState title="Your membership did not load" error={my.error} onRetry={my.refetch} />
@@ -56,43 +69,50 @@ export default function MyMembership() {
   const { memberNo, displayName, profile } = my.data;
   const missing = my.data.missingRequired ?? [];
   const shirtSize = applicable(fields.data ?? [], profile.personType).find((value) => value.field.key === 'tshirt_size');
+  const editingDisabled = my.refreshing || fields.refreshing;
 
   return (
     <section aria-labelledby="my-membership" className="mt-6">
       <div className="mb-2 flex min-h-11 items-center justify-between gap-3">
         <SectionTitle id="my-membership">Membership</SectionTitle>
-        <button type="button" onClick={() => setEditing(true)} className={`${btn.secondary} min-h-11 px-4 text-[15px]`}>
+        <button type="button" disabled={editingDisabled} onClick={() => setEditing(true)} className={`${btn.secondary} min-h-11 px-4 text-[15px]`}>
           <Pencil size={16} aria-hidden />
           Edit my details
         </button>
       </div>
 
-      {!profile.acceptedTermsThisYear && (
-        <div role="region" aria-labelledby="terms-banner" className="mb-3 flex flex-col gap-3 rounded-[var(--radius-l)] border border-[var(--honey)] bg-[var(--surface)] p-4 sm:flex-row sm:items-center">
-          <FileCheck2 size={24} aria-hidden className="shrink-0 text-[var(--st-due-ink)]" />
-          <div className="min-w-0 flex-1">
-            <p id="terms-banner" className="text-[16px] font-bold">
-              Accept this year’s terms
+      {/* The live region stays mounted so screen readers announce the text when it appears. */}
+      <p role="status" aria-label="Profile update" className={editingDisabled ? 'mb-3 text-sm text-[var(--ink-2)]' : 'sr-only'}>
+        {editingDisabled ? 'Loading saved details…' : ''}
+      </p>
+
+      <div role="region" aria-label="Membership terms" className={`mb-3 flex flex-col gap-3 rounded-[var(--radius-l)] border bg-[var(--surface)] p-4 sm:flex-row sm:items-center ${termsAccepted ? 'border-[var(--line)]' : 'border-[var(--honey)]'}`}>
+        <FileCheck2 size={24} aria-hidden className={`shrink-0 ${termsAccepted ? 'text-[var(--st-recent-ink)]' : 'text-[var(--st-due-ink)]'}`} />
+        <div className="min-w-0 flex-1">
+          <h3 ref={termsHeading} tabIndex={-1} className="text-[16px] font-bold">
+            {termsAccepted ? `${year} membership terms accepted` : 'Accept this year’s terms'}
+          </h3>
+          <p className="text-sm text-[var(--ink-2)]">
+            {termsAccepted
+              ? `Accept again when ${year + 1} begins in Edmonton.`
+              : `Accept the ${year} membership terms after reading them.`}{' '}
+            <Link href={{ pathname: '/terms', query: { from: '/v2/me' } }} className="font-semibold text-[var(--ink)] underline underline-offset-2">
+              Read the terms
+            </Link>
+          </p>
+          {!termsAccepted && termsError && (
+            <p role="alert" className="mt-1.5 text-sm font-semibold text-[var(--clay-ink)]">
+              {termsError}
             </p>
-            <p className="text-sm text-[var(--ink-2)]">
-              SAPAA asks every member to agree to the terms and conditions each year.{' '}
-              <Link href={{ pathname: '/terms', query: { from: '/v2/me' } }} className="font-semibold text-[var(--ink)] underline underline-offset-2">
-                Read the terms
-              </Link>{' '}
-              first, then accept for {year}.
-            </p>
-            {termsError && (
-              <p role="alert" className="mt-1.5 text-sm font-semibold text-[var(--clay-ink)]">
-                {termsError}
-              </p>
-            )}
-          </div>
-          <button type="button" onClick={accept} disabled={accepting} className={`${btn.primary} min-h-11 px-6 text-[15px]`}>
+          )}
+        </div>
+        {!termsAccepted && (
+          <button type="button" onClick={(event) => void accept(event.currentTarget)} disabled={accepting} className={`${btn.primary} min-h-11 px-6 text-[15px]`}>
             {accepting && <Loader2 size={16} aria-hidden className="animate-spin" />}
             Accept
           </button>
-        </div>
-      )}
+        )}
+      </div>
 
       {missing.length > 0 && (
         <div role="region" aria-labelledby="incomplete-banner" className="mb-3 flex flex-col gap-3 rounded-[var(--radius-l)] border border-[var(--honey)] bg-[var(--surface)] p-4 sm:flex-row sm:items-center">
@@ -103,7 +123,7 @@ export default function MyMembership() {
             </p>
             <p className="text-sm text-[var(--ink-2)]">Add what you can in Edit my details. An admin fills in your membership level and expiry.</p>
           </div>
-          <button type="button" onClick={() => setEditing(true)} className={`${btn.secondary} min-h-11 px-6 text-[15px]`}>
+          <button type="button" disabled={editingDisabled} onClick={() => setEditing(true)} className={`${btn.secondary} min-h-11 px-6 text-[15px]`}>
             <Pencil size={16} aria-hidden />
             Edit my details
           </button>
@@ -154,6 +174,8 @@ export default function MyMembership() {
         onClose={() => setEditing(false)}
         displayName={displayName}
         profile={profile}
+        refreshError={my.error}
+        onRetryRefresh={my.refetch}
         onSaved={(m) => {
           setEditing(false);
           setToast(m);

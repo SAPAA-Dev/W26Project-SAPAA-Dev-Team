@@ -68,7 +68,7 @@ No. No export contains the activity points. The exports that exist are:
 | People CSV (Export all or Export selected) | People page | No. It has the member details, membership, groups, logins and custom fields. |
 | Site reports as CSV or JSON | Site **Manage** menu | No. It has the reports of one site. |
 | Report or site PDF | Report or site **Manage** menu | No. It has the inspection answers. |
-| All files ZIP | Admin dashboard | No. It has the images, GPX tracks and finished PDF exports. |
+| All files ZIP | Manage, System settings | No. It has the images, GPX tracks and finished PDF exports. |
 
 The profile API returns the points of the signed-in member only. No admin endpoint returns the
 points of all people.

@@ -5,6 +5,28 @@ const mockInsert = jest.fn();
 const mockInsertSelect = jest.fn();
 const mockInsertSingle = jest.fn();
 const mockTableFrom = jest.fn();
+const mockVisitMaybeSingle = jest.fn();
+const mockSiteMaybeSingle = jest.fn();
+
+const VISIT_ID = 11;
+const visitChain = {
+  select: jest.fn(),
+  eq: jest.fn(),
+  is: jest.fn(),
+  maybeSingle: mockVisitMaybeSingle,
+};
+visitChain.select.mockReturnValue(visitChain);
+visitChain.eq.mockReturnValue(visitChain);
+visitChain.is.mockReturnValue(visitChain);
+
+const siteChain = {
+  select: jest.fn(),
+  eq: jest.fn(),
+  is: jest.fn(),
+  or: jest.fn(),
+  maybeSingle: mockSiteMaybeSingle,
+};
+for (const method of ['select', 'eq', 'is', 'or'] as const) siteChain[method].mockReturnValue(siteChain);
 
 const mockServiceClient = {
   storage: {
@@ -60,7 +82,17 @@ function mockInsertOk(id = 42) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockTableFrom.mockReturnValue({ insert: mockInsert });
+  visitChain.select.mockReturnValue(visitChain);
+  visitChain.eq.mockReturnValue(visitChain);
+  visitChain.is.mockReturnValue(visitChain);
+  for (const method of ['select', 'eq', 'is', 'or'] as const) siteChain[method].mockReturnValue(siteChain);
+  mockVisitMaybeSingle.mockResolvedValue({ data: { id: VISIT_ID }, error: null });
+  mockSiteMaybeSingle.mockResolvedValue({ data: { id: 7 }, error: null });
+  mockTableFrom.mockImplementation((table: string) => {
+    if (table === 'form_responses') return visitChain;
+    if (table === 'sites_pa') return siteChain;
+    return { insert: mockInsert };
+  });
   mockInsert.mockImplementation(() => ({ select: mockInsertSelect }));
   mockInsertSelect.mockImplementation(() => ({ single: mockInsertSingle }));
   mockInsertOk();
@@ -72,17 +104,23 @@ describe('saveGpxTrack (US 2.0.9)', () => {
   it('saves a valid track for an approved steward and links it to the site and the account (AT1)', async () => {
     mockCaller('steward');
 
-    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx');
+    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx', VISIT_ID);
 
     expect(result).toEqual({ success: true, trackId: 42, trackPointCount: 2 });
     expect(mockTableFrom).toHaveBeenCalledWith('gpx_tracks');
     expect(mockInsert).toHaveBeenCalledWith({
       site_id: 7,
       user_id: 'caller-id',
+      form_response_id: VISIT_ID,
       storage_path: VALID_PATH,
       original_file_name: 'site-visit.gpx',
       track_point_count: 2,
     });
+    // The visit must be current, active and on the same site (#334 AT2).
+    expect(visitChain.eq).toHaveBeenCalledWith('id', VISIT_ID);
+    expect(visitChain.eq).toHaveBeenCalledWith('site_id', 7);
+    expect(visitChain.eq).toHaveBeenCalledWith('is_active', true);
+    expect(visitChain.is).toHaveBeenCalledWith('archived_at', null);
     // A saved file is kept in the bucket for read-back (AT4), not removed.
     expect(mockRemove).not.toHaveBeenCalled();
   });
@@ -90,7 +128,7 @@ describe('saveGpxTrack (US 2.0.9)', () => {
   it('also saves for an approved admin (AT1)', async () => {
     mockCaller('admin');
 
-    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx');
+    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx', VISIT_ID);
 
     expect(result.success).toBe(true);
   });
@@ -108,7 +146,7 @@ describe('saveGpxTrack (US 2.0.9)', () => {
       mockCaller('viewer');
     }
 
-    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx');
+    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx', VISIT_ID);
 
     expect(result).toEqual({
       success: false,
@@ -122,7 +160,7 @@ describe('saveGpxTrack (US 2.0.9)', () => {
   it('refuses a file without the .gpx extension (AT2)', async () => {
     mockCaller('steward');
 
-    const result = await saveGpxTrack(7, VALID_PATH, 'notes.txt');
+    const result = await saveGpxTrack(7, VALID_PATH, 'notes.txt', VISIT_ID);
 
     expect(result).toEqual({ success: false, error: 'Only .gpx files are accepted.' });
     expect(mockDownload).not.toHaveBeenCalled();
@@ -141,7 +179,7 @@ describe('saveGpxTrack (US 2.0.9)', () => {
   ])('refuses %s before any storage call', async (_label, path) => {
     mockCaller('steward');
 
-    const result = await saveGpxTrack(7, path, 'visit.gpx');
+    const result = await saveGpxTrack(7, path, 'visit.gpx', VISIT_ID);
 
     expect(result).toEqual({ success: false, error: 'The upload path is not valid.' });
     expect(mockDownload).not.toHaveBeenCalled();
@@ -151,7 +189,7 @@ describe('saveGpxTrack (US 2.0.9)', () => {
   it('accepts a file name that only holds two dots, like visit..gpx', async () => {
     mockCaller('steward');
 
-    const result = await saveGpxTrack(7, 'caller-id/upload-1/visit..gpx', 'visit..gpx');
+    const result = await saveGpxTrack(7, 'caller-id/upload-1/visit..gpx', 'visit..gpx', VISIT_ID);
 
     expect(result.success).toBe(true);
     expect(mockInsert).toHaveBeenCalledTimes(1);
@@ -164,7 +202,8 @@ describe('saveGpxTrack (US 2.0.9)', () => {
     const result = await saveGpxTrack(
       7,
       'someone-else/upload-1/site-visit.gpx',
-      'site-visit.gpx'
+      'site-visit.gpx',
+      VISIT_ID
     );
 
     expect(result).toEqual({
@@ -180,7 +219,7 @@ describe('saveGpxTrack (US 2.0.9)', () => {
     mockCaller('steward');
     const longName = `${'a'.repeat(150)} ${'b'.repeat(70)}.gpx`;
 
-    const result = await saveGpxTrack(7, VALID_PATH, longName);
+    const result = await saveGpxTrack(7, VALID_PATH, longName, VISIT_ID);
 
     expect(result.success).toBe(true);
     const insertedRow = mockInsert.mock.calls[0][0] as { original_file_name: string };
@@ -193,7 +232,7 @@ describe('saveGpxTrack (US 2.0.9)', () => {
     mockCaller('steward');
     const exactName = `${'a'.repeat(196)}.gpx`;
 
-    const result = await saveGpxTrack(7, VALID_PATH, exactName);
+    const result = await saveGpxTrack(7, VALID_PATH, exactName, VISIT_ID);
 
     expect(result.success).toBe(true);
     const insertedRow = mockInsert.mock.calls[0][0] as { original_file_name: string };
@@ -204,7 +243,7 @@ describe('saveGpxTrack (US 2.0.9)', () => {
     mockCaller('steward');
     const overName = `${'a'.repeat(197)}.gpx`;
 
-    const result = await saveGpxTrack(7, VALID_PATH, overName);
+    const result = await saveGpxTrack(7, VALID_PATH, overName, VISIT_ID);
 
     expect(result.success).toBe(true);
     const insertedRow = mockInsert.mock.calls[0][0] as { original_file_name: string };
@@ -215,7 +254,7 @@ describe('saveGpxTrack (US 2.0.9)', () => {
   it('refuses a non-string file name without touching storage', async () => {
     mockCaller('steward');
 
-    const result = await saveGpxTrack(7, VALID_PATH, undefined as unknown as string);
+    const result = await saveGpxTrack(7, VALID_PATH, undefined as unknown as string, VISIT_ID);
 
     expect(result).toEqual({ success: false, error: 'Only .gpx files are accepted.' });
     expect(mockDownload).not.toHaveBeenCalled();
@@ -225,7 +264,7 @@ describe('saveGpxTrack (US 2.0.9)', () => {
   it('refuses a non-string storage path without touching storage', async () => {
     mockCaller('steward');
 
-    const result = await saveGpxTrack(7, undefined as unknown as string, 'visit.gpx');
+    const result = await saveGpxTrack(7, undefined as unknown as string, 'visit.gpx', VISIT_ID);
 
     expect(result).toEqual({ success: false, error: 'The upload path is not valid.' });
     expect(mockDownload).not.toHaveBeenCalled();
@@ -236,7 +275,7 @@ describe('saveGpxTrack (US 2.0.9)', () => {
     mockCaller('steward');
     mockDownloadOk(encode('this is not xml at all'));
 
-    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx');
+    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx', VISIT_ID);
 
     expect(result).toEqual({ success: false, error: 'The file is not a valid GPX track.' });
     expect(mockInsert).not.toHaveBeenCalled();
@@ -247,7 +286,7 @@ describe('saveGpxTrack (US 2.0.9)', () => {
     mockCaller('steward');
     mockDownloadOk(encode('<gpx><wpt lat="1" lon="2"/></gpx>'));
 
-    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx');
+    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx', VISIT_ID);
 
     expect(result).toEqual({ success: false, error: 'The GPX file has no track points.' });
     expect(mockInsert).not.toHaveBeenCalled();
@@ -258,7 +297,7 @@ describe('saveGpxTrack (US 2.0.9)', () => {
     mockCaller('steward');
     mockDownloadOk(new Uint8Array(50 * 1024 * 1024 + 1));
 
-    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx');
+    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx', VISIT_ID);
 
     expect(result).toEqual({ success: false, error: 'The file is larger than 50 MB.' });
     expect(mockInsert).not.toHaveBeenCalled();
@@ -269,7 +308,7 @@ describe('saveGpxTrack (US 2.0.9)', () => {
     mockCaller('steward');
     mockInsertSingle.mockResolvedValue({ data: null, error: { message: 'new row violates policy' } });
 
-    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx');
+    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx', VISIT_ID);
 
     expect(result).toEqual({ success: false, error: 'The track could not be saved. Try again.' });
     expect(mockRemove).toHaveBeenCalledWith([VALID_PATH]);
@@ -279,7 +318,7 @@ describe('saveGpxTrack (US 2.0.9)', () => {
     mockCaller('steward');
     mockDownload.mockResolvedValue({ data: null, error: { message: 'not found' } });
 
-    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx');
+    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx', VISIT_ID);
 
     expect(result.success).toBe(false);
     expect(mockInsert).not.toHaveBeenCalled();
@@ -292,12 +331,14 @@ describe('saveGpxTrack (US 2.0.9)', () => {
     const first = await saveGpxTrack(
       7,
       'caller-id/upload-1/morning.gpx',
-      'morning.gpx'
+      'morning.gpx',
+      VISIT_ID
     );
     const second = await saveGpxTrack(
       7,
       'caller-id/upload-2/afternoon.gpx',
-      'afternoon.gpx'
+      'afternoon.gpx',
+      VISIT_ID
     );
 
     expect(first).toEqual({ success: true, trackId: 42, trackPointCount: 2 });
@@ -306,5 +347,137 @@ describe('saveGpxTrack (US 2.0.9)', () => {
     expect(mockInsert.mock.calls[0][0]).toMatchObject({ original_file_name: 'morning.gpx' });
     expect(mockInsert.mock.calls[1][0]).toMatchObject({ original_file_name: 'afternoon.gpx' });
     expect(mockRemove).not.toHaveBeenCalled();
+  });
+
+  it('(F004 #334 AT2) refuses a track with no visit and removes the staged file', async () => {
+    mockCaller('steward');
+
+    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx', 0);
+
+    expect(result).toEqual({ success: false, error: 'Choose the visit this track belongs to.' });
+    expect(mockVisitMaybeSingle).not.toHaveBeenCalled();
+    expect(mockDownload).not.toHaveBeenCalled();
+    expect(mockInsert).not.toHaveBeenCalled();
+    expect(mockRemove).toHaveBeenCalledWith([VALID_PATH]);
+  });
+
+  it('(F004 #334 AT2) refuses a visit that is not a current report of this site', async () => {
+    mockCaller('steward');
+    mockVisitMaybeSingle.mockResolvedValue({ data: null, error: null });
+
+    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx', VISIT_ID);
+
+    expect(result).toEqual({
+      success: false,
+      error: 'The selected visit was not found on this site. Choose another visit.',
+    });
+    expect(mockVisitMaybeSingle).toHaveBeenCalledTimes(1);
+    expect(mockDownload).not.toHaveBeenCalled();
+    expect(mockInsert).not.toHaveBeenCalled();
+    expect(mockRemove).toHaveBeenCalledWith([VALID_PATH]);
+  });
+
+  it('(F004 #334 AT2) refuses the track when the visit check fails', async () => {
+    mockCaller('steward');
+    mockVisitMaybeSingle.mockResolvedValue({ data: null, error: { message: 'relation missing' } });
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx', VISIT_ID);
+
+    expect(result).toEqual({ success: false, error: 'The track could not be saved. Try again.' });
+    expect(mockDownload).not.toHaveBeenCalled();
+    expect(mockInsert).not.toHaveBeenCalled();
+    expect(mockRemove).toHaveBeenCalledWith([VALID_PATH]);
+  });
+  it('(#334) refuses an archived or inactive site for a steward and removes the staged file', async () => {
+    mockCaller('steward');
+    mockSiteMaybeSingle.mockResolvedValue({ data: null, error: null });
+
+    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx', VISIT_ID);
+
+    expect(result).toEqual({ success: false, error: 'The selected site was not found.' });
+    expect(siteChain.eq).toHaveBeenCalledWith('id', 7);
+    expect(siteChain.is).toHaveBeenCalledWith('archived_at', null);
+    expect(siteChain.or).toHaveBeenCalledWith('is_active.eq.true,is_active.is.null');
+    expect(mockVisitMaybeSingle).not.toHaveBeenCalled();
+    expect(mockDownload).not.toHaveBeenCalled();
+    expect(mockInsert).not.toHaveBeenCalled();
+    expect(mockRemove).toHaveBeenCalledWith([VALID_PATH]);
+  });
+
+  it('(#334) lets an admin save to an inactive site, but not an archived one', async () => {
+    mockCaller('admin');
+
+    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx', VISIT_ID);
+
+    expect(result.success).toBe(true);
+    expect(siteChain.is).toHaveBeenCalledWith('archived_at', null);
+    expect(siteChain.or).not.toHaveBeenCalled();
+  });
+
+  it('(#334) refuses the track when the site check fails', async () => {
+    mockCaller('steward');
+    mockSiteMaybeSingle.mockResolvedValue({ data: null, error: { message: 'relation missing' } });
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx', VISIT_ID);
+
+    expect(result).toEqual({ success: false, error: 'The track could not be saved. Try again.' });
+    expect(mockInsert).not.toHaveBeenCalled();
+    expect(mockRemove).toHaveBeenCalledWith([VALID_PATH]);
+  });
+});
+
+describe('saveGpxTrack retried save (#426 F51)', () => {
+  const DUPLICATE_PATH_ERROR = {
+    code: '23505',
+    message: 'duplicate key value violates unique constraint "gpx_tracks_storage_path_key"',
+  };
+  const mockLookupEq = jest.fn();
+  const mockLookupSingle = jest.fn();
+
+  beforeEach(() => {
+    mockTableFrom.mockImplementation((table: string) => {
+      if (table === 'form_responses') return visitChain;
+      if (table === 'sites_pa') return siteChain;
+      return { insert: mockInsert, select: () => ({ eq: mockLookupEq }) };
+    });
+    mockLookupEq.mockImplementation(() => ({ single: mockLookupSingle }));
+    mockInsertSingle.mockResolvedValue({ data: null, error: DUPLICATE_PATH_ERROR });
+  });
+
+  it('(#426 F51) returns the row that the first save made and keeps the file', async () => {
+    mockCaller('steward');
+    mockLookupSingle.mockResolvedValue({ data: { id: 17, track_point_count: 2 }, error: null });
+
+    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx', VISIT_ID);
+
+    expect(result).toEqual({ success: true, trackId: 17, trackPointCount: 2 });
+    expect(mockLookupEq).toHaveBeenCalledWith('storage_path', VALID_PATH);
+    expect(mockRemove).not.toHaveBeenCalled();
+  });
+
+  it('(#426 F51) keeps the file of the saved row when that row cannot be read back', async () => {
+    mockCaller('steward');
+    mockLookupSingle.mockResolvedValue({ data: null, error: { message: 'timeout' } });
+
+    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx', VISIT_ID);
+
+    expect(result).toEqual({ success: false, error: 'The track could not be saved. Try again.' });
+    expect(mockRemove).not.toHaveBeenCalled();
+  });
+
+  it('(#426 F51) still removes the file when a different unique constraint refuses the row', async () => {
+    mockCaller('steward');
+    mockInsertSingle.mockResolvedValue({
+      data: null,
+      error: { code: '23505', message: 'duplicate key value violates unique constraint "gpx_tracks_pkey"' },
+    });
+
+    const result = await saveGpxTrack(7, VALID_PATH, 'site-visit.gpx', VISIT_ID);
+
+    expect(result).toEqual({ success: false, error: 'The track could not be saved. Try again.' });
+    expect(mockLookupEq).not.toHaveBeenCalled();
+    expect(mockRemove).toHaveBeenCalledWith([VALID_PATH]);
   });
 });

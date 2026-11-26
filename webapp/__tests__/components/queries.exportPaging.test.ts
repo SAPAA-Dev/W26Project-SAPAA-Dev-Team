@@ -4,6 +4,7 @@ import {
   getFormResponsesForSiteIds,
 } from '../../lib/pdf/reportQueries';
 import { createServerSupabase } from '../../utils/supabase/server';
+import { READ_DENIED } from '../../utils/supabase/queryErrors';
 
 jest.mock('../../utils/supabase/server', () => ({
   createServerSupabase: jest.fn(),
@@ -164,19 +165,19 @@ describe('bulk export answers (US 7.0.6 AT2)', () => {
     ]);
   });
 
-  it('US 7.0.6 AT2: leaves out archived and deactivated reports, as the site page does', async () => {
+  it('(F004a AT1) a bulk export with explicit ids leaves out archived reports and includes deactivated ones', async () => {
     const pageQuery = pagedQuery([{ data: [], error: null }]);
     mockTables(pageQuery);
     await getFormResponsesBySite('Beaver Hills');
     const exportQuery = pagedQuery([{ data: [], error: null }]);
     mockTables(exportQuery);
-    const bySite = await getFormResponsesForSiteIds([7], {});
+    const bySite = await getFormResponsesForSiteIds([7], {}, true);
 
     expect(bySite.size).toBe(0);
-    for (const query of [pageQuery, exportQuery]) {
-      expect(query.is).toHaveBeenCalledWith('archived_at', null);
-      expect(query.eq).toHaveBeenCalledWith('is_active', true);
-    }
+    expect(pageQuery.is).toHaveBeenCalledWith('archived_at', null);
+    expect(pageQuery.eq).toHaveBeenCalledWith('is_active', true);
+    expect(exportQuery.is).toHaveBeenCalledWith('archived_at', null);
+    expect(exportQuery.eq).not.toHaveBeenCalledWith('is_active', true);
   });
 
   it('1.0.3 AT3: removes hidden answers for another approved steward', async () => {
@@ -229,5 +230,77 @@ describe('bulk export answers (US 7.0.6 AT2)', () => {
     expect(reports[0].answers).toEqual([
       expect.objectContaining({ question_id: 9, obs_comm: 'Private', is_hidden: true }),
     ]);
+  });
+});
+
+// #525: the export picker lists disabled and unpublished reports. The export reads must return them,
+// while the ordinary site page read still hides them.
+describe('#525 export reads include inactive reports', () => {
+  function setupSiteRead(pages: Array<{ data: unknown[] | null; error: unknown }>) {
+    const responses = pagedQuery(pages);
+    const site = pagedQuery([]);
+    site.single = jest.fn(() => Promise.resolve({ data: { id: 7 }, error: null }));
+    const questions = pagedQuery([]);
+    questions.in = jest.fn(() => Promise.resolve({ data: [], error: null }));
+    const tables: Record<string, unknown> = { sites_pa: site, questions, form_responses: responses };
+    (createServerSupabase as jest.Mock).mockReturnValue({
+      from: jest.fn((table: string) => tables[table]),
+    });
+    return responses;
+  }
+
+  it('(F004a AT1) a site export reads disabled and unpublished reports too', async () => {
+    const responses = setupSiteRead([{ data: rows(2), error: null }]);
+
+    await getFormResponsesBySite('Beaver Hills', { includeInactive: true });
+
+    expect(responses.eq).toHaveBeenCalledTimes(1);
+    expect(responses.eq).toHaveBeenCalledWith('site_id', 7);
+  });
+
+  it('(F004a AT1 failure) the ordinary site page read still hides inactive reports', async () => {
+    const responses = setupSiteRead([{ data: rows(1), error: null }]);
+
+    await getFormResponsesBySite('Beaver Hills');
+
+    expect(responses.eq).toHaveBeenCalledWith('is_active', true);
+  });
+
+  it('(F004a AT1) a multi-site export reads disabled reports when the ids are explicit', async () => {
+    const responses = pagedQuery([{ data: [], error: null }]);
+    (createServerSupabase as jest.Mock).mockReturnValue({ from: jest.fn(() => responses) });
+
+    await getFormResponsesForSiteIds([7], {}, true);
+
+    expect(responses.eq).not.toHaveBeenCalledWith('is_active', true);
+  });
+
+  it('(F004a AT2) a multi-site export reads active reports by default', async () => {
+    const responses = pagedQuery([{ data: [], error: null }]);
+    (createServerSupabase as jest.Mock).mockReturnValue({ from: jest.fn(() => responses) });
+
+    await getFormResponsesForSiteIds([7], {});
+
+    expect(responses.eq).toHaveBeenCalledWith('is_active', true);
+  });
+
+  it('(F004a AT1 failure) refuses a steward who asks for inactive reports', async () => {
+    const { createClient } = jest.requireMock('../../utils/supabase/server');
+    (createClient as jest.Mock).mockResolvedValue({
+      auth: {
+        getUser: jest.fn().mockResolvedValue({
+          data: { user: { id: 'u1', app_metadata: { role: 'steward', authenticated: true } } },
+          error: null,
+        }),
+      },
+    });
+    // A valid site and an empty page: without the role check the read would succeed, so
+    // only the permission error satisfies this test.
+    const responses = setupSiteRead([{ data: [], error: null }]);
+    (createServerSupabase as jest.Mock).mockClear();
+
+    await expect(getFormResponsesBySite('Beaver Hills', { includeInactive: true })).rejects.toThrow(READ_DENIED);
+    expect(createServerSupabase).not.toHaveBeenCalled();
+    expect(responses.eq).not.toHaveBeenCalled();
   });
 });

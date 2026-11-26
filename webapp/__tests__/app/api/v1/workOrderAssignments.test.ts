@@ -367,7 +367,7 @@ describe('(US 11.0.4) completion and close', () => {
     expect(opsOf('work_orders', 'update')).toHaveLength(0);
   });
 
-  it('(US 11.0.4 AT2) closes the order in one database call after a complete report with a stored photo', async () => {
+  it('(US 11.0.4 AT2) (#365 AT2) closes the order in one database call after a complete report with a stored photo', async () => {
     queue('work_orders', 'select', { data: order() });
     queue('work_order_time_entries', 'select', { data: [] });
     queue('work_order_assignments', 'select', { data: [reportRow({ completed_condition_ids: [11, 12] })] });
@@ -384,7 +384,7 @@ describe('(US 11.0.4) completion and close', () => {
     expect(opsOf('work_order_assignments', 'update')).toHaveLength(0);
   });
 
-  it('(US 11.0.4 AT2) refuses a close with no completion report', async () => {
+  it('(US 11.0.4 AT2) (#365 AT2) refuses a close with no completion report', async () => {
     queue('work_orders', 'select', { data: order() });
     queue('work_order_time_entries', 'select', { data: [] });
     queue('work_order_assignments', 'select', { data: [] });
@@ -394,7 +394,7 @@ describe('(US 11.0.4) completion and close', () => {
     expect(rpcCalls).toHaveLength(0);
   });
 
-  it('(US 11.0.4 AT2) refuses a close while a linked task is unchecked', async () => {
+  it('(US 11.0.4 AT2) (#365 AT2) refuses a close while a linked task is unchecked', async () => {
     queue('work_orders', 'select', { data: order() });
     queue('work_order_time_entries', 'select', { data: [] });
     queue('work_order_assignments', 'select', { data: [reportRow({ completed_condition_ids: [11] })] });
@@ -405,7 +405,7 @@ describe('(US 11.0.4) completion and close', () => {
     expect(rpcCalls).toHaveLength(0);
   });
 
-  it('(US 11.0.4 AT2) refuses a close when the after photo is not in the bucket', async () => {
+  it('(US 11.0.4 AT2) (#365 AT2) refuses a close when the after photo is not in the bucket', async () => {
     queue('work_orders', 'select', { data: order() });
     queue('work_order_time_entries', 'select', { data: [] });
     queue('work_order_assignments', 'select', { data: [reportRow()] });
@@ -416,7 +416,7 @@ describe('(US 11.0.4) completion and close', () => {
     expect(rpcCalls).toHaveLength(0);
   });
 
-  it('(US 11.0.4 AT2) leaves the order open when the database close fails', async () => {
+  it('(US 11.0.4 AT2) (#365 AT2) leaves the order open when the database close fails', async () => {
     queue('work_orders', 'select', { data: order() });
     queue('work_order_time_entries', 'select', { data: [] });
     queue('work_order_assignments', 'select', { data: [reportRow()] });

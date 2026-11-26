@@ -29,7 +29,7 @@ function read<T>(key: string, fetcher: () => Promise<T>) {
 }
 
 export function useApi<T>(key: string | null, fetcher: () => Promise<T>, keepPreviousWithin?: string) {
-  const [entry, setEntry] = useState(() => ({ key, data: key ? cache.get(key)?.data as T | undefined : undefined }));
+  const [entry, setEntry] = useState(() => ({ key, data: key ? cache.get(key)?.data as T | undefined : undefined, attempt: -1 }));
   const [failure, setFailure] = useState<{ key: string | null; error: Error | null }>({ key, error: null });
   const data = entry.key === key ? entry.data : key ? cache.get(key)?.data as T | undefined : undefined;
   const error = failure.key === key ? failure.error : null;
@@ -44,7 +44,7 @@ export function useApi<T>(key: string | null, fetcher: () => Promise<T>, keepPre
     pending.promise.then(
       (value) => {
         if (!current()) return;
-        setEntry({ key, data: value as T });
+        setEntry({ key, data: value as T, attempt });
         setFailure({ key, error: null });
       },
       (error) => { if (current()) setFailure({ key, error }); },
@@ -69,17 +69,22 @@ export function useApi<T>(key: string | null, fetcher: () => Promise<T>, keepPre
     data: data === undefined ? previous : data,
     error,
     loading: !data && !error,
+    refreshing: !!key && !error && (entry.key !== key || entry.attempt !== attempt),
     refetch: () => { if (key) invalidate(key); },
   };
+}
+
+/** Clears one read without refetching it in a mounted view that is about to close. */
+export function evictCachedRead(key: string) {
+  generations.set(key, (generations.get(key) ?? 0) + 1);
+  cache.delete(key);
+  inflight.delete(key);
 }
 
 export function invalidate(prefix: string) {
   freshReads();
   for (const key of new Set([...cache.keys(), ...inflight.keys()])) {
-    if (!key.startsWith(prefix)) continue;
-    generations.set(key, (generations.get(key) ?? 0) + 1);
-    cache.delete(key);
-    inflight.delete(key);
+    if (key.startsWith(prefix)) evictCachedRead(key);
   }
   for (const revalidate of live) revalidate(prefix);
 }

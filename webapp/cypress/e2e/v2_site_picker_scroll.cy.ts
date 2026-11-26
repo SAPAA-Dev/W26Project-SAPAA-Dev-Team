@@ -64,7 +64,8 @@ function assertInternalScrolling() {
 
   cy.contains("button", "Scroll Test Site 60").should("be.visible");
   cy.window().then((appWindow) => {
-    cy.get('dialog[open]').then(($dialog) => {
+    // Retry until the sheet's slide-in transition finishes; a single read can catch it mid-move.
+    cy.get('dialog[open]').should(($dialog) => {
       const bounds = $dialog[0].getBoundingClientRect();
       expect(bounds.top).to.be.at.least(0);
       expect(bounds.bottom).to.be.at.most(appWindow.innerHeight);
@@ -78,15 +79,23 @@ describe("v2 Site picker scrolling", () => {
     it(`(v2 contrast AT1) keeps admin and KML button rings inside scroll edges at ${width}px`, () => {
       cy.viewport(width, 900);
       cy.visit('/v2/sites');
+      // Wait for the list to render before the admin bar is checked.
+      cy.get('#site-search').should('exist');
       cy.get('[role="toolbar"][aria-label="Admin"]').as('toolbar');
-      cy.contains('button', 'Never inspected').focus();
-      cy.press(Cypress.Keyboard.Keys.TAB);
-      cy.get('@toolbar').find('button:not(:disabled)').each(($button, index) => {
-        if (index > 0) cy.press(Cypress.Keyboard.Keys.TAB);
-        cy.wrap($button).should('be.focused').and('match', ':focus-visible')
-          .and('have.css', 'outline-offset', '-4px')
-          .and('have.css', 'outline-width', '2px')
-          .and('have.css', 'box-shadow').and('include', 'rgb(244, 241, 232) 0px 0px 0px 2px inset');
+      // The headless AUT window never takes OS focus, so document.activeElement stays on <body>.
+      // Focus each button and check the ring it gets, inside one retrying assertion that re-queries
+      // the bar, which the arriving counts re-render.
+      cy.get('@toolbar').find('button:not(:disabled)').should(($buttons) => {
+        $buttons.each((index, element) => {
+          const button = element as HTMLElement;
+          button.focus();
+          const style = getComputedStyle(button);
+          const label = (button.textContent ?? button.getAttribute('aria-label') ?? '').trim().replace(/\s+/g, ' ') || `button ${index}`;
+          expect(button.matches(':focus-visible'), `${label} is focus-visible`).to.equal(true);
+          expect(style.outlineOffset, `${label} outline-offset`).to.equal('-4px');
+          expect(style.outlineWidth, `${label} outline-width`).to.equal('2px');
+          expect(style.boxShadow, `${label} box-shadow`).to.include('rgb(244, 241, 232) 0px 0px 0px 2px inset');
+        });
       });
       cy.get('@toolbar').then(($toolbar) => {
         if ($toolbar[0].scrollWidth > $toolbar[0].clientWidth) cy.wrap($toolbar).scrollTo('right');

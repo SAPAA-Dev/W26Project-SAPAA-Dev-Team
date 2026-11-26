@@ -1,6 +1,7 @@
 /** @jest-environment node */
 const mockGetUser = jest.fn();
 const mockGetTracksForMap = jest.fn();
+const mockGetSiteVisits = jest.fn();
 const mockSaveGpxTrack = jest.fn();
 const mockFindSite = jest.fn();
 const mockSignedUpload = jest.fn();
@@ -19,10 +20,16 @@ const sessionClient = {
 
 jest.mock('@/utils/supabase/server', () => ({
   createClient: async () => sessionClient,
-  createServerSupabase: () => ({ storage: { from: () => ({ createSignedUploadUrl: (p: string) => mockSignedUpload(p) }) } }),
+  createServerSupabase: () => ({
+    from: () => ({
+      select: () => ({ eq: () => ({ order: () => mockSelectList() }) }),
+    }),
+    storage: { from: () => ({ createSignedUploadUrl: (p: string) => mockSignedUpload(p) }) },
+  }),
 }));
 jest.mock('@/utils/supabase/tracks', () => ({
   getGpxTracksForMap: () => mockGetTracksForMap(),
+  getSiteVisits: (...a: unknown[]) => mockGetSiteVisits(...a),
 }));
 jest.mock('@/utils/supabase/sites', () => ({
   setSiteBoundaryColor: jest.fn(),
@@ -34,7 +41,7 @@ jest.mock('@/lib/personLabels', () => ({ getPersonLabels: (...a: unknown[]) => m
 jest.mock('@/lib/api/v1/server/sites', () => ({ findSite: (...a: unknown[]) => mockFindSite(...a) }));
 
 import { HttpError, type Caller } from '@/lib/api/v1/server/auth';
-import { createTrackUpload, deleteTrack, getTrackLines, listSiteTracks, saveTrack } from '@/lib/api/v1/server/tracks';
+import { createTrackUpload, deleteTrack, getTrackLines, listSiteTracks, listSiteVisits, saveTrack } from '@/lib/api/v1/server/tracks';
 
 const steward: Caller = { userId: 'u1', email: 's@x.ca', isAdmin: false };
 const admin: Caller = { userId: 'a1', email: 'a@x.ca', isAdmin: true };
@@ -67,8 +74,9 @@ describe('GPX track routes: who may use them (US 2.0.9)', () => {
     for (const call of [
       () => getTrackLines(),
       () => listSiteTracks(steward, 'Pembina'),
+      () => listSiteVisits(steward, 'Pembina'),
       () => createTrackUpload(steward, 'Pembina'),
-      () => saveTrack(steward, 'Pembina', { path: 'p', fileName: 'a.gpx' }),
+      () => saveTrack(steward, 'Pembina', { path: 'p', fileName: 'a.gpx', formResponseId: 11 }),
       () => deleteTrack(steward, 'Pembina', '3'),
     ]) {
       expect(await status(call())).toBe(403);
@@ -104,6 +112,78 @@ describe('listSiteTracks', () => {
     });
     expect((await listSiteTracks(steward, 'Pembina')).map((t) => t.canDelete)).toEqual([true, false]);
     expect((await listSiteTracks(admin, 'Pembina')).map((t) => t.canDelete)).toEqual([true, true]);
+  });
+});
+
+describe('listSiteTracks: the visit (F004 #334 AT3)', () => {
+  it('returns the visit each track belongs to, and null for an older track', async () => {
+    mockSelectList.mockResolvedValue({
+      data: [
+        {
+          id: 1, original_file_name: 'a.gpx', track_point_count: 5, created_at: 't', user_id: 'u1',
+          form_responses: { id: 11, inspection_no: 'SIR-11', inspection_date: '2026-11-01', created_at: '2026-11-01T12:00:00Z', archived_at: null },
+        },
+        { id: 2, original_file_name: 'b.gpx', track_point_count: 9, created_at: 't', user_id: 'u1', form_responses: null },
+      ],
+      error: null,
+    });
+
+    const tracks = await listSiteTracks(steward, 'Pembina');
+
+    expect(tracks[0].visit).toEqual({
+      id: 11,
+      inspectionNo: 'SIR-11',
+      inspectionDate: '2026-11-01',
+      createdAt: '2026-11-01T12:00:00Z',
+    });
+    expect(tracks[1].visit).toBeNull();
+  });
+
+  it('(F004 #334 AT3 failure) hides an archived visit from a steward but keeps the track', async () => {
+    mockSelectList.mockResolvedValue({
+      data: [
+        {
+          id: 1, original_file_name: 'a.gpx', track_point_count: 5, created_at: 't', user_id: 'u1',
+          form_responses: { id: 11, inspection_no: 'SIR-11', inspection_date: '2026-11-01', created_at: '2026-11-01T12:00:00Z', archived_at: '2026-11-02T12:00:00Z' },
+        },
+      ],
+      error: null,
+    });
+
+    const tracks = await listSiteTracks(steward, 'Pembina');
+
+    expect(tracks[0].id).toBe(1);
+    expect(tracks[0].visit).toBeNull();
+  });
+
+  it('(F004 #334 AT3) shows an archived visit to an admin', async () => {
+    mockSelectList.mockResolvedValue({
+      data: [
+        {
+          id: 1, original_file_name: 'a.gpx', track_point_count: 5, created_at: 't', user_id: 'u1',
+          form_responses: { id: 11, inspection_no: 'SIR-11', inspection_date: '2026-11-01', created_at: '2026-11-01T12:00:00Z', archived_at: '2026-11-02T12:00:00Z' },
+        },
+      ],
+      error: null,
+    });
+
+    const tracks = await listSiteTracks(admin, 'Pembina');
+
+    expect(tracks[0].visit?.id).toBe(11);
+  });
+});
+
+describe('listSiteVisits (F004 #334 AT2)', () => {
+  it('reads the current visits of the site through the shared query', async () => {
+    mockGetSiteVisits.mockResolvedValue([
+      { id: 11, inspectionNo: 'SIR-11', inspectionDate: '2026-11-01', createdAt: '2026-11-01T12:00:00Z' },
+    ]);
+
+    const visits = await listSiteVisits(steward, 'Pembina');
+
+    expect(mockFindSite).toHaveBeenCalledWith('Pembina', false);
+    expect(mockGetSiteVisits).toHaveBeenCalledWith(7);
+    expect(visits).toHaveLength(1);
   });
 });
 
@@ -145,20 +225,31 @@ describe('createTrackUpload', () => {
 });
 
 describe('saveTrack', () => {
-  it('rejects a body that is not { path, fileName } text', async () => {
+  it('rejects a body that is not { path, fileName, formResponseId }', async () => {
     for (const body of [null, [], {}, { path: 'p' }, { path: 1, fileName: 'a.gpx' }, { path: 'p', fileName: {} }]) {
       expect(await status(saveTrack(steward, 'Pembina', body))).toBe(400);
     }
     expect(mockSaveGpxTrack).not.toHaveBeenCalled();
   });
 
+  it('(F004 #334 AT2) rejects a missing or invalid visit id', async () => {
+    for (const formResponseId of [undefined, null, 0, -1, 1.5, '11']) {
+      expect(await status(saveTrack(steward, 'Pembina', { path: 'p', fileName: 'a.gpx', formResponseId }))).toBe(400);
+    }
+    expect(mockSaveGpxTrack).not.toHaveBeenCalled();
+  });
+
   it('hands the checks to saveGpxTrack and maps its answer', async () => {
     mockSaveGpxTrack.mockResolvedValueOnce({ success: true, trackId: 11, trackPointCount: 42 });
-    expect(await saveTrack(steward, 'Pembina', { path: 'u1/x/track.gpx', fileName: 'a.gpx' })).toEqual({ id: 11, pointCount: 42 });
-    expect(mockSaveGpxTrack).toHaveBeenCalledWith(7, 'u1/x/track.gpx', 'a.gpx');
+    expect(await saveTrack(steward, 'Pembina', {
+      path: 'u1/x/track.gpx', fileName: 'a.gpx', formResponseId: 9,
+    })).toEqual({ id: 11, pointCount: 42 });
+    expect(mockSaveGpxTrack).toHaveBeenCalledWith(7, 'u1/x/track.gpx', 'a.gpx', 9);
 
     mockSaveGpxTrack.mockResolvedValueOnce({ success: false, error: 'The file is larger than 50 MB.' });
-    await expect(saveTrack(steward, 'Pembina', { path: 'p', fileName: 'a.gpx' })).rejects.toMatchObject({
+    await expect(saveTrack(steward, 'Pembina', {
+      path: 'p', fileName: 'a.gpx', formResponseId: 9,
+    })).rejects.toMatchObject({
       status: 400,
       message: 'The file is larger than 50 MB.',
     });

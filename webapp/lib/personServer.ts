@@ -372,11 +372,11 @@ export async function openPerson(admin: Admin, id: number): Promise<{ photoPath:
 // ---- validation ----
 
 /** undefined = leave alone, null = clear. */
-export function text(value: unknown, label: string, max: number): string | null | undefined {
+export function text(value: unknown, label: string, max: number, tooLong?: string): string | null | undefined {
   if (value === undefined || value === null) return value;
   if (typeof value !== 'string') throw new Invalid(`${label} must be text.`);
   const trimmed = value.trim();
-  if (trimmed.length > max) throw new Invalid(`${label} must be at most ${max} characters.`);
+  if (trimmed.length > max) throw new Invalid(tooLong ?? `${label} must be at most ${max} characters.`);
   return trimmed || null;
 }
 
@@ -410,8 +410,8 @@ export function profileColumns(patch: PersonProfileInput): Record<string, unknow
     if (!PERSON_TYPES.includes(patch.personType)) throw new Invalid(TYPE_ERROR);
     columns.person_type = patch.personType;
   }
-  put('first_name', text(patch.firstName, 'First name', 100));
-  put('last_name', text(patch.lastName, 'Last name', 100));
+  put('first_name', text(patch.firstName, 'First name', 100, 'First name can be up to 100 characters.'));
+  put('last_name', text(patch.lastName, 'Last name', 100, 'Last name can be up to 100 characters.'));
   put('other_names', text(patch.otherNames, 'Other names', 100));
   put('nickname', text(patch.nickname, 'Nickname', 100));
   put('pronouns', text(patch.pronouns, 'Pronouns', 100));
@@ -431,7 +431,7 @@ export function profileColumns(patch: PersonProfileInput): Record<string, unknow
     }
     columns.nearest_leap_year = year;
   }
-  put('biography', text(patch.biography, 'Biography', 500));
+  put('biography', text(patch.biography, 'Biography', 500, 'The biography must be 500 characters or fewer.'));
   for (const [key, [column, label, max]] of Object.entries(EMERGENCY_COLUMNS)) {
     put(column, text(patch.emergencyContact?.[key as keyof typeof EMERGENCY_COLUMNS], label, max));
   }

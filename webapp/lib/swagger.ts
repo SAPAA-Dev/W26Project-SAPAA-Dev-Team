@@ -275,7 +275,7 @@ export const openApiSpec = {
             type: "array",
             minItems: 1,
             items: { type: "integer", minimum: 1 },
-            description: "Inspection IDs to export. A single-report or single-site job fails if no selected inspections match. A multi-site job produces an empty-result PDF when no inspections match. Omit this field to use all matching inspections.",
+            description: "Inspection IDs to export. An Admin selection must include an existing, unarchived inspection or the server returns 400 before creating a job. Disabled, unarchived inspections are eligible. A single-report or single-site job fails if none match its filters. A multi-site job produces an empty-result PDF when no eligible inspections match its filters. Omit this field to use all matching inspections.",
           },
           sortOrder: {
             type: "string",
@@ -1084,6 +1084,14 @@ export const openApiSpec = {
               },
             },
           },
+          "400": {
+            description: "The inspection selection is empty or invalid, or no selected ID in an Admin request refers to an existing, unarchived inspection",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ErrorResponse" },
+              },
+            },
+          },
           "401": {
             description: "Unauthorized",
             content: {
@@ -1103,6 +1111,14 @@ export const openApiSpec = {
           },
           "500": {
             description: "Invalid request body, or failed to create export job",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ErrorResponse" },
+              },
+            },
+          },
+          "503": {
+            description: "The server could not check the selected inspections and no job was created",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/ErrorResponse" },

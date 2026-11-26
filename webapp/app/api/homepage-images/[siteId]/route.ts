@@ -30,7 +30,7 @@ export async function GET(
       .eq("site_id", numericSiteId)
       .order("date", { ascending: false });
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) { console.error(error); return NextResponse.json({ error: "Failed to load images" }, { status: 500 }); }
 
     const { data: site } = await supabase
       .from("sites_pa")

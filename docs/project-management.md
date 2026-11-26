@@ -1462,6 +1462,21 @@ Cypress check is ready for a human retest.
 caller before it signs each photo. The Jest tests reproduce the bug and verify access for the
 report owner and approved admins. See the [traceability matrix](traceability-matrix.md#sprint-4-dev-tasks).
 
+**F004a PDF export of the selected reports (#525), November 20, 2026.** Work is on
+`fix/f004a-pdf-export-selected-reports`. Cause: the export picker reads every unarchived
+report, but the export read kept only active reports. An admin could select a disabled or
+unpublished report and get a PDF without it, with no message. The export now reads every
+unarchived report in the selection, and the site picker marks the inactive rows. No schema
+change.
+
+| Task | Status | Evidence |
+|---|---|---|
+| Read active reports by default; include a disabled report only when an admin selects its id | Implemented; Jest pass | `webapp/lib/pdf/reportQueries.ts`, `webapp/lib/pdf/pdfDataFetcher.ts`; `webapp/__tests__/components/queries.exportPaging.test.ts`, `webapp/__tests__/lib/pdfDataFetcher.test.ts` |
+| Make the inactive read admin-only and refuse a steward's disabled single report | Implemented; Jest pass | `webapp/utils/supabase/reports.ts`, `webapp/app/api/pdf/route.ts`; `webapp/__tests__/components/queries.exportPaging.test.ts`, `webapp/__tests__/app/api/pdf.test.ts` |
+| Mark disabled and unpublished reports in the export picker | Implemented; Jest pass | `webapp/components/PdfExportModal.tsx`, `webapp/app/admin/sites/[id]/page.tsx`; `webapp/__tests__/components/PdfExportModal.test.tsx` |
+| Record the cause and update the API, UI, traceability and status records | Updated | Same branch as the code |
+| Human review and a real bulk export retest | Open | Team review and client retest |
+
 **Issues #409 and #410, November 12, 2026.** The PDF job access fix and the homepage image
 upload fix are combined on `fix/api-storage-security` for one PR into `sprint-4`. The PDF fix
 supplements US 7.0.1 and US 3.0.3. Both fixes are committed.
@@ -1538,6 +1553,18 @@ selection fixes.
 | #473 Open completed PDFs in a separate tab and preserve selection | Implemented | Link and dialog tests, job ownership and storage error tests, browser spec for a human run |
 | #480 Resolve review feedback | Implemented | Integrate #471, distinguish bulk and single-site empty results, hide stale links, guide Stewards, verify storage errors, and remove the repeated site read |
 | F004 client retest | Open | Repeat Frank's August 1, 2025 through December 31, 2026 export, check the empty result, and close the PDF tab to verify the app state |
+
+**F014a report owner picker (#530), November 20, 2026.** Work is on
+`feat/f014a-report-owner-picker`. The owner picker shows the linked person's display name and
+member number with the login email, and sorts the options by display name. There is no schema
+change.
+
+| Task | Status | Evidence |
+|---|---|---|
+| Read the display name and member number of each linked person | Implemented; Jest pass | `webapp/utils/admin-actions.ts`, `webapp/__tests__/lib/admin-actions.test.ts` |
+| Show and sort the owner options; keep a login with no person selectable | Implemented; Jest pass | `webapp/app/v2/_components/admin/AdminReportActions.tsx`, `webapp/__tests__/app/v2/adminGoLive.test.tsx` |
+| Update the API, UI, traceability and status records | Updated | Same branch as the code |
+| Human review and browser acceptance | Open | Team review and retest |
 
 **Issues #363 and #369, November 11, 2026: implemented on `fix/gallery-scope-and-v2-edit-return`.**
 Abhinav owns both. #369 limits both user gallery routes to the caller's own uploads; an Admin
@@ -1623,7 +1650,18 @@ browser checks in Sprint 4. For #457 and #458, `cypress/e2e/work_order_creation.
 `cypress/fixtures/test-image.jpg` to separate storage paths for the fallen tree and the missing
 sign. The combined work-order spec checks that both photos load. Both specs check for a local
 app and Supabase before sign-in. A human runs the seed and both specs, then records the result in
-the matrix. The specs are not in `E2E_LOCAL_SPECS` until that run passes.
+the matrix.
+
+**Sprint 5 follow-up, November 20, 2026.** Fix #426 F43 in the work order form and cover
+slow, failed and recovered condition reads. Keep selected conditions and the draft until the
+list loads. Require a deliberate removal when a selection is no longer available. Both work
+order specs are now in `E2E_LOCAL_SPECS` with the four other PoC specs. The #453 keyboard
+assertion is corrected after the November 19 CI failure. #453–#458 stay open until the team
+records passing browser results in the traceability matrix.
+
+PR #542 review follow-up covers the expired-cache case. The form waits for the current read
+even when it has an older conditions list. The component tests check the failed refresh and
+retry with the app's cache hook.
 
 | Story | Story issue | Browser test task | Test owner |
 |---|---|---|---|
@@ -1665,6 +1703,10 @@ a token reads only an allowlist of routes, the personal fields are `null`, hidde
 sent, and the CSV export guards against spreadsheet formulas. The migration
 `20261107000100_create_api_tokens.sql` must be run in the Supabase dashboard before the release, and
 Green reviews it ([#436](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/436)). The Cypress spec is written but not run locally.
+On November 20, 2026, Saumya checked the app database (`yizmvkfkgahyoqeznvki`): `api_tokens` exists with RLS
+on, no policies and no `anon` or `authenticated` grants, and the deployed `/api/v1/data` answers an
+unknown token with 401. Who first ran the file is not recorded. The Admin smoke test (create, read and
+revoke a token) is still open.
 
 **Open questions for Frank.** Who the two people are, and if SAPAA needs a data-sharing agreement.
 If steward names, emails and phone numbers may be shared: the data routes leave out `people`,
@@ -1858,7 +1900,7 @@ The seven issues #329 to #335 were written on October 26 from the Sprint 3 revie
 
 **Sprint 3 follow-up in Sprint 4.** Issue #329 adds tests for the map with and without site boundaries. Issue #331 checks the popup destination and the site page's report list. Issue #332 adds coverage for US 1.0.3 AT1 across both profile history pages and for US 4.0.4 AT4 across the report views and exports. These follow-ups add no story points.
 
-**US 2.0.4 follow-up ([#418](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/418), [PR #479](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/479)).** In review.
+**US 2.0.4 follow-up ([#418](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/418), [PR #479](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/479)).** Count fix merged in PR #479. Completion follow-up implemented on `fix/complete-site-delete-impact`; pending review and deployment.
 
 | Task | Status |
 |---|---|
@@ -1867,7 +1909,32 @@ The seven issues #329 to #335 were written on October 26 from the Sprint 3 revie
 | Ignore responses from closed dialogs and label the keyboard scroll region in the classic dialog | Implemented and tested |
 | Verify that dependent records are removed, inspection records stay, and a failed delete rolls back | Tested in local PostgreSQL |
 | Update the admin guide, design, migration instructions, and traceability matrix | Updated |
-| Review the schema change and apply the migration before deploying the dialogs | Pending Green review and release |
+| Count all later work order descendants and distinct unshared photos | Implemented; local PostgreSQL and dialog tests pass |
+| Queue photo cleanup with the database delete; retry storage failures after commit | Implemented; shared-reference, rollback and retry tests pass |
+| Keep the existing government and organization boundary behavior | Retained as documented in #418 reviewer check |
+| Map photo reuse and site-lock conflicts to actionable API errors | Implemented with real route-wrapper regression tests |
+| Prevent the site/order lock cycle and test close/delete concurrency | Reproduced the deadlocks; added non-waiting locks and two-session PostgreSQL tests |
+| Log cleanup failures and document private queue/helper grants | Implemented and tested |
+| Give the migration a unique version across the open PRs | Renamed to `20261120180000_complete_site_delete_impact.sql` |
+| Map site-lock conflicts while linking conditions to new work orders | Implemented; real API regression checks 409 and removal of the new order |
+| Complete cleanup jobs for photos that must be retained | Implemented; mixed-batch and retry tests preserve shared photos |
+| Clear the classic pending-cleanup notice after a completed retry | Implemented; failed and partial retry tests retain the notice |
+| Review the new schema change and apply the migration before deploying the dialogs | Pending Green review and human application |
+
+The snp05016 review follow-up passed 4,162 Jest tests (303 environment-guarded skips),
+including 62 tests in the five focused suites. Type checking, ESLint, production build,
+strict MkDocs and diagram checks passed. This follow-up changes no SQL; the PostgreSQL
+suites were not rerun. Set-based reference checks and photo-path indexes remain later
+optimization work, as the review notes.
+
+
+PR #533 review verification: 4,156 Jest tests passed. The two focused local PostgreSQL suites
+passed 42 checks, including the close/delete lock races and private queue grants. Both races
+first reproduced PostgreSQL `40P01`; they now reject the writer with `PT409` while the site
+delete commits and queues its photos. Type checking, ESLint, strict MkDocs and diagram checks
+passed. Ordinary database cases roll back; the two-session cases clean up their committed
+synthetic fixtures. Green review, manual migration application and browser checks remain open.
+
 
 **Proposed story, not yet pointed.** On October 23 Frank asked for a new story (action 1 of [Meeting #11](meeting-minutes.md)): show only the last 5 GPX files of a site by default, with older ones on request, and tie each GPX upload to a site visit. It has no number, points or priority yet, and it is not in the totals above. It changes US 2.0.9 and US 2.0.1. Frank and the Sprint 4 Product Owner (Zanab) decide the points and the priority when Sprint 4 is planned.
 
@@ -1912,6 +1979,12 @@ their actual states. Seven are closed (35 points). Five are open (26 points). [C
 reserves a nominal 55 points. Existing code and open issue status are recorded separately.
 Confirm the smaller amount of work still needed for the merged stories before committing the sprint load.
 
+#### Sprint 5 work order acceptance
+
+| Work | Tracked work | Dependency or result |
+| --- | --- | --- |
+| Seed and verify work orders, conditions and completion photos | [#586](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/586), [US 10.0.1](user-stories.md#us-1001-standing-work-order-story-points-3), [US 10.0.4](user-stories.md#us-1004-create-a-work-order-story-points-3), [US 10.0.5](user-stories.md#us-1005-combine-nearby-conditions-into-one-work-order-story-points-5) and [US 11.0.4](poc-backlog-polished.md#us-1104-close-a-work-order-with-an-after-photo-story-points-5) | Jayden Ngo. Local seed and API checks passed on #535 and #542. The November 25 replay on #542 verified HTTP 409, both winning links, and an unchanged losing condition. Human browser checks and plan copy follow-up remain open. See the [execution record](sprint-5-qa-work-order-fixtures.md). |
+
 #### Current Sprint 5 tasks
 
 See the [Sprint 5 issue table](sprint-4-5-issues.md#sprint-5-issues) for title, state, labels,
@@ -1920,11 +1993,102 @@ does not assign new work.
 
 | Work to plan | Tracked work | Dependency or result |
 | --- | --- | --- |
+| Document how to add a site and link an organization | [F023a (#523)](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/523), [PR #540](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/540) | In review. The guide covers Admin access, organization selection and test database setup, and how to verify the saved link. Local checks passed. Review the guide in the handoff test environment. |
+| Provision and verify the Sprint 5 QA environment | [#574](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/574) | Dedicated services and local isolation gate verified at `5e6009c`. Issue owner `jaydonos` needs the release owner to confirm the production alias in Vercel. See the [environment record](sprint-5-qa-environment.md#evidence-on-november-24-2026). |
 | Verify sign-up, admin decisions and terms on a safe deployment | [#382](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/382), [#384](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/384), [#385](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/385), closed [#306](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/306) | Identify the promoted app SHA and approved synthetic accounts. Confirm the live terms content and data privacy separately. |
-| Verify the volunteer path and carry out browser checks | [#392](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/392), [#400](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/400), [#401](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/401), [#403](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/403), [#452](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/452)–[#458](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/458) | Retain the original #452 local result. Run the expanded site and remaining browser cases on disposable fixtures. The work order creation and combination specs need local workflow registration or a human-run local result. Verify role sign-up, certificate rules and one clock on the approved target. |
+| Verify the volunteer path and carry out browser checks | [#392](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/392), [#400](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/400), [#401](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/401), [#403](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/403), [#452](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/452)–[#458](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/458) | Retain the original #452 local result. Run the expanded site and remaining browser cases on disposable fixtures. The work order creation and combination specs are registered for the local job and need recorded results. Verify role sign-up, certificate rules and one clock on the approved target. |
+| Seed and verify organization management and site creation (F023, F023a, US 8.0.2) | [#590](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/590), Jayden Ngo | [Isolated fixture and runbook](sprint-5-qa-organization-fixtures.md) ready. See [case results](traceability-matrix.md#sprint-5-organization-qa-590). The QA release owner must verify the promoted SHA includes [#541](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/541) and confirm both organization migrations are applied. Jayden Ngo owns the remaining S5-ODOC-06 decision. |
 | Verify read-only data access and CLI | [#434](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/434)–[#436](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/436) | Confirm the migration and verify only with an authorized synthetic dataset and a pre-issued test token. |
+| Show the linked member number in Admin Accounts | [#529](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/529) | Implemented on `feat/f010h-admin-account-member-number`. The account search shows the number and the empty state. See [acceptance evidence](traceability-matrix.md#member-number-in-admin-accounts-f010h). |
+| Verify isolated API contracts and authorization | [#575](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/575), [QA results](sprint-5-qa-api-contracts.md) | November 24: token lifecycle, report-filter refusal, missing-site API, GPX reads and path refusals, and the PDF queue fix verified locally. Jayden Ngo coordinates the GPX copy correction in #534 and the remaining checks on the integrated QA build. |
 | Finish person-management follow-ups and TA rechecks | [#361](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/361), [#376](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/376), [#413](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/413), [#500](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/500)–[#505](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/505) | Match test and client evidence to open issues and record the [remaining browser rechecks](sprint-4-review.md#revisions-and-ta-feedback). Confirm missing metadata in the [issue register](sprint-4-5-issues.md#proposed-issue-updates). |
+| Improve organization management and document the workflow | [#521](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/521), related [#523](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/523) | **In review.** PR #541 adds search, details, Super-User rename and guarded removal. The guide walkthrough passed on the local demo build with stubbed APIs. Blocking removal while any link exists is the safe default until Frank confirms how to handle organizations linked to sites or people. Review the PoC migrations and check the workflow on the handoff build. Audit history is tracked in [#546](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/546). |
+| Show membership terms status on You | [#526](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/526), [PR #543](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/543) | In review. Show the stored acceptance for the Edmonton calendar year and when the next acceptance is due. Client confirmation is pending. |
+| Verify asset editing with disposable relationships | [#585](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/585), [#365](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/365) | [Candidate evidence and fixture instructions](sprint-5-qa-site-asset-fixtures.md) are available. The candidate run passed 13 of the 14 cases; S5-AST-04 is partial because cleared Name and Notes store as empty strings, not null. Jayden Ngo coordinates the integrated browser run and confirms the plan expectations with the organization owner. |
 | Field test, freeze, release and handover | [Field-test source](poc-source-register.md#panel-plan-and-schedule), [release plan](sapaa-dev-production-deployment.md), [review gaps](sprint-4-review.md#remaining-actions) | Both the field test and freeze are on November 29. Confirm time and order, review the recorded results and approve the release separately. No date, attendance or ownership is inferred. |
+| Rehearse Sprint 5 schema changes and review transaction evidence | [#573](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/573) | Jayden Ngo. [Local migration evidence](sprint-5-migration-evidence.md). Release review and integrated browser verification remain open. |
+
+#### F019a archive reason — November 23, 2026
+
+Status: code and migration prepared on `feat/add-reason-for-archive`; not accepted or deployed.
+The reason is optional, approved Admins can read it in Archived reports,
+and other report actions are outside this change. Frank's confirmation remains pending.
+
+| Task | Status |
+| --- | --- |
+| Add the optional field to both report archive dialogs | Implemented; local component tests pass |
+| Send the verified author and reason through the archive transaction | Implemented; migration created; application pending |
+| Read and show the saved reason, author and time | Implemented in both archive views; real database check pending |
+| Add success, optional-empty, failure and access regression tests | 144 focused tests pass; full Jest passes 4,159 tests, with 289 database tests skipped; type check and changed-file lint pass |
+| Update traceability, interface, user guide and UI design documents | Updated; documentation build passes |
+| Check transaction rollback and direct database access | Pending migration application |
+| Complete PR review, browser checks and Frank's retest | Pending; no result supplied |
+
+#### Issue #365 follow-up, November 20, 2026
+
+The remaining implementation is on `feat/issue-365-asset-edit`, based on `sprint-5`. The issue
+stays open while review and browser verification are pending. PR #496 supplied the work order
+close and reopen APIs, completion evidence and atomic condition resolution.
+
+| Task | Status |
+| --- | --- |
+| Add the asset PATCH route and reuse create validation | Implemented with mocked route and server tests |
+| Serialize parent edits and check cycles in `update_site_asset` | Implemented, local PostgreSQL checks include concurrent edits and rollback |
+| Reuse the asset form for edits, with keyboard focus and error recovery | Implemented with mocked UI tests |
+| Label every work order status and refresh affected views | Implemented with mocked UI tests |
+| Extend asset browser acceptance cases | Written, human run pending |
+| Apply `20261120200000_update_site_asset.sql` to the PoC target | Pending human rollout before deployment |
+| Review, merge and deployed verification | Pending |
+
+Verification on November 20 used Node 22. Jest passed 253 suites and 4,191 tests, with 19 suites
+and 300 tests skipped by the existing environment guards. The asset database suite passed all
+11 checks on disposable PostgreSQL 18, including repeat application, rollback and concurrent
+parent changes. Type checking, ESLint on the changed files and `mkdocs build --clean` passed.
+The browser specs were written and were not run.
+
+PR #535 review fixes keep unchanged edits open with **No changes to save**, clarify empty PATCH
+validation, and add the [Sprint 5 draft release notes](sprint-5-release.md#migration-prerequisite)
+with the migration prerequisite and missing-function diagnosis. Regression tests cover unchanged,
+reverted and formatting-only edits. Existing closure and condition tests now include `#365 AT2`,
+and the refresh test explains both organization and volunteer work-party cache keys.
+
+The review pass ran 253 Jest suites with 4,195 passing tests and 301 environment-guarded skips.
+All 12 local PostgreSQL checks passed. Type checking, ESLint on the changed files and the docs
+build passed. Browser execution and deployed verification remain pending.
+
+snp05016's review follow-up renames the asset migration to `20261120200000_update_site_asset.sql`,
+updates the six repository references, and uses `FOR NO KEY UPDATE` for the site row lock.
+The database suite now has 13 passing checks, including inserts during an edit and the existing
+concurrent-parent cycle rejection. Its header records that the two-session checks leave the
+function installed in the configured local database while cleaning up their site fixtures.
+
+#### Profile save and reopen fix: November 24, 2026
+
+Related acceptance tests: US 1.0.7 AT14 and US 9.0.1 AT2.
+Branch: `fix/save-biography-edits-without-leaving-field`.
+Status: mock tests and manual browser checks pass; PR review pending. The fix is not released.
+
+| Task | Status |
+|---|---|
+| Reproduce old biography and emergency contact values after Save and immediate reopen | Confirmed with a delayed profile read; a later save could write the old biography back |
+| Keep both edit buttons disabled until the saved profile and custom fields finish loading | Implemented; a status message explains the wait |
+| Test immediate save, Tab before save, a delayed read, a later save, failed saves and retry | Pass: 48 tests in the membership and cache hook suites |
+| Keep the unsaved biography and emergency phone after a successful photo upload | Mock tests pass for a successful profile read, a failed read, a failed retry and a successful retry; manual browser checks pass |
+| Address PR #557: keep the editor mounted when the profile read fails after a successful photo upload | Implemented; the error and retry control stay inside the editor. Retry only reads the profile and keeps the unsaved draft |
+| Address review nits: keep the status live region mounted and move this section into the current Sprint 5 plan | Implemented |
+| Known limit: a profile read that never settles keeps both buttons disabled. A bounded timeout in the shared cache hook is a follow-up, because it changes every reader | Not in this PR |
+| Full web tests | Pass: 252 suites and 4,143 tests; 18 database suites and 289 tests skipped |
+| Type check and lint for the changed web files | Pass |
+| Documentation build | Pass: `mkdocs build --clean` |
+| Manual browser checks for save, reopen and photo refresh failures | Pass: confirmed on November 24, 2026 |
+| PR review | Pending |
+
+#### Site deletion acceptance (US 2.0.4)
+
+| Task | Owner | Status |
+| --- | --- | --- |
+| Seed the full delete ledger and the photo cleanup variants | Jayden Ngo | Disposable database and Storage fixtures available. [Issue #583](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/583) |
+| Recheck site deletion and cleanup on the integrated QA target | Jayden Ngo | Local evidence recorded. Integrated acceptance follows feature review and target verification. [Case results](traceability-matrix.md#sprint-5-site-deletion-qa-583), [PR #533](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/533) |
 
 #### Deferred source-review work
 
@@ -1932,7 +2096,7 @@ The November 16 decision deferred these follow-ups to **Sprint 5**. This table r
 
 | Deferred task | Related source or story |
 | --- | --- |
-| Combine People and login-approval entry points | T01; US 1.0.7 follow-up |
+| Combine People and login-approval entry points. Implemented in PR #520; not yet browser-checked or accepted. | T01; US 1.0.7 follow-up |
 | Verify merged role sign-up, capacity and multiple roles. Decide individual arrival details. | T09, [PR #511](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/511) and US 11.0.2 |
 | Define configurable order types | P02, P05; transcript order-type review |
 | Add optional PoC preferences and Super-User visibility controls | T10 |
@@ -1941,12 +2105,18 @@ The November 16 decision deferred these follow-ups to **Sprint 5**. This table r
 | Confirm and complete full photo history and member-card printing | S13, S14 |
 | Confirm the CSV template scope and complete any required import support | T08 |
 | Scope the missing inventories, obligation links, contact history, wildlife records, GIS export, and reports | I06–I10, P03, P07–P10, O01–O03 |
-| Verify organization isolation, hosting regions, and backup/restore | G02, G05–G07 |
+| Verify organization isolation, hosting regions, and backup/restore. Checked November 20, 2026: not met; see [section 11](sapaa-dev-production-deployment.md#11-data-location-organization-isolation-and-backups-g02-g05g07). | G02, G05–G07 |
 
 Resolve the related client decisions before changing their data or access rules. Add the required
 success/failure tests and documentation with each implementation. Owners and estimates are to be
 assigned in Sprint 5 planning. Existing release checks and field-test attendance/time confirmation
 retain their recorded status.
+
+#### Sprint 5 Admin Accounts verification
+
+| Task | Owner | Status |
+| --- | --- | --- |
+| Seed Admin Accounts and verify the linked-person and member-number cases ([#580](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/580), F010d and F010h) | Jayden Ngo | Disposable seed and [candidate evidence](sprint-5-qa-admin-accounts.md) recorded November 24. Repeat acceptance after #520 and #539 are available on the same verified QA build. |
 
 -----
 
@@ -2134,6 +2304,7 @@ a workspace we do not have access to.
 |Project Portal Upload|Documentation|Harveer|Mar 29th|
 |Finalize documentation|Documentation|Everyone|Mar 31st|
 
+
 ## V3 production feedback release — October 31, 2026
 
 Owner for this fix set: Tars, at the user's request. The independent code/security reviewer
@@ -2227,3 +2398,29 @@ Validation used `env -u SUPABASE_LOCAL_URL npm test -- --runInBand --watchman=fa
 its local HTTP test server after the sandbox refused that access. Type check used
 `npx tsc --noEmit`; lint used `npx eslint` with the changed TypeScript files. No production
 data was read or changed.
+
+## GPX tracks by visit and latest five — issue #334, November 20, 2026
+
+Owner: Abhinav. Branch `feat/gpx-track-visits` from `sprint-5`. The story number, points and
+priority are not assigned; the Product Owner still owns that work.
+
+| Task | Status | Evidence |
+|---|---|---|
+| Add a nullable visit link to `gpx_tracks`, an index and drop the old browser insert policy | SQL file ready; human applies it | `webapp/supabase/migrations/20261120190000_link_gpx_tracks_to_visits.sql` |
+| Require a current active visit of the same site for each new upload | Implemented; Jest pass | `utils/gpx-track-actions.ts`, `lib/api/v1/server/tracks.ts`, `__tests__/lib/gpx-track-actions.test.ts` |
+| Read the visit with the service role on the v2 list, as the classic page does | Implemented; Jest pass | `lib/api/v1/server/tracks.ts`, `__tests__/app/api/v1/tracks.test.ts` |
+| Add the visit list API and return the visit with each track | Implemented; Jest pass | `app/api/v1/sites/[slug]/tracks/visits/route.ts`, `__tests__/app/api/v1/tracks.test.ts` |
+| Show the latest five tracks and reveal older files on request in both site pages | Implemented; Jest pass | `app/v2/_components/site/GpxTracks.tsx`, `components/GpxTrackUpload.tsx`, component tests |
+| Keep the report read rules on the visit details, check the site in the shared visit action, and reset the dialog on Escape | Implemented; Jest pass | `lib/api/v1/server/tracks.ts`, `utils/supabase/tracks.ts`, `components/GpxTrackUpload.tsx`, `__tests__/app/api/v1/tracks.test.ts`, `__tests__/components/queries.gpxTracks.test.ts`, `__tests__/components/GpxTrackUpload.test.tsx` |
+| Record the API, UI, traceability and project tasks | Updated | `api-documentation.md`, `ui-design.md`, `traceability-matrix.md`, this section |
+| Human review, migration, browser use and client acceptance | Pending; story is not done | No Cypress test: the page needs seeded visits and agent Cypress runs are prohibited. Mocked React tests cover the controls. |
+
+Both site pages use the same rule: a new upload needs a visit, and the list starts with the latest
+five. The server checks the visit again, because the service role bypasses RLS. The migration is
+not applied to production by this branch. Existing tracks keep `form_response_id = null` and are
+labelled "No visit recorded". Deleting a report keeps its tracks and clears the link.
+
+The service role reads the visit, so both readers drop the visit details of an archived report
+for a steward; an admin still gets them. `getSiteVisits` applies the same site visibility rule
+as the API route, because the classic page calls it directly. Escape closes the dialog with the
+same reset as the Close button.

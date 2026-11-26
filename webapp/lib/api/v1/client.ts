@@ -24,6 +24,7 @@ import type {
   SiteDetail,
   SiteSummary,
   SiteTrack,
+  SiteVisit,
   TrackCollection,
   TrackUpload,
   BoundaryInput,
@@ -38,6 +39,7 @@ import type {
   NewCertificateInput,
   EditCertificationTypeInput,
   NewAssetInput,
+  UpdateAssetInput,
   NewConditionInput,
   NewCertificationTypeInput,
   NewOrgSiteInput,
@@ -49,6 +51,7 @@ import type {
   WorkOrderAudience,
   Organization,
   OrganizationCertificationTypes,
+  OrganizationDetail,
   OrganizationWorkParties,
   OrgSite,
   PhotoUpload,
@@ -168,8 +171,9 @@ export const api = {
   // ---- Map: GPX tracks and boundary colours ----
   tracks: () => call<TrackCollection>('/map/tracks'),
   siteTracks: (s: string) => call<SiteTrack[]>(`/sites/${slug(s)}/tracks`),
-  /** Three steps: a signed URL, the file straight to the bucket (up to 50 MB), then the server checks and saves it. */
-  uploadTrack: async (s: string, file: File) => {
+  siteVisits: (s: string) => call<SiteVisit[]>(`/sites/${slug(s)}/tracks/visits`),
+  /** Three steps: a signed URL, the file straight to the bucket (up to 50 MB), then the server checks and saves it against the chosen visit. */
+  uploadTrack: async (s: string, file: File, formResponseId: number) => {
     freshReads();
     const { path, signedUrl } = await call<TrackUpload>(`/sites/${slug(s)}/tracks/upload-url`, { method: 'POST' });
     // The same multipart body supabase-js sends for a signed upload.
@@ -182,7 +186,7 @@ export const api = {
     if (!put.ok) throw new ApiError(put.status, 'The upload failed. Try again.');
     return call<{ id: number; pointCount: number }>(`/sites/${slug(s)}/tracks`, {
       method: 'POST',
-      body: JSON.stringify({ path, fileName: file.name }),
+      body: JSON.stringify({ path, fileName: file.name, formResponseId }),
     });
   },
   deleteTrack: (s: string, id: number) => {
@@ -205,6 +209,10 @@ export const api = {
     return call<CertificationType>(`/org/certification-types/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
   },
   organizations: () => call<Organization[]>('/org/organizations'),
+  organization: (id: string) => call<OrganizationDetail>(`/org/organizations/${slug(id)}`, { cache: 'no-store' }),
+  renameOrganization: (id: number, name: string) =>
+    call<Organization>(`/org/organizations/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) }),
+  removeOrganization: (id: number) => call<{ id: number }>(`/org/organizations/${id}`, { method: 'DELETE' }),
   orgSites: (organizationId?: number) =>
     call<OrgSite[]>(`/org/sites${organizationId ? `?organization=${organizationId}` : ''}`),
   createOrgSite: (input: NewOrgSiteInput) => {
@@ -219,6 +227,10 @@ export const api = {
   createAsset: (s: string, input: NewAssetInput) => {
     freshReads();
     return call<SiteAsset>(`/sites/${slug(s)}/assets`, { method: 'POST', body: JSON.stringify(input) });
+  },
+  updateAsset: (siteSlug: string, assetId: number, input: UpdateAssetInput) => {
+    freshReads();
+    return call<SiteAsset>(`/sites/${slug(siteSlug)}/assets/${assetId}`, { method: 'PATCH', body: JSON.stringify(input) });
   },
   siteConditions: (s: string) => call<SiteCondition[]>(`/sites/${slug(s)}/conditions`),
   /** Two steps: put the photo in the bucket through a signed URL, then send its path with the report. */

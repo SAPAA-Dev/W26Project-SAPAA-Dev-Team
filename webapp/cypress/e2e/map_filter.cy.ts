@@ -69,7 +69,10 @@ describe('Map search and county filter (US 2.0.6)', () => {
   it('(v2 contrast AT1) gives site search and sort one rounded forest/birch ring', () => {
     cy.visit('/v2/sites');
     const assertFieldRing = (selector: string) => {
-      cy.get(selector).should('be.focused').and('match', ':focus-visible')
+      // `match: :focus-visible` throws in Cypress: jQuery 3 has no `:focus-visible` selector.
+      // `be.focused` plus the ring assertions below prove the visible focus state.
+      cy.get(selector).should('be.focused')
+        .and(($el) => expect(($el[0] as HTMLElement).matches(':focus-visible')).to.equal(true))
         .and('have.css', 'outline-style', 'none').and('have.css', 'box-shadow', 'none');
       cy.get(selector).closest('label').should('have.css', 'outline-color', 'rgb(27, 58, 42)')
         .and('have.css', 'outline-width', '2px')

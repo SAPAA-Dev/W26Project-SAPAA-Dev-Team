@@ -1,6 +1,7 @@
 'use client';
 
 import { AlertTriangle, Trash2, X } from 'lucide-react';
+import { useLayoutEffect, useRef } from 'react';
 import { getSiteDeleteRows, INCOMPLETE_SITE_DELETE_IMPACT } from '@/lib/siteDeleteImpact';
 import {
   SiteDeleteImpact,
@@ -26,6 +27,13 @@ export default function PermanentDeleteSiteModal({
   onCancel,
   onConfirm,
 }: PermanentDeleteSiteModalProps) {
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const siteId = site?.id;
+
+  useLayoutEffect(() => {
+    if (siteId !== undefined) cancelButton.current?.focus();
+  }, [siteId]);
+
   if (!site) return null;
 
   const rows = getSiteDeleteRows(impact, site.id);
@@ -72,7 +80,7 @@ export default function PermanentDeleteSiteModal({
           </p>
 
           <p className="text-sm text-gray-600">
-            This permanently deletes the site. The inspection records stay in the database and lose their site link.
+            This permanently deletes the site. The inspection records stay in the database and lose their site link. Unshared condition and completion photos are also deleted.
           </p>
 
           {loading && (
@@ -107,10 +115,11 @@ export default function PermanentDeleteSiteModal({
 
         <div className="flex shrink-0 flex-wrap justify-end gap-3 border-t p-4 sm:p-6">
           <button
+            ref={cancelButton}
             type="button"
             onClick={onCancel}
             disabled={deleting}
-            className="rounded-xl border px-5 py-2.5 text-gray-700 disabled:opacity-50"
+            className="rounded-xl border px-5 py-2.5 text-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-700 disabled:opacity-50"
           >
             Cancel
           </button>

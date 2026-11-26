@@ -32,13 +32,39 @@ function literalPattern(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-async function matchingLogins(name: string) {
+/**
+ * Filters for the reports of people whose display name matches: by any linked login, and (#504) by the reports
+ * credited to a person (person_report_credits, F016), as the person list counts them.
+ * ponytail: ids go in the URL, fine for a few hundred matches.
+ */
+async function linkedMatches(name: string) {
   if (!name) return [];
-  return (await fetchAll<{ auth_user_id: string }>((from, to) =>
-    db().from('person_logins').select('auth_user_id, people!inner()')
-      .filter('people.display_name', 'imatch', literalPattern(name))
-      .order('auth_user_id').range(from, to)
-  )).map(({ auth_user_id }) => auth_user_id);
+  const pattern = literalPattern(name);
+  const [logins, credits] = await Promise.all([
+    fetchAll<{ auth_user_id: string }>((from, to) =>
+      db().from('person_logins').select('auth_user_id, people!inner()')
+        .filter('people.display_name', 'imatch', pattern)
+        .order('auth_user_id').range(from, to)
+    ),
+    fetchAll<{ response_id: number }>((from, to) =>
+      db().from('person_report_credits').select('response_id, people!inner()')
+        .filter('people.display_name', 'imatch', pattern)
+        .order('response_id').range(from, to)
+    ),
+  ]);
+  return [
+    logins.length ? `user_id.in.(${logins.map(({ auth_user_id }) => auth_user_id).join(',')})` : '',
+    credits.length ? `id.in.(${credits.map(({ response_id }) => response_id).join(',')})` : '',
+  ].filter(Boolean);
+}
+
+// Not an embed: PostgREST sends the `sites_pa.*` filters of visibleReportRows to a second, filtered
+// `search_site:sites_pa()` embed and leaves the inner embed unfiltered, so inactive and archived sites leak (QA S5-PM-40).
+async function matchingSites(name: string) {
+  if (!name) return [];
+  return (await fetchAll<{ id: number }>((from, to) =>
+    db().from('sites_pa').select('id').filter('namesite', 'imatch', literalPattern(name)).order('id').range(from, to)
+  )).map(({ id }) => id);
 }
 
 type ReportQuery = ReturnType<typeof visibleReportRows>;
@@ -49,15 +75,15 @@ async function filteredReports(
   filter: ReportListFilter,
   stewardQuestionIds: number[],
 ) {
-  const [searchLogins, stewardLogins] = await Promise.all([
-    matchingLogins(filter.q), matchingLogins(filter.steward),
+  const [searchLinked, stewardLinked, searchSites] = await Promise.all([
+    linkedMatches(filter.q), linkedMatches(filter.steward), matchingSites(filter.q),
   ]);
 
   const embeds: string[] = [];
   const apply: Array<(query: ReportQuery) => void> = [];
 
-  function stewardMatches(alias: string, term: string, logins: string[]) {
-    const matches = logins.length ? [`user_id.in.(${logins.join(',')})`] : [];
+  function stewardMatches(alias: string, term: string, linked: string[]) {
+    const matches = [...linked];
     if (!stewardQuestionIds.length) return matches;
 
     const pattern = JSON.stringify(literalPattern(term));
@@ -85,16 +111,15 @@ async function filteredReports(
   }
 
   if (filter.q) {
-    embeds.push('search_site:sites_pa()');
     const pattern = literalPattern(filter.q);
-    const matches = stewardMatches('search_steward', filter.q, searchLogins);
+    const matches = stewardMatches('search_steward', filter.q, searchLinked);
+    const siteMatches = searchSites.length ? [`site_id.in.(${searchSites.join(',')})`] : [];
     apply.push((query) => {
-      query.filter('search_site.namesite', 'imatch', pattern);
-      query.or([`inspection_no.imatch.${JSON.stringify(pattern)}`, 'search_site.not.is.null', ...matches].join(','));
+      query.or([`inspection_no.imatch.${JSON.stringify(pattern)}`, ...siteMatches, ...matches].join(','));
     });
   }
   if (filter.steward) {
-    const matches = stewardMatches('filter_steward', filter.steward, stewardLogins);
+    const matches = stewardMatches('filter_steward', filter.steward, stewardLinked);
     apply.push((query) => {
       if (matches.length) query.or(matches.join(','));
       else query.is('id', null);
@@ -121,7 +146,9 @@ export async function readReportPage<Row extends DateRow>(
   if (filter.from && filter.to && filter.from > filter.to) {
     return { items: [], page: 1, pageSize, total: 0 };
   }
-  const visibleScope = scope.view === 'v2' && !caller.isAdmin ? { ...scope, includeInactive: false } : scope;
+  const visibleScope = scope.view === 'v2' && !caller.isAdmin
+    ? { ...scope, includeInactive: false, includeInactiveSite: false }
+    : scope;
   const base = await filteredReports(caller, visibleScope, filter, stewardQuestionIds);
   const ascending = filter.sort === 'oldest';
   const keys = 'id, inspection_date, created_at, sites_pa' + (scope.view === 'classic' ? '()' : '!inner()');

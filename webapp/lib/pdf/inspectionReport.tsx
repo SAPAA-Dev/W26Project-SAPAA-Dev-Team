@@ -147,7 +147,7 @@ function NaturalnessSummary({
       <Text style={styles.summaryTitle}>Naturalness Score Summary</Text>
 
       <View style={styles.summaryAvgRow}>
-        <Text style={styles.summaryAvgLabel}>Average Score</Text>
+        <Text style={styles.summaryAvgLabel}>Average Score (exported reports)</Text>
         <Text style={styles.summaryAvgValue}>
           {avgRound.toFixed(1)} - {avgLabel}
         </Text>

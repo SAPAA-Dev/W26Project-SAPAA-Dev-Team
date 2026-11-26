@@ -33,6 +33,12 @@ const impact = {
   workOrderCount: 5,
   siteConditionCount: 6,
   workOrderTimeEntryCount: 7,
+  workOrderAssignmentCount: 8,
+  workPartyCount: 9,
+  workPartyRoleCount: 10,
+  workPartyRoleCertificateCount: 11,
+  workPartyRoleSignupCount: 12,
+  conditionPhotoCount: 13,
 };
 
 function openDeleteDialog() {
@@ -57,9 +63,11 @@ describe('v2 archived site deletion (US 2.0.4)', () => {
     expect(deleted.getAllByRole('term').map((label) => label.textContent)).toEqual([
       'Steward assignments', 'GPX tracks', 'Page fields', 'Site assets', 'Work orders',
       'Reported conditions', 'Work order time entries',
+      'Work order assignments', 'Work parties', 'Work party roles',
+      'Role certificate requirements', 'Work party sign-ups', 'Condition and completion photos',
     ]);
     expect(deleted.getAllByRole('definition').map((count) => count.textContent)).toEqual([
-      '1', '2', '3', '4', '5', '6', '7',
+      '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13',
     ]);
     const kept = within(dialog.getByRole('region', { name: 'Records to keep' }));
     expect(kept.getByText('Inspection reports')).toBeInTheDocument();
@@ -82,18 +90,24 @@ describe('v2 archived site deletion (US 2.0.4)', () => {
       workOrderCount: 0,
       siteConditionCount: 0,
       workOrderTimeEntryCount: 0,
+      workOrderAssignmentCount: 0,
+      workPartyCount: 0,
+      workPartyRoleCount: 0,
+      workPartyRoleCertificateCount: 0,
+      workPartyRoleSignupCount: 0,
+      conditionPhotoCount: 0,
     });
     const dialog = openDeleteDialog();
 
     const deleted = within(await dialog.findByRole('region', { name: 'Records to delete' }));
-    expect(deleted.getAllByText('0')).toHaveLength(7);
+    expect(deleted.getAllByText('0')).toHaveLength(13);
     expect(dialog.getByRole('button', { name: 'Delete for good' })).toBeEnabled();
   });
 
   it('blocks confirmation when the database returns the old impact (2.0.4 AT2 failure)', async () => {
     jest.mocked(getSiteDeleteImpact).mockResolvedValue({
       ...impact,
-      siteAssetCount: undefined,
+      workPartyCount: undefined,
     } as unknown as typeof impact);
     const dialog = openDeleteDialog();
 
@@ -112,4 +126,14 @@ describe('v2 archived site deletion (US 2.0.4)', () => {
     expect(dialog.getByRole('button', { name: 'Delete for good' })).toBeDisabled();
     expect(permanentlyDeleteSite).not.toHaveBeenCalled();
   });
+  it('reports a successful delete with pending photo cleanup (2.0.4 AT4)', async () => {
+    jest.mocked(getSiteDeleteImpact).mockResolvedValue(impact);
+    jest.mocked(permanentlyDeleteSite).mockResolvedValue({ ...impact, photoCleanupPending: true });
+    const dialog = openDeleteDialog();
+    await dialog.findByRole('region', { name: 'Records to delete' });
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete for good' }));
+    expect(await screen.findByText('Duck Lake deleted. Photo cleanup is pending. Use Retry photo cleanup.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry photo cleanup' })).toBeInTheDocument();
+  });
+
 });

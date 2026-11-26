@@ -14,6 +14,7 @@ import { useApi } from '@/app/v2/_lib/useApi';
 import { btn, EmptyState, ErrorState, ListSkeleton, Sheet } from '@/app/v2/_components/flows/ui';
 import { formatDate } from '@/app/v2/_components/flows/format';
 import { Confirm, errMsg, ImpactList, refreshSite, toast, useIsAdmin } from './shared';
+import ReportArchiveReason from '@/app/admin/reports/components/ReportArchiveReason';
 
 const title = (r: ArchivedSiteInspectionReport) => (r.inspectionNo ? `Report ${r.inspectionNo}` : `Report #${r.id}`);
 
@@ -90,6 +91,7 @@ export default function AdminArchivedReports() {
                       {r.submitterName && `, by ${r.submitterName}`}
                     </p>
                     <p className="num text-sm text-[var(--ink-2)]">Archived {formatDate(r.archivedAt)}</p>
+                    <ReportArchiveReason note={r.archiveNote} />
                     <div className="mt-2 flex gap-2">
                       <button
                         type="button"

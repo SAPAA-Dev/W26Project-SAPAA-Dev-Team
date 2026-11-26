@@ -118,6 +118,17 @@ function DashboardOverview({ summary, galleryImageCount }: {
               {summary?.totalActiveSirs ?? "—"}
             </p>
             <p className="mt-1 text-sm text-text-muted">Active, unarchived SIRs</p>
+            {summary && (
+              // #524: Reports > All leaves out reports on inactive, archived or missing sites. Show the difference.
+              <p data-testid="overview-site-breakdown" className="mt-1 text-sm text-text-muted">
+                Includes {summary.inactiveSiteSirs} on inactive sites
+                {summary.unlistedSiteSirs > 0 && ` and ${summary.unlistedSiteSirs} with no current site`}.
+                Reports &gt; All shows {summary.totalActiveSirs - summary.inactiveSiteSirs - summary.unlistedSiteSirs}.{" "}
+                <Link href="/v2/reports?who=all&inactiveSites=1" className="font-semibold text-brand-deep underline">
+                  Show reports on inactive sites
+                </Link>
+              </p>
+            )}
           </div>
         </div>
         <Link href="/admin/gallery" className="flex items-center gap-4 rounded-2xl border-2 border-border-soft bg-white p-5 shadow-sm hover:border-brand-primary classic-field-focus focus:ring-offset-2">

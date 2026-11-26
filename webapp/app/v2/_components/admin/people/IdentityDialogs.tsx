@@ -75,7 +75,7 @@ export function MergeSheet({
 }
 
 type Side = 'survivor' | 'loser';
-type Preview = { status: 'loading' } | { status: 'error'; error: string } | { status: 'ready'; groups: MergePreview['groups'] };
+type Preview = { status: 'loading' } | { status: 'error'; error: string } | ({ status: 'ready' } & MergePreview);
 
 /** 1.0.7 FA-1: the merge step. Where both records have a different value, the admin picks which one stays. */
 function MergeConfirm({ first, second, onClose, onDone }: { first: PersonSummary; second: PersonSummary; onClose: () => void; onDone: (survivorId: number) => void }) {
@@ -93,7 +93,7 @@ function MergeConfirm({ first, second, onClose, onDone }: { first: PersonSummary
   useEffect(() => {
     let live = true;
     getMergePreview(survivor.id, loser.id).then(
-      (r) => live && setPreview(r ? { status: 'ready', groups: r.groups } : { status: 'error', error: 'These two records cannot be compared. Close this and open the people again.' }),
+      (r) => live && setPreview(r ? { status: 'ready', ...r } : { status: 'error', error: 'These two records cannot be compared. Close this and open the people again.' }),
       (e: unknown) => live && setPreview({ status: 'error', error: e instanceof Error && e.message ? e.message : 'The two records could not be compared. Try again.' }),
     );
     return () => {
@@ -248,11 +248,21 @@ function MergeConfirm({ first, second, onClose, onDone }: { first: PersonSummary
             loading={false}
             rows={[
               ['Logins', loser.logins.length],
-              ['Reports', loser.reportCount],
+              // F010g: once compared, the count is the length of the list below, so the two always agree.
+              ['Reports', preview.status === 'ready' ? preview.reports.length : loser.reportCount],
               ['Steward sites', loser.stewardSiteCount],
               ['Activity points', loser.activityPoints],
             ]}
           />
+          {preview.status === 'ready' && preview.reports.length > 0 && (
+            <ul aria-label="Reports that move" className="mt-2 text-[15px]">
+              {preview.reports.map((r) => (
+                <li key={r.id} className="num">
+                  {r.inspectionNo ? `Report ${r.inspectionNo}` : `Report #${r.id} (no inspection number)`}
+                </li>
+              ))}
+            </ul>
+          )}
           {loser.logins.length > 0 && (
             <ul aria-label="Logins that move" className="mt-2 text-[15px]">
               {loser.logins.map((l) => (

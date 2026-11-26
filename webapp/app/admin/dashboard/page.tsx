@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import Image from 'next/image';
 import AdminNavBar from "../AdminNavBar";
-import ExportAllFilesButton from "@/components/ExportAllFilesButton";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { useRouter } from 'next/navigation';
 import { takeBackDestination } from '@/lib/navigationStack';
@@ -112,7 +111,6 @@ export default function Dashboard() {
 
         {/* Main Content */}
         <div className="max-w-7xl mx-auto px-6 py-8 space-y-6">
-          <ExportAllFilesButton />
           <ActiveSirSummary galleryImageCount={items.length} />
         </div>
       </div>

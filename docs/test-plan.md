@@ -113,6 +113,34 @@ and show the read error without the gate name or sign count. The boundary test k
 saved-boundary check after Cancel. The condition reporting AT2 case checks the saved coordinates
 of both reports under the same inspection order. The revised browser cases still need a human run.
 
+### Sprint 5 local browser follow-up
+
+The [November 19 run](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/44629633760)
+passed the boundary save refusal case and failed the main case because the test selector engine
+could not match `:focus-visible`. #453 now uses the native browser check. The job stopped before
+#454–#456 and did not include #457–#458.
+
+PR #542 applies the same native focus check to `map_filter.cy.ts` and
+`v2_site_picker_scroll.cy.ts`. Both still check keyboard focus and the appearance of the focus
+ring. A human run of the updated specs is pending.
+
+The same run shows two failures that the focus check does not change. `v2_site_picker_scroll.cy.ts`
+failed at its `be.focused` assertion on line 86 in both viewports, before the focus ring check. `map_filter.cy.ts`
+failed on line 41 because it could not find a visible `.maplibregl-canvas`. Read the next run of
+these two specs against those causes. The job also reached the 30-minute limit after 19 of 22 specs,
+so the limit is now 45 minutes to let the work order specs run.
+
+Run the six specs together with the disposable local seed. Use `org_boundary_upload.cy.ts`,
+`org_assets.cy.ts`, `condition_reporting.cy.ts`, `condition_review.cy.ts`,
+`work_order_creation.cy.ts` and `work_order_combine_conditions.cy.ts` in `cypress/e2e/`.
+All six are in `E2E_LOCAL_SPECS`. The combined order case checks a failed read, a blocked save,
+retry with both selections still checked, and a single saved order with both tasks and links.
+For each spec, record the source revision, target and result before closing its issue.
+
+The work order component tests also use the app's cache hook. They open the form with an
+expired conditions list, check that Save stays disabled during refresh and retry, then check
+that both selected conditions are sent in one save after the retry succeeds.
+
 ### Deployed acceptance plan
 
 1. Ask the deployment owner to record the environment URL, source SHA, migration state and

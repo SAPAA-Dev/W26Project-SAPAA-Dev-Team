@@ -61,7 +61,8 @@ export function createOrganizationSite(prefix: string) {
 }
 
 export function fillCondition(category: string, description: string, latitude = '53.5') {
-  cy.contains('button', /^Report a condition$/).click();
+  // The button holds an icon before the label, so the text is not anchored.
+  cy.contains('button', 'Report a condition').click();
   cy.get('#cond-category').select(category);
   cy.get('#cond-description').type(description);
   cy.get('#cond-severity').select('high');

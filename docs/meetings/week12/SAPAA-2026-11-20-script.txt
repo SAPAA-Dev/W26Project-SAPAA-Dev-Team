@@ -1,0 +1,321 @@
+SIR-SAPAA weekly update speaker script
+November 20, 2026 | CMPUT 401 | Client meeting with Frank
+
+
+Use slides 1 to 11 for the main discussion. Keep slide 12 for questions about testing.
+Allow about six minutes for the Talk sections in rehearsal, plus discussion. Cues and
+evidence are for the presenter.
+
+
+Slide 1 Sprint 4 release and field-test prep
+
+Talk
+Thanks for joining us, Frank. Sprint 4 is out as a course release. Today we’ll look at
+what it contains and what still needs a check on the build the panel will use. Then
+we’ll walk through the work we want to rehearse at Riverlot 56 and agree what needs to
+be ready for that visit.
+
+Cue
+Pause if Frank has an item he wants to raise first.
+
+Evidence and limits
+Status reflects the November 20 deck snapshot.
+
+Sources
+Sprint 4 release checks
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9c1762836fc7b551bc21c8342440d565829aef97/docs/sprint-4-release.md
+Client notes recorded November 16
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9c1762836fc7b551bc21c8342440d565829aef97/docs/meeting-minutes.md
+
+
+Slide 2 What we need to cover
+
+Talk
+We’ll start with the release and the live app. Then we’ll cover the People, terms and
+report changes. From there we’ll go through the field test and agree what belongs in
+Sprint 5. Frank, is there a decision you’d like us to take first?
+
+Cue
+Use the agenda to keep feature questions for the matching slide.
+
+Sources
+Client notes recorded November 16
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9c1762836fc7b551bc21c8342440d565829aef97/docs/meeting-minutes.md
+
+
+Slide 3 Course release and panel app
+
+Talk
+We published the Sprint 4 course release on November 17. The release checks passed, and
+the documentation site was built from the same revision. The production branch for SAPAA
+Dev still points to the earlier release. Before the panel signs in, we need to name its
+build, check which database changes are in place, and confirm the volunteer and admin
+test accounts.
+
+Cue
+Ask who will confirm the panel build and the two sign-ins. Use slide 12 if someone asks
+for test evidence.
+
+Evidence and limits
+Course release f3634c3b. The production branch was at eb8dd203 in the November 20
+snapshot. Public response checks were signed out.
+
+Sources
+Sprint 4 release checks
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9c1762836fc7b551bc21c8342440d565829aef97/docs/sprint-4-release.md
+Course prod branch
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/tree/prod
+Release CI
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/44212900868
+Docs deployment
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/44212900864
+
+
+Slide 4 Sign-up, review and terms
+
+Talk
+An email applicant can request access during sign-up. An admin can review the request
+and approve or reject it. The course release contains the updated access terms and the
+email consent checks. Volunteers can also upload certificates for an admin to review. We
+still need to check email delivery from start to finish. The changes to approve logins
+in People and show membership terms status on You are still in review.
+
+Cue
+If showing the flow, use a prepared test profile. Keep the question about accepting
+terms again for slide 8.
+
+Evidence and limits
+Signed-in panel acceptance and end-to-end email delivery are open.
+
+Sources
+PR #469
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/469
+PR #493
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/493
+PR #512
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/512
+PR #499
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/499
+PR #520
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/520
+PR #543
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/543
+
+
+Slide 5 Reports and photo upload
+
+Talk
+Report lists have filters and pages, and Reports shows the saved naturalness scores. The
+PDF export dialog stays above the tab bar. The app shows an error when a report
+submission fails. The photo upload fix includes accessibility changes. For the export
+retest, we’ll use one active and one inactive test report and compare the chart and list
+counts with the same filters and report status.
+
+Cue
+Ask Frank where he expects to find the dashboard export.
+
+Evidence and limits
+The change to include a selected inactive report in a PDF is still in review, as is the
+dashboard totals and export work.
+
+Sources
+PR #486
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/486
+PR #487
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/487
+PR #488
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/488
+PR #490
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/490
+PR #536
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/536
+PR #538
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/538
+
+
+Slide 6 From site condition to closed order
+
+Talk
+Here’s the sequence we want to rehearse. Start by pinning a site condition and adding a
+before photo. Create and assign a work order, then schedule a work party. A volunteer
+signs up for a role, clocks in on the order and clocks out when finished. Add an after
+photo, then have an admin close the order. We’ll run those steps together on the agreed
+test build with prepared test records.
+
+Cue
+Include an unqualified test applicant in the rehearsal and check that the app refuses
+the role. Keep that check on the approved test build.
+
+Evidence and limits
+The steps are in the merged code. The full sequence on the panel build and the
+certificate equivalence rule still need confirmation.
+
+Sources
+PR #356
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356
+PR #484
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/484
+PR #496
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/496
+PR #511
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/511
+PoC panel plan and schedule
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9c1762836fc7b551bc21c8342440d565829aef97/docs/poc-source-register.md#panel-plan-and-schedule
+
+
+Slide 7 What is ready to review
+
+Talk
+The open changes fall into four groups. In People, we have login approval, member
+numbers and a change that shows whether membership terms were accepted. The maps and
+field-work changes cover site cleanup, GPX visits, assets and work orders. The
+report changes cover dashboard totals, the report-owner picker and inactive reports in
+PDFs. There’s also a guide for adding an organization site and a change to organization
+management.
+
+Cue
+For the report-owner picker, ask how email should appear alongside name and member
+number. Use test identities in any walkthrough.
+
+Evidence and limits
+These were open pull requests against Sprint 5 at the November 20 snapshot.
+
+Sources
+PR #520
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/520
+PR #537
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/537
+PR #539
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/539
+PR #540
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/540
+PR #541
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/541
+PR #543
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/543
+
+
+Slide 8 Decisions before the rehearsal
+
+Talk
+Frank, we have four choices to settle. When should a volunteer accept membership terms
+again, and can staff record acceptance? For a field role, which certificates count and
+on what date must they be valid? Which optional features should the panel see? Finally,
+which test records may we use in the rehearsal, and which should we remove at handoff?
+
+Cue
+Record each agreed rule. Ask whether repeat acceptance should follow the calendar, an
+edit to the terms, or another trigger. Confirm equivalent certificates and validity on
+the scheduled work-party date. Record the cleanup list before any removal.
+
+Evidence and limits
+The proposed status display uses the existing annual check. Any change to the repeat-
+acceptance rule is a separate decision.
+
+Sources
+Client notes recorded November 16
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9c1762836fc7b551bc21c8342440d565829aef97/docs/meeting-minutes.md
+Issue #385
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/385
+Issue #401
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/401
+Issue #526
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/526
+Issue #528
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/528
+
+
+Slide 9 Riverlot 56 field test
+
+Talk
+We’re planning for Sunday, November 29 at Riverlot 56. The proposed time is ten thirty
+in the morning to one thirty in the afternoon, with lunch. Can we confirm the time and
+who can attend? Before the visit, we’ll choose the build and check both test accounts.
+On site, we’ll record which steps pass and where people get stuck. Afterward, we’ll
+agree which findings need attention before release. The code freeze is also that day, so
+we need to agree which happens first.
+
+Cue
+Agree a fallback if sign-in or connectivity fails. Record the build ID, device and steps
+to reproduce a problem, leaving out personal data.
+
+Evidence and limits
+The final time and attendance are open.
+
+Sources
+Client notes recorded November 16
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9c1762836fc7b551bc21c8342440d565829aef97/docs/meeting-minutes.md
+PoC panel plan and schedule
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9c1762836fc7b551bc21c8342440d565829aef97/docs/poc-source-register.md#panel-plan-and-schedule
+Sprint 5 dates and project plan
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9c1762836fc7b551bc21c8342440d565829aef97/docs/project-management.md#sprint-5
+
+
+Slide 10 Dates and checks to record
+
+Talk
+Before November 29, let’s agree what the panel will see and rehearse the field path. On
+the twenty-ninth we have the field test and the course code freeze. The final course
+release is due Tuesday, December 1 at eight in the evening, Edmonton time. Promoting the
+app has its own checks. For the winter handoff, record what the proof of concept does,
+the test results, and what remains open.
+
+Cue
+Agree how to handle a field-test finding that arrives after the freeze.
+
+Evidence and limits
+App promotion requires confirmation of the backup and migrations, passing release
+checks, the staged Vercel build, and permission to promote it.
+
+Sources
+Sprint 5 dates and project plan
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9c1762836fc7b551bc21c8342440d565829aef97/docs/project-management.md#sprint-5
+SAPAA Dev production deployment
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9c1762836fc7b551bc21c8342440d565829aef97/docs/sapaa-dev-production-deployment.md
+Issue #532
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/532
+
+
+Slide 11 Round table
+
+Talk
+Frank, what must work at Riverlot 56 for the panel to proceed? If we can rehearse only
+one path before the visit, which should we choose? Let’s leave with that priority, the
+field-test time, and an agreement on who will identify the build and test accounts.
+
+Cue
+Capture choices and owners once confirmed. Use the backup slide if someone asks which
+checks have run.
+
+Sources
+Client notes recorded November 16
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9c1762836fc7b551bc21c8342440d565829aef97/docs/meeting-minutes.md
+PoC panel plan and schedule
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9c1762836fc7b551bc21c8342440d565829aef97/docs/poc-source-register.md#panel-plan-and-schedule
+
+
+Slide 12 What has been checked
+
+Talk
+Here’s the test record. Locally, 4,132 Jest tests passed and 289 were skipped. The
+isolated PostgreSQL runs passed 41 cases with test data. On the tagged course release,
+tests, type checking, the build, lint and the docs checks passed. The new browser test
+cases are in the code. For panel readiness, we still need to identify the build and its
+database changes, then run the full field path with signed-in volunteer and admin test
+accounts.
+
+Cue
+Backup slide. Show the release record or the check run if someone wants the exact
+result.
+
+Evidence and limits
+Local tests ran at 9da2055. Release checks ran at f3634c3b. The totals are from the
+Sprint 4 release record.
+
+Sources
+Sprint 4 release checks
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9c1762836fc7b551bc21c8342440d565829aef97/docs/sprint-4-release.md
+November 17 execution record
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/9c1762836fc7b551bc21c8342440d565829aef97/docs/test-plan.md#november-17-execution-record
+Release CI
+https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/44212900868

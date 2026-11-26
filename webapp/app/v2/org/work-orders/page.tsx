@@ -36,6 +36,12 @@ const KIND_LABEL: Record<WorkOrder['kind'], string> = {
   education: 'Education',
 };
 
+const STATUS_LABEL: Record<WorkOrder['status'], string> = {
+  open: 'Open',
+  closed: 'Completed',
+  combined: 'Combined',
+};
+
 const categoryLabel = (category: string) =>
   category.charAt(0).toUpperCase() + category.slice(1).replace(/_/g, ' ');
 
@@ -406,6 +412,10 @@ function OrderCard({ order: o, parties, canSchedule, savedPartyId, onAssign, onC
     try {
       if (action === 'close') await api.closeWorkOrder(o.id);
       else await api.reopenWorkOrder(o.id);
+      invalidate('org-conditions');
+      invalidate(`site-conditions:${o.siteSlug}`);
+      invalidate('work-orders:open');
+      invalidate('work-parties:');
       onChanged();
     } catch (e) {
       setCloseError(e instanceof Error ? e.message : 'The status was not changed. Try again.');
@@ -458,7 +468,7 @@ function OrderCard({ order: o, parties, canSchedule, savedPartyId, onAssign, onC
           </>
         )}
         <dt className="text-[var(--ink-2)]">Status</dt>
-        <dd>{o.status === 'closed' ? 'Completed' : o.status}</dd>
+        <dd>{STATUS_LABEL[o.status]}</dd>
       </dl>
       <section aria-label={`People assigned to work order ${o.id}`} className="mt-3 border-t border-[var(--line)] pt-3">
         <h3 className="text-sm font-bold">Assigned people</h3>
@@ -651,12 +661,27 @@ function NewOrderForm() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const focusSave = useRef(false);
 
   const sites = useApi('sites', api.sites);
   const assets = useApi(!standing && site ? `site-assets:${site}` : null, () => api.siteAssets(site));
   const conditions = useApi(!standing && site ? `org-conditions:${site}::` : null, () => api.conditions({ site }));
   // Only an unresolved condition that is not in another order can be linked.
   const open = (conditions.data ?? []).filter((c) => c.status !== 'resolved' && c.workOrderId === null);
+  const conditionsLoaded = conditions.data !== undefined && !conditions.error;
+  // A cached list stays on screen while it refreshes, but Save and the unavailable check wait for the fresh one.
+  const conditionsReady = conditionsLoaded && !conditions.refreshing;
+  const unavailable = conditionsReady ? linked.filter((id) => !open.some((condition) => condition.id === id)) : [];
+  const selectionUnavailable = !standing && linked.length > 0 && (!conditionsReady || unavailable.length > 0);
+
+  // After "Remove unavailable selections" unmounts its button, move focus to Save once it is enabled.
+  useEffect(() => {
+    if (focusSave.current && saveButton.current && !saveButton.current.disabled) {
+      focusSave.current = false;
+      saveButton.current.focus();
+    }
+  });
 
   const changeKind = (next: 'repair' | 'standing') => {
     setKind(next);
@@ -687,6 +712,7 @@ function NewOrderForm() {
       document.getElementById(firstInvalid)?.focus();
       return;
     }
+    if (selectionUnavailable) return;
 
     setBusy(true);
     try {
@@ -700,7 +726,7 @@ function NewOrderForm() {
             targetDate: date || null,
             estimatedHours: hours === '' ? null : Number(hours),
             skillsNeeded: skills.split(',').map((s) => s.trim()).filter(Boolean),
-            conditionIds: linked.filter((id) => open.some((c) => c.id === id)),
+            conditionIds: linked,
           };
       const order = await api.createWorkOrder(input);
       invalidate('org-work-orders');
@@ -722,6 +748,10 @@ function NewOrderForm() {
         document.getElementById('wo-site')?.focus();
       } else {
         setError(err instanceof Error ? err.message : 'The work order was not saved.');
+        // A condition that was linked or resolved meanwhile is refused with 400 or 409. Reload the list so it is named.
+        if (!standing && linked.length > 0 && err instanceof ApiError && (err.status === 400 || err.status === 409)) {
+          invalidate('org-conditions');
+        }
       }
     } finally {
       setBusy(false);
@@ -820,8 +850,26 @@ function NewOrderForm() {
         {!standing && (
           <fieldset>
             <legend className="mb-1.5 text-[15px] font-semibold">Conditions to link</legend>
+            {unavailable.length > 0 && (
+              <div className="mb-2 space-y-2">
+                <p role="alert" className="text-sm text-[var(--clay-ink)]">
+                  These conditions are no longer available to link: {unavailable.map((id) => `#${id}`).join(', ')}.
+                </p>
+                <button type="button" className={btn.secondary}
+                  onClick={() => {
+                    focusSave.current = true;
+                    setLinked((current) => current.filter((id) => !unavailable.includes(id)));
+                  }}>
+                  Remove unavailable selections
+                </button>
+              </div>
+            )}
             {!site ? (
               <p className="text-sm text-[var(--ink-2)]">Choose a site to see its conditions.</p>
+            ) : conditions.error ? (
+              <ErrorState title="Conditions did not load" error={conditions.error} onRetry={conditions.refetch} />
+            ) : !conditionsLoaded ? (
+              <p role="status" className="text-sm text-[var(--ink-2)]">Loading conditions.</p>
             ) : open.length === 0 ? (
               <p className="text-sm text-[var(--ink-2)]">No unlinked conditions at this site.</p>
             ) : (
@@ -846,7 +894,7 @@ function NewOrderForm() {
 
         {error && <p role="alert" className="text-sm font-semibold text-[var(--clay-ink)]">{error}</p>}
         {saved && <p role="status" className="text-sm font-semibold">{saved}</p>}
-        <button type="submit" disabled={busy} className={btn.primary}>
+        <button ref={saveButton} type="submit" disabled={busy || selectionUnavailable} className={btn.primary}>
           {busy ? 'Saving' : 'Save work order'}
         </button>
       </form>

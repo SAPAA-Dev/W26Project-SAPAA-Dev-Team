@@ -23,7 +23,7 @@ export async function GET() {
       .select("id, site_id, user_id, date, photographer, identifier, caption, storage_key, filename, content_type, file_size_bytes")
       .order("date", { ascending: false });
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) { console.error(error); return NextResponse.json({ error: "Failed to load images" }, { status: 500 }); }
 
     const siteIds = [...new Set((uploads ?? []).map((u) => u.site_id).filter(Boolean))];
     const { data: sites } = await supabase

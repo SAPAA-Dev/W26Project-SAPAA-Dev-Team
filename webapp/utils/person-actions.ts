@@ -475,9 +475,13 @@ function mergeGroups(row: PersonRow): Record<MergeFieldGroup, { raw: unknown[]; 
 
 /** 1.0.7 FA-1: the field groups where both people have a value and the values differ. Null when they cannot be merged. */
 export async function getMergePreview(survivorId: number, loserId: number): Promise<MergePreview | null> {
-  if (!(await adminId())) return null;
+  const actor = await adminId();
+  if (!actor) return null;
   if (!validId(survivorId) || !validId(loserId) || survivorId === loserId) return null;
-  const { data, error } = await createServerSupabase().from('people').select(PERSON_COLUMNS).in('id', [survivorId, loserId]);
+  const admin = createServerSupabase();
+  // F010g: the preview lists report numbers, so only a Super-User (the only one who may merge) gets it.
+  if (!(await superUserAccess(admin, actor)).isSuperUser) return null;
+  const { data, error } = await admin.from('people').select(PERSON_COLUMNS).in('id', [survivorId, loserId]);
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as unknown as PersonRow[];
   const survivor = rows.find((r) => r.id === survivorId);
@@ -489,7 +493,29 @@ export async function getMergePreview(survivorId: number, loserId: number): Prom
     groups: MERGE_FIELD_GROUPS.filter(
       (group) => a[group].text && b[group].text && JSON.stringify(a[group].raw) !== JSON.stringify(b[group].raw)
     ).map((group) => ({ group, label: MERGE_LABELS[group], survivor: a[group].text, loser: b[group].text })),
+    reports: await movingReports(admin, loser),
   };
+}
+
+/** F010g: the active reports of a person, the same ones countReports and countCredits count: its logins' reports, then credits. */
+async function movingReports(admin: Admin, row: PersonRow): Promise<MergePreview['reports']> {
+  type Report = { id: number; inspection_no: string | null };
+  const userIds = row.person_logins.map((login) => login.auth_user_id);
+  const own = userIds.length === 0 ? [] : await fetchAll<Report>((from, to) =>
+    admin.from('form_responses').select('id, inspection_no').in('user_id', userIds).is('archived_at', null).order('id').range(from, to)
+  );
+  const credited = await fetchAll<{ form_responses: Report }>((from, to) =>
+    admin
+      .from('person_report_credits')
+      .select('form_responses!inner(id, inspection_no, archived_at)')
+      .eq('person_id', row.id)
+      .is('form_responses.archived_at', null)
+      .order('response_id')
+      .range(from, to)
+  );
+  // A report credited before the person had a login can later be owned by that login too: list it once.
+  const byId = new Map([...own, ...credited.map((c) => c.form_responses)].map((r) => [r.id, r]));
+  return [...byId.values()].map((r) => ({ id: r.id, inspectionNo: r.inspection_no }));
 }
 
 /** The choices as the database expects them, or the message to show. */
@@ -1109,8 +1135,9 @@ export async function getMyProfile(): Promise<{
 export async function updateMyProfile(patch: Omit<PersonProfileInput, 'personType'>): Promise<PersonActionResult> {
   const gate = await asMember();
   if ('error' in gate) return { success: false, error: gate.error };
-  if (patch?.firstName !== undefined || patch?.lastName !== undefined || patch?.otherNames !== undefined) {
-    return { success: false, error: 'Only an admin can change first, last and other names. You can change your display name.' };
+  // #501: a member edits their own first and last name (Annex); other names stay with the admins.
+  if (patch?.otherNames !== undefined) {
+    return { success: false, error: 'Only an admin can change other names.' };
   }
   // A member never changes their own type; that is the society's record.
   // A member may fill details one at a time, but cannot empty a required detail that is already set (1.0.7 FA-8).

@@ -17,6 +17,8 @@ const STORAGE_PATH_PATTERN = /^([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)\/([A-Za-z0-9
 // Matches the file_size_limit of the bucket. Checked again here so the parser
 // does not run on an object that the bucket limit did not catch.
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
+// The unique index that 20261125000000_unique_gpx_track_storage_path.sql creates.
+const STORAGE_PATH_INDEX = 'gpx_tracks_storage_path_key';
 // The upload control filters but sets no cap, and a server action cannot trust its arguments.
 const MAX_FILE_NAME_LENGTH = 200;
 // The marker keeps the .gpx tail on a cut name.
@@ -29,10 +31,13 @@ const EXTENSION_ERROR = 'Only .gpx files are accepted.';
 const SIZE_ERROR = 'The file is larger than 50 MB.';
 const SAVE_FAILED_ERROR = 'The track could not be saved. Try again.';
 const DOWNLOAD_FAILED_ERROR = 'The uploaded file could not be read. Upload it again.';
+const CHOOSE_VISIT_ERROR = 'Choose the visit this track belongs to.';
+const SITE_NOT_FOUND_ERROR = 'The selected site was not found.';
+const VISIT_NOT_FOUND_ERROR = 'The selected visit was not found on this site. Choose another visit.';
 
 // Every call below runs with the service role, so the caller is checked first.
 // The check reads the signed-in session, never a value the caller sends.
-async function getApprovedUploader(): Promise<{ id: string } | null> {
+async function getApprovedUploader(): Promise<{ id: string; isAdmin: boolean } | null> {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
   const user = data.user;
@@ -42,13 +47,14 @@ async function getApprovedUploader(): Promise<{ id: string } | null> {
   if (user.app_metadata?.authenticated !== true) return null;
   if (role !== 'steward' && role !== 'admin') return null;
 
-  return { id: user.id };
+  return { id: user.id, isAdmin: role === 'admin' };
 }
 
 export async function saveGpxTrack(
   siteId: number,
   storagePath: string,
-  originalFileName: string
+  originalFileName: string,
+  formResponseId: number
 ): Promise<SaveGpxTrackResult> {
   const uploader = await getApprovedUploader();
   if (uploader === null) {
@@ -90,6 +96,42 @@ export async function saveGpxTrack(
   let saved = false;
 
   try {
+    if (!Number.isSafeInteger(formResponseId) || formResponseId <= 0) {
+      return { success: false, error: CHOOSE_VISIT_ERROR };
+    }
+
+    // The site id comes from the browser. Same rule as getSiteVisits: not archived,
+    // and active unless the caller is an admin.
+    let siteQuery = supabase.from('sites_pa').select('id').eq('id', siteId).is('archived_at', null);
+    if (!uploader.isAdmin) siteQuery = siteQuery.or('is_active.eq.true,is_active.is.null');
+    const { data: site, error: siteError } = await siteQuery.maybeSingle();
+    if (siteError !== null) {
+      console.error('Failed to check the GPX site', siteError);
+      return { success: false, error: SAVE_FAILED_ERROR };
+    }
+    if (site === null) {
+      return { success: false, error: SITE_NOT_FOUND_ERROR };
+    }
+
+    // The service role bypasses RLS, so the visit is checked here: it must be an
+    // active report of this site, not a report another site or user names.
+    const { data: visit, error: visitError } = await supabase
+      .from('form_responses')
+      .select('id')
+      .eq('id', formResponseId)
+      .eq('site_id', siteId)
+      .eq('is_active', true)
+      .is('archived_at', null)
+      .maybeSingle();
+
+    if (visitError !== null) {
+      console.error('Failed to check the GPX visit', visitError);
+      return { success: false, error: SAVE_FAILED_ERROR };
+    }
+    if (visit === null) {
+      return { success: false, error: VISIT_NOT_FOUND_ERROR };
+    }
+
     const { data, error } = await supabase.storage.from(BUCKET).download(normalizedPath);
     if (error !== null || data === null) {
       return { success: false, error: DOWNLOAD_FAILED_ERROR };
@@ -107,12 +149,29 @@ export async function saveGpxTrack(
       .insert({
         site_id: siteId,
         user_id: uploader.id,
+        form_response_id: formResponseId,
         storage_path: normalizedPath,
         original_file_name: safeOriginalFileName,
         track_point_count: points.length,
       })
       .select('id')
       .single();
+
+    // A retried save of the same file: the first call saved the row, so that row is the result.
+    if (insertError?.code === '23505' && insertError.message?.includes(STORAGE_PATH_INDEX)) {
+      // The saved row points at this file, so it must stay even if the read below fails.
+      saved = true;
+      const { data: existing, error: existingError } = await supabase
+        .from('gpx_tracks')
+        .select('id, track_point_count')
+        .eq('storage_path', normalizedPath)
+        .single();
+      if (existingError !== null || existing === null) {
+        console.error('Failed to read the saved GPX track', existingError);
+        return { success: false, error: SAVE_FAILED_ERROR };
+      }
+      return { success: true, trackId: existing.id, trackPointCount: existing.track_point_count };
+    }
 
     if (insertError !== null || inserted === null) {
       // The database text can name tables and constraints, so it stays in the log.

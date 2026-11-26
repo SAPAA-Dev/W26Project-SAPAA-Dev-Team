@@ -12,9 +12,14 @@ describe('Access request (US 5.0.6)', () => {
 
   function loginUnapproved() {
     cy.visit('/login');
+    // Wait for the token exchange: visiting /access-request before the cookie is set lands on /login.
+    cy.intercept('POST', '**/auth/v1/token*').as('signIn');
     cy.get('#email').type(Cypress.env('UNAPPROVED_EMAIL'));
     cy.get('#password').type(Cypress.env('UNAPPROVED_PASSWORD'), { log: false });
-    cy.contains('button', 'Sign In').click();
+    cy.contains('button', /^Sign In$/).click();
+    cy.wait('@signIn', { log: false }).its('response.statusCode').should('equal', 200);
+    // The cookie is written after the token exchange; wait for the app to move on before visiting.
+    cy.url().should('include', '/sites');
   }
 
   it('(5.0.6 AT1) keeps the Google and Microsoft buttons on the sign-in page', () => {
@@ -44,12 +49,13 @@ describe('Access request (US 5.0.6)', () => {
     loginUnapproved();
     cy.visit('/access-request');
 
-    cy.get('#reason').type('I monitor a site in my county.');
-    cy.get('#phone').type('780-555-0100');
+    // The form asks for a reason from a list and free-text details; it has no phone field.
+    cy.get('#reason').select('Ministry Official');
+    cy.get('#otherDetails').type('I monitor a site in my county.');
     cy.reload();
 
-    cy.get('#reason').should('have.value', 'I monitor a site in my county.');
-    cy.get('#phone').should('have.value', '780-555-0100');
+    cy.get('#reason').should('have.value', 'Ministry Official');
+    cy.get('#otherDetails').should('have.value', 'I monitor a site in my county.');
   });
 
   it('(5.0.6 AT4) refuses to send a request with no reason and no terms', () => {
@@ -57,7 +63,7 @@ describe('Access request (US 5.0.6)', () => {
     cy.visit('/access-request');
 
     cy.contains('button', 'Send access request').click();
-    cy.contains('Enter a reason for access.').should('be.visible');
+    cy.contains('Choose a reason for access.').should('be.visible');
     cy.contains('Accept both terms to continue.').should('be.visible');
   });
 });

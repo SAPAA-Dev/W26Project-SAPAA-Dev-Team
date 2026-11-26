@@ -120,7 +120,7 @@ describe("GET /api/homepage-images", () => {
     const body = await response.json();
 
     expect(response.status).toBe(500);
-    expect(body).toEqual({ error: "DB error" });
+    expect(body).toEqual({ error: "Failed to load images" }); // #559: no raw database message
   });
 
   it("returns empty items when no uploads exist", async () => {

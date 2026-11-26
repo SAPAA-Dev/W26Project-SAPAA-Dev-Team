@@ -13,6 +13,8 @@ interface ArchiveReportModalProps {
   loading: boolean;
   archiving: boolean;
   error: string | null;
+  reason: string;
+  onReasonChange: (reason: string) => void;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -24,6 +26,8 @@ export default function ArchiveReportModal({
   loading,
   archiving,
   error,
+  reason,
+  onReasonChange,
   onCancel,
   onConfirm,
 }: ArchiveReportModalProps) {
@@ -80,6 +84,21 @@ export default function ArchiveReportModal({
               <p>{currentImpact.attachmentCount} images will be preserved</p>
             </div>
           )}
+
+          <div>
+            <label htmlFor="archive-report-reason" className="block text-sm font-semibold text-text-primary">
+              Reason for archive (optional)
+            </label>
+            <textarea
+              id="archive-report-reason"
+              value={reason}
+              onChange={(event) => onReasonChange(event.target.value)}
+              disabled={archiving}
+              maxLength={2000}
+              rows={3}
+              className="mt-2 w-full rounded-lg border border-input-border-strong bg-white p-3 text-text-primary classic-field-focus"
+            />
+          </div>
 
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         </div>

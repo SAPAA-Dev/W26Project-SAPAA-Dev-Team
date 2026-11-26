@@ -361,9 +361,9 @@ describe('(1.0.7 F016d) Annex attributes: names, address, leap year, biography, 
     expect(lastUpdate('people')).toEqual({ nearest_leap_year: null, biography: null });
   });
 
-  it('(1.0.7 F016-annex) refuses a long biography, a year that is not a leap year, a long name and a merged person', async () => {
+  it('(1.0.7 F016-annex) (QA S5-PROF-13) refuses a long biography, a year that is not a leap year, a long name and a merged person', async () => {
     expect(await updatePersonProfile(1, { biography: 'x'.repeat(501) })).toEqual({
-      success: false, error: 'Biography must be at most 500 characters.',
+      success: false, error: 'The biography must be 500 characters or fewer.',
     });
     for (const year of [2023, 1900, 2104, 2024.5]) {
       expect((await updatePersonProfile(1, { nearestLeapYear: year })).success).toBe(false);
@@ -375,6 +375,16 @@ describe('(1.0.7 F016d) Annex attributes: names, address, leap year, biography, 
 
     expect(await updatePersonProfile(3, { nickname: 'x' })).toEqual({ success: false, error: expect.stringContaining('merged') });
     expect(await updatePersonProfile(99, { nickname: 'x' })).toEqual({ success: false, error: 'Person not found.' });
+  });
+
+  it.each([
+    ['(QA S5-PM-11)', 'firstName', 'First name can be up to 100 characters.'],
+    ['(QA S5-PM-11)', 'lastName', 'Last name can be up to 100 characters.'],
+    ['(QA S5-PROF-13)', 'biography', 'The biography must be 500 characters or fewer.'],
+  ])('%s an admin who sends too much %s get the plan wording and nothing is written', async (_tag, key, error) => {
+    const tooLong = { [key]: 'x'.repeat(key === 'biography' ? 501 : 101) };
+    expect(await updatePersonProfile(1, tooLong)).toEqual({ success: false, error });
+    expect(lastUpdate('people')).toBeUndefined();
   });
 
   it('(1.0.7 F016-annex) refuses a steward, a bad id and a failed save', async () => {
@@ -752,8 +762,38 @@ describe('(1.0.7 F016-annex) member actions on their own person', () => {
     expect(made('people').filter(([method, args]) => method === 'eq' && args[0] === 'id').at(-1)?.[1][1]).toBe(1);
   });
 
-  it.each(['firstName', 'lastName', 'otherNames'])('(9.0.1 AT1) refuses a member change to %s and writes nothing', async (name) => {
-    expect(await updateMyProfile({ [name]: 'Changed', displayName: 'Annie' })).toEqual({ success: false, error: 'Only an admin can change first, last and other names. You can change your display name.' });
+  it('(#501) refuses a member change to other names and writes nothing', async () => {
+    expect(await updateMyProfile({ otherNames: 'Changed', displayName: 'Annie' })).toEqual({ success: false, error: 'Only an admin can change other names.' });
+    expect(lastUpdate('people')).toBeUndefined();
+  });
+
+  it('(#501) saves my first and last name on my own person, never on an id the client sends', async () => {
+    const patch = { firstName: ' Annabel ', lastName: 'Leigh', id: 2, personId: 2 };
+    expect(await updateMyProfile(patch as never)).toEqual({ success: true });
+    expect(lastUpdate('people')).toEqual({ first_name: 'Annabel', last_name: 'Leigh' });
+    expect(made('people').filter(([method, args]) => method === 'eq' && args[0] === 'id').map(([, args]) => args[1])).toEqual([1, 1]);
+  });
+
+  it.each([
+    ['(QA S5-PM-11)', 'firstName', 'First name can be up to 100 characters.'],
+    ['(QA S5-PM-11)', 'lastName', 'Last name can be up to 100 characters.'],
+    ['(QA S5-PROF-13)', 'biography', 'The biography must be 500 characters or fewer.'],
+  ])('%s a member who sends too much %s get the plan wording and nothing is written', async (_tag, key, error) => {
+    const tooLong = { [key]: 'x'.repeat(key === 'biography' ? 501 : 101) };
+    expect(await updateMyProfile(tooLong)).toEqual({ success: false, error });
+    expect(await updateMyProfile(tooLong)).toEqual({ success: false, error });
+    expect(lastUpdate('people')).toBeUndefined();
+  });
+
+  it('(#501) refuses clearing a first name that is set on an individual and writes nothing', async () => {
+    tables.people = () => [{ ...ANN, person_type: 'individual' }];
+    expect(await updateMyProfile({ firstName: null })).toEqual({ success: false, error: 'First name is required.' });
+    expect(lastUpdate('people')).toBeUndefined();
+  });
+
+  it('(#501) refuses a signed-in user with no approved access and writes nothing', async () => {
+    signIn('steward', false);
+    expect((await updateMyProfile({ firstName: 'Mallory' })).success).toBe(false);
     expect(lastUpdate('people')).toBeUndefined();
   });
 

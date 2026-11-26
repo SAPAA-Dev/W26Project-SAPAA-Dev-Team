@@ -62,6 +62,7 @@ export default function AccountManagementPage() {
   const handleAddUser = async (data: AccountFormData) => {
     const result = await addUser(data as Parameters<typeof addUser>[0]);
     if (!result.success) return alert(result.error || "Failed to add user");
+    if ("emailError" in result && result.emailError) alert(`The account was added, but the verification email was not sent: ${result.emailError}`);
 
     setAddModalVisible(false);
     loadUsers();

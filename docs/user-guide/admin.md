@@ -29,8 +29,8 @@ An admin can do all the steward tasks too. For those tasks, see the steward guid
 
 1. Select **Manage** in the tab bar.
 2. The page has these links:
-   * **Accounts and approvals**. It shows how many people wait for approval.
-   * **People**. Member numbers and duplicate people. See [People and member numbers](#people-and-member-numbers).
+   * **Accounts**. Roles, passwords and rejected requests.
+   * **People**. Member numbers and duplicate people. It shows how many logins wait for approval. See [People and member numbers](#people-and-member-numbers).
    * **Membership settings**. Levels, custom fields and groups. See [Membership settings](#membership-settings).
    * **Organization tools**. Sites, conditions and work orders for the proof of concept.
    * **API tokens**. Read-only data access for outside groups.
@@ -38,7 +38,7 @@ An admin can do all the steward tasks too. For those tasks, see the steward guid
 
 ![The Manage page. The People and accounts group shows Accounts and approvals with 2 people waiting for approval.](../images/user-guide/admin/02-settings-admin-tools.png)
 
-## Accounts and approvals
+## Accounts
 
 A new person signs up on the **Create Account** page. The app tells them that an admin must approve the account.
 They cannot use the app until you approve them.
@@ -47,14 +47,14 @@ They cannot use the app until you approve them.
 
 ### Approve a new account
 
-1. Select **Manage**, then **Accounts and approvals**. The **Accounts** page opens.
+1. Select **Manage**, then **Accounts**. The **Accounts** page opens.
 2. Select **Waiting**. The list shows only the accounts that wait for approval.
 3. Find the account. To find it fast, type the email in **Search by email**.
 4. To read the request first, select the person. **Edit account** shows the **Access request**: the full name,
    email, phone, reason, other details, when they asked, the two terms they accepted and the decision so far.
 5. Select **Approve**.
 
-The app shows "... approved. They can sign in now." The account moves to **Approved**. The request records
+The app shows "... approved. If they have not verified their email yet, they need the link from their inbox first." The account moves to **Approved**. The request records
 your email and the time of the decision.
 
 ![Accounts page with the Waiting filter. One account shows Steward, Waiting for approval and an Approve button.](../images/user-guide/admin/04-accounts-waiting.png)
@@ -74,13 +74,20 @@ To change the decision, find the person under **People**, turn on **Approved**, 
 On the classic Account Management page, open the account, select **Rejected**, and save. **Filter** has a
 **Rejected Users** choice.
 
+### Find the member number for an account
+
+On **Accounts**, enter the login email in **Search by email**. The matching row shows the
+**Member number** below the email. If the account has no saved number, the row says
+**No member number**. If the number could not load, the row says **Member number unavailable**.
+
 ### Open the person profile of an account
 
 1. On the **Accounts** page, select the account to open **Edit account**.
 2. In **Person profile**, select **Open person profile**.
 
-The profile opens at its current saved values. The link opens the person that the login belongs
-to, so an account does not show another person. If the account has no linked person, the sheet
+The person sheet opens on the **People** page with the current saved values. An admin, and so a
+Super-User, can change the details on the **Profile** tab and select **Save changes**. The link
+opens the person that the login belongs to, so an account does not show another person. If the account has no linked person, the sheet
 says "This account has no linked person." and shows no link.
 
 The account approval and the membership status stay separate. The profile link only opens the
@@ -147,9 +154,9 @@ no login, for example a member who moved away or died.
 
 The design is in [Person Management](../person-management.md).
 
-Frank's supplied transcript asks for one People screen that also handles login approvals. The
-current app still has **Accounts and approvals** and **People** as separate entries. Follow the
-steps for the current screen below. The [source review](../poc-client-requirements.md#what-does-not-match-the-app)
+Frank's supplied transcript asks for one People screen that also handles login approvals. PR #520
+adds **Logins waiting for approval** at the top of **People**, with **Approve** and **Open person**.
+To reject a request or change a role, use **Accounts**. Follow the steps for the current screen below. The [source review](../poc-client-requirements.md#what-does-not-match-the-app)
 records the remaining work.
 
 ### Find a person
@@ -302,7 +309,7 @@ in, with:
 * **Admin** or **Steward**, and the date of the last sign-in.
 
 Approval and role belong to each login, not to the person. To change them, use the
-[Accounts](#accounts-and-approvals) page. The tab also shows the **SIR-SAPAA role**: Member,
+[Accounts](#accounts) page. The tab also shows the **SIR-SAPAA role**: Member,
 Administrator or Super-User.
 
 ### Read activity points
@@ -327,7 +334,7 @@ A Super-User is an administrator who can also merge people, undo a merge, and ma
 Super-Users. Frank's "Uber-User" is the Super-User.
 
 1. Open the person. The person needs a login that is an approved admin. Give the admin role on the
-   [Accounts](#accounts-and-approvals) page first.
+   [Accounts](#accounts) page first.
 2. Select the **Logins & access** tab.
 3. Under **Super-User**, select **Make Super-User**, type a **Reason** and confirm.
 
@@ -704,6 +711,9 @@ To change the members, select **Members** on the group:
 
 ### Add a site
 
+To add land outside the provincial dataset and link it to an organization, follow
+[Add a site in the Proof of Concept Guide](proof-of-concept.md#add-a-site).
+
 1. On the **Sites** tab, select **Add site**.
 2. Type the **Site name**. The app suggests names from the SAPAA map. If a site with the same name exists, the app shows a warning.
 3. Optional: Select a **County**.
@@ -795,12 +805,13 @@ Use this to add or update protected area boundaries.
 The to-visit priority tells stewards which sites need a visit first.
 
 1. On the site page, select **Score site** (or **Edit scores**).
-2. Type a score from 0 to 5 in each field: **Abuses**, **Biological imperatives** and **Time since the last visit**.
-3. Select **Save**.
+2. Pick a number from 0 (lowest) to 5 (highest) for each of **Abuses**, **Biological imperatives** and
+   **Time since the last visit**. The form shows the total as you pick.
+3. Select **Save scores**.
 
-The page shows the total, for example "To-visit priority: 12 of 15".
+The page shows the total, for example "To-visit priority 12 of 15", and the three scores under it.
 
-![Priority form on the site page with Abuses 3, Biological imperatives 4 and Time since the last visit 5, and Save and Cancel buttons.](../images/user-guide/admin/13-priority-form.png)
+![Priority form on the site page with Abuses 3, Biological imperatives 4 and Time since the last visit 5, and the Save scores and Cancel buttons.](../images/user-guide/admin/13-priority-form.png)
 
 ### Make a site inactive, and make it active again
 
@@ -842,8 +853,15 @@ You can delete only an archived site.
 
 1. On the **Sites** tab, select **Archived**.
 2. Select **Delete for good** under the site.
-3. Read **Records to delete** and **Records to keep**. The site, steward assignments, page fields and GPX track records are deleted. The proof of concept also deletes any site assets, work orders, reported conditions and work order time entries. Inspection records stay in the database without the site link. Map boundaries stay on the map.
+3. Read **Records to delete** and **Records to keep**. The site, steward assignments, page fields and GPX track records are deleted. The proof of concept also deletes any site assets, work orders, reported conditions, time entries, assignments, work parties, roles, certificate requirements and sign-ups. Unshared condition and completion photos are also deleted. Inspection records stay in the database without the site link. Map boundaries stay on the map.
 4. Select **Delete for good** to confirm, or **Cancel**.
+
+If the app says photo cleanup is pending, open **Archived** and select **Retry photo cleanup**.
+The site is already deleted. The retry removes up to 100 photos at a time; repeat if photos
+remain pending. This button is available even when there are no archived sites. Photos that
+another site still uses are kept, and their cleanup jobs are finished. The pending-cleanup
+notice clears when the retry finishes all jobs. A failed or partial retry keeps the notice.
+Archiving alone does not remove photos.
 
 > **Warning:** You cannot undo this action.
 
@@ -963,16 +981,17 @@ A steward can export a PDF of a report that they submitted. An admin can do this
 ### Export all files
 
 This export puts all stored images, GPX tracks and finished PDF exports in one ZIP file, for backup.
-It is on the classic dashboard.
+It is in **System settings** on the **Manage** page. Only an admin sees it. Since November 20,
+2026 (#531), it is no longer on the classic dashboard.
 
-1. In **Manage**, select **Dashboard** (classic view).
-2. In **Export all files**, select **Export all files**.
+1. Select **Manage** in the tab bar.
+2. In **System settings**, under **Export all files**, select **Export all files**.
 3. Keep the page open. The button shows **Preparing the ZIP...**. This can take some minutes.
 4. When the ZIP is ready, select **Download the ZIP**.
 
 > **Note:** The ZIP file can be very large. Download it only when you need a backup.
 
-![Classic Admin Dashboard. The Export all files card shows Preparing the ZIP... and the text This can take a few minutes. Keep this page open.](../images/user-guide/admin/29-export-all-files-started.png)
+![The Export all files card shows Preparing the ZIP... and the text This can take a few minutes. Keep this page open. The screenshot is from the classic dashboard, where the card was before #531; the card is the same in System settings.](../images/user-guide/admin/29-export-all-files-started.png)
 
 ## Classic view tools
 
@@ -998,7 +1017,48 @@ It opens the classic view.
 2. Read **Total records**, **Image gallery**, **Last record** and the charts.
 3. To see all images, select **Image gallery**.
 
-![Classic Admin Dashboard with Export all files, Total records, Image gallery, Last record, Naturalness distribution and Top 5 sites.](../images/user-guide/admin/31-classic-dashboard.png)
+#### What each report total includes (#524)
+
+The two totals use different rules, so they do not match.
+
+| Total | Counts a report when | Code |
+| --- | --- | --- |
+| Dashboard **Total Reports** | The report is active and not archived. The site can be active, inactive, archived or missing. | `getSirSummary` in `webapp/utils/supabase/statistics.ts` |
+| **Reports > All** | The report is active and not archived, and it has a site that is active and not archived. | `listReportsPage` and `visibleReportRows` in `webapp/lib/api/v1/server/` |
+
+Under **Total Reports**, the dashboard now shows how many reports are on inactive sites, how many
+have no current site, and the number that Reports > All shows.
+
+To see the reports on inactive sites:
+
+1. On the dashboard, select **Show reports on inactive sites**. Or open **Reports**, select **All**,
+   and select **Include reports on inactive sites**. Only admins see this option.
+2. To see the reports of one inactive site, open its site page. Admins can open an inactive site.
+
+The classic report list (`/reports`) uses the same rule as the dashboard total. It also shows
+reports on archived sites and reports with no site. Disabled reports and archived reports are in
+neither total. Archived reports are in **Archived reports** on the Reports page.
+
+**Reconciliation, November 20, 2026.**
+
+* On November 18, the dashboard showed 3,116 and Reports > All showed 2,644.
+* A read-only count found that the difference of 472 is the active reports on 41 inactive sites.
+* On October 31, the release check recorded 2,654 reports in the shared report list. That list
+  used the same rule as the dashboard total. The records in this repository do not explain the
+  increase of 462 between October 31 and November 18.
+* Frank cited an original import of about 3,109 reports. No import record is in this repository:
+  no import script, import log or row count report. We cannot verify this total.
+
+**Open questions for Frank.**
+
+1. Should the dashboard total count reports on inactive sites, or match Reports > All?
+2. Should Reports > All include reports on inactive sites for admins by default?
+3. Where does the figure of about 3,109 come from: which file, which date, and does it count
+   reports or rows?
+4. After the answers, the team runs a read-only count of active, disabled and archived reports,
+   each split by active, inactive and archived site, and records it here.
+
+![Classic Admin Dashboard with Total records, Image gallery, Last record, Naturalness distribution and Top 5 sites. The screenshot still shows the Export all files card, which moved to System settings in Manage (#531).](../images/user-guide/admin/31-classic-dashboard.png)
 
 ## What an admin cannot do
 

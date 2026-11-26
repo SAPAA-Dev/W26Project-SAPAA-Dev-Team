@@ -8,7 +8,7 @@ Frank's folder and the supplied transcript are now recorded in the [source regis
 
 | Topic | Current record and remaining work |
 | --- | --- |
-| One People screen | The transcript asks to move user approvals into People. The current Manage page still has separate **Accounts and approvals** and **People** links. Approving a membership is not approving a login. |
+| One People screen | The transcript asks to move user approvals into People. PR #520 adds **Logins waiting for approval** to People. Manage still has separate **Accounts** and **People** links; rejection and roles stay on Accounts. Approving a membership is not approving a login. |
 | Dashboard | People tiles now apply list filters. A tile without a supported filter is not a button. The transcript's request is present in code; client verification is still needed. |
 | Legacy reports | Keep a Person with no login, typed-email and typed-name credit, the match count, confirmation, and History undo. A login is not required to credit old reports. The suggestion to remove all people and import them again was withdrawn. |
 | Member number | Keep the permanent, automatically assigned number. Do not resequence records or reuse an old number for another person. Several logins can belong to one Person. |
@@ -753,6 +753,32 @@ The People page lists pairs of active people who may be the same human, with the
 example "Same name" or "Same contact email". The app only suggests. Two people with the same name,
 like Chris Lammer and his father, stay two people unless an admin merges them.
 
+### Edit another member's profile (F010d, #528)
+
+Frank asked on November 20 whether a Super-User can edit a profile that he opened from Accounts.
+Yes. The rules are in the [Annex fields](#annex-fields) table: an approved admin edits every Annex
+field of any Person. A Super-User is an approved admin with `people.is_super_user` set, so a
+Super-User has the same edit rights. The Super-User mark adds only merge, undo of a merge, and
+making or removing Super-Users. A member edits only their own details on **You** > **Edit my
+details**. A member cannot edit another member's profile.
+
+Until #528, **Open person profile** on the account sheet opened `/v2/me?person=[id]`. That page is
+the steward profile that every member can see, and it is read-only for anyone but the owner. Now
+the link opens `/v2/admin/people?person=[id]`. The People page opens the person sheet of that
+Person, and the admin edits the Profile and Membership tabs there.
+
+The supported workflow:
+
+1. Sign in with an approved admin login (a Super-User is one).
+2. Open **Admin** > **Accounts** and select the account.
+3. In **Person profile**, select **Open person profile**. The person sheet opens on the People page.
+4. Open the **Profile** tab, change the fields, and select **Save changes**.
+
+You can also open **Admin** > **People** and select the person. The server checks the admin role
+on every save (`updatePersonProfile`, `setPersonEmails`, `setPersonPhones` and the other actions
+in `webapp/utils/person-actions.ts`). A steward who opens `/v2/admin/people?person=[id]` sees "Only
+admins manage people", and the server refuses a save. #528 changed no server check.
+
 ## Frank's case: one person, many accounts
 
 Frank used up to nine email addresses (placeholders here), for example `frank@work.example`, `frank.home@example.com`,
@@ -804,6 +830,11 @@ steps for each tool are in the [Admin guide](user-guide/admin.md#people-and-memb
   photo. Since November 9 it has no sharing switch, and a required detail that is set cannot be
   cleared. When a required detail is missing, a banner says "Your profile is missing: ...". Only an
   admin changes the type and the membership.
+  After a save, both **Edit my details** buttons stay disabled until the saved profile and custom
+  fields finish loading. The page says **Loading saved details…**. A failed save keeps the editor
+  open with its typed values and an error. A failed profile read has a retry control. If a
+  profile read fails after a photo upload while the editor is open, the editor stays mounted.
+  The error and retry control appear inside it. Retry only reads the profile and keeps the draft.
 * Project 2b: an approved member opens **Members** (`/v2/members`) and sees the members roster. The
   member steps are in [My details and the members roster](user-guide/my-details-and-members.md).
 
@@ -942,8 +973,8 @@ person from the caller's login. The emergency contact is not added to another me
 or to the roster.
 
 The existing Edit profile form lets a member change the display name. No display name field
-is added to Edit my details. T-shirt size is the only new form field. First, last and other names
-stay with admins. `updateMyProfile` refuses these three name fields on the server. It also keeps the
+is added to Edit my details. T-shirt size is the only new form field. A member can edit their first and last
+names (F010e, #501). Other names stay with admins, and `updateMyProfile` refuses that field on the server. It also keeps the
 existing owner check and person-type restriction. Contact email changes use `setMyEmails`;
 they do not change the sign-in email. Contact emails must have one `@`, no spaces and a domain
 with a dot. Invalid emails mark the input and stop the form before any save action.

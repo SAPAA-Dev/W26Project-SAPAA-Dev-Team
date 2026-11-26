@@ -19,6 +19,7 @@ const USERS = {
   STATUS_REJECTED: { email: 'e2e-status-rejected@example.com', role: 'steward', authenticated: false, accessRejected: true },
   PROFILE_USER_A: { email: 'e2e-profile-a@example.com', role: 'steward', authenticated: true },
   PROFILE_USER_B: { email: 'e2e-profile-b@example.com', role: 'steward', authenticated: true },
+  UNLINKED_ACCOUNT: { email: 'e2e-unlinked@example.com', role: 'steward', authenticated: false },
 };
 
 async function readOrCreateFixture(admin, table, column, values) {
@@ -125,6 +126,17 @@ async function main() {
     seededUsers[key] = data.user;
   }
   await ensureAccessStatusFixtures(admin, seededUsers);
+
+  // The signup trigger creates a person link. Remove it for the dedicated empty-state account.
+  const { error: unlinkError } = await admin.from('person_logins').delete()
+    .eq('auth_user_id', seededUsers.UNLINKED_ACCOUNT.id);
+  if (unlinkError) throw new Error(`Could not unlink the local E2E account: ${unlinkError.message}`);
+
+  const { data: stewardLink, error: stewardLinkError } = await admin.from('person_logins')
+    .select('people(member_no)').eq('auth_user_id', seededUsers.STEWARD.id).single();
+  if (stewardLinkError || !stewardLink?.people?.member_no) {
+    throw new Error(`Could not read the local E2E steward's member number: ${stewardLinkError?.message ?? 'no member number'}`);
+  }
 
   // Several specs (edit/disable site, PDF export, site gallery) look for this site by name.
   const { data: county, error: countyError } = await admin
@@ -382,6 +394,7 @@ ${points.map(([lng, lat]) => `<trkpt lat="${lat}" lon="${lng}"/>`).join('\n')}
     SUPABASE_SECRET: secretKey,
     CYPRESS_SUPABASE_URL: url,
     CYPRESS_SUPABASE_ANON_KEY: publishableKey,
+    CYPRESS_STEWARD_MEMBER_NO: stewardLink.people.member_no,
     // Fake S3 settings. Signing a URL needs no network, so the galleries list the seeded image row,
     // and a real bucket can never be reached from an E2E run.
     AWS_REGION: 'ca-central-1',

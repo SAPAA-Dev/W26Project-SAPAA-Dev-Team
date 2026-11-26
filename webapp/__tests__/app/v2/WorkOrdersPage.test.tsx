@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import WorkOrdersPage from '@/app/v2/org/work-orders/page';
+import { prefetch } from '@/app/v2/_lib/useApi';
 import { ApiError, api } from '@/lib/api/v1/client';
 import type { WorkOrder, WorkParty } from '@/lib/api/v1/types';
 
@@ -7,15 +8,8 @@ let mockParams = new URLSearchParams();
 jest.mock('next/navigation', () => ({ usePathname: () => '/v2/org/work-orders', useSearchParams: () => mockParams }));
 const mockInvalidate = jest.fn();
 jest.mock('@/app/v2/_lib/useApi', () => ({
+  ...jest.requireActual('@/app/v2/_lib/useApi'),
   invalidate: (...a: unknown[]) => mockInvalidate(...a),
-  useApi: (key: string | null, fetcher: () => Promise<unknown>) => {
-    const { useEffect, useState } = jest.requireActual('react');
-    const [data, setData] = useState();
-    useEffect(() => {
-      if (key) void fetcher().then(setData);
-    }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-    return { data: key ? data : undefined, error: null, loading: !data, refetch: jest.fn() };
-  },
 }));
 jest.mock('@/utils/person-actions', () => ({ listPeople: jest.fn(() => Promise.resolve([])) }));
 jest.mock('@/lib/api/v1/client', () => ({
@@ -27,6 +21,7 @@ jest.mock('@/lib/api/v1/client', () => ({
   api: {
     sites: jest.fn(), siteAssets: jest.fn(), conditions: jest.fn(),
     workOrders: jest.fn(), createWorkOrder: jest.fn(), organizationWorkParties: jest.fn(),
+    closeWorkOrder: jest.fn(), reopenWorkOrder: jest.fn(),
   },
 }));
 
@@ -53,6 +48,7 @@ const order = (over: Partial<WorkOrder> = {}): WorkOrder => ({
 const openCondition = { id: 11, siteSlug: 'Riverlot 56', category: 'missing_sign', status: 'reported', workOrderId: null };
 
 beforeEach(() => {
+  jest.requireActual('@/app/v2/_lib/useApi').invalidate('');
   jest.clearAllMocks();
   mockParams = new URLSearchParams();
   (api.sites as jest.Mock).mockResolvedValue([{ id: 7, slug: 'Riverlot 56', name: 'Riverlot 56' }]);
@@ -167,7 +163,7 @@ it('(US 10.0.4) saves a work order with what, where, date, hours and skills, and
   expect(await screen.findByText(/North gate · North gate/)).toBeInTheDocument(); // asset name, then where
 });
 
-it('(US 10.0.4) prefills the site and ticks the conditions from the URL, and lists only unlinked unresolved ones (AT2)', async () => {
+it('(10.0.4 AT2) keeps valid selections and asks before removing an unavailable condition', async () => {
   mockParams = new URLSearchParams('site=Riverlot 56&conditions=11,12');
   (api.createWorkOrder as jest.Mock).mockResolvedValue(order({ conditionIds: [11] }));
   render(<WorkOrdersPage />);
@@ -180,7 +176,16 @@ it('(US 10.0.4) prefills the site and ticks the conditions from the URL, and lis
 
   fireEvent.change(screen.getByLabelText(/^What to do/), { target: { value: 'Replace sign' } });
   fireEvent.change(screen.getByLabelText(/^Target date/), { target: { value: '2026-11-20' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save work order' }));
+  const save = screen.getByRole('button', { name: 'Save work order' });
+  expect(screen.getByRole('alert')).toHaveTextContent('These conditions are no longer available to link: #12.');
+  expect(save).toBeDisabled();
+  fireEvent.submit(save.closest('form')!);
+  expect(api.createWorkOrder).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove unavailable selections' }));
+  expect(box).toBeChecked();
+  expect(save).toBeEnabled();
+  expect(save).toHaveFocus();
+  fireEvent.click(save);
 
   await waitFor(() => expect(api.createWorkOrder).toHaveBeenCalledWith(expect.objectContaining({ conditionIds: [11] })));
   expect(mockInvalidate).toHaveBeenCalledWith('org-conditions');
@@ -190,6 +195,142 @@ it('(US 10.0.4) shows the linked condition ids on the order (AT2)', async () => 
   (api.workOrders as jest.Mock).mockResolvedValue([order({ conditionIds: [11, 14] })]);
   render(<WorkOrdersPage />);
   expect(await screen.findByText('#11, #14')).toBeInTheDocument();
+});
+
+describe('Selected work-order conditions (#426 F43)', () => {
+  async function fillSelectedOrder() {
+    await screen.findByRole('option', { name: 'Riverlot 56' });
+    fireEvent.change(screen.getByLabelText(/^What to do/), { target: { value: 'Repair both problems' } });
+    fireEvent.change(screen.getByLabelText(/^Target date/), { target: { value: '2026-11-20' } });
+  }
+
+  it('(10.0.4 AT2, 10.0.5 AT1 and AT2) waits for an expired conditions list and a retry before saving', async () => {
+    mockParams = new URLSearchParams('site=Riverlot 56&conditions=11,14');
+    const selections = [openCondition, { ...openCondition, id: 14 }];
+    let now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      await act(async () => prefetch('org-conditions:Riverlot 56::', async () => selections));
+      now += 30_001;
+      let rejectRefresh!: (error: Error) => void;
+      let finishRetry!: (conditions: typeof selections) => void;
+      (api.conditions as jest.Mock)
+        .mockReturnValueOnce(new Promise((_, reject) => { rejectRefresh = reject; }))
+        .mockReturnValueOnce(new Promise((resolve) => { finishRetry = resolve; }));
+      (api.createWorkOrder as jest.Mock).mockResolvedValue(order({ conditionIds: [11, 14] }));
+      render(<WorkOrdersPage />);
+      await fillSelectedOrder();
+
+      const save = screen.getByRole('button', { name: 'Save work order' });
+      expect(save).toBeDisabled();
+      // The expired list stays on screen while it refreshes; only Save waits.
+      expect(screen.getByRole('checkbox', { name: /Condition 11:/ })).toBeChecked();
+      expect(screen.queryByText('Loading conditions.')).not.toBeInTheDocument();
+      fireEvent.submit(save.closest('form')!);
+      expect(api.createWorkOrder).not.toHaveBeenCalled();
+
+      await act(async () => rejectRefresh(new Error('Could not refresh conditions.')));
+      expect(screen.getByRole('alert')).toHaveTextContent('Could not refresh conditions.');
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(save).toBeDisabled();
+      fireEvent.submit(save.closest('form')!);
+      expect(api.createWorkOrder).not.toHaveBeenCalled();
+
+      await act(async () => finishRetry(selections));
+      expect(screen.getByRole('checkbox', { name: /Condition 11:/ })).toBeChecked();
+      expect(screen.getByRole('checkbox', { name: /Condition 14:/ })).toBeChecked();
+      expect(screen.getByLabelText(/^What to do/)).toHaveValue('Repair both problems');
+      expect(save).toBeEnabled();
+      fireEvent.click(save);
+      expect(await screen.findByText('Work order #5 saved.')).toBeVisible();
+      expect(api.createWorkOrder).toHaveBeenCalledTimes(1);
+      expect(api.createWorkOrder).toHaveBeenCalledWith(expect.objectContaining({ conditionIds: [11, 14] }));
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('(10.0.4 AT2 failure and success, 10.0.5 AT1, AT2) waits for the selected conditions and then saves both links once', async () => {
+    mockParams = new URLSearchParams('site=Riverlot 56&conditions=11,14');
+    let finishRead!: (conditions: typeof openCondition[]) => void;
+    (api.conditions as jest.Mock).mockReturnValue(new Promise((resolve) => { finishRead = resolve; }));
+    (api.createWorkOrder as jest.Mock).mockResolvedValue(order({ conditionIds: [11, 14] }));
+    render(<WorkOrdersPage />);
+    await fillSelectedOrder();
+
+    const save = screen.getByRole('button', { name: 'Save work order' });
+    expect(save).toBeDisabled();
+    expect(screen.getByText('Loading conditions.')).toHaveAttribute('role', 'status');
+    expect(screen.queryByText('No unlinked conditions at this site.')).not.toBeInTheDocument();
+    fireEvent.submit(save.closest('form')!);
+    expect(api.createWorkOrder).not.toHaveBeenCalled();
+    expect(mockInvalidate).not.toHaveBeenCalled();
+
+    await act(async () => { finishRead([openCondition, { ...openCondition, id: 14 }]); });
+    expect(await screen.findByRole('checkbox', { name: /Condition 11:/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Condition 14:/ })).toBeChecked();
+    expect(screen.getByLabelText(/^What to do/)).toHaveValue('Repair both problems');
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+
+    expect(await screen.findByText('Work order #5 saved.')).toBeInTheDocument();
+    expect(api.createWorkOrder).toHaveBeenCalledTimes(1);
+    expect(api.createWorkOrder).toHaveBeenCalledWith(expect.objectContaining({ conditionIds: [11, 14] }));
+  });
+
+  it('(10.0.4 AT2 failure and success, 10.0.5 AT1, AT2) keeps both selections and the draft after a read failure and retries without losing a link', async () => {
+    mockParams = new URLSearchParams('site=Riverlot 56&conditions=11,14');
+    (api.conditions as jest.Mock).mockRejectedValueOnce(new Error('Condition store unavailable.'))
+      .mockResolvedValue([openCondition, { ...openCondition, id: 14 }]);
+    (api.createWorkOrder as jest.Mock).mockResolvedValue(order({ conditionIds: [11, 14] }));
+    render(<WorkOrdersPage />);
+    await fillSelectedOrder();
+
+    expect(await screen.findByText('Conditions did not load')).toBeInTheDocument();
+    expect(screen.getByText('Condition store unavailable.')).toBeInTheDocument();
+    const save = screen.getByRole('button', { name: 'Save work order' });
+    expect(save).toBeDisabled();
+    fireEvent.submit(save.closest('form')!);
+    expect(api.createWorkOrder).not.toHaveBeenCalled();
+    expect(mockInvalidate).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/^What to do/)).toHaveValue('Repair both problems');
+    expect(screen.getByLabelText(/^Target date/)).toHaveValue('2026-11-20');
+    expect(screen.queryByText('No unlinked conditions at this site.')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('checkbox', { name: /Condition 11:/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Condition 14:/ })).toBeChecked();
+    fireEvent.click(save);
+    expect(await screen.findByText('Work order #5 saved.')).toBeInTheDocument();
+    expect(api.createWorkOrder).toHaveBeenCalledTimes(1);
+    expect(api.createWorkOrder).toHaveBeenCalledWith(expect.objectContaining({ conditionIds: [11, 14] }));
+  });
+
+  it('(10.0.5 AT2 failure) reloads the conditions when the server refuses a selected condition', async () => {
+    mockParams = new URLSearchParams('site=Riverlot 56&conditions=11,14');
+    (api.conditions as jest.Mock).mockResolvedValue([openCondition, { ...openCondition, id: 14 }]);
+    (api.createWorkOrder as jest.Mock).mockRejectedValue(
+      new ApiError(409, 'A condition was linked to another order meanwhile. Nothing was saved.'),
+    );
+    render(<WorkOrdersPage />);
+    await fillSelectedOrder();
+    await screen.findByRole('checkbox', { name: /Condition 14:/ });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save work order' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('linked to another order meanwhile');
+    expect(mockInvalidate).toHaveBeenCalledWith('org-conditions');
+  });
+
+  it('(10.0.4 AT1 success) still permits an order without selected conditions when the optional list fails', async () => {
+    (api.conditions as jest.Mock).mockRejectedValue(new Error('Condition store unavailable.'));
+    (api.createWorkOrder as jest.Mock).mockResolvedValue(order());
+    render(<WorkOrdersPage />);
+    await fill();
+    expect(await screen.findByText('Conditions did not load')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save work order' }));
+    expect(await screen.findByText('Work order #5 saved.')).toBeInTheDocument();
+    expect(api.createWorkOrder).toHaveBeenCalledWith(expect.objectContaining({ conditionIds: [] }));
+  });
 });
 
 it('(US 10.0.4) shows the refusal of a past target date and keeps what was typed (AT3)', async () => {
@@ -295,7 +436,7 @@ describe('(US 10.0.1) standing inspection orders', () => {
     expect(screen.getByText('#7')).toBeInTheDocument();
     expect(screen.getByText('Standing inspection', { selector: 'dd' })).toBeInTheDocument();
     expect(screen.getByText('No end date')).toBeInTheDocument();
-    expect(screen.getByText('open')).toBeInTheDocument();
+    expect(screen.getByText('Open', { selector: 'dd' })).toBeInTheDocument();
   });
 
   it('(US 10.0.1) says a standing order has no visits yet (AT2)', async () => {
@@ -357,5 +498,53 @@ describe('(US 10.0.4) repair form validation', () => {
     expect(screen.getByLabelText('Estimated hours')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText('Enter 0 or more hours.')).toBeInTheDocument();
     expect(api.createWorkOrder).not.toHaveBeenCalled();
+  });
+});
+
+describe('issue #365 work order status', () => {
+  it.each([['open', 'Open'], ['closed', 'Completed'], ['combined', 'Combined']] as const)(
+    '(#365 AT3) shows %s as %s on the card', async (status, label) => {
+      (api.workOrders as jest.Mock).mockResolvedValue([order({ status })]);
+      render(<WorkOrdersPage />);
+      const title = await screen.findByText('Replace the gate sign');
+      const card = within(title.closest('li')!);
+      expect(card.getByText('Status').nextElementSibling).toHaveTextContent(label);
+      expect(card.queryByText(status, { selector: 'dd', exact: true })).not.toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    ['close', 'open', 'closed', 'Confirm and close', 'Completed'],
+    ['reopen', 'closed', 'open', 'Reopen', 'Open'],
+  ] as const)('(#365 AT2 AT4) refreshes the card and affected views after %s', async (action, before, after, button, label) => {
+    const mutate = action === 'close' ? api.closeWorkOrder : api.reopenWorkOrder;
+    (mutate as jest.Mock).mockResolvedValue({ id: 5, status: after });
+    (api.workOrders as jest.Mock).mockResolvedValue([order({ status: before })]);
+    render(<WorkOrdersPage />);
+    await screen.findByText('Replace the gate sign');
+    (api.workOrders as jest.Mock).mockResolvedValue([order({ status: after })]);
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    await waitFor(() => expect(mutate).toHaveBeenCalledWith(5));
+    await waitFor(() => expect(screen.getByText('Status', { selector: 'dt' }).nextElementSibling).toHaveTextContent(label));
+    // Both organization and volunteer party lists must refresh when an order opens or closes.
+    // The work-parties: prefix matches work-parties:organization and work-parties:volunteer.
+    for (const prefix of ['org-work-orders', 'org-conditions', 'site-conditions:Riverlot 56', 'work-orders:open', 'work-parties:']) {
+      expect(mockInvalidate).toHaveBeenCalledWith(prefix);
+    }
+  });
+
+  it.each([
+    ['open', 'Confirm and close', 'Still clocked in: Pat Steward. Clock out first.', 'Open'],
+    ['closed', 'Reopen', 'The order changed. Reload and try again.', 'Completed'],
+  ] as const)('(#365 AT2 AT4) keeps %s and shows a refused status change', async (status, button, message, label) => {
+    const mutate = status === 'open' ? api.closeWorkOrder : api.reopenWorkOrder;
+    (mutate as jest.Mock).mockRejectedValue(new ApiError(409, message));
+    (api.workOrders as jest.Mock).mockResolvedValue([order({ status })]);
+    render(<WorkOrdersPage />);
+    fireEvent.click(await screen.findByRole('button', { name: button }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByText('Status', { selector: 'dt' }).nextElementSibling).toHaveTextContent(label);
+    expect(mockInvalidate).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: button })).toBeEnabled();
   });
 });

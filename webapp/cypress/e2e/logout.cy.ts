@@ -23,13 +23,15 @@ beforeEach(() => {
     cy.get('#email').click().type(email);
     cy.get('#password').click().type(password, { log: false });
     cy.get('button.font-bold').click();
-    cy.url().should('include', '/sites');
+    cy.url().should('include', '/v2/sites');
   }
 
+  // The v2 layout has no header menu. The bottom nav opens "You", which links to settings,
+  // and the settings page holds the sign-out button.
   function logout() {
-    cy.get('button[title="Open menu"]').click();
-    cy.contains('Logout').should('exist');
-    cy.contains('button', 'Logout').click();
+    cy.get('nav[aria-label="Main"] a[href="/v2/me"]').click();
+    cy.get('a[href="/v2/me/settings"]').click();
+    cy.contains('button', 'Sign out').should('be.visible').click();
   }
 
   // Supabase keeps the session in sb-<project>-auth-token cookies (chunked as .0, .1, ...).
@@ -80,8 +82,8 @@ beforeEach(() => {
       login(adminEmail, adminPassword);
 
       // confirm we're inside the app
-      cy.url().should('include', '/sites');
-      cy.get('button[title="Open menu"]').should('exist');
+      cy.url().should('include', '/v2/sites');
+      cy.get('nav[aria-label="Main"]').should('exist');
 
       logout();
       cy.url().should('include', '/login');
@@ -89,16 +91,16 @@ beforeEach(() => {
       // press the browser back button
       cy.go('back');
 
-      // session is gone so the app should redirect back to /login, not show /sites
+      // session is gone so the app should redirect back to /login, not show /v2/sites
       cy.url().should('include', '/login');
       cy.get('#email').should('be.visible');
-      cy.get('button[title="Open menu"]').should('not.exist');
+      cy.get('nav[aria-label="Main"]').should('not.exist');
     });
 
     it('US 5.0.4 AT3: user can sign out from a page other than the sites list', () => {
       login(adminEmail, adminPassword);
-      cy.visit('/profile');
-      cy.url().should('include', '/profile');
+      cy.visit('/v2/reports');
+      cy.url().should('include', '/v2/reports');
 
       logout();
 

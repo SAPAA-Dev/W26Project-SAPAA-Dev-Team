@@ -9,7 +9,7 @@ import { MenuRule } from '@/app/v2/_components/admin/shared';
 import { applicable, CustomFieldsForm } from '@/app/v2/_components/people/CustomFields';
 import { ProfileEditor, type ProfileActions } from '@/app/v2/_components/people/ProfileEditor';
 
-/* US 1.0.7 (F016d): a member edits their own Annex details. Names, member type and membership stay with the admins. */
+/* US 1.0.7 (F016d): a member edits their own Annex details, first and last name included (#501). Other names, member type and membership stay with the admins. */
 
 const actions: ProfileActions = {
   updateProfile: updateMyProfile,
@@ -24,6 +24,8 @@ export function EditMyDetailsSheet({
   onClose,
   displayName,
   profile,
+  refreshError,
+  onRetryRefresh,
   onSaved,
   onPhotoChanged,
 }: {
@@ -31,11 +33,14 @@ export function EditMyDetailsSheet({
   onClose: () => void;
   displayName: string;
   profile: PersonProfile;
+  refreshError: Error | null;
+  onRetryRefresh: () => void;
   onSaved: (message: string) => void;
   onPhotoChanged: () => void;
 }) {
   return (
-    <Sheet open={open} onClose={onClose} title="Edit my details" description="What you share here is kept with your member number. Approved members see your emails and phones in the members roster. Your name, membership and sign-in details are managed by an admin.">
+    <Sheet open={open} onClose={onClose} title="Edit my details" description="What you share here is kept with your member number. Approved members see your emails and phones in the members roster. Your membership and sign-in details are managed by an admin.">
+      {refreshError && <div className="mb-4"><ErrorState title="Your profile did not refresh" error={refreshError} onRetry={onRetryRefresh} /></div>}
       <ProfileEditor mode="member" displayName={displayName} profile={profile} actions={actions} onSaved={onSaved} onPhotoChanged={onPhotoChanged} />
       <MyFields personType={profile.personType} onSaved={onSaved} />
     </Sheet>

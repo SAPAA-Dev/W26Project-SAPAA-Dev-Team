@@ -41,12 +41,25 @@ describe('US 10.0.5 combined work order (#458)', () => {
     cy.visit('/v2/org/conditions');
   });
 
-  it('(10.0.5 AT1, AT2) puts two conditions of one site in one order with both tasks, pins and photos', () => {
+  it('(10.0.5 AT1, AT2) retries a failed read and saves both tasks, pins and photos in one order', () => {
     cy.get('#f-site').select('Riverlot 56 (NA)');
     pickCondition('E2E fallen tree', 'firstConditionId');
     pickCondition('E2E missing sign', 'secondConditionId');
-    cy.contains('a', 'Create work order (2)').click();
+    cy.intercept({
+      method: 'GET', pathname: '/api/v1/org/conditions', query: { site: 'Riverlot 56 (NA)' }, times: 1,
+    }, { statusCode: 500, body: { error: 'Condition store unavailable.' } }).as('failedConditionRead');
+    // Open the real link with a cold cache so the first conditions read can fail.
+    cy.contains('a', 'Create work order (2)').invoke('attr', 'href').then((href) => {
+      expect(href).to.match(/^\/v2\/org\/work-orders\?/);
+      cy.visit(href!);
+    });
     cy.location('pathname').should('eq', '/v2/org/work-orders');
+    cy.wait('@failedConditionRead');
+    cy.contains('[role="alert"]', 'Conditions did not load').should('be.visible');
+    cy.get('#wo-title').type('E2E combine two conditions');
+    cy.get('#wo-date').type(futureDate(8));
+    cy.contains('button', 'Save work order').should('be.disabled');
+    cy.contains('button', 'Try again').click();
 
     cy.get('@firstConditionId').then((firstConditionId) => {
       cy.get('@secondConditionId').then((secondConditionId) => {
@@ -58,8 +71,7 @@ describe('US 10.0.5 combined work order (#458)', () => {
           .find('input[type="checkbox"]')
           .should('be.checked');
 
-        cy.get('#wo-title').type('E2E combine two conditions');
-        cy.get('#wo-date').type(futureDate(8));
+        cy.get('#wo-title').should('have.value', 'E2E combine two conditions');
         cy.contains('button', 'Save work order').click();
         cy.contains('[role="status"]', /Work order #\d+ saved/)
           .invoke('text')
@@ -82,8 +94,14 @@ describe('US 10.0.5 combined work order (#458)', () => {
               for (const conditionId of [firstConditionId, secondConditionId]) {
                 cy.get(`img[alt="Photo of condition ${conditionId}"]`)
                   .should('be.visible')
-                  .should(($image) => {
-                    expect(($image[0] as HTMLImageElement).naturalWidth).to.be.greaterThan(0);
+                  .invoke('attr', 'src')
+                  .then((src) => {
+                    // The browser cannot decode the 1x1 fixture in this Electron build, so check the
+                    // attached photo instead: a signed storage URL that serves an image.
+                    expect(src, 'photo src').to.match(/\/storage\/v1\/object\/sign\/site-condition-photos\//);
+                    cy.request({ url: src!, encoding: 'binary' })
+                      .its('headers.content-type')
+                      .should('include', 'image/');
                   });
               }
             });

@@ -6,7 +6,7 @@ import { useApi } from '@/app/v2/_lib/useApi';
 import { hasReportFilters, readReportList, REPORT_FILTER_LENGTH, type ReportPage } from '@/lib/reportList';
 
 const FILTERS = ['site', 'steward', 'from', 'to', 'q'] as const;
-type Field = (typeof FILTERS)[number] | 'sort' | 'page' | 'who';
+type Field = (typeof FILTERS)[number] | 'sort' | 'page' | 'who' | 'inactiveSites';
 
 export function useReportList(view: 'all' | 'site' | 'yours') {
   const urlParams = useSearchParams();
@@ -32,6 +32,9 @@ export function useReportList(view: 'all' | 'site' | 'yours') {
   if (filter.page > 1) request.set('page', String(filter.page));
   if (filter.sort === 'oldest') request.set('sort', filter.sort);
   if (view === 'yours' && filter.who === 'all') request.set('who', 'all');
+  // #524: the server honours this for admins only.
+  const inactiveSites = view === 'yours' && filter.who === 'all' && params.get('inactiveSites') === '1';
+  if (inactiveSites) request.set('inactiveSites', '1');
   if (view === 'site' && params.get('report')) request.set('report', params.get('report')!);
 
   function update(change: (params: URLSearchParams) => void) {
@@ -43,7 +46,8 @@ export function useReportList(view: 'all' | 'site' | 'yours') {
 
   return {
     filter,
-    filtered: hasReportFilters(filter),
+    filtered: hasReportFilters(filter) || inactiveSites,
+    inactiveSites,
     request: text === settledText ? request.toString() : null,
     text: (field: 'site' | 'steward' | 'q') => params.get(field)?.slice(0, REPORT_FILTER_LENGTH) ?? '',
     set(field: Field, value: string) {
@@ -59,6 +63,7 @@ export function useReportList(view: 'all' | 'site' | 'yours') {
     clear() {
       update((next) => {
         next.delete('page');
+        next.delete('inactiveSites');
         for (const field of FILTERS) next.delete(field);
       });
     },

@@ -37,6 +37,8 @@ describe('ArchiveReportModal (US 7.0.8)', () => {
         impact={impact}
         loading={false}
         archiving={false}
+        reason=""
+        onReasonChange={jest.fn()}
         error={null}
         onCancel={jest.fn()}
         onConfirm={onConfirm}
@@ -58,6 +60,8 @@ describe('ArchiveReportModal (US 7.0.8)', () => {
         impact={{ ...impact, responseId: 42 }}
         loading={false}
         archiving={false}
+        reason=""
+        onReasonChange={jest.fn()}
         error={null}
         onCancel={jest.fn()}
         onConfirm={jest.fn()}
@@ -76,6 +80,8 @@ describe('ArchiveReportModal (US 7.0.8)', () => {
         impact={impact}
         loading={false}
         archiving={false}
+        reason="Duplicate report"
+        onReasonChange={jest.fn()}
         error="Archive transaction failed"
         onCancel={jest.fn()}
         onConfirm={jest.fn()}
@@ -84,5 +90,27 @@ describe('ArchiveReportModal (US 7.0.8)', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('Archive transaction failed');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('(F019a AT1) labels the optional reason, limits its length and sends text changes', () => {
+    const onReasonChange = jest.fn();
+    render(<ArchiveReportModal report={report} siteName="Duck Lake" impact={impact}
+      loading={false} archiving={false} reason="" onReasonChange={onReasonChange}
+      error={null} onCancel={jest.fn()} onConfirm={jest.fn()} />);
+
+    const reason = screen.getByRole('textbox', { name: 'Reason for archive (optional)' });
+    expect(reason).not.toBeRequired();
+    expect(reason).toHaveAttribute('maxlength', '2000');
+    fireEvent.change(reason, { target: { value: 'Duplicate report' } });
+    expect(onReasonChange).toHaveBeenCalledWith('Duplicate report');
+  });
+
+  it('(F019a AT3) prevents note changes and duplicate submissions while archive is pending', () => {
+    render(<ArchiveReportModal report={report} siteName="Duck Lake" impact={impact}
+      loading={false} archiving reason="Duplicate report" onReasonChange={jest.fn()}
+      error={null} onCancel={jest.fn()} onConfirm={jest.fn()} />);
+
+    expect(screen.getByRole('textbox', { name: 'Reason for archive (optional)' })).toBeDisabled();
+    expect(screen.getByTestId('confirm-archive-report')).toBeDisabled();
   });
 });

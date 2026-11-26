@@ -155,7 +155,8 @@ export async function getSitesByNames(siteNames: string[]): Promise<Array<{
 
 export async function getFormResponsesForSiteIds(
   siteIds: number[],
-  keyMap: Record<string, number>
+  keyMap: Record<string, number>,
+  includeInactive = false
 ): Promise<Map<number, FormResponse[]>> {
   const supabase = createServerSupabase();
   const PAGE_SIZE = 1000;
@@ -165,7 +166,7 @@ export async function getFormResponsesForSiteIds(
   while (true) {
     const from = page * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
-    const { data, error } = await supabase
+    let query = supabase
       .from('form_responses')
       .select(`
         id, site_id, user_id, created_at, inspection_date, inspection_no,
@@ -176,8 +177,10 @@ export async function getFormResponsesForSiteIds(
         )
       `)
       .in('site_id', siteIds)
-      .eq('is_active', true)
-      .is('archived_at', null)
+      .is('archived_at', null);
+    // A bulk export includes disabled reports only when the caller selected their ids (#525).
+    if (!includeInactive) query = query.eq('is_active', true);
+    const { data, error } = await query
       .order('id', { ascending: false })
       .order('inspection_date', { ascending: false })
       .range(from, to);

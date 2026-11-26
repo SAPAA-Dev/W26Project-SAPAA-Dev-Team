@@ -31,7 +31,8 @@ describe('Organization boundary upload (US 8.0.3)', () => {
         previous!.focus();
       });
       cy.press(Cypress.Keyboard.Keys.TAB);
-      cy.get('input[type="file"]').should('be.focused').and('match', ':focus-visible');
+      cy.get('input[type="file"]').should('be.focused')
+        .and(($el) => expect(($el[0] as HTMLElement).matches(':focus-visible')).to.equal(true));
       cy.get('label.file-picker').should('have.css', 'outline-width', '2px')
         .and('have.css', 'outline-color', 'rgb(27, 58, 42)')
         .and('have.css', 'box-shadow').and('include', 'rgb(244, 241, 232) 0px 0px 0px 2px');

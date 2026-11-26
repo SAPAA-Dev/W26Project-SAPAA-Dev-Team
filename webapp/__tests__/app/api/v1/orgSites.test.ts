@@ -19,7 +19,10 @@ function chain(table: string) {
   });
   return proxy;
 }
-jest.mock('@/lib/api/v1/server/db', () => ({ db: () => ({ from: (t: string) => chain(t) }) }));
+jest.mock('@/lib/api/v1/server/db', () => ({
+  ...jest.requireActual('@/lib/api/v1/server/db'),
+  db: () => ({ from: (t: string) => chain(t) }),
+}));
 jest.mock('@/lib/api/v1/server/sites', () => ({ findSite: (...a: unknown[]) => mockFindSite(...a) }));
 
 import { HttpError, type Caller } from '@/lib/api/v1/server/auth';
@@ -161,5 +164,33 @@ describe('read back an organization site (US 8.0.2)', () => {
   it('(US 8.0.2) surfaces a failed read instead of returning an empty organization list (AT2)', async () => {
     on('sites_pa.select', { data: null, error: { message: 'Sites unavailable' } });
     await expect(listOrgSites(admin, organizationSitesRequest())).rejects.toThrow('Sites unavailable');
+  });
+});
+
+describe('Sprint 5 organization site names', () => {
+  const maxLengthName = 'x'.repeat(200);
+
+  it('(8.0.2 AT3, S5-ODOC-10) saves a 200-character name after trimming outside spaces', async () => {
+    const name = maxLengthName;
+    on('organizations.select', { data: { id: 1 }, error: null });
+    on('sites_pa.insert', {
+      data: { id: 9, namesite: name, organization_id: 1, protected_area_id: null },
+      error: null,
+    });
+
+    await expect(createOrgSite(admin, { name: ` ${name} `, organizationId: 1 }))
+      .resolves.toMatchObject({ name, organizationId: 1 });
+    expect(calls).toContainEqual(expect.objectContaining({
+      table: 'sites_pa', op: 'insert', args: [expect.objectContaining({ namesite: name })],
+    }));
+  });
+
+  it.each([
+    [`${maxLengthName}x`, 'The name field must be at most 200 characters.'],
+    ['   ', 'The name field is required.'],
+  ])('(8.0.2 AT3, S5-ODOC-10) rejects an invalid site name without writing to the database', async (name, message) => {
+    await expect(createOrgSite(admin, { name, organizationId: 1 }))
+      .rejects.toMatchObject({ status: 400, message });
+    expect(calls).toHaveLength(0);
   });
 });

@@ -16,7 +16,7 @@ describe("Admin Image Gallery", () => {
   beforeEach(() => {
     cy.visit("/");
     cy.get("#email").click().type(Cypress.env('ADMIN_EMAIL'));
-    cy.get("#password").click().type(Cypress.env('ADMIN_PASSWORD'));
+    cy.get("#password").click().type(Cypress.env('ADMIN_PASSWORD'), { log: false });
     cy.get("button.font-bold").click();
 
     cy.wait(3000);

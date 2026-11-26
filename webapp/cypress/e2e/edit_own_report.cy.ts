@@ -60,7 +60,8 @@ describe('Edit a previous inspection (US 4.0.4)', () => {
     login('ADMIN');
     report().then(({ id }) => {
       cy.visit(`/admin/sites/${encodeURIComponent(SITE)}`);
-      cy.contains(`button[data-testid="edit-button-${id}"]`, /^Edit report$/).click();
+      // The button holds an icon before the label, so the text is not anchored.
+      cy.contains(`button[data-testid="edit-button-${id}"]`, 'Edit report').click();
       cy.contains('h2', /^Edit Report:/).should('be.visible');
       cy.contains('button', 'Cancel').click();
       cy.contains('h2', /^Edit Report:/).should('not.exist');

@@ -65,31 +65,52 @@ function coordinate(value: unknown, field: string, limit: number): number | null
   return value;
 }
 
-/** Adds an asset to a site. Admins only. */
-export async function createSiteAsset(caller: Caller, slug: string, body: unknown): Promise<SiteAsset> {
-  if (!caller.isAdmin) throw new HttpError(403, 'Only admins can record site assets.');
+function parseAssetInput(body: unknown, partial = false): Record<string, unknown> {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Invalid asset.');
   const input = body as Partial<Record<keyof NewAssetInput, unknown>>;
+  const fields: Record<string, unknown> = {};
+  if (partial) {
+    const allowed = ['kind', 'name', 'parentId', 'ownership', 'lockStatus', 'latitude', 'longitude', 'notes'];
+    const fieldsToChange = Object.keys(input);
+    if (!fieldsToChange.length) throw new HttpError(400, 'Send at least one field to change.');
+    if (fieldsToChange.some((key) => !allowed.includes(key))) {
+      throw new HttpError(400, 'Send only the asset fields to change.');
+    }
+  }
 
-  const kind = oneOf(input.kind, KINDS, 'Choose an asset type.');
-  const ownership =
-    input.ownership === undefined || input.ownership === null
+  if (!partial || input.kind !== undefined) fields.kind = oneOf(input.kind, KINDS, 'Choose an asset type.');
+  if (!partial || input.name !== undefined) fields.name = text(input.name, 'Name', MAX_NAME);
+  if (!partial || input.notes !== undefined) fields.notes = text(input.notes, 'Notes', MAX_NOTES);
+  if (!partial || input.ownership !== undefined) {
+    fields.ownership = input.ownership == null && !partial
       ? 'owned'
       : oneOf(input.ownership, OWNERSHIPS, 'Choose owned, on loan, or on site but not owned.');
-  const lockStatus =
-    input.lockStatus === undefined || input.lockStatus === null
+  }
+  if (!partial || input.lockStatus !== undefined) {
+    fields.lock_status = input.lockStatus == null
       ? null
       : oneOf(input.lockStatus, LOCKS, 'Choose locked, unlocked, or missing.');
-  const name = text(input.name, 'Name', MAX_NAME);
-  const notes = text(input.notes, 'Notes', MAX_NOTES);
-  const latitude = coordinate(input.latitude, 'Latitude', 90);
-  const longitude = coordinate(input.longitude, 'Longitude', 180);
-  if ((latitude === null) !== (longitude === null)) throw new HttpError(400, 'Give both latitude and longitude, or neither.');
-
-  const parentId = input.parentId ?? null;
-  if (parentId !== null && (typeof parentId !== 'number' || !Number.isSafeInteger(parentId))) {
-    throw new HttpError(400, 'Invalid parent asset.');
   }
+  if (!partial || input.latitude !== undefined) fields.latitude = coordinate(input.latitude, 'Latitude', 90);
+  if (!partial || input.longitude !== undefined) fields.longitude = coordinate(input.longitude, 'Longitude', 180);
+  if ((!partial || ('latitude' in fields && 'longitude' in fields)) &&
+      (fields.latitude === null) !== (fields.longitude === null)) {
+    throw new HttpError(400, 'Give both latitude and longitude, or neither.');
+  }
+  if (!partial || input.parentId !== undefined) {
+    const parentId = input.parentId ?? null;
+    if (parentId !== null && (typeof parentId !== 'number' || !Number.isSafeInteger(parentId) || parentId < 1)) {
+      throw new HttpError(400, 'Invalid parent asset.');
+    }
+    fields.parent_asset_id = parentId;
+  }
+  return fields;
+}
+
+export async function createSiteAsset(caller: Caller, slug: string, body: unknown): Promise<SiteAsset> {
+  if (!caller.isAdmin) throw new HttpError(403, 'Only admins can record site assets.');
+  const fields = parseAssetInput(body);
+  const parentId = fields.parent_asset_id;
 
   const site = await findSite(slug, true);
   if (parentId !== null) {
@@ -102,18 +123,30 @@ export async function createSiteAsset(caller: Caller, slug: string, body: unknow
     .from('site_assets')
     .insert({
       site_id: site.id,
-      parent_asset_id: parentId,
-      kind,
-      name,
-      ownership,
-      lock_status: lockStatus,
-      latitude,
-      longitude,
-      notes,
+      ...fields,
       created_by: caller.userId,
     })
     .select(COLUMNS)
     .single();
+  if (error) throw new Error(error.message);
+  return toAsset(data as unknown as AssetRow);
+}
+
+export async function updateSiteAsset(caller: Caller, slug: string, rawId: string, body: unknown): Promise<SiteAsset> {
+  if (!caller.isAdmin) throw new HttpError(403, 'Only admins can edit site assets.');
+  const assetId = /^\d+$/.test(rawId) ? Number(rawId) : NaN;
+  if (!Number.isSafeInteger(assetId) || assetId < 1) throw new HttpError(400, 'The asset id is not valid.');
+  const fields = parseAssetInput(body, true);
+  const site = await findSite(slug, true);
+  // The database checks the parent and merges supplied fields under one site lock. Separate
+  // read and update requests could let two admins make each asset the parent of the other.
+  const { data, error } = await db().rpc('update_site_asset', {
+    asset_site_id: site.id,
+    target_asset_id: assetId,
+    asset_patch: fields,
+  }).select(COLUMNS).single();
+  if (error?.code === 'PT400') throw new HttpError(400, error.message);
+  if (error?.code === 'PT404') throw new HttpError(404, 'Asset not found at this site.');
   if (error) throw new Error(error.message);
   return toAsset(data as unknown as AssetRow);
 }

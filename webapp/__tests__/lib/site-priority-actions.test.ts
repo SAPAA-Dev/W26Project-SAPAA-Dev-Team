@@ -105,10 +105,24 @@ describe("site-priority-actions", () => {
       expect(serviceFrom).not.toHaveBeenCalled();
     });
 
-    it("refuses an invalid site id", async () => {
+    it("refuses an invalid site id before accessing the database (2.0.12 AT1, S5-PRI-15)", async () => {
       setup("admin");
       const result = await saveSitePriorityScores(0, { abuses: 1, biological: 1, time: 1 });
       expect(result).toEqual({ success: false, error: "Invalid site." });
+      expect(createServerSupabase).not.toHaveBeenCalled();
+    });
+
+    it("refuses a deleted site when the scoped update matches no row (2.0.12 AT1, S5-PRI-15)", async () => {
+      setup("admin");
+      const write = builder({ data: null, error: null });
+      serviceFrom.mockReturnValue(write);
+
+      const result = await saveSitePriorityScores(7, { abuses: 1, biological: 1, time: 1 });
+
+      expect(result).toEqual({ success: false, error: "That site does not exist." });
+      expect(serviceFrom).toHaveBeenCalledWith("sites_pa");
+      expect(write.eq).toHaveBeenCalledWith("id", 7);
+      expect(getPersonLabels).not.toHaveBeenCalled();
     });
 
     it("keeps the database error out of the message", async () => {

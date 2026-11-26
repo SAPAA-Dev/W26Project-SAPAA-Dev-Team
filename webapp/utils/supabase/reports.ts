@@ -61,6 +61,11 @@ export interface ArchivedSiteInspectionReport {
   createdAt: string | null;
   isActive: boolean;
   archivedAt: string;
+  archiveNote: {
+    reason: string;
+    authorName: string;
+    archivedAt: string;
+  } | null;
   siteId: number | null;
   siteName: string | null;
   submitterId: number | null;
@@ -323,16 +328,28 @@ export async function getSiteInspectionReportDeleteImpact(
 }
 
 export async function archiveSiteInspectionReport(
-  responseId: number
+  responseId: number,
+  reason?: string | null,
 ): Promise<SiteInspectionReportArchiveResult> {
   // Check the signed-in user before changing a report.
-  await requireApprovedAdmin('Only approved admins can manage reports.');
+  const caller = await requireApprovedAdmin('Only approved admins can manage reports.');
   validateResponseId(responseId);
+  if (reason != null && typeof reason !== 'string') {
+    throw new Error('The archive reason must be text.');
+  }
+  // Count characters like the database does, not UTF-16 units.
+  if (reason && [...reason].length > 2000) {
+    throw new Error('The archive reason must have 2000 characters or fewer.');
+  }
 
   const supabase = createServerSupabase();
   const { data, error } = await supabase.rpc(
     'archive_site_inspection_report',
-    { p_response_id: responseId }
+    {
+      p_response_id: responseId,
+      p_reason: reason?.trim() || null,
+      p_archived_by: caller.userId,
+    }
   );
 
   if (error) {
@@ -428,7 +445,8 @@ export async function getArchivedSiteInspectionReports(): Promise<ArchivedSiteIn
     .select(`
       id, user_id, inspection_no, inspection_date, created_at, is_active,
       archived_at, site_id,
-      sites_pa (id, namesite)
+      sites_pa (id, namesite),
+      report_archive_notes (reason, author_name, archived_at)
     `)
     .not('archived_at', 'is', null)
     .order('archived_at', { ascending: false });
@@ -447,6 +465,7 @@ export async function getArchivedSiteInspectionReports(): Promise<ArchivedSiteIn
     archived_at: string;
     site_id: number | null;
     sites_pa: { id: number; namesite: string } | null;
+    report_archive_notes: Array<{ reason: string; author_name: string; archived_at: string }>;
   }
 
   const rows = (data ?? []) as unknown as ArchivedReportRow[];
@@ -480,6 +499,8 @@ export async function getArchivedSiteInspectionReports(): Promise<ArchivedSiteIn
 
   return rows.map((row) => {
     const submitter = row.user_id ? peopleByAuthId.get(row.user_id) : undefined;
+    // A reason from an earlier archive must not describe a later archive without a reason.
+    const note = row.report_archive_notes?.find((entry) => entry.archived_at === row.archived_at);
     return {
       id: row.id,
       inspectionNo: row.inspection_no,
@@ -487,6 +508,11 @@ export async function getArchivedSiteInspectionReports(): Promise<ArchivedSiteIn
       createdAt: row.created_at,
       isActive: row.is_active,
       archivedAt: row.archived_at,
+      archiveNote: note ? {
+        reason: note.reason,
+        authorName: note.author_name,
+        archivedAt: note.archived_at,
+      } : null,
       siteId: row.site_id,
       siteName: row.sites_pa?.namesite ?? null,
       submitterId: submitter?.id ?? null,
@@ -616,9 +642,15 @@ export async function getFormResponsesBySiteAdmin(siteName: string): Promise<(Fo
   });
 }
 
-// User viewing for sites, uses is_active flag to prevent users from viewing disabled responses
-export async function getFormResponsesBySite(siteName: string): Promise<FormResponse[]> {
+// User viewing for sites, uses is_active flag to prevent users from viewing disabled responses.
+// A PDF export passes includeInactive, because the site picker lists those reports (#525).
+export async function getFormResponsesBySite(
+  siteName: string,
+  { includeInactive = false }: { includeInactive?: boolean } = {},
+): Promise<FormResponse[]> {
   const caller = await requireApprovedCaller(READ_DENIED);
+  // A disabled report is admin-only. The PDF export sets this flag on the server for an admin.
+  if (includeInactive && !caller.isAdmin) throw new Error(READ_DENIED);
   const supabase = createServerSupabase();
 
   const { data: siteData, error: siteError } = await supabase
@@ -633,7 +665,7 @@ export async function getFormResponsesBySite(siteName: string): Promise<FormResp
   const PAGE_SIZE = 1000;
   const data: FormResponseRow[] = [];
   for (let from = 0; ; from += PAGE_SIZE) {
-    const { data: page, error } = await supabase
+    let query = supabase
       .from('form_responses')
       .select(`
         id, user_id, created_at, inspection_date, inspection_no,
@@ -643,8 +675,10 @@ export async function getFormResponsesBySite(siteName: string): Promise<FormResp
             form_sections!questions_section_id_fkey ( id, title ) )
         )
       `)
-      .eq('site_id', siteData.id)
-      .eq('is_active', true)
+      .eq('site_id', siteData.id);
+    if (!includeInactive) query = query.eq('is_active', true);
+
+    const { data: page, error } = await query
       .is('archived_at', null)
       .order('inspection_date', { ascending: false })
       .order('created_at', { ascending: false })

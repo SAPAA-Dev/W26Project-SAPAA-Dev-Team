@@ -51,13 +51,16 @@ sequenceDiagram
 
     Note over Steward,DB: Covers US 2.0.9 (built in Sprint 3). Only an approved user with role steward or admin can list or upload tracks.<br/>The classic page /detail/[namesite] (components/GpxTrackUpload.tsx) puts the file in the bucket with supabase-js and calls saveGpxTrack directly.
 
-    Steward->>Site: Open "GPX tracks", choose one or more .gpx files
+    Steward->>Site: Open "GPX tracks", choose the visit, then choose one or more .gpx files
     activate Site
+    opt No visit chosen (#334)
+        Site-->>Steward: "Choose the visit this track belongs to."
+    end
     loop Each chosen file
         alt File name does not end in .gpx (AT2)
             Site-->>Steward: Show "Only .gpx files are accepted." for that file
         else File name ends in .gpx
-            Site->>Client: api.uploadTrack(slug, file)
+            Site->>Client: api.uploadTrack(slug, file, formResponseId)
             activate Client
             Client->>Api: POST /api/v1/sites/[slug]/tracks/upload-url
             activate Api
@@ -77,11 +80,13 @@ sequenceDiagram
                     Client-->>Site: "The upload failed. Try again."
                 else Upload done
                     Bucket-->>Client: OK
-                    Client->>Api: POST /api/v1/sites/[slug]/tracks {path, fileName}
+                    Client->>Api: POST /api/v1/sites/[slug]/tracks {path, fileName, formResponseId}
                     activate Api
-                    Api->>Save: saveGpxTrack(siteId, path, fileName)
+                    Api->>Save: saveGpxTrack(siteId, path, fileName, formResponseId)
                     activate Save
                     Save->>Save: Check the session again: approved, steward or admin.<br/>Check the .gpx name and that the first folder is the caller's user id
+                    Save->>DB: Read sites_pa: the site must be unarchived, and active unless the caller is an admin (#334)
+                    Save->>DB: Read form_responses: the visit must be active, unarchived and on this site (#334)
                     Save->>Bucket: Download the file
                     Bucket-->>Save: GPX bytes
                     Save->>Save: Check 50 MB. parseGpxTrackFile counts the track points (AT3)

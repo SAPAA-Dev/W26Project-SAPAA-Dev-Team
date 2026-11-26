@@ -105,4 +105,16 @@ describe('BoundaryUpload (US 8.0.3)', () => {
     expect(container).toBeEmptyDOMElement();
     expect(mockApi.orgSites).not.toHaveBeenCalled();
   });
+
+  it('(#426 F66) shows nothing to an admin on a government site, which takes no uploaded boundary', async () => {
+    const { container } = render(<BoundaryUpload slug="Riverlot 56" />);
+    await waitFor(() => expect(mockApi.orgSites).toHaveBeenCalled());
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    expect(screen.queryByLabelText('Choose a .geojson, .json or .kml file')).toBeNull();
+  });
+
+  it('(#426 F66) shows the upload to an admin on a site that an organization added', async () => {
+    render(<BoundaryUpload slug="Bunchberry Meadows" />);
+    expect(await screen.findByLabelText('Choose a .geojson, .json or .kml file')).toBeInTheDocument();
+  });
 });

@@ -1,9 +1,9 @@
 # Proof of Concept Guide (Sprint 4)
 
 > **Proof of concept. Code checked on November 16, 2026.**
-> This guide describes the code on `sprint-4` at `b2e20984`, including prototype work-order screens.
-> It does not confirm which screens or migrations are in a deployed app. Use a demo environment
-> with demo data for testing. The Riverlot 56 field test is on **Sunday, November 29, 2026**;
+> The Sprint 4 sections describe the code on `sprint-4` at `b2e20984`, including prototype work-order screens.
+> **Manage organizations** covers the Sprint 5 workflow.
+> Use demo data to check the workflow and migrations in the deployed test app. The Riverlot 56 field test is on **Sunday, November 29, 2026**;
 > the final time is not confirmed. The screens can change before the field test.
 
 Frank's [source folder and transcript](../poc-source-register.md) are recorded in MkDocs.
@@ -29,6 +29,7 @@ The user stories are in [PoC backlog](../poc-backlog-polished.md) and [PoC backl
 | Section | User story |
 | --- | --- |
 | [Open the organization tools](#open-the-organization-tools) | Hub for US 8.0.2, 10.0.3, 10.0.4 |
+| [Manage organizations](#manage-organizations) | F023 Find, view, rename and remove organizations |
 | [Manage certification types](#manage-certification-types) | US 9.0.4 Certification types (in progress) |
 | [Add a site](#add-a-site) | US 8.0.2 Add a site that is not in the government data |
 | [Upload a site boundary](#upload-a-site-boundary) | US 8.0.3 Upload a GeoJSON or KML site boundary (US 8.0.4 KML is part of it) |
@@ -65,9 +66,11 @@ The user stories are in [PoC backlog](../poc-backlog-polished.md) and [PoC backl
 | Sign up for a work party role you qualify for | Yes, on orders you can access | Yes, on orders you can access |
 | Pick up an open work order and report it done | Yes | Yes |
 | Open **Manage** → **Organization tools** (sites, conditions, work orders) | No | Yes |
-| Add a site, upload a boundary, add an asset | No | Yes |
+| Add a site, upload a boundary, add or edit an asset | No | Yes |
 | Review a condition and create a work order | No | Yes |
 | Assign people, edit, close, reopen or delete a work order | No | Yes |
+| Find organizations and see their linked sites | No | Yes |
+| Rename or remove an organization | No | Super-User only |
 | Manage certification types | No | Only for organizations assigned to the admin |
 
 If a steward opens an organization page, the page does not load the data. It shows
@@ -77,7 +80,7 @@ If a steward opens an organization page, the page does not load the data. It sho
 
 ### What the PoC cannot do yet
 
-* You cannot edit or delete an asset after you save it.
+* Asset deletion is unavailable.
 * You cannot delete a site or a condition.
 * A person who reports the work done cannot clock in again until an admin reopens the order.
 
@@ -86,15 +89,36 @@ If a steward opens an organization page, the page does not load the data. It sho
 1. Select the **Manage** tab. An admin has this tab; a steward does not.
 2. Select **Organization tools**.
 
-    ![The Manage page. The Organization tools row says "Manage work orders, site conditions, volunteer hours, sites and certification types".](../images/user-guide/poc/01-settings-organization-tools.png)
+    ![The Manage page shows Organization tools with the hint "Find organizations and manage their sites, work orders and certification types".](../images/user-guide/poc/01-settings-organization-tools.png)
 
-3. The **Organization** page opens. It has five links: **Manage work orders**, **Site conditions**,
-   **Volunteer hours**, **Organization sites** and **Certification types**. The screenshot below
-   predates the new labels.
+3. The **Organization** page opens. Select **Organizations** to find a record or **Organization sites**
+   to add a site. The page also links to **Manage work orders**, **Site conditions**, **Volunteer hours**
+   and **Certification types**. The screenshot below shows the earlier hub.
 
     ![The Organization Admin page with the links Sites, Conditions and Work orders.](../images/user-guide/poc/02-org-admin-hub.png)
 
 You can also type the address `/v2/org` after the app address.
+
+## Manage organizations
+
+1. Sign in as an approved admin. Open **Manage → Organization tools → Organizations**.
+2. Enter part of the name in **Search organizations**. Select the organization to see when it
+   was added and which sites are linked to it. Archived sites have an **Archived** label.
+3. A Super-User can select **Edit name**, enter the updated name and select **Save name**.
+   The new name appears in both **Organizations** and the **Organization sites** picker.
+   Use a name that no other organization has. The app checks the name with or without capital letters.
+4. To remove an unused organization, select **Remove organization** and read the confirmation.
+   Select **Cancel** to return to the details. Confirm removal to delete the organization and
+   return to the list.
+
+The dialog blocks removal when it can see a linked site, including an archived site. On
+confirmation, the server checks for linked sites, administrators, certification types and work
+parties. A link in any of these groups blocks removal. Keep the organization while it is still
+in use. Approved admins can view the details. The **Edit name** and **Remove organization**
+actions require Super-User access.
+
+To link a new site to an existing organization, follow [Add a site](#add-a-site). The
+**Organizations** list shows the records used by that site picker.
 
 ## Manage certification types
 
@@ -117,33 +141,95 @@ If a save fails, the list keeps the previous values and the form keeps the enter
 
 ## Add a site
 
-Use this for land that is not in the provincial (government) data. Proof of concept (Sprint 4), US 8.0.2.
+Use this workflow to add land outside the provincial dataset. Sign in with an approved **Admin**
+account. An organization groups the sites it manages so you can find them in one list.
 
-1. On the **Admin** page, select **Sites**. The **Organization sites** page opens.
-2. In **Organization**, select your organization.
+### Choose or request an organization
+
+Use the existing organization if it appears in the **Organization** list. The site form uses
+existing records. If the organization is missing in a deployed app, send its name to the app owner.
+The app owner can confirm that organization sites are available on that deployment and ask the
+database owner to find or add the record. In the PoC test app, ask the test database owner to
+[find or add the organization](#add-a-missing-organization-in-the-test-database).
+
+After the record is confirmed, reload **Organization sites** and select it before you add the site.
+
+### Save the site and check the link
+
+1. Select **Manage**, then **Organization tools**, then **Organization sites**.
+2. In **Organization**, select the organization responsible for the site. Check the displayed name
+   before you save.
 3. In **Site name**, type the name of the site.
 
-    ![The Organization sites page. The organization is Edmonton Area Land Trust and the site name is "Bunchberry Meadows (demo)".](../images/user-guide/poc/03-add-site-form.png)
+    ![Organization sites shows Edmonton Area Land Trust selected and Bunchberry Meadows (demo) in the Site name field.](../images/user-guide/poc/03-add-site-form.png)
 
-4. Select **Add site**.
-5. Make sure that the page shows "*site name* was added." The site is in the list **Sites of this organization**.
+4. Select **Add site**. This saves the site and its link to the selected organization together.
+5. Check for the message "*site name* was added." Find the new site under **Sites of this organization**,
+   with the organization still selected at the top of the page. A new site shows **No boundary yet**.
 
     ![The message "Bunchberry Meadows (demo) was added." The site list shows the new site with "No boundary yet".](../images/user-guide/poc/04-site-added.png)
 
-6. To open the site, select its name in the list.
+6. Select the site name in the list to open its page. Check that the page heading shows the site name.
+   To confirm which organization the site belongs to, use the organization picker and list on
+   **Organization sites**.
 
     ![The site page of Bunchberry Meadows (demo). It has no inspections and no steward yet.](../images/user-guide/poc/05-new-site-page.png)
 
-**If the name is empty**, the app does not add the site and marks the **Site name** field.
+If you leave **Site name** empty, the form shows "Enter the site name." and leaves the site list unchanged.
+If the name is already in use, the form shows `A site named "X" already exists.` with the name you
+entered. Use the existing record for the same site. For a different site, enter a different name.
 
-The list shows **Boundary saved** or **No boundary yet** for each site. The back arrow on the
-**Organization sites** page goes to **Settings**.
+### Check the workflow in a test environment
+
+Use a test copy with the PoC migrations and demo data. For local setup, see
+[Contributing](../contributing.md#local-development-and-tests). The local setup provides the
+**Edmonton Area Land Trust** and **Riverlot 56 Natural Area Society** demo organizations.
+
+1. Sign in with the test Admin account. Add a site with a unique test name under **Riverlot 56 Natural Area Society**.
+2. Reload **Organization sites**. Select **Riverlot 56 Natural Area Society** again and find the saved site in its list.
+3. Select **Edmonton Area Land Trust**. Check that its list does not contain the test site.
+4. Select **Riverlot 56 Natural Area Society** again and open the site by name.
+5. To check a missing organization, ask the test database owner to add **Guide 523 Test Organization**
+   as described below. Reload **Organization sites**, select the new organization, and add a site
+   with a different test name. Check that it appears in the new organization's list.
+6. Submit the same site name again. Check for the duplicate-name message and confirm that the list
+   still shows one entry for the site.
+
+### Add a missing organization in the test database
+
+Use this procedure in the PoC test database after the site and organization migration is applied.
+The person who runs these steps must have direct write access approved by the database owner.
+
+1. Open the **SQL Editor** for the test database in Supabase. Confirm that the test app uses this
+   database and that it contains only test data. For a local copy, run `supabase db query --local`
+   from `webapp/` and pass each SQL block as a single quoted argument.
+2. Replace the demo name with the requested organization name. Check for a match, including names
+   with different capitalization.
+
+    ```sql
+    select id, name
+    from public.organizations
+    where lower(name) = lower('Guide 523 Test Organization');
+    ```
+
+3. If a record matches, give the Admin its name as shown in the result. If there is no match, add
+   the record with the requested name. Use a nonblank name.
+
+    ```sql
+    insert into public.organizations (name)
+    values ('Guide 523 Test Organization')
+    on conflict (name) do nothing
+    returning id, name;
+    ```
+
+4. Confirm the saved name. If the insert returns no row, repeat the search to find the existing
+   record. Tell the Admin which name to select after they reload **Organization sites**.
 
 ## Upload a site boundary
 
 Proof of concept (Sprint 4), US 8.0.3. The boundary file must have one or more polygons. Points and lines are refused.
 
-1. Open the site page (see [Add a site](#add-a-site), step 6).
+1. Open the site page (see [Save the site and check the link](#save-the-site-and-check-the-link), step 6).
 2. Scroll down to **Site boundary**.
 3. Select **Choose a .geojson, .json or .kml file**.
 4. Select your boundary file. The app reads the file and shows a preview of the polygon.
@@ -189,7 +275,14 @@ Do the steps again for each asset. The gate in the list shows how many signs bel
 **If you do not select a type**, the app marks the **Type** field with "Choose an asset type."
 Give both latitude and longitude, or neither.
 
-Stewards see the asset list, but they do not see **Add asset**.
+To change a saved asset, select **Edit** beside it. The same form shows its saved fields.
+Change the values and select **Save asset**. To remove a parent, select **Nothing, it stands alone**
+in **Belongs to**. Clear both location fields together. The parent list excludes the asset and
+its children. **Cancel** discards the changes. A failed save keeps the form and its values open
+with an error. Saving without a change keeps the form open and shows **No changes to save**.
+After a saved change or Cancel, keyboard focus returns to the button that opened the form.
+
+Stewards see the asset list. Add and Edit are available to admins.
 
 ## Report a site condition (steward)
 
@@ -272,6 +365,13 @@ several nearby conditions of the same site in one work order, so that one work p
     ![The New work order form. The site is Bunchberry Meadows (demo), the asset is North gate, the target date is 11/21/2026, the estimated hours are 4, the skills are "chainsaw, sign repair", and conditions 1 and 2 are selected.](../images/user-guide/poc/17-new-work-order-form.png)
 
 11. Select **Save work order**. The app shows "Work order #*number* saved."
+
+If the conditions are loading or refreshing, wait until **Save work order** is enabled. If the list
+does not load, select **Try again**. The form keeps your entries and selections. If a selected
+condition is no longer available, check the numbers in the message. Select **Remove unavailable
+selections** if you want to continue with the remaining conditions. Focus moves to **Save work order**.
+If another admin links a selected condition before you save, the app refuses the order, reloads the list
+and names the condition.
 
 The work order shows in the **Work orders** list with its target date, estimated hours, skills,
 status and linked conditions. Each linked condition shows with its photo and its pin.

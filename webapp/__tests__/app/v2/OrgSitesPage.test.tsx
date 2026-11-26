@@ -24,6 +24,14 @@ beforeEach(() => {
 });
 
 describe('Organization sites page (US 8.0.2)', () => {
+  it('(F023 AT2) shows an empty state after the last organization is removed', async () => {
+    mockApi.organizations.mockResolvedValue([]);
+    render(<OrgSitesPage />);
+    expect(await screen.findByText('There are no organizations to link to a site.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add site' })).not.toBeInTheDocument();
+    expect(mockApi.orgSites).not.toHaveBeenCalled();
+  });
+
   it('(US 8.0.2) saves a site with a name and the organization, and it shows in the list with a link (AT1)', async () => {
     render(<OrgSitesPage />);
     await screen.findByRole('option', { name: 'Edmonton Area Land Trust' });

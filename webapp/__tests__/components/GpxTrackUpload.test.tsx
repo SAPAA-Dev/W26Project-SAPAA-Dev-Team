@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import GpxTrackUpload, { canUploadGpxTracks } from '@/components/GpxTrackUpload';
 import { saveGpxTrack } from '@/utils/gpx-track-actions';
-import { getGpxTracksBySite } from '@/utils/supabase/tracks';
+import { getGpxTracksBySite, getSiteVisits } from '@/utils/supabase/tracks';
 
 const mockUpload = jest.fn();
 const mockGetUser = jest.fn();
@@ -20,10 +20,13 @@ jest.mock('@/utils/gpx-track-actions', () => ({
 
 jest.mock('@/utils/supabase/tracks', () => ({
   getGpxTracksBySite: jest.fn(),
+  getSiteVisits: jest.fn(),
 }));
 
 const mockSave = saveGpxTrack as jest.Mock;
 const mockTracks = getGpxTracksBySite as jest.Mock;
+const mockVisits = getSiteVisits as jest.Mock;
+const visit = { id: 11, inspectionNo: 'SIR-11', inspectionDate: '2026-11-01', createdAt: '2026-11-01T12:00:00Z' };
 
 function makeFile(name: string, sizeBytes = 100): File {
   const file = new File(['<?xml version="1.0"?><gpx/>'], name, { type: 'application/gpx+xml' });
@@ -33,6 +36,11 @@ function makeFile(name: string, sizeBytes = 100): File {
 
 function openModal() {
   fireEvent.click(screen.getByTestId('gpx-upload-button'));
+}
+
+async function chooseVisit() {
+  await screen.findByRole('option', { name: /SIR-11/ });
+  fireEvent.change(screen.getByLabelText('Visit'), { target: { value: '11' } });
 }
 
 function chooseFiles(container: HTMLElement, files: File[]) {
@@ -63,11 +71,13 @@ describe('GpxTrackUpload (US 2.0.9)', () => {
     mockUpload.mockResolvedValue({ error: null });
     mockSave.mockResolvedValue({ success: true, trackId: 42, trackPointCount: 5 });
     mockTracks.mockResolvedValue([]);
+    mockVisits.mockResolvedValue([visit]);
   });
 
   it('uploads a valid .gpx file and shows it as saved (AT1)', async () => {
     const { container } = render(<GpxTrackUpload siteId={7} />);
     openModal();
+    await chooseVisit();
     chooseFiles(container, [makeFile('visit.gpx')]);
 
     await waitFor(() => expect(statusText(container, 0)).toContain('visit.gpx was saved.'));
@@ -75,7 +85,8 @@ describe('GpxTrackUpload (US 2.0.9)', () => {
     expect(mockSave).toHaveBeenCalledWith(
       7,
       expect.stringMatching(/^user-uuid\/[^/]+\/visit\.gpx$/),
-      'visit.gpx'
+      'visit.gpx',
+      11
     );
   });
 
@@ -84,6 +95,7 @@ describe('GpxTrackUpload (US 2.0.9)', () => {
 
     const { container } = render(<GpxTrackUpload siteId={7} />);
     openModal();
+    await chooseVisit();
     chooseFiles(container, [makeFile('visit.gpx'), makeFile('second.gpx')]);
 
     await waitFor(() =>
@@ -99,6 +111,7 @@ describe('GpxTrackUpload (US 2.0.9)', () => {
   it('refuses a file without the .gpx extension with a message that only GPX is accepted (AT2)', async () => {
     const { container } = render(<GpxTrackUpload siteId={7} />);
     openModal();
+    await chooseVisit();
     chooseFiles(container, [makeFile('notes.txt')]);
 
     await waitFor(() =>
@@ -111,6 +124,7 @@ describe('GpxTrackUpload (US 2.0.9)', () => {
   it('refuses a file larger than 50 MB with a message that names the limit (AT5)', async () => {
     const { container } = render(<GpxTrackUpload siteId={7} />);
     openModal();
+    await chooseVisit();
     chooseFiles(container, [makeFile('huge.gpx', 50 * 1024 * 1024 + 1)]);
 
     await waitFor(() =>
@@ -127,6 +141,7 @@ describe('GpxTrackUpload (US 2.0.9)', () => {
 
     const { container } = render(<GpxTrackUpload siteId={7} />);
     openModal();
+    await chooseVisit();
     chooseFiles(container, [makeFile('morning.gpx'), makeFile('broken.gpx')]);
 
     await waitFor(() => expect(statusText(container, 0)).toContain('morning.gpx was saved.'));
@@ -142,6 +157,7 @@ describe('GpxTrackUpload (US 2.0.9)', () => {
 
     const { container } = render(<GpxTrackUpload siteId={7} />);
     openModal();
+    await chooseVisit();
     chooseFiles(container, [makeFile('empty.gpx')]);
 
     await waitFor(() =>
@@ -154,6 +170,7 @@ describe('GpxTrackUpload (US 2.0.9)', () => {
 
     const { container } = render(<GpxTrackUpload siteId={7} />);
     openModal();
+    await chooseVisit();
     chooseFiles(container, [makeFile('visit.gpx')]);
 
     await waitFor(() =>
@@ -175,9 +192,40 @@ describe('GpxTrackUpload (US 2.0.9)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('offers a visible button that opens the file picker for keyboard users', () => {
+  it('(F004 #334 AT2 failure) clears the visit choice and the older-files list when Escape closes the dialog', async () => {
+    mockTracks.mockResolvedValue(
+      Array.from({ length: 7 }, (_, index) => ({
+        id: index + 1,
+        originalFileName: `walk-${index + 1}.gpx`,
+        trackPointCount: 10,
+        createdAt: '2026-10-20T12:00:00Z',
+        visit: null,
+      }))
+    );
+
+    render(<GpxTrackUpload siteId={7} />);
+    openModal();
+    await chooseVisit();
+    expect(screen.getByRole('button', { name: 'Choose GPX files' })).toBeEnabled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Show older files (2)' }));
+    expect(screen.getByText(/walk-7\.gpx/)).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    openModal();
+    await screen.findByRole('option', { name: /SIR-11/ });
+
+    expect(screen.getByLabelText('Visit')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Choose GPX files' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Show older files (2)' })).toBeInTheDocument();
+    expect(screen.queryByText(/walk-7\.gpx/)).not.toBeInTheDocument();
+  });
+
+  it('offers a visible button that opens the file picker for keyboard users', async () => {
     const { container } = render(<GpxTrackUpload siteId={7} />);
     openModal();
+    await chooseVisit();
 
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
     const clickSpy = jest.spyOn(input, 'click').mockImplementation(() => {});
@@ -189,10 +237,10 @@ describe('GpxTrackUpload (US 2.0.9)', () => {
   it('announces the file results to assistive technology', async () => {
     const { container } = render(<GpxTrackUpload siteId={7} />);
     openModal();
+    await chooseVisit();
     chooseFiles(container, [makeFile('visit.gpx')]);
 
-    const results = await screen.findByRole('status');
-    expect(results).toHaveTextContent('visit.gpx was saved.');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('visit.gpx was saved.'));
   });
 
   it('lists the saved tracks of the site with their point counts (AT4)', async () => {
@@ -202,6 +250,7 @@ describe('GpxTrackUpload (US 2.0.9)', () => {
         originalFileName: 'visit.gpx',
         trackPointCount: 12,
         createdAt: '2026-10-20T12:00:00Z',
+        visit: null,
       },
     ]);
 
@@ -211,5 +260,54 @@ describe('GpxTrackUpload (US 2.0.9)', () => {
     expect(await screen.findByText(/1 saved track on this site/)).toBeInTheDocument();
     expect(screen.getByText(/visit\.gpx \(12 track points\)/)).toBeInTheDocument();
     expect(mockTracks).toHaveBeenCalledWith(7);
+  });
+
+  it('(F004 #334 AT2) refuses an upload until the visit is chosen', async () => {
+    const { container } = render(<GpxTrackUpload siteId={7} />);
+    openModal();
+    await screen.findByRole('option', { name: /SIR-11/ });
+    chooseFiles(container, [makeFile('visit.gpx')]);
+
+    await waitFor(() =>
+      expect(statusText(container, 0)).toContain('visit.gpx was refused: Choose the visit this track belongs to.')
+    );
+    expect(mockUpload).not.toHaveBeenCalled();
+    expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  it('(F004 #334 AT3) shows only the latest five tracks and reveals older files on request', async () => {
+    mockTracks.mockResolvedValue(
+      Array.from({ length: 7 }, (_, index) => ({
+        id: index + 1,
+        originalFileName: `walk-${index + 1}.gpx`,
+        trackPointCount: 10,
+        createdAt: '2026-10-20T12:00:00Z',
+        visit: index === 0 ? visit : null,
+      }))
+    );
+
+    render(<GpxTrackUpload siteId={7} />);
+    openModal();
+
+    expect(await screen.findByText(/7 saved tracks on this site/)).toBeInTheDocument();
+    expect(screen.getByText(/walk-5\.gpx/)).toBeInTheDocument();
+    expect(screen.queryByText(/walk-6\.gpx/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Visit .*SIR-11/)).toBeInTheDocument();
+    expect(screen.getAllByText(/No visit recorded/)).toHaveLength(4);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show older files (2)' }));
+
+    expect(screen.getByText(/walk-6\.gpx/)).toBeInTheDocument();
+    expect(screen.getByText(/walk-7\.gpx/)).toBeInTheDocument();
+  });
+
+  it('says so when the site has no visits', async () => {
+    mockVisits.mockResolvedValue([]);
+
+    render(<GpxTrackUpload siteId={7} />);
+    openModal();
+
+    expect(await screen.findByText(/No visits are recorded for this site yet/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose GPX files' })).toBeDisabled();
   });
 });

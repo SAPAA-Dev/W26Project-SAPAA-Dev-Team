@@ -110,10 +110,79 @@ describe('Site Inspection Report archive queries (US 7.0.8)', () => {
     await expect(restoreSiteInspectionReport(41)).resolves.toEqual({ responseId: 41 });
     expect(mockRpc).toHaveBeenNthCalledWith(1, 'archive_site_inspection_report', {
       p_response_id: 41,
+      p_reason: null,
+      p_archived_by: 'caller-uuid',
     });
     expect(mockRpc).toHaveBeenNthCalledWith(2, 'restore_site_inspection_report', {
       p_response_id: 41,
     });
+  });
+
+  it('(F019a AT1) submits the reason and verified author in the archive transaction', async () => {
+    const result = { responseId: 41, archivedAt: '2026-11-23T18:00:00Z' };
+    mockRpc.mockResolvedValue({ data: result, error: null });
+
+    await expect(archiveSiteInspectionReport(41, '  Duplicate report.\nKeep report 42.  ')).resolves.toEqual(result);
+    expect(mockRpc).toHaveBeenCalledWith('archive_site_inspection_report', {
+      p_response_id: 41,
+      p_reason: 'Duplicate report.\nKeep report 42.',
+      p_archived_by: 'caller-uuid',
+    });
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, null, '', ' \n\t '])('(F019a AT1) permits an absent or blank reason: %s', async (reason) => {
+    mockRpc.mockResolvedValue({ data: { responseId: 41, archivedAt: '2026-11-23T18:00:00Z' }, error: null });
+
+    await expect(archiveSiteInspectionReport(41, reason)).resolves.toHaveProperty('responseId', 41);
+    expect(mockRpc).toHaveBeenCalledWith('archive_site_inspection_report', {
+      p_response_id: 41, p_reason: null, p_archived_by: 'caller-uuid',
+    });
+  });
+
+  it.each([42, {}, ['reason'], 'x'.repeat(2001)])('(F019a AT1) rejects invalid reason %p before a database write', async (reason) => {
+    await expect(archiveSiteInspectionReport(41, reason as string)).rejects.toThrow(/archive reason must/);
+    expect(createServerSupabase).not.toHaveBeenCalled();
+  });
+
+  it('(F019a AT1) counts characters, not UTF-16 units, against the 2,000 limit', async () => {
+    mockRpc.mockResolvedValue({ data: { responseId: 41, archivedAt: '2026-11-23T18:00:00Z' }, error: null });
+    const emoji2000 = '😀'.repeat(2000);
+
+    await expect(archiveSiteInspectionReport(41, emoji2000)).resolves.toHaveProperty('responseId', 41);
+    await expect(archiveSiteInspectionReport(41, emoji2000 + '😀')).rejects.toThrow(/archive reason must/);
+  });
+
+  it.each([
+    { data: null, error: { message: 'Archive failed' } },
+    { data: null, error: null },
+  ])('(F019a AT3) reports an archive failure and makes no separate note write: %p', async (result) => {
+    mockRpc.mockResolvedValue(result);
+
+    await expect(archiveSiteInspectionReport(41, 'Duplicate')).rejects.toThrow();
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['steward', true], ['admin', false], [null, true],
+  ])('(F019a AT4) denies note submission and read for role %s, approved %s', async (role, approved) => {
+    mockCaller(role, approved);
+
+    await expect(archiveSiteInspectionReport(41, 'Private reason')).rejects.toThrow('Only approved admins');
+    await expect(getArchivedSiteInspectionReports()).rejects.toThrow('Only approved admins');
+    expect(createServerSupabase).not.toHaveBeenCalled();
+  });
+
+  it('(F019a AT4) refuses an Admin role supplied through user metadata', async () => {
+    (createClient as jest.Mock).mockResolvedValue({ auth: { getUser: jest.fn().mockResolvedValue({
+      data: { user: { id: 'caller-uuid', app_metadata: { role: 'steward', authenticated: true }, user_metadata: { role: 'admin' } } },
+      error: null,
+    }) } });
+
+    await expect(archiveSiteInspectionReport(41, 'Private reason')).rejects.toThrow('Only approved admins');
+    await expect(getArchivedSiteInspectionReports()).rejects.toThrow('Only approved admins');
+    expect(createServerSupabase).not.toHaveBeenCalled();
   });
 
   it('refuses a steward archive with no database call, so the report stays listed (7.0.8 AT2)', async () => {
@@ -169,7 +238,9 @@ describe('Site Inspection Report archive queries (US 7.0.8)', () => {
     expect(mockFrom).toHaveBeenCalledWith('form_responses');
     expect(mockUpdate).toHaveBeenCalledWith({ is_active: false });
     expect(mockRpc).toHaveBeenCalledTimes(1);
-    expect(mockRpc).toHaveBeenCalledWith('archive_site_inspection_report', { p_response_id: 41 });
+    expect(mockRpc).toHaveBeenCalledWith('archive_site_inspection_report', {
+      p_response_id: 41, p_reason: null, p_archived_by: 'caller-uuid',
+    });
     expect(deleteObjectsByKeys).not.toHaveBeenCalled();
   });
 
@@ -216,7 +287,12 @@ describe('Site Inspection Report archive queries (US 7.0.8)', () => {
     expect(deleteObjectsByKeys).not.toHaveBeenCalled();
   });
 
-  it('returns archived reports with their site and submitter', async () => {
+  it.each([
+    ['current reason', '2026-10-09T10:00:00.000Z', {
+      reason: 'Duplicate report', authorName: 'Taylor Admin', archivedAt: '2026-10-09T10:00:00.000Z',
+    }],
+    ['reason from an earlier archive', '2026-10-08T10:00:00.000Z', null],
+  ])('(F019a AT2) reads saved details with the site and submitter: %s', async (_label, noteTime, archiveNote) => {
     const reportQuery = {
       select: jest.fn().mockReturnThis(),
       not: jest.fn().mockReturnThis(),
@@ -231,6 +307,7 @@ describe('Site Inspection Report archive queries (US 7.0.8)', () => {
           archived_at: '2026-10-09T10:00:00.000Z',
           site_id: 7,
           sites_pa: { id: 7, namesite: 'Duck Lake' },
+          report_archive_notes: [{ reason: 'Duplicate report', author_name: 'Taylor Admin', archived_at: noteTime }],
         }],
         error: null,
       }),
@@ -253,11 +330,21 @@ describe('Site Inspection Report archive queries (US 7.0.8)', () => {
       createdAt: '2026-10-08T18:00:00.000Z',
       isActive: false,
       archivedAt: '2026-10-09T10:00:00.000Z',
+      archiveNote,
       siteId: 7,
       siteName: 'Duck Lake',
       submitterId: 12,
       submitterName: 'Alex Steward',
     }]);
     expect(reportQuery.not).toHaveBeenCalledWith('archived_at', 'is', null);
+  });
+
+  it('(F019a AT2) reports a failed archive read instead of showing missing details', async () => {
+    const query = {
+      select: jest.fn().mockReturnThis(), not: jest.fn().mockReturnThis(),
+      order: jest.fn().mockResolvedValue({ data: null, error: { message: 'Archive read failed' } }),
+    };
+    mockFrom.mockReturnValue(query);
+    await expect(getArchivedSiteInspectionReports()).rejects.toThrow('Archive read failed');
   });
 });

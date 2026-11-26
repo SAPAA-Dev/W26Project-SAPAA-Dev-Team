@@ -33,6 +33,9 @@ import type { PdfRequest } from '@/lib/pdf/types';
 /** Questions that identify a person (F011): Q02 emergency details, Q11 email, Q12 steward's name, Q13 guest names, Q14 phone, Q83 non-public details. */
 const PERSONAL = /e-?mail|phone|first and last name|steward[’']?s? name|emergency|non[- ]?public/i;
 
+/** The admin site picker also gives the active flag, so an inactive report can be labelled (#525). */
+type PdfInspection = FormResponse & { is_active?: boolean | null };
+
 interface PdfExportModalProps {
   open: boolean;
   onClose: () => void;
@@ -40,7 +43,7 @@ interface PdfExportModalProps {
   siteName?: string;
   siteNames?: string[];
   responseId?: number;
-  inspections?: FormResponse[];
+  inspections?: PdfInspection[];
 }
 
 interface PdfModalOptions {
@@ -176,14 +179,18 @@ function PdfExportDialog({
     [inspections, options.dateFrom, options.dateTo],
   );
   const dateFilteredCount = dateFilteredInspections.length;
+  const activeDateFilteredCount = dateFilteredInspections.filter((response) => response.is_active !== false).length;
   const selectedResponseIds = options.selectedResponseIds;
+  // "Select all" means every active report. A disabled report is opt-in (#525).
   const previewCount = selectedResponseIds === null
-    ? dateFilteredCount
+    ? activeDateFilteredCount
     : dateFilteredInspections.filter((response) => selectedResponseIds.includes(response.id)).length;
 
   const toggleResponseId = (id: number) => {
     setOptions((prev) => {
-      const ids = prev.selectedResponseIds ?? inspections.map((response) => response.id);
+      const ids = prev.selectedResponseIds ?? inspections
+        .filter((response) => response.is_active !== false)
+        .map((response) => response.id);
       return {
         ...prev,
         selectedResponseIds: ids.includes(id) ? ids.filter((selectedId) => selectedId !== id) : [...ids, id],
@@ -648,7 +655,7 @@ function PdfExportDialog({
                     onClick={() => setOptions((prev) => ({ ...prev, selectedResponseIds: null }))}
                     className="min-h-11 text-sm font-semibold text-brand-primary hover:underline"
                   >
-                    Select all
+                    Select all active
                   </button>
                   <button
                     type="button"
@@ -672,9 +679,14 @@ function PdfExportDialog({
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                 {dateFilteredInspections.map((r) => {
                   const isSelected =
-                    selectedResponseIds === null || selectedResponseIds.includes(r.id);
+                    selectedResponseIds === null
+                      ? r.is_active !== false
+                      : selectedResponseIds.includes(r.id);
 
                   const dateStr = formatPdfInspectionDate(r, 'short') ?? 'No date';
+                  // #525: the export includes these reports, so say why one is not an ordinary report.
+                  const inactiveLabel =
+                    r.is_active === false ? (r.inspection_no ? 'Disabled' : 'Not published') : null;
 
                   return (
                     <button
@@ -695,6 +707,9 @@ function PdfExportDialog({
                       )}
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-brand-deep">{dateStr}</p>
+                        {inactiveLabel && (
+                          <p className="text-xs font-semibold text-error">{inactiveLabel}</p>
+                        )}
                         <p className="text-xs text-text-muted truncate">
                           {r.steward && `Steward: ${r.steward}`}
                           {r.steward && r.naturalness_score && ' · '}

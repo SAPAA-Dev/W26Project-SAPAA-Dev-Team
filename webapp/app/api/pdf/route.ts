@@ -121,6 +121,8 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const request = parseRequest(body);
+    // The server decides this value. A client field with the same name is overwritten.
+    request.options.includeInactiveReports = isAdmin;
 
     if (!isAdmin) {
       // Stewards may only export a single report, and only one they submitted.
@@ -141,13 +143,19 @@ export async function POST(req: NextRequest) {
       const admin = createServerSupabase();
       const { data: response, error: responseError } = await admin
         .from('form_responses')
-        .select('user_id')
+        .select('user_id, is_active')
         .eq('id', request.responseId)
         .maybeSingle();
 
       if (responseError || !response || response.user_id !== user.id) {
         return NextResponse.json(
           { error: 'Forbidden - you can only export reports you submitted' },
+          { status: 403 }
+        );
+      }
+      if (response.is_active === false) {
+        return NextResponse.json(
+          { error: 'Only admins can export a disabled report.' },
           { status: 403 }
         );
       }
@@ -161,7 +169,29 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Select at least one valid inspection.' }, { status: 400 });
     }
 
-    const { data: job, error: insertError } = await createServerSupabase()
+    const service = createServerSupabase();
+    if (isAdmin && selection !== undefined) {
+      const selectedIds = [...new Set(selection)];
+      let found = false;
+      // Keep the PostgREST query URL bounded for large selections.
+      for (let offset = 0; offset < selectedIds.length && !found; offset += 100) {
+        const { data, error } = await service.from('form_responses')
+          .select('id')
+          .in('id', selectedIds.slice(offset, offset + 100))
+          .is('archived_at', null)
+          .limit(1);
+        if (error) {
+          console.error('PDF report selection check failed', error);
+          return NextResponse.json({ error: 'Could not check selected inspections. Try again.' }, { status: 503 });
+        }
+        found = Boolean(data?.length);
+      }
+      if (!found) {
+        return NextResponse.json({ error: 'Select at least one valid inspection.' }, { status: 400 });
+      }
+    }
+
+    const { data: job, error: insertError } = await service
       .from('S26_pdf_jobs')
       .insert({
         status: 'pending',

@@ -88,7 +88,7 @@ export default function AccountsView() {
       refresh();
       return toast(('error' in r && r.error) || `${u.email} was not approved. Try again.`, 'error');
     }
-    toast(`${u.email} approved. They can sign in now.`);
+    toast(`${u.email} approved. If they have not verified their email yet, they need the link from their inbox first.`);
     refresh();
   };
 
@@ -169,6 +169,13 @@ export default function AccountsView() {
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{u.email || 'No email'}</span>
+                      <span className="block break-words text-sm text-[var(--ink-2)]">
+                        {u.personLinkUnavailable
+                          ? 'Member number unavailable'
+                          : u.memberNo
+                            ? `Member number: ${u.memberNo}`
+                            : 'No member number'}
+                      </span>
                       {u.request && !u.authenticated && (
                         <span className="block truncate text-sm text-[var(--ink-2)]">
                           {u.request.fullName} · {u.request.reason}
@@ -207,9 +214,9 @@ export default function AccountsView() {
           user={editing === 'new' ? null : editing}
           self={editing !== 'new' && editing.id === me.data?.userId}
           onClose={stopEditing}
-          onSaved={(message) => {
+          onSaved={(message, tone) => {
             stopEditing();
-            toast(message);
+            toast(message, tone);
             refresh();
           }}
         />
@@ -229,7 +236,7 @@ function AccountSheet({
   user: User | null;
   self: boolean;
   onClose: () => void;
-  onSaved: (message: string) => void;
+  onSaved: (message: string, tone?: 'ok' | 'error') => void;
 }) {
   const [email, setEmail] = useState(user?.email ?? '');
   const [role, setRole] = useState<'steward' | 'admin'>(user?.role === 'admin' ? 'admin' : 'steward');
@@ -267,7 +274,14 @@ function AccountSheet({
           })
         : await addUser({ email: email.trim(), password, role, authenticated: approved });
       if (!r.success) throw new Error(r.error);
-      onSaved(user ? `${email.trim()} saved.` : `${email.trim()} added${approved ? ' and approved' : ''}.`);
+      if ('emailError' in r && r.emailError) {
+        return onSaved(`${email.trim()} was added, but the verification email was not sent: ${r.emailError}`, 'error');
+      }
+      onSaved(
+        user
+          ? `${email.trim()} saved.`
+          : `${email.trim()} added${approved ? ' and approved' : ''}. A verification email is on its way to them.`,
+      );
     } catch (e) {
       setError(errMsg(e, 'The account was not saved. Try again.'));
       setBusy(false);
@@ -290,7 +304,7 @@ function AccountSheet({
         open={!deleting}
         onClose={() => !busy && onClose()}
         title={user ? 'Edit account' : 'Add a person'}
-        description={user ? user.email : 'They sign in with this email and password.'}
+        description={user ? user.email : 'They verify their email, then sign in with this email and password.'}
       >
         <form
           noValidate
@@ -319,14 +333,14 @@ function AccountSheet({
               {user.personId !== undefined ? (
                 <>
                   <Link
-                    href={`/v2/me?person=${user.personId}`}
+                    href={`/v2/admin/people?person=${user.personId}`}
                     className={`${btn.secondary} inline-flex min-h-11 items-center gap-2 px-4 text-[15px]`}
                   >
                     <IdCard size={16} aria-hidden />
                     Open person profile
                   </Link>
                   <p className="mt-1.5 text-sm text-[var(--ink-2)]">
-                    Shows the current saved profile of the person linked to this account.
+                    Opens the linked person on the People page, where an admin can edit the profile.
                   </p>
                 </>
               ) : user.personLinkUnavailable ? (

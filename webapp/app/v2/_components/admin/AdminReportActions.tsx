@@ -125,6 +125,7 @@ export default function AdminReportActions({ report, returnTo }: { report: Repor
             subject={`${name}, ${report.siteName}`}
           />
           <ArchiveReport
+            key={report.id}
             open={panel === 'archive'}
             onClose={close}
             report={report}
@@ -141,6 +142,28 @@ export default function AdminReportActions({ report, returnTo }: { report: Repor
   );
 }
 
+// #530: the picker lists people by display name, not by the order in which the accounts were made.
+// A login with no person link has no name and no member number, so it sorts after named people.
+function compareOwnerOptions(a: User, b: User): number {
+  const nameA = a.displayName?.trim() ?? '';
+  const nameB = b.displayName?.trim() ?? '';
+  if (nameA || nameB) {
+    if (!nameA) return 1;
+    if (!nameB) return -1;
+    const byName = nameA.localeCompare(nameB, 'en-CA', { sensitivity: 'base' });
+    if (byName !== 0) return byName;
+  }
+  return (a.memberNo ?? '').localeCompare(b.memberNo ?? '')
+    || a.email.localeCompare(b.email, 'en-CA', { sensitivity: 'base' });
+}
+
+// Every part is optional, so the same label works for a person and for a login with no person.
+function ownerOptionLabel(user: User): string {
+  return [user.displayName, user.memberNo, user.email]
+    .filter((part): part is string => Boolean(part))
+    .join(' · ');
+}
+
 function ReportOwnerSheet({ report, onClose }: { report: Report; onClose: () => void }) {
   const [users, setUsers] = useState<User[] | null>(null);
   const [userId, setUserId] = useState('');
@@ -149,7 +172,7 @@ function ReportOwnerSheet({ report, onClose }: { report: Report; onClose: () => 
   useEffect(() => {
     let live = true;
     getAllUsers().then((accounts) => {
-      if (live) setUsers(accounts.filter((account) => account.authenticated && ['admin', 'steward'].includes(account.role)));
+      if (live) setUsers(accounts.filter((account) => account.authenticated && ['admin', 'steward'].includes(account.role)).sort(compareOwnerOptions));
     }).catch(() => { if (live) setError('Accounts did not load. Close and try again.'); });
     return () => { live = false; };
   }, []);
@@ -182,7 +205,7 @@ function ReportOwnerSheet({ report, onClose }: { report: Report; onClose: () => 
       <select id="report-owner" value={userId} onChange={(event) => setUserId(event.target.value)}
         disabled={busy || users === null} className={inputCls}>
         <option value="">{users === null ? 'Loading accounts…' : 'Select an approved account'}</option>
-        {users?.map((user) => <option key={user.id} value={user.id}>{user.email}</option>)}
+        {users?.map((user) => <option key={user.id} value={user.id}>{ownerOptionLabel(user)}</option>)}
       </select>
       {users?.length === 0 && <p role="status">No approved accounts are available.</p>}
       {error && <p role="alert" className="mt-3 text-[var(--clay-ink)]">{error}</p>}
@@ -211,6 +234,7 @@ function ArchiveReport({
   const [impact, setImpact] = useState<SiteInspectionReportDeleteImpact | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
 
   useEffect(() => {
     if (!open) return;
@@ -227,10 +251,11 @@ function ArchiveReport({
   }, [open, report.id]);
 
   const confirm = async () => {
+    if (busy || !impact) return;
     setBusy(true);
     setError(null);
     try {
-      await archiveSiteInspectionReport(report.id);
+      await archiveSiteInspectionReport(report.id, reason);
       onDone();
     } catch (e) {
       setError(errMsg(e, 'The report was not archived. Try again.'));
@@ -259,6 +284,18 @@ function ArchiveReport({
             ['Photos kept', impact.attachmentCount],
           ]
         }
+      />
+      <label htmlFor={`archive-reason-${report.id}`} className="mt-4 block text-sm font-semibold">
+        Reason for archive (optional)
+      </label>
+      <textarea
+        id={`archive-reason-${report.id}`}
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
+        disabled={busy}
+        maxLength={2000}
+        rows={3}
+        className={`${inputCls} mt-2`}
       />
     </Confirm>
   );

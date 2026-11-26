@@ -112,6 +112,12 @@ const impact: SiteDeleteImpact = {
   workOrderCount: 0,
   siteConditionCount: 0,
   workOrderTimeEntryCount: 0,
+  workOrderAssignmentCount: 0,
+  workPartyCount: 0,
+  workPartyRoleCount: 0,
+  workPartyRoleCertificateCount: 0,
+  workPartyRoleSignupCount: 0,
+  conditionPhotoCount: 0,
 };
 
 const archiveResult: SiteArchiveResult = {

@@ -13,6 +13,8 @@ export interface PdfOptions {
   sortOrder: 'newest' | 'oldest';
   pageSize: 'LETTER' | 'A4';
   selectedResponseIds?: number[];
+  /** Set by the server from the caller's role. Never trust a client value. */
+  includeInactiveReports?: boolean;
 }
 
 export type PdfRequest =

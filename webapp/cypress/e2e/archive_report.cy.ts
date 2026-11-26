@@ -150,10 +150,9 @@ describe('Archive a Site Inspection Report (US 7.0.8)', () => {
     login('ADMIN');
     report().then(({ id }) => {
       openArchiveDialog(id);
-      // The dialog has loaded its counts, so the next action call with this id is the archive.
-      cy.intercept('POST', '/admin/sites/*', (req) => {
-        if (req.body === JSON.stringify([id])) req.reply({ statusCode: 500, body: 'Archive failed' });
-      });
+      // The dialog has loaded its counts, so the next action call is the archive. Server actions
+      // post a Flight payload, not plain JSON, so fail the call by position rather than by body.
+      cy.intercept('POST', '/admin/sites/*', { statusCode: 500, body: 'Archive failed' });
       cy.get('[data-testid="confirm-archive-report"]').click();
 
       cy.get('[role="dialog"] [role="alert"]').should('be.visible');

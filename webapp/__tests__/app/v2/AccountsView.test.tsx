@@ -1,12 +1,12 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AccountsView from '@/app/v2/_components/admin/AccountsView';
-import { decideAccessRequest, updateUser, type User } from '@/utils/admin-actions';
+import { addUser, decideAccessRequest, updateUser, type User } from '@/utils/admin-actions';
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ replace: jest.fn() }),
   usePathname: () => '/v2/admin/accounts',
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => mockSearchParams,
 }));
 jest.mock('@/utils/admin-actions', () => ({
   addUser: jest.fn(),
@@ -17,7 +17,12 @@ jest.mock('@/utils/admin-actions', () => ({
 }));
 
 const applicant: User = { id: 'applicant', email: 'applicant@example.test', role: 'steward', authenticated: false };
+const linkedAccounts: User[] = [
+  { ...applicant, authenticated: true, personId: 42, memberNo: 'SAPAA-000042' },
+  { ...applicant, id: 'other', email: 'other@example.test', personId: 87, memberNo: 'SAPAA-000087' },
+];
 let mockUsers: User[];
+let mockSearchParams: URLSearchParams;
 const mockRefetch = jest.fn();
 jest.mock('@/app/v2/_lib/useApi', () => ({
   invalidate: jest.fn(),
@@ -30,6 +35,7 @@ jest.mock('@/app/v2/_lib/useApi', () => ({
 beforeEach(() => {
   jest.clearAllMocks();
   mockUsers = [applicant];
+  mockSearchParams = new URLSearchParams();
   jest.mocked(updateUser).mockResolvedValue({
     success: true,
     data: {
@@ -55,13 +61,13 @@ it('saves rejection from the switch under Approved (5.0.9 AT2)', async () => {
   await waitFor(() => expect(updateUser).toHaveBeenCalledWith({ ...applicant, accessRejected: true }));
 });
 
-it('(F010 #475) opens the person profile linked to the account', () => {
+it('(F010 #475, F010d #528) opens the linked person on the People page, where an admin can edit the profile', () => {
   mockUsers = [{ ...applicant, authenticated: true, personId: 42 }];
   render(<AccountsView />);
   fireEvent.click(screen.getByRole('button', { name: /applicant@example.test/ }));
 
-  expect(screen.getByRole('link', { name: 'Open person profile' })).toHaveAttribute('href', '/v2/me?person=42');
-  expect(screen.getByText('Shows the current saved profile of the person linked to this account.')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Open person profile' })).toHaveAttribute('href', '/v2/admin/people?person=42');
+  expect(screen.getByText('Opens the linked person on the People page, where an admin can edit the profile.')).toBeVisible();
 });
 
 it('(F010 #475 failure) says when the account has no linked person', () => {
@@ -73,10 +79,13 @@ it('(F010 #475 failure) says when the account has no linked person', () => {
   expect(screen.queryByRole('link', { name: 'Open person profile' })).not.toBeInTheDocument();
 });
 
-it('(F010 #475 failure) says when the person link could not be read', () => {
+it('(F010h AT1, AT2 and F010 #475) reports an unavailable lookup in the list and account sheet', () => {
   mockUsers = [{ ...applicant, authenticated: true, personLinkUnavailable: true }];
   render(<AccountsView />);
-  fireEvent.click(screen.getByRole('button', { name: /applicant@example.test/ }));
+  const row = screen.getByRole('button', { name: /applicant@example.test/ });
+  expect(within(row).getByText('Member number unavailable')).toBeVisible();
+  expect(within(row).queryByText('No member number')).not.toBeInTheDocument();
+  fireEvent.click(row);
 
   expect(screen.getByText('Could not load the person link.')).toBeVisible();
   expect(screen.queryByText('This account has no linked person.')).not.toBeInTheDocument();
@@ -99,6 +108,38 @@ it('clears the Rejected switch when the admin selects Approved (5.0.9 AT3)', asy
   }));
 });
 
+it('(F010h AT1) shows the member number in the email search result', () => {
+  mockSearchParams.set('q', applicant.email);
+  mockUsers = linkedAccounts;
+  render(<AccountsView />);
+
+  const row = screen.getByRole('button', { name: /applicant@example.test/ });
+  expect(within(row).getByText('Member number: SAPAA-000042')).toBeVisible();
+  expect(screen.queryByText(/SAPAA-000087/)).not.toBeInTheDocument();
+});
+
+it('(F010h AT1) shows each account’s own member number in the unfiltered list', () => {
+  mockUsers = linkedAccounts;
+  render(<AccountsView />);
+
+  const applicantRow = within(screen.getByRole('button', { name: /applicant@example.test/ }));
+  const otherRow = within(screen.getByRole('button', { name: /other@example.test/ }));
+  expect(applicantRow.getByText('Member number: SAPAA-000042')).toBeVisible();
+  expect(applicantRow.queryByText(/SAPAA-000087/)).not.toBeInTheDocument();
+  expect(otherRow.getByText('Member number: SAPAA-000087')).toBeVisible();
+  expect(otherRow.queryByText(/SAPAA-000042/)).not.toBeInTheDocument();
+});
+
+it('(F010h AT2) shows a clear empty state for accounts without a member number', () => {
+  mockUsers = [applicant, { ...applicant, id: 'linked', email: 'linked@example.test', personId: 42 }];
+  render(<AccountsView />);
+
+  for (const email of [/applicant@example.test/, /linked@example.test/]) {
+    const row = screen.getByRole('button', { name: email });
+    expect(within(row).getByText('No member number')).toBeVisible();
+  }
+});
+
 it('(#368 AT1) keeps the selected account filter marker during keyboard focus', async () => {
   const user = userEvent.setup();
   render(<AccountsView />);
@@ -113,6 +154,23 @@ it('(#368 AT1) keeps the selected account filter marker during keyboard focus', 
   await user.tab();
   expect(unselected).toHaveFocus();
   expect(unselected).not.toHaveClass('after:bg-[var(--accent)]');
+});
+
+it('(S5-PM-27) disables deletion when the admin opens their own account', () => {
+  mockUsers = [{ id: 'admin', email: 'admin@example.test', role: 'admin', authenticated: true }];
+  render(<AccountsView />);
+  fireEvent.click(screen.getByRole('button', { name: /admin@example.test/ }));
+
+  expect(screen.getByRole('button', { name: 'You can’t delete your own account' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Delete account' })).not.toBeInTheDocument();
+});
+
+it('(S5-PM-27) allows an admin to open the delete confirmation for a different account', () => {
+  render(<AccountsView />);
+  fireEvent.click(screen.getByRole('button', { name: /applicant@example.test/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
+
+  expect(screen.getByText('Delete applicant@example.test?')).toBeVisible();
 });
 
 describe('access request review (5.0.7)', () => {
@@ -185,7 +243,7 @@ describe('access request review (5.0.7)', () => {
 
     await waitFor(() => expect(decideAccessRequest).toHaveBeenCalledWith('applicant', 'approved'));
     expect(updateUser).not.toHaveBeenCalled();
-    expect(await screen.findByText('applicant@example.test approved. They can sign in now.')).toBeInTheDocument();
+    expect(await screen.findByText('applicant@example.test approved. If they have not verified their email yet, they need the link from their inbox first.')).toBeInTheDocument();
   });
 
   it('(5.0.7 AT10) reports a failed decision and reloads the real state', async () => {
@@ -197,7 +255,7 @@ describe('access request review (5.0.7)', () => {
 
     expect(await screen.findByText('The decision was not saved. Reload and try again.')).toBeInTheDocument();
     expect(mockRefetch).toHaveBeenCalled();
-    expect(screen.queryByText(/approved. They can sign in now/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/approved. If they have not verified/)).not.toBeInTheDocument();
   });
 
   it('(5.0.7 AT11) lists a legacy account without request data and lets the admin open it', () => {
@@ -208,5 +266,33 @@ describe('access request review (5.0.7)', () => {
 
     expect(screen.queryByRole('region', { name: 'Access request' })).not.toBeInTheDocument();
     expect(screen.getByRole('switch', { name: /^Approved/ })).toBeInTheDocument();
+  });
+});
+
+describe('F010c (#502) verification email for an Admin-created account', () => {
+  const addNewAccount = () => {
+    render(<AccountsView />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add person' }));
+    fireEvent.change(document.getElementById('acct-email')!, { target: { value: 'new@example.test' } });
+    fireEvent.change(document.getElementById('acct-password')!, { target: { value: 'secret123' } });
+    fireEvent.change(document.getElementById('acct-confirm')!, { target: { value: 'secret123' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add person' }).at(-1)!);
+  };
+
+  it('says the verification email is on its way when dispatch is accepted', async () => {
+    jest.mocked(addUser).mockResolvedValue({ success: true });
+    addNewAccount();
+
+    expect(await screen.findByText('new@example.test added and approved. A verification email is on its way to them.')).toBeInTheDocument();
+  });
+
+  it('(failure) says the account was added but the email was not sent', async () => {
+    jest.mocked(addUser).mockResolvedValue({ success: true, emailError: 'Email rate limit exceeded' });
+    addNewAccount();
+
+    expect(
+      await screen.findByText('new@example.test was added, but the verification email was not sent: Email rate limit exceeded'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/on its way/)).not.toBeInTheDocument();
   });
 });

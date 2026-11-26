@@ -42,7 +42,7 @@ function createPagedBuilder(pages: unknown[][]) {
   return builder;
 }
 
-function mockSummaryData(options?: { empty?: boolean }) {
+function mockSummaryData(options?: { empty?: boolean; sites?: unknown[] }) {
   const questions = [
     { id: 13, "question key": "Q13_FirstandLastNameForGuests" },
     { id: 31, "question key": "Q31_Naturalness" },
@@ -85,6 +85,7 @@ function mockSummaryData(options?: { empty?: boolean }) {
         { id: 10, response_id: 3, question_id: 13, obs_value: null, obs_comm: "Alice Steward" },
       ];
 
+  if (options?.sites) responses.forEach((response, index) => Object.assign(response, { sites_pa: options.sites![index] }));
   const responseBuilder = createPagedBuilder([responses]);
   const answerBuilder = createPagedBuilder([answers]);
   const questionSelect = jest.fn().mockResolvedValue({ data: questions, error: null });
@@ -110,6 +111,8 @@ describe("US 7.0.3 active SIR summary", () => {
 
     await expect(getSirSummary()).resolves.toEqual({
       totalActiveSirs: 3,
+      inactiveSiteSirs: 0,
+      unlistedSiteSirs: 0,
       activeSiteCount: 2,
       lastInspectionDate: "2026-01-03",
       lastRecordDate: "2026-01-10T18:00:00Z",
@@ -137,6 +140,8 @@ describe("US 7.0.3 active SIR summary", () => {
 
     await expect(getSirSummary()).resolves.toEqual({
       totalActiveSirs: 0,
+      inactiveSiteSirs: 0,
+      unlistedSiteSirs: 0,
       activeSiteCount: 0,
       lastInspectionDate: null,
       lastRecordDate: null,
@@ -154,6 +159,39 @@ describe("US 7.0.3 active SIR summary", () => {
 
     expect(responseBuilder.eq).toHaveBeenCalledWith("is_active", true);
     expect(responseBuilder.is).toHaveBeenCalledWith("archived_at", null);
+  });
+
+  it("(#524 AT1 success) counts reports on inactive, archived and missing sites in the breakdown", async () => {
+    const { responseBuilder } = mockSummaryData({
+      sites: [
+        { namesite: "Alpha Site", is_active: false, archived_at: null },
+        { namesite: "Old Site", is_active: true, archived_at: "2026-11-01T00:00:00Z" },
+        null,
+      ],
+    });
+
+    await expect(getSirSummary()).resolves.toMatchObject({
+      totalActiveSirs: 3,
+      inactiveSiteSirs: 1,
+      unlistedSiteSirs: 2,
+    });
+    expect(responseBuilder.select).toHaveBeenCalledWith(expect.stringContaining("sites_pa (namesite, is_active, archived_at)"));
+  });
+
+  it("(#524 AT1 failure) does not count a site with no active flag as inactive", async () => {
+    mockSummaryData({
+      sites: [
+        { namesite: "Alpha Site", is_active: null, archived_at: null },
+        { namesite: "Alpha Site", is_active: true, archived_at: null },
+        { namesite: "Beta Site", is_active: true, archived_at: null },
+      ],
+    });
+
+    await expect(getSirSummary()).resolves.toMatchObject({
+      totalActiveSirs: 3,
+      inactiveSiteSirs: 0,
+      unlistedSiteSirs: 0,
+    });
   });
 
   it("(7.0.3 AT2 success) applies both inclusive inspection-date boundaries", async () => {

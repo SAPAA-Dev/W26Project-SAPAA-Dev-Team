@@ -464,6 +464,60 @@ describe('PdfExportModal', () => {
     expect(screen.getByText('2 inspections')).toBeInTheDocument();
   });
 
+  // #525: the admin site picker lists disabled and unpublished reports. The export includes them,
+  // so the list must say which reports they are.
+  it('(F004a AT1) labels a disabled report and an unpublished report', () => {
+    render(
+      <PdfExportModal
+        open
+        onClose={onClose}
+        mode="site"
+        siteName="Test"
+        inspections={[
+          { ...mockInspections[0], id: 3, is_active: false },
+          { ...mockInspections[1], id: 4, inspection_no: null, is_active: false },
+        ]}
+      />
+    );
+
+    expect(screen.getByText('Disabled')).toBeInTheDocument();
+    expect(screen.getByText('Not published')).toBeInTheDocument();
+  });
+
+  it('(F004a AT1 failure) does not label an active report', () => {
+    render(
+      <PdfExportModal open onClose={onClose} mode="site" siteName="Test"
+        inspections={mockInspections.map((inspection) => ({ ...inspection, is_active: true }))} />
+    );
+
+    expect(screen.queryByText('Disabled')).not.toBeInTheDocument();
+    expect(screen.queryByText('Not published')).not.toBeInTheDocument();
+  });
+
+  it('(F004a AT2) exports the selected inactive report and leaves out the unselected one', async () => {
+    const user = userEvent.setup();
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({ ok: true });
+    try {
+      render(
+        <PdfExportModal open onClose={onClose} mode="site" siteName="Test"
+          inspections={[
+            { ...mockInspections[0], id: 3, is_active: false },
+            { ...mockInspections[1], id: 4, is_active: true },
+          ]} />
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Deselect all' }));
+      await user.click(screen.getByRole('button', { name: /Jun 15, 2024/ }));
+      await user.click(screen.getByRole('button', { name: 'Export PDF' }));
+
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect(JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body).options.selectedResponseIds).toEqual([3]);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   it('(F006 AT1) opens a named modal and handles Escape', () => {
     render(<PdfExportModal open onClose={onClose} mode="site" siteName="Test" />);
     const modal = screen.getByRole('dialog', { name: 'Export PDF Report' });

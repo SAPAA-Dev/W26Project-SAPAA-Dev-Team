@@ -10,6 +10,7 @@ import {
   type BoundaryFeatureCollection,
   type ProtectedAreaBoundaryRow,
 } from '../../lib/map/boundaries';
+import { processSitePhotoCleanup } from '@/lib/sites/photoCleanup';
 import { SITE_PAGE_FIELDS } from '@/lib/sitePageFields';
 import { validateSiteAbout, type SiteAbout } from '@/lib/sapaa/siteAbout';
 
@@ -365,10 +366,11 @@ export async function getProtectedAreaChoices(): Promise<ProtectedAreaChoice[]> 
 
 function siteWriteError(error: { code?: string; message?: string }, fallback: string): Error {
   if (error.code === '23505') {
-    if ((error.message ?? '').includes('protected_area')) {
-      return new Error('That protected area is already linked to a site.');
-    }
-    return new Error('A site with this name already exists.');
+    const message = error.message ?? '';
+    if (message.includes('namesite')) return new Error('A site with this name already exists.');
+    if (message.includes('protected_area')) return new Error('That protected area is already linked to a site.');
+    // #553: a bulk import left the site ID counter behind, so a new name collided on the primary key.
+    return new Error('The site could not be saved because of a database ID conflict. Ask a developer to resync the site ID counter.');
   }
   if (error.code === '23503') {
     if (/ab_county|ab_counties/i.test(error.message ?? '')) {
@@ -638,7 +640,7 @@ export async function restoreSite(
  */
 export async function permanentlyDeleteSite(
   siteId: number
-): Promise<SiteDeleteImpact> {
+): Promise<SiteDeleteImpact & { photoCleanupPending?: boolean }> {
   await requireApprovedAdmin();
 
   if (!Number.isSafeInteger(siteId) || siteId <= 0) {
@@ -658,7 +660,21 @@ export async function permanentlyDeleteSite(
     throw new Error('The database did not return a deletion result.');
   }
 
-  return data as SiteDeleteImpact;
+  let photoCleanupPending = false;
+  try {
+    const result = await processSitePhotoCleanup(supabase);
+    photoCleanupPending = result.pending > 0;
+  } catch (error) {
+    // The delete has committed. Keep the job for retry without reporting a failed delete.
+    console.error('[site-delete] Photo cleanup failed.', { siteId, error });
+    photoCleanupPending = true;
+  }
+  return { ...data as SiteDeleteImpact, photoCleanupPending };
+}
+
+export async function retrySitePhotoCleanup() {
+  await requireApprovedAdmin();
+  return processSitePhotoCleanup(createServerSupabase());
 }
 
 /**
@@ -917,6 +933,12 @@ export interface SiteDeleteImpact {
   workOrderCount: number;
   siteConditionCount: number;
   workOrderTimeEntryCount: number;
+  workOrderAssignmentCount: number;
+  workPartyCount: number;
+  workPartyRoleCount: number;
+  workPartyRoleCertificateCount: number;
+  workPartyRoleSignupCount: number;
+  conditionPhotoCount: number;
 }
 
 export interface SiteArchiveResult {

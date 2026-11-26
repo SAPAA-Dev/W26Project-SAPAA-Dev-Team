@@ -131,10 +131,10 @@ describe('Add a site (US 2.0.2)', () => {
     cy.contains('1 site found').should('be.visible');
     cy.contains('h3', name).should('be.visible');
 
-    // A steward finds it too, in the sites list they use.
+    // A steward finds it too, in the v2 sites list they land on.
     login('STEWARD');
-    cy.get('input[aria-label="Search"]').type(name);
-    cy.contains('h3', name).should('be.visible');
+    cy.get('#site-search').type(name);
+    cy.contains('#sites-list span', name).should('be.visible');
   });
 
   it('(2.0.2 AT6) name suggestions list map areas that are not sites yet', () => {

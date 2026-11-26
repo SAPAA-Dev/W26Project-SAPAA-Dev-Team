@@ -6,11 +6,13 @@ import { invalidate } from '@/app/v2/_lib/useApi';
 import { toast } from '@/app/v2/_components/admin/shared';
 import * as actions from '@/utils/person-actions';
 import * as membershipActions from '@/utils/membership-actions';
+import * as adminActions from '@/utils/admin-actions';
 import { DEFAULT_LEVELS } from '@/app/v2/_components/people/levels';
 import type { PersonDetail, PersonProfile, PersonSummary } from '@/lib/personTypes';
 
 let mockRole = 'admin';
-jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }), usePathname: () => '/v2/admin/people', useSearchParams: () => new URLSearchParams() }));
+let mockSearch = '';
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }), usePathname: () => '/v2/admin/people', useSearchParams: () => new URLSearchParams(mockSearch) }));
 jest.mock('@/app/v2/_components/sites/PhotoHero', () => ({ __esModule: true, default: ({ children }: React.PropsWithChildren) => <div>{children}</div> }));
 jest.mock('@/lib/api/v1/client', () => ({ ...jest.requireActual('@/lib/api/v1/client'), api: { me: () => Promise.resolve({ userId: 'u0', role: mockRole }) } }));
 jest.mock('@/app/v2/_components/admin/shared', () => ({ ...jest.requireActual('@/app/v2/_components/admin/shared'), toast: jest.fn() }));
@@ -45,6 +47,8 @@ jest.mock(
   }),
 );
 const m = actions as unknown as Record<keyof typeof actions, jest.Mock>;
+jest.mock('@/utils/admin-actions', () => ({ getAllUsers: jest.fn(), decideAccessRequest: jest.fn() }));
+const aa = adminActions as unknown as Record<'getAllUsers' | 'decideAccessRequest', jest.Mock>;
 jest.mock('@/utils/membership-actions', () =>
   Object.fromEntries(
     ['listLevels', 'getMembershipDashboard', 'listGroups', 'listGroupMembers', 'getPersonGroups', 'getPersonFieldValues', 'setPersonFieldValues', 'listNotes', 'renewMembership', 'bulkAction', 'exportPeopleCsv', 'previewImport', 'commitImport', 'listFieldDefinitions', 'addNote', 'updateNote', 'deleteNote']
@@ -75,6 +79,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   invalidate('');
   mockRole = 'admin';
+  mockSearch = '';
   ma.listLevels.mockResolvedValue(DEFAULT_LEVELS);
   ma.getMembershipDashboard.mockResolvedValue(null);
   ma.listGroups.mockResolvedValue([]);
@@ -86,8 +91,9 @@ beforeEach(() => {
   m.listPeople.mockImplementation(async (_q?: string, merged?: boolean) => (merged ? [ann, bob, bobJr, oldAnn] : [ann, bob, bobJr]));
   m.findDuplicates.mockResolvedValue([{ a: bob, b: bobJr, reasons: ['Same name'] }]);
   m.getSuperUserAccess.mockResolvedValue({ isSuperUser: true, bootstrap: false });
-  m.getMergePreview.mockResolvedValue({ groups: [] });
+  m.getMergePreview.mockResolvedValue({ groups: [], reports: [] });
   m.getPerson.mockImplementation(async (id: number) => (id === 1 ? detail(ann, { history: [undoable] }) : detail([bob, bobJr].find((p) => p.id === id)!)));
+  aa.getAllUsers.mockResolvedValue([]);
 });
 
 const openPerson = async (name: RegExp) => {
@@ -176,6 +182,60 @@ describe('US 1.0.7 person management', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(m.mergePeople).not.toHaveBeenCalled();
+  });
+
+  it('(F010g #503) lists the inspection number of each report that moves, with the report id when it has none', async () => {
+    m.getMergePreview.mockResolvedValue({ groups: [], reports: [{ id: 11, inspectionNo: '2026-0042' }, { id: 123, inspectionNo: null }] });
+    render(<PeopleView />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Review Bob Lee and Bob Lee' }));
+    const dialog = screen.getByRole('dialog', { name: 'Merge Bob Lee into Bob Lee?' });
+    const list = await within(dialog).findByRole('list', { name: 'Reports that move' });
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Report 2026-0042', 'Report #123 (no inspection number)']);
+    // The count agrees with the list, not with the older summary count.
+    expect(within(dialog).getByText('Reports').nextSibling).toHaveTextContent('2');
+  });
+
+  it('(F010g #503) shows no report rows when the person has no reports', async () => {
+    render(<PeopleView />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Review Bob Lee and Bob Lee' }));
+    const dialog = screen.getByRole('dialog', { name: 'Merge Bob Lee into Bob Lee?' });
+    await within(dialog).findByText(/no different details/);
+    expect(within(dialog).queryByRole('list', { name: 'Reports that move' })).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Reports').nextSibling).toHaveTextContent('0');
+  });
+
+  it('(F010b #500) filters possible duplicates by the People search, keeps them on Enter and restores them when cleared', async () => {
+    const annDupe = person(5, 'Ann Lee', [login('u5', 'ann2@x.test')]);
+    m.findDuplicates.mockResolvedValue([
+      { a: bob, b: bobJr, reasons: ['Same name'] },
+      { a: ann, b: annDupe, reasons: ['Same name'] },
+    ]);
+    render(<PeopleView />);
+    const bobPair = 'Bob Lee (SAPAA-000002) and Bob Lee (SAPAA-000003)';
+    const annPair = 'Ann Lee (SAPAA-000001) and Ann Lee (SAPAA-000005)';
+    expect(await screen.findByText(bobPair)).toBeInTheDocument();
+    expect(screen.getByText(annPair)).toBeInTheDocument();
+    const search = screen.getByLabelText('Search by name, email or member number');
+
+    fireEvent.change(search, { target: { value: 'bobjr@x' } }); // email of only one person in the pair
+    expect(screen.getByText(bobPair)).toBeInTheDocument();
+    expect(screen.queryByText(annPair)).not.toBeInTheDocument();
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(screen.getByText(bobPair)).toBeInTheDocument();
+    expect(screen.queryByText(annPair)).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: 'SAPAA-000005' } });
+    expect(screen.getByText(annPair)).toBeInTheDocument();
+    expect(screen.queryByText(bobPair)).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: 'nobody' } });
+    expect(screen.getByText('No possible duplicates match this search.')).toBeInTheDocument();
+    expect(screen.queryByText(bobPair)).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: '' } });
+    expect(screen.getByText(bobPair)).toBeInTheDocument();
+    expect(screen.getByText(annPair)).toBeInTheDocument();
+    expect(screen.queryByText('No possible duplicates match this search.')).not.toBeInTheDocument();
   });
 
   it('(1.0.7 AT3) shows an error when duplicates do not load', async () => {
@@ -289,11 +349,113 @@ describe('US 1.0.7 person management', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(m.listPeople).not.toHaveBeenCalled();
     expect(m.findDuplicates).not.toHaveBeenCalled();
+    expect(aa.getAllUsers).not.toHaveBeenCalled();
   });
 
   it('(1.0.7 AT7) shows an admin the list and no refusal', async () => {
     render(<PeopleView />);
     expect(await screen.findByText('SAPAA-000001')).toBeInTheDocument();
     expect(screen.queryByText('Only admins manage people')).not.toBeInTheDocument();
+  });
+});
+
+describe('T01: one place to approve a new login', () => {
+  const waiting = {
+    id: 'u2', email: 'ann.old@x.test', role: 'steward', authenticated: false, personId: 1,
+    request: { fullName: 'Ann Lee', email: 'ann.old@x.test', phone: null, reason: 'Steward at Park', otherDetails: null, status: 'pending' as const, termsVersion: 1, terms: null, acceptedAt: '2026-11-01T10:00:00Z', createdAt: '2026-11-01T10:00:00Z', decidedBy: null, decidedAt: null },
+  };
+  const others = [
+    { id: 'u1', email: 'ann@x.test', role: 'steward', authenticated: true, personId: 1 },
+    { id: 'u9', email: 'no@x.test', role: 'steward', authenticated: false, accessRejected: true },
+  ];
+  const section = () => screen.findByRole('region', { name: 'Logins waiting for approval' });
+
+  it('lists only waiting logins, keeps membership approval separate, and links to Accounts', async () => {
+    aa.getAllUsers.mockResolvedValue([waiting, ...others]);
+    render(<PeopleView />);
+    const s = await section();
+    expect(within(s).getByText('ann.old@x.test')).toBeInTheDocument();
+    expect(within(s).getByText('Ann Lee · Steward at Park')).toBeInTheDocument();
+    expect(within(s).queryByText('ann@x.test')).not.toBeInTheDocument();
+    expect(within(s).queryByText('no@x.test')).not.toBeInTheDocument();
+    expect(s).toHaveTextContent('It does not approve a membership.');
+    expect(within(s).getByRole('link', { name: 'Accounts' })).toHaveAttribute('href', '/v2/admin/accounts?show=pending');
+  });
+
+  it('shows nothing when no login is waiting', async () => {
+    aa.getAllUsers.mockResolvedValue(others);
+    render(<PeopleView />);
+    await screen.findByText('SAPAA-000001');
+    expect(screen.queryByRole('region', { name: 'Logins waiting for approval' })).not.toBeInTheDocument();
+  });
+
+  it('approves a login with the Accounts server action and refreshes', async () => {
+    aa.getAllUsers.mockResolvedValueOnce([waiting, ...others]).mockResolvedValue(others);
+    aa.decideAccessRequest.mockResolvedValue({ success: true, alreadyDecided: false });
+    render(<PeopleView />);
+    fireEvent.click(within(await section()).getByRole('button', { name: 'Approve login ann.old@x.test' }));
+    await waitFor(() => expect(aa.decideAccessRequest).toHaveBeenCalledWith('u2', 'approved'));
+    expect(toast).toHaveBeenCalledWith('ann.old@x.test approved. If they have not verified their email yet, they need the link from their inbox first.');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Logins waiting for approval' })).not.toBeInTheDocument());
+    expect(m.listPeople.mock.calls.length).toBeGreaterThan(1);
+  });
+
+  it('shows the server refusal and keeps the login waiting', async () => {
+    aa.getAllUsers.mockResolvedValue([waiting]);
+    aa.decideAccessRequest.mockResolvedValue({ success: false, error: 'Only admins can do this.' });
+    render(<PeopleView />);
+    fireEvent.click(within(await section()).getByRole('button', { name: 'Approve login ann.old@x.test' }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Only admins can do this.', 'error'));
+    expect(within(await section()).getByRole('button', { name: 'Approve login ann.old@x.test' })).toBeEnabled();
+  });
+
+  it('opens the person the waiting login belongs to', async () => {
+    aa.getAllUsers.mockResolvedValue([waiting]);
+    render(<PeopleView />);
+    fireEvent.click(within(await section()).getByRole('button', { name: 'Open the person for ann.old@x.test' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('SAPAA member number SAPAA-000001')).toBeInTheDocument();
+  });
+
+  it('shows a load failure with a retry', async () => {
+    aa.getAllUsers.mockRejectedValue(new Error('Auth down'));
+    render(<PeopleView />);
+    expect(await screen.findByText('Logins waiting for approval didn’t load')).toBeInTheDocument();
+  });
+});
+
+describe('F010d #528 edit a person opened from Accounts', () => {
+  it('(F010d #528) opens the person sheet from ?person= and an admin saves a profile change', async () => {
+    mockSearch = 'person=1';
+    m.updatePersonProfile.mockResolvedValue({ success: true });
+    render(<PeopleView />);
+    const sheet = await screen.findByRole('dialog');
+    expect(await within(sheet).findByText('SAPAA member number SAPAA-000001')).toBeInTheDocument();
+    await gotoTab(sheet, 'Profile');
+    fireEvent.change(await within(sheet).findByLabelText('Nickname'), { target: { value: 'Annie' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(m.updatePersonProfile).toHaveBeenCalledWith(1, expect.objectContaining({ nickname: 'Annie' })));
+    expect(toast).toHaveBeenCalledWith('Profile saved.');
+  });
+
+  it('(F010d #528 failure) opens no sheet and reads no person for a steward', async () => {
+    mockRole = 'steward';
+    mockSearch = 'person=1';
+    render(<PeopleView />);
+    expect(await screen.findByText('Only admins manage people')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(m.getPerson).not.toHaveBeenCalled();
+  });
+
+  it('(F010d #528 failure) shows the server refusal when a save is refused', async () => {
+    mockSearch = 'person=1';
+    m.updatePersonProfile.mockResolvedValue({ success: false, error: 'Only approved admins can do this.' });
+    render(<PeopleView />);
+    const sheet = await screen.findByRole('dialog');
+    await gotoTab(sheet, 'Profile');
+    fireEvent.change(await within(sheet).findByLabelText('Nickname'), { target: { value: 'Annie' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save changes' }));
+    expect(await within(sheet).findByText('Only approved admins can do this.')).toBeInTheDocument();
+    expect(toast).not.toHaveBeenCalledWith('Profile saved.');
   });
 });

@@ -24,6 +24,7 @@ import {
 import Image from 'next/image';
 import AdminNavBar from '../../AdminNavBar';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import SitePhotoCleanupButton from '@/components/admin/SitePhotoCleanupButton';
 import PermanentDeleteSiteModal from '../components/PermanentDeleteSiteModal';
 
 export default function ArchivedSitesPage() {
@@ -32,6 +33,7 @@ export default function ArchivedSitesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [restoringId, setRestoringId] = useState<number | null>(null);
 
@@ -42,6 +44,7 @@ export default function ArchivedSitesPage() {
   const [loadingDeleteImpact, setLoadingDeleteImpact] = useState(false);
   const [deletingSite, setDeletingSite] = useState(false);
   const deleteImpactRequest = useRef(0);
+  const deleteDialogOpener = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const loadSites = async () => {
@@ -85,9 +88,10 @@ export default function ArchivedSitesPage() {
     }
   };
 
-  const handleOpenDelete = async (site: SiteSummary) => {
+  const handleOpenDelete = async (site: SiteSummary, opener: HTMLButtonElement) => {
     // A closed dialog can receive its response after another dialog opens.
     const request = ++deleteImpactRequest.current;
+    deleteDialogOpener.current = opener;
     setDeleteTarget(site);
     setDeleteImpact(null);
     setDeleteError(null);
@@ -116,7 +120,10 @@ export default function ArchivedSitesPage() {
     setDeleteError(null);
 
     try {
-      await permanentlyDeleteSite(deleteTarget.id);
+      const result = await permanentlyDeleteSite(deleteTarget.id);
+      setActionNotice(result.photoCleanupPending
+        ? 'Site deleted. Photo cleanup is pending. Use Retry photo cleanup.'
+        : 'Site deleted.');
 
       setSites((currentSites) =>
         currentSites.filter((site) => site.id !== deleteTarget.id)
@@ -124,6 +131,7 @@ export default function ArchivedSitesPage() {
 
       setDeleteTarget(null);
       setDeleteImpact(null);
+      deleteDialogOpener.current = null;
     } catch (error) {
       setDeleteError(
         error instanceof Error
@@ -143,6 +151,11 @@ export default function ArchivedSitesPage() {
     setDeleteImpact(null);
     setDeleteError(null);
     setLoadingDeleteImpact(false);
+    const opener = deleteDialogOpener.current;
+    deleteDialogOpener.current = null;
+    requestAnimationFrame(() => {
+      if (deleteDialogOpener.current === null && opener?.isConnected) opener.focus();
+    });
   };
 
   if (error) {
@@ -240,6 +253,8 @@ export default function ArchivedSitesPage() {
             </p>
           )}
 
+          {actionNotice && <p role="status" className="mb-4">{actionNotice}</p>}
+          <SitePhotoCleanupButton onComplete={() => setActionNotice(null)} />
           {/* Archived Sites Grid */}
           {filteredSites.length === 0 ? (
             <div className="text-center py-16">
@@ -305,7 +320,7 @@ export default function ArchivedSitesPage() {
                     <button
                       type="button"
                       data-testid={`permanent-delete-site-button-${item.id}`}
-                      onClick={() => void handleOpenDelete(item)}
+                      onClick={(event) => void handleOpenDelete(item, event.currentTarget)}
                       className="flex items-center justify-center rounded-lg bg-red-50 p-2 text-red-700 transition-colors hover:bg-red-100"
                       title="Permanently delete site"
                     >

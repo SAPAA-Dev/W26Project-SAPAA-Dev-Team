@@ -17,6 +17,19 @@ const nextConfig: NextConfig = {
   turbopack: { root: __dirname },
   // A person photo (US 1.0.7, F016) is sent to a server action and may be up to 5 MB; the default limit is 1 MB.
   experimental: { serverActions: { bodySizeLimit: '6mb' } },
+  // #559: no framing by other sites (clickjacking), no MIME sniffing, no full URLs in Referer.
+  // 'self' keeps the same-origin certificate PDF preview working. A full CSP can come later.
+  async headers() {
+    return [{
+      source: '/(.*)',
+      headers: [
+        { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+        { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      ],
+    }];
+  },
 };
 
 export default nextConfig;

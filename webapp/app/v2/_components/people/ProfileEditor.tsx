@@ -171,7 +171,9 @@ export function ProfileEditor({
     if (problem) return setError(problem);
     setSaving(true);
     const patch: PersonProfileInput = {
-      ...(admin && { displayName: draft.displayName.trim(), personType: draft.personType, firstName: orNull(draft.firstName), lastName: orNull(draft.lastName), otherNames: orNull(draft.otherNames) }),
+      ...(admin && { displayName: draft.displayName.trim(), personType: draft.personType, otherNames: orNull(draft.otherNames) }),
+      firstName: orNull(draft.firstName),
+      lastName: orNull(draft.lastName),
       nickname: orNull(draft.nickname),
       pronouns: orNull(draft.pronouns),
       preferredLogin: draft.preferredLogin || null,
@@ -303,13 +305,13 @@ export function ProfileEditor({
                 ))}
               </select>
             </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {text('firstName', 'First name', { auto: 'given-name' })}
-              {text('lastName', 'Last name', { auto: 'family-name' })}
-            </div>
-            {text('otherNames', 'Other names', { hint: 'Middle names, maiden name, or a name used before.' })}
           </>
         )}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {text('firstName', 'First name', { auto: 'given-name' })}
+          {text('lastName', 'Last name', { auto: 'family-name' })}
+        </div>
+        {admin && text('otherNames', 'Other names', { hint: 'Middle names, maiden name, or a name used before.' })}
         <div className="grid gap-4 sm:grid-cols-2">
           {text('nickname', 'Nickname', { auto: 'nickname' })}
           {text('pronouns', 'Pronouns', { hint: 'For example she/her, he/him, they/them.' })}

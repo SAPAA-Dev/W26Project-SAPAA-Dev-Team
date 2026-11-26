@@ -383,19 +383,38 @@ describe('admin report actions', () => {
     expect(toast).toHaveBeenCalledWith('No change', 'error');
   });
 
-  it('archives a report after showing its impact, and shows a failure', async () => {
+  it('(F019a AT1, AT3) keeps the optional reason after failure and sends it on retry', async () => {
     (getSiteInspectionReportDeleteImpact as jest.Mock).mockResolvedValue({ answerCount: 12, attachmentCount: 2 });
     (archiveSiteInspectionReport as jest.Mock).mockRejectedValueOnce(new Error('Archive failed')).mockResolvedValueOnce(undefined);
     openReportMenu();
     fireEvent.click(screen.getByRole('button', { name: 'Archive report' }));
     const confirm = await screen.findByRole('button', { name: /^Archive/ });
     await waitFor(() => expect(confirm).toBeEnabled());
+    const reason = screen.getByRole('textbox', { name: 'Reason for archive (optional)' });
+    expect(reason).not.toBeRequired();
+    fireEvent.change(reason, { target: { value: 'Duplicate report' } });
 
     fireEvent.click(confirm);
     expect(await screen.findByRole('alert')).toHaveTextContent('Archive failed');
+    expect(reason).toHaveValue('Duplicate report');
+    expect(refreshSite).not.toHaveBeenCalled();
+    expect(archiveSiteInspectionReport).toHaveBeenLastCalledWith(42, 'Duplicate report');
     fireEvent.click(confirm);
     await waitFor(() => expect(archiveSiteInspectionReport).toHaveBeenCalledTimes(2));
     expect(toast).toHaveBeenCalledWith(expect.stringMatching(/archived\. Restore it from Reports, Archived\.$/));
+  });
+
+  it('(F019a AT1) archives with an empty optional reason', async () => {
+    (getSiteInspectionReportDeleteImpact as jest.Mock).mockResolvedValue({ answerCount: 12, attachmentCount: 2 });
+    (archiveSiteInspectionReport as jest.Mock).mockResolvedValue(undefined);
+    openReportMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'Archive report' }));
+    const confirm = await screen.findByRole('button', { name: /^Archive/ });
+    await waitFor(() => expect(confirm).toBeEnabled());
+
+    fireEvent.click(confirm);
+    await waitFor(() => expect(archiveSiteInspectionReport).toHaveBeenCalledWith(42, ''));
+    expect(refreshSite).toHaveBeenCalledWith('Northwest');
   });
 
   it('says when the accounts for a new owner do not load', async () => {

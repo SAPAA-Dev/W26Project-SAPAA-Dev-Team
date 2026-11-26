@@ -9,6 +9,16 @@ import { findSite } from './sites';
 const BUCKET = 'site-condition-photos';
 const READ_SECONDS = 60 * 60;
 export const PHOTO_FAILED = 'The photo did not save. Try again.';
+export const DELETED_SITE_PHOTO = 'This photo belongs to a deleted site. Upload a new photo.';
+
+export function photoWriteError(error: { code?: string; message: string }): Error {
+  if (error.code === '23514' && error.message === DELETED_SITE_PHOTO) {
+    return new HttpError(400, DELETED_SITE_PHOTO);
+  }
+  if (error.code === 'PT409') return new HttpError(409, error.message);
+  return new Error(error.message);
+}
+
 
 export const CATEGORIES: readonly ConditionCategory[] = [
   'fallen_tree',
@@ -220,6 +230,6 @@ export async function createSiteCondition(caller: Caller, slug: string, body: un
     })
     .select(CONDITION_COLUMNS)
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw photoWriteError(error);
   return toSiteCondition(data as unknown as ConditionRow, signedPhotoUrl);
 }

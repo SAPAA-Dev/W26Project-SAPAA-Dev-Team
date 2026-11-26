@@ -6,6 +6,7 @@ import type {
   ArchivedSiteInspectionReport,
   SiteInspectionReportDeleteImpact,
 } from '@/utils/supabase/reports';
+import { formatDate } from '@/lib/dates';
 
 jest.mock('@/utils/supabase/reports', () => ({
   getArchivedSiteInspectionReports: jest.fn(),
@@ -42,6 +43,7 @@ const reports: ArchivedSiteInspectionReport[] = [{
   createdAt: '2026-10-08T18:00:00.000Z',
   isActive: false,
   archivedAt: '2026-10-09T10:00:00.000Z',
+  archiveNote: null,
   siteId: 7,
   siteName: 'Duck Lake',
   submitterId: 12,
@@ -76,6 +78,28 @@ describe('Archived Reports page (US 7.0.8)', () => {
     expect(screen.getByText(/Duck Lake/)).toBeInTheDocument();
     expect(screen.getByText(/Was inactive/)).toBeInTheDocument();
     expect(screen.getByText('1 report archived')).toBeInTheDocument();
+  });
+
+  it('(F019a AT2) shows the saved reason, author and time after a new page load', async () => {
+    const note = { reason: 'Duplicate report\nKeep report 42.', authorName: 'Taylor Admin', archivedAt: reports[0].archivedAt };
+    (queries.getArchivedSiteInspectionReports as jest.Mock).mockResolvedValue([{ ...reports[0], archiveNote: note }]);
+    const page = render(<ArchivedReportsPage />);
+    await screen.findByText('Reason for archive');
+    page.unmount();
+
+    render(<ArchivedReportsPage />);
+    expect(await screen.findByText('Reason for archive')).toBeInTheDocument();
+    expect(screen.getByText(/Duplicate report/)).toHaveTextContent('Keep report 42.');
+    expect(screen.getByText(/Recorded by Taylor Admin/)).toHaveTextContent(formatDate(note.archivedAt, 'medium', { includeTime: true }));
+    expect(screen.getByText(formatDate(note.archivedAt, 'medium', { includeTime: true }))).toHaveAttribute('datetime', note.archivedAt);
+    expect(queries.getArchivedSiteInspectionReports).toHaveBeenCalledTimes(2);
+  });
+
+  it('(F019a AT2) shows no reason or author for an archive without a note', async () => {
+    render(<ArchivedReportsPage />);
+    await screen.findByText('2026-041');
+    expect(screen.queryByText('Reason for archive')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Recorded by/)).not.toBeInTheDocument();
   });
 
   it('restores a report and removes it from the archive list', async () => {

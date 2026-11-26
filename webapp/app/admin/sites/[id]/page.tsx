@@ -102,6 +102,7 @@ export default function AdminSiteDetails() {
   const [archiveTarget, setArchiveTarget] = useState<AdminFormResponse | null>(null);
   const [archiveImpact, setArchiveImpact] = useState<SiteInspectionReportDeleteImpact | null>(null);
   const [archiveError, setArchiveError] = useState<string | null>(null);
+  const [archiveReason, setArchiveReason] = useState('');
   const [loadingArchiveImpact, setLoadingArchiveImpact] = useState(false);
   const [archivingReport, setArchivingReport] = useState(false);
 
@@ -214,6 +215,7 @@ export default function AdminSiteDetails() {
   };
 
   const handleOpenArchive = async (response: AdminFormResponse) => {
+    setArchiveReason('');
     setArchiveTarget(response);
     setArchiveImpact(null);
     setArchiveError(null);
@@ -234,7 +236,7 @@ export default function AdminSiteDetails() {
     setArchivingReport(true);
     setArchiveError(null);
     try {
-      await archiveSiteInspectionReport(archiveTarget.id);
+      await archiveSiteInspectionReport(archiveTarget.id, archiveReason);
       // Hide the archived report and its images without making the admin reload the page.
       setInspections((current) => current.filter((report) => report.id !== archiveTarget.id));
       setGalleryItems((current) =>
@@ -804,6 +806,8 @@ export default function AdminSiteDetails() {
         loading={loadingArchiveImpact}
         archiving={archivingReport}
         error={archiveError}
+        reason={archiveReason}
+        onReasonChange={setArchiveReason}
         onCancel={handleCloseArchive}
         onConfirm={handleConfirmArchive}
       />
@@ -813,7 +817,8 @@ export default function AdminSiteDetails() {
         onClose={() => setShowPdfModal(false)}
         mode="site"
         siteName={namesite}
-        inspections={activeInspections}
+        // The export reads every unarchived report, so the picker lists them too (#525).
+        inspections={inspections}
       />
     </div>
   );

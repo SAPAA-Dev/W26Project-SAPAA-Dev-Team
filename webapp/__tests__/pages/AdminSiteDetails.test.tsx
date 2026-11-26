@@ -47,7 +47,7 @@ jest.mock('@/utils/supabase/reports', () => ({
   setFormResponseActive: (id: number, isActive: boolean) => mockSetFormResponseActive(id, isActive),
   updateSiteInspectionAnswers: (id: number, batch: unknown[]) => mockUpdateSiteInspectionAnswers(id, batch),
   getSiteInspectionReportDeleteImpact: (id: number) => mockGetReportDeleteImpact(id),
-  archiveSiteInspectionReport: (id: number) => mockArchiveReport(id),
+  archiveSiteInspectionReport: (id: number, reason?: string) => mockArchiveReport(id, reason),
 }));
 
 // Mock PdfExportModal
@@ -1232,7 +1232,7 @@ describe('Integration Tests', () => {
     expect(screen.getByText(/Inspection Reports/)).toBeInTheDocument();
   });
 
-  it('archives a report after the administrator confirms (7.0.8 AT1, 7.0.8 AT2)', async () => {
+  it.each(['', 'Duplicate report'])('(F019a AT1) archives with optional reason "%s" after confirmation (7.0.8 AT1, AT2)', async (reason) => {
     const user = userEvent.setup();
     render(<AdminSiteDetails />);
 
@@ -1242,30 +1242,34 @@ describe('Integration Tests', () => {
     expect(await screen.findByRole('dialog', {
       name: 'Archive Site Inspection Report',
     })).toBeInTheDocument();
+    if (reason) await user.type(screen.getByRole('textbox', { name: 'Reason for archive (optional)' }), reason);
     expect(mockGetReportDeleteImpact).toHaveBeenCalledWith(101);
     expect(screen.getByText('3 answers will be preserved')).toBeInTheDocument();
 
     await user.click(screen.getByTestId('confirm-archive-report'));
 
     await waitFor(() => {
-      expect(mockArchiveReport).toHaveBeenCalledWith(101);
+      expect(mockArchiveReport).toHaveBeenCalledWith(101, reason);
       expect(screen.queryByTestId('archive-report-button-101')).not.toBeInTheDocument();
     });
     expect(screen.getByTestId('archive-report-button-102')).toBeInTheDocument();
   });
 
-  it('keeps the report on the site page and shows the error when the archive fails (7.0.8 AT2)', async () => {
+  it('(F019a AT3) keeps the reason and report when archive fails (7.0.8 AT2)', async () => {
     mockArchiveReport.mockRejectedValue(new Error('Site Inspection Report 101 is already archived'));
     const user = userEvent.setup();
     render(<AdminSiteDetails />);
 
     await screen.findByText(/Inspection Reports \(2\)/);
     await user.click(screen.getByTestId('archive-report-button-101'));
+    const reason = await screen.findByRole('textbox', { name: 'Reason for archive (optional)' });
+    await user.type(reason, 'Duplicate report');
     await screen.findByText('3 answers will be preserved');
     await user.click(screen.getByTestId('confirm-archive-report'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Site Inspection Report 101 is already archived');
-    expect(mockArchiveReport).toHaveBeenCalledWith(101);
+    expect(mockArchiveReport).toHaveBeenCalledWith(101, 'Duplicate report');
+    expect(reason).toHaveValue('Duplicate report');
     expect(screen.getByRole('dialog', { name: 'Archive Site Inspection Report' })).toBeInTheDocument();
     expect(screen.getByTestId('archive-report-button-101')).toBeInTheDocument();
     expect(screen.getByText(/Inspection Reports \(2\)/)).toBeInTheDocument();

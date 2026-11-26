@@ -11,6 +11,10 @@ export interface SirSummaryCount {
 
 export interface SirSummary {
   totalActiveSirs: number;
+  /** #524: part of totalActiveSirs on an inactive site. Reports > All leaves these out. */
+  inactiveSiteSirs: number;
+  /** #524: part of totalActiveSirs with no site or an archived site. Reports > All leaves these out. */
+  unlistedSiteSirs: number;
   activeSiteCount: number;
   lastInspectionDate: string | null;
   lastRecordDate: string | null;
@@ -56,7 +60,7 @@ interface SirSummaryResponseRow {
   id: number;
   inspection_date: string | null;
   created_at: string | null;
-  sites_pa: { namesite: string } | null;
+  sites_pa: { namesite: string; is_active?: boolean | null; archived_at?: string | null } | null;
 }
 
 interface SirSummaryAnswerRow {
@@ -93,6 +97,8 @@ function toSirSummaryCounts(counts: Map<string, number>): SirSummaryCount[] {
 function emptySirSummary(): SirSummary {
   return {
     totalActiveSirs: 0,
+    inactiveSiteSirs: 0,
+    unlistedSiteSirs: 0,
     activeSiteCount: 0,
     lastInspectionDate: null,
     lastRecordDate: null,
@@ -123,7 +129,7 @@ export async function getSirSummary(
       .from('form_responses')
       .select(`
         id, inspection_date, created_at,
-        sites_pa (namesite)
+        sites_pa (namesite, is_active, archived_at)
       `)
       .eq('is_active', true)
       .is('archived_at', null)
@@ -249,6 +255,8 @@ export async function getSirSummary(
 
   return {
     totalActiveSirs: responseRows.length,
+    inactiveSiteSirs: responseRows.filter(({ sites_pa: site }) => site && !site.archived_at && site.is_active === false).length,
+    unlistedSiteSirs: responseRows.filter(({ sites_pa: site }) => !site || site.archived_at).length,
     activeSiteCount: new Set(
       responseRows
         .map((response) => response.sites_pa?.namesite?.trim())

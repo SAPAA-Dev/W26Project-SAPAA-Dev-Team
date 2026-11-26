@@ -36,7 +36,10 @@ describe('POST /api/pdf', () => {
   const mockSessionFrom = jest.fn();
   const mockResponseMaybeSingle = jest.fn();
   const mockResponseEq = jest.fn(() => ({ maybeSingle: mockResponseMaybeSingle }));
-  const mockResponseSelect = jest.fn(() => ({ eq: mockResponseEq }));
+  const mockSelectedLimit = jest.fn();
+  const mockSelectedIs = jest.fn(() => ({ limit: mockSelectedLimit }));
+  const mockSelectedIn = jest.fn(() => ({ is: mockSelectedIs }));
+  const mockResponseSelect = jest.fn(() => ({ eq: mockResponseEq, in: mockSelectedIn }));
   const mockServiceFrom = jest.fn((table: string) => table === 'S26_pdf_jobs'
     ? { insert: mockJobInsert } : { select: mockResponseSelect });
 
@@ -63,6 +66,7 @@ describe('POST /api/pdf', () => {
       data: { user_id: 'u1' },
       error: null,
     });
+    mockSelectedLimit.mockResolvedValue({ data: [{ id: 13 }], error: null });
 
     (processPdfJob as jest.Mock).mockResolvedValue(undefined);
   });
@@ -343,6 +347,8 @@ describe('POST /api/pdf', () => {
     mockGetUser.mockResolvedValue({ data: { user: { id: 'admin-1', app_metadata: { role: 'admin', authenticated: true } } } });
     const res = await POST(makeRequest({ mode: 'site', siteName: 'Elk Island', options: { selectedResponseIds: [13] } }));
     expect(res.status).toBe(202);
+    expect(mockResponseSelect).toHaveBeenCalledWith('id');
+    expect(mockSelectedIn).toHaveBeenCalledWith('id', [13]);
     expect(mockJobInsert).toHaveBeenCalledWith(expect.objectContaining({
       request_payload: expect.objectContaining({ options: expect.objectContaining({ selectedResponseIds: [13] }) }),
     }));
@@ -352,8 +358,70 @@ describe('POST /api/pdf', () => {
     mockGetUser.mockResolvedValue({ data: { user: { id: 'admin-1', app_metadata: { role: 'admin', authenticated: true } } } });
     const res = await POST(makeRequest({ mode: 'site', siteName: 'Elk Island', options: { selectedResponseIds } }));
     expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Select at least one valid inspection.' });
+    expect(mockServiceFrom).not.toHaveBeenCalled();
     expect(mockJobInsert).not.toHaveBeenCalled();
     expect(processPdfJob).not.toHaveBeenCalled();
+  });
+
+  it('(F006 AT2, S5-PDF-13) rejects a selection of unknown IDs before queuing', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'admin-1', app_metadata: { role: 'admin', authenticated: true } } } });
+    mockSelectedLimit.mockResolvedValueOnce({ data: [], error: null });
+
+    const res = await POST(makeRequest({ mode: 'multi-site', siteNames: ['Elk Island'], options: { selectedResponseIds: [999] } }));
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Select at least one valid inspection.' });
+    expect(mockJobInsert).not.toHaveBeenCalled();
+    expect(processPdfJob).not.toHaveBeenCalled();
+  });
+
+  it('(F006 AT2, S5-PDF-13) refuses an archived-only selection before queuing', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'admin-1', app_metadata: { role: 'admin', authenticated: true } } } });
+    mockSelectedIs.mockImplementationOnce(() => ({
+      limit: jest.fn().mockResolvedValue({ data: [], error: null }),
+    }));
+
+    const response = await POST(makeRequest({ mode: 'multi-site', siteNames: ['Elk Island'], options: { selectedResponseIds: [13] } }));
+
+    expect(mockSelectedIn).toHaveBeenCalledWith('id', [13]);
+    expect(mockSelectedIs).toHaveBeenCalledWith('archived_at', null);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'Select at least one valid inspection.' });
+    expect(mockJobInsert).not.toHaveBeenCalled();
+    expect(after).not.toHaveBeenCalled();
+  });
+
+  it('(F004a AT2, S5-PDF-07) accepts an existing disabled report in a large mixed selection', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'admin-1', app_metadata: { role: 'admin', authenticated: true } } } });
+    const missingIds = Array.from({ length: 100 }, (_, index) => 1000 + index);
+    const selectedResponseIds = [...missingIds, 13];
+    mockSelectedLimit.mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: [{ id: 13, is_active: false }], error: null });
+
+    const res = await POST(makeRequest({ mode: 'multi-site', siteNames: ['Elk Island'], options: { selectedResponseIds } }));
+
+    expect(res.status).toBe(202);
+    expect(mockSelectedIn.mock.calls).toEqual([['id', missingIds], ['id', [13]]]);
+    expect(mockJobInsert).toHaveBeenCalledWith(expect.objectContaining({
+      request_payload: expect.objectContaining({ options: expect.objectContaining({ selectedResponseIds }) }),
+    }));
+  });
+
+  it('(F006 AT2, S5-PDF-13) returns a retryable error without queuing when the selection read fails', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'admin-1', app_metadata: { role: 'admin', authenticated: true } } } });
+    mockSelectedLimit.mockResolvedValueOnce({ data: null, error: { message: 'Database unavailable' } });
+    const logging = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const res = await POST(makeRequest({ mode: 'site', siteName: 'Elk Island', options: { selectedResponseIds: [13] } }));
+
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ error: 'Could not check selected inspections. Try again.' });
+      expect(mockJobInsert).not.toHaveBeenCalled();
+      expect(processPdfJob).not.toHaveBeenCalled();
+    } finally {
+      logging.mockRestore();
+    }
   });
 
   it('US 7.0.6 AT3: refuses a steward bulk export of more than 50 reports and creates no job', async () => {
@@ -405,6 +473,18 @@ describe('POST /api/pdf', () => {
       })
     );
     expect(processPdfJob).toHaveBeenCalledWith('job-123');
+  });
+
+  it('(F004a AT1 failure) refuses a steward export of a disabled report', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: stewardUser }, error: null });
+    mockResponseMaybeSingle.mockResolvedValue({ data: { user_id: 'u1', is_active: false }, error: null });
+
+    const res = await POST(makeRequest({ mode: 'single', responseId: 42 }));
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body.error).toMatch(/only admins can export a disabled report/i);
+    expect(mockJobInsert).not.toHaveBeenCalled();
   });
 
   it('returns 403 when a steward requests a SIR submitted by someone else (7.0.1 AT2)', async () => {

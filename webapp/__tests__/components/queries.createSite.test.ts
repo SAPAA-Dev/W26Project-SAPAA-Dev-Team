@@ -130,10 +130,28 @@ describe("createSite and findSitesWithName (US 2.0.2)", () => {
 
   it("createSite explains a duplicate name (2.0.2 AT2)", async () => {
     mockFrom.mockReturnValue({
-      insert: jest.fn().mockResolvedValue({ error: { code: "23505", message: "duplicate key" } }),
+      insert: jest.fn().mockResolvedValue({
+        error: { code: "23505", message: 'duplicate key value violates unique constraint "sites_pa_namesite_key"' },
+      }),
     });
 
     await expect(queries.createSite("Bilby NA", null)).resolves.toEqual({ ok: false, error: "A site with this name already exists." });
+  });
+
+  it("createSite does not blame the name when the site ID counter is behind (#553)", async () => {
+    mockFrom.mockReturnValue({
+      insert: jest.fn().mockResolvedValue({
+        error: { code: "23505", message: 'duplicate key value violates unique constraint "sites_pa_pkey"' },
+      }),
+    });
+
+    const result = await queries.createSite("Lois Hole – Enjoy Centre portion", null);
+
+    expect(result).toEqual({
+      ok: false,
+      error: "The site could not be saved because of a database ID conflict. Ask a developer to resync the site ID counter.",
+    });
+    expect(result).not.toEqual(expect.objectContaining({ error: "A site with this name already exists." }));
   });
 
   it("createSite stays ok when the site link lookup fails", async () => {

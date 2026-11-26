@@ -376,6 +376,128 @@ For a repeatable browser check, use Brave Developer Tools → Performance. Recor
 
 A code rollback does not undo database writes, account changes, file uploads, or schema changes. This release uses existing tables and does not require a production migration. Proposed future SQL changes need human review and application under the repository database rules.
 
+## 11. Data location, organization isolation, and backups (G02, G05–G07)
+
+This is the check of the deferred source-review items
+[G02 and G05–G07](poc-client-requirements.md#governance). It was made on **November 20, 2026**
+with read-only commands and a read of the `sprint-5` code. Nothing was written, restored or
+deployed. None of the four items is met yet.
+
+### Where the data is (G02, Host data in Canada)
+
+| Part | Finding on November 20, 2026 | Evidence |
+| --- | --- | --- |
+| Supabase database, Auth and Storage | Both Supabase projects are in AWS `ca-central-1` (Montréal, Canada). | `supabase projects list -o json`: "SAPAA WebApp" (`nbafdmxipptkbbajufmx`) and "CMPUT401 SAPAA Proof of Concept" (`yizmvkfkgahyoqeznvki`) both report `ca-central-1` and `ACTIVE_HEALTHY`. |
+| S3 photo bucket | The bucket named in the docs, `sapaa-inspection-images`, is in `ca-central-1`. | An anonymous `HEAD` on the bucket returned `403` with `x-amz-bucket-region: ca-central-1`. The bucket is named in [AWS architecture](aws-architecture.md). |
+| Vercel web app (server code) | The server functions run in **`iad1` (Washington, D.C., USA)**, not in Canada. Requests, responses and personal data pass through and are processed in the USA. Vercel does not store the database. | `GET /api/access-terms` on the stable domain returned `x-vercel-id: pdx1::iad1::…`. The second value is the function region. The repository has no `vercel.json` and sets no region. |
+
+Not verified:
+
+- Which S3 bucket the Vercel **production** environment uses. The app's tables (`people`, `api_tokens`, `person_report_credits`) exist only in `yizmvkfkgahyoqeznvki`, which matches section 2, and the deployed `/api/v1/data` reads `api_tokens` from it (November 20, 2026). The local Vercel CLI is not signed in to the `sapaa-devs-projects` team, and environment values were not read. Next step: the deployment owner checks `NEXT_PUBLIC_SUPABASE_URL` and `AWS_S3_BUCKET_NAME` in Vercel without copying their secret values.
+- The Auth email sender (SMTP), Protomaps tiles, GitHub and any other outside processor. Next step: list each processor, what personal data it receives, and its region.
+
+To keep server processing in Canada, the deployment owner can set the Vercel function region to
+`yul1` (Montréal) in **Settings → Functions** or with `"regions": ["yul1"]` in `vercel.json`, then redeploy
+and check the `x-vercel-id` header again. See [Vercel function regions](https://vercel.com/docs/functions/configuring-functions/region).
+This changes the deployment, so the client and the deployment owner decide it. Request routing
+through Vercel's edge network can still pass outside Canada.
+
+### Organization isolation (G05, G06, G07 admin part)
+
+The app has an organization model, but it is partial. Most data is shared by the whole app.
+
+- `public.organizations` holds the organizations. `sites_pa.organization_id` links a site to one. `webapp/supabase/migrations/20261102000000_create_poc_sites_assets_conditions.sql:8-24`.
+- `public.organization_admins` records which app admins manage which organization. `webapp/supabase/migrations/20261110010000_create_certification_types.sql:10-21`. Rows are added by hand. No migration adds them.
+- Only certification types, work parties and certificate reviews have an `organization_id` or check it. Members, people, membership levels, groups, custom fields, notes, reports, photos and tracks have no organization column.
+- RLS is on with no policies on the organization tables. The `anon` and `authenticated` roles cannot read them. All reads and writes go through `/api/v1` with the service-role client after a caller check (`webapp/lib/api/v1/server/db.ts:3`). Isolation therefore depends on the server code, not on RLS.
+
+Paths that do scope by organization:
+
+| Path | Check |
+| --- | --- |
+| Certification types: list and create | `requireOrganizationAdmin` and a filter on the caller's `organization_admins` rows. `webapp/lib/api/v1/server/certificationTypes.ts:68-78`, `:91-114`, `:127`. |
+| Work parties: list and schedule | `webapp/lib/api/v1/server/workParties.ts:91-108` and `:143-145`. The SQL function also checks `organization_admins`. `webapp/supabase/migrations/20261112010000_create_work_parties.sql:123-127`. |
+| Certificate reviews | `webapp/lib/api/v1/server/certificates.ts:60-64` and `:115-120`. The review function checks the organization. `webapp/supabase/migrations/20261114030000_review_volunteer_certificates.sql:66-69`. |
+
+Paths that do **not** scope by organization. Any app admin (`app_metadata.role = 'admin'`,
+`webapp/lib/api/v1/server/auth.ts:90`) reads or changes the data of every organization:
+
+| Path | Check used |
+| --- | --- |
+| List organizations and organization sites. Create a site for any organization. Save a boundary. | App admin only. `webapp/lib/api/v1/server/orgSites.ts:11-13`, `:20-21`, `:42-53`, `:60-70`, `:90-91`. |
+| Site assets | App admin only. `webapp/lib/api/v1/server/assets.ts:69-70`. |
+| Condition list and review | App admin only. No organization filter. `webapp/lib/api/v1/server/orgConditions.ts:32-40`, `:58-59`. |
+| Work orders: list, create, update, assign, close, reopen, delete | App admin only. No organization filter. `webapp/lib/api/v1/server/workOrders.ts:141-150`, `:201-202`, `:330-331`, `:481-550`, `:619-620`, `:699-700`. |
+| Volunteer hours report | App admin only. `webapp/lib/api/v1/server/volunteerHours.ts:43-44`. |
+| Member and person server actions | No organization concept. `webapp/utils/membership-actions.ts` and `webapp/utils/person-actions.ts` use "organization" only as a person type. |
+
+Result: G06 is **not met**. One organization's admin can read and change another organization's
+sites, assets, conditions, work orders and hours. G05 is **not met**: there is no defined
+ownership of members, reports or photos by organization. G07 is **partly met**: an organization
+can have admins (`organization_admins`), but only three features use them, and there is no
+screen to manage them. A refusal test with two synthetic organizations was not run, because the
+code shows that the shared paths do not check. Next step: the client decides which data belongs
+to an organization (T10 and the later transcript leave this to a future team). Then add an
+organization check to each path above with a success test and a refusal test.
+
+### Backups and restore (G07 backup part)
+
+| Item | Finding on November 20, 2026 | Evidence |
+| --- | --- | --- |
+| Daily backups of the app database, "CMPUT401 SAPAA Proof of Concept" | **None listed.** | `supabase backups list --project-ref yizmvkfkgahyoqeznvki` returned `"backups":null`, `"pitr_enabled":false`, `"walg_enabled":true`, region `ca-central-1`. |
+| Point-in-time recovery (PITR) | Off. | Same output. |
+| Plan | Not verified. An empty list is what a Free plan project shows. Supabase gives daily backups only on Pro (7 days), Team (14 days) and Enterprise (up to 30 days). | [Supabase database backups](https://supabase.com/docs/guides/platform/backups) |
+| Storage files and S3 photos | Not covered. Supabase daily backups do not include Storage objects. S3 versioning was not checked. | Same Supabase page. |
+| Unused project "SAPAA WebApp" (`nbafdmxipptkbbajufmx`) | No backups either (`"backups":[]`). It has no `people` or `api_tokens` table, so the app does not use it. | `supabase backups list --project-ref nbafdmxipptkbbajufmx`; `to_regclass('public.people')` is null. |
+| Restore procedure | Not documented before this section. No restore was tested. | — |
+
+Until a paid plan is approved, the only backup is one the team makes. The deployment owner makes
+it before each release and before each production migration:
+
+```bash
+# Run from a machine that is allowed to hold production data. Ask for the database
+# password when prompted; do not put it in the command line.
+supabase link --project-ref <project-ref>
+supabase db dump --linked --role-only -f roles.sql
+supabase db dump --linked -f schema.sql
+supabase db dump --linked --data-only --use-copy -f data.sql
+```
+
+Keep the three files in the team's approved encrypted storage in Canada. They contain personal
+data. Do not commit them to Git. Storage bucket files and S3 photos need a separate copy.
+
+#### Restore procedure
+
+Restore only with the client's approval. A restore replaces the current data. Changes made
+after the backup are lost.
+
+1. Record why the restore is needed, the target time and the current deployment SHA. Stop new
+   writes: put up a notice, or promote a maintenance build.
+2. Prefer a restore into a **new** project first, then compare it with the old one. Supabase
+   recommends this when the current data must be kept.
+3. Choose the source:
+    - **Daily backup (Pro or higher):** Supabase dashboard → **Database → Backups**. Choose the
+      last backup before the target time and confirm. The project is unavailable during the restore.
+      Reset the passwords of custom database roles afterwards, because daily backups do not keep them.
+    - **PITR (paid add-on, Pro or higher):** **Database → Backups → Point in Time**. Choose the
+      time and confirm. The worst-case data loss is about two minutes.
+    - **Own dump (any plan):** create an empty project in `ca-central-1`, then apply the files
+      in order with `psql` and the session pooler connection from section 2:
+      `roles.sql`, then `schema.sql`, then `data.sql`.
+4. Copy back Storage objects and check that the S3 photos still exist.
+5. Point Vercel at the restored project only if it is new: update the Supabase URL and keys in
+   Vercel and redeploy.
+6. Check sign-in, the map, one site page, one report, the photo gallery, and the counts of
+   people, reports and work orders against the values recorded in step 1.
+7. Record the date, source, duration, data loss window and result in the release record.
+
+Still needs a human:
+
+- The client decides whether to pay for the Pro plan (daily backups) and the PITR add-on.
+- The deployment owner runs one restore drill into a new `ca-central-1` project and records the
+  time and result here.
+- The client decides whether the Vercel function region must be `yul1` for G02.
+
 ## Export job recovery (issue #358)
 
 Both export routes request 300 seconds of execution. The owner agreed to 60 seconds of grace

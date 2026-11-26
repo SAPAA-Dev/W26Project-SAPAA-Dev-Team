@@ -5,6 +5,28 @@ export {};
 const riverlot = '/v2/sites/Riverlot%2056%20(NA)';
 const openDialog = () => cy.get('dialog[open]');
 
+// Chromium needs the virtual key code for native button activation and dialog cancellation,
+// so cy.press is not enough for Escape and Enter on a native <dialog>.
+function pressActivationKey(key: 'Enter' | 'Escape') {
+  const windowsVirtualKeyCode = key === 'Enter' ? 13 : 27;
+  return cy.then(async () => {
+    await Cypress.automation('remote:debugger:protocol', {
+      command: 'Input.dispatchKeyEvent',
+      params: {
+        type: key === 'Enter' ? 'keyDown' : 'rawKeyDown',
+        key,
+        code: key,
+        windowsVirtualKeyCode,
+        ...(key === 'Enter' ? { text: '\r', unmodifiedText: '\r' } : {}),
+      },
+    });
+    await Cypress.automation('remote:debugger:protocol', {
+      command: 'Input.dispatchKeyEvent',
+      params: { type: 'keyUp', key, code: key, windowsVirtualKeyCode },
+    });
+  });
+}
+
 function openSiteTool(label: string) {
   cy.contains('button', /^Manage$/).click();
   openDialog().contains('button', new RegExp(`^${label}`)).click();
@@ -43,7 +65,7 @@ describe('F006 site tools', () => {
         const target = button.ownerDocument.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
         expect(button.contains(target)).to.equal(true);
       });
-      cy.press(Cypress.Keyboard.Keys.ESC);
+      pressActivationKey('Escape');
       openDialog().should('not.exist');
       cy.contains('button', /^Manage$/).should('have.focus');
     });
@@ -103,9 +125,9 @@ describe('F006 site tools', () => {
     cy.press(Cypress.Keyboard.Keys.SPACE);
     openDialog().trigger('click', { clientX: 10, clientY: 10, force: true });
     openDialog().find('#admin-field-sapaa_website').should('have.value', draftLink);
-    cy.press(Cypress.Keyboard.Keys.ESC);
+    pressActivationKey('Escape');
     openDialog().contains('button', 'Keep editing').should('have.focus');
-    cy.press(Cypress.Keyboard.Keys.ENTER);
+    pressActivationKey('Enter');
     openDialog().find('#admin-field-sapaa_website').should('have.value', draftLink);
     openDialog().contains('button', /^Cancel$/).click();
     openDialog().contains('button', 'Discard changes').click();
@@ -160,6 +182,8 @@ describe('F006 site tools', () => {
     openDialog().should('not.exist');
     cy.reload();
     cy.contains('Strathcona').should('exist');
-    cy.contains(defaultCard).should('be.visible');
+    // The card is present with its default text. Its scroll-driven reveal stays at opacity 0 in this
+    // headless browser, so assert the content rather than the animated visibility.
+    cy.contains(defaultCard).scrollIntoView().should('exist');
   });
 });

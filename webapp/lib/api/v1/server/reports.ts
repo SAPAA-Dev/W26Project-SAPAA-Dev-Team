@@ -27,11 +27,11 @@ interface ReportRow {
   inspection_no: string | null;
   inspection_date: string | null;
   created_at: string | null;
-  sites_pa: { id: number; namesite: string };
+  sites_pa: { id: number; namesite: string; is_active?: boolean | null };
   answers?: RawAnswerRow[];
 }
 
-const BASE = 'id, site_id, user_id, is_active, inspection_no, inspection_date, created_at, sites_pa!inner(id, namesite)';
+const BASE = 'id, site_id, user_id, is_active, inspection_no, inspection_date, created_at, sites_pa!inner(id, namesite, is_active)';
 const ANSWERS =
   'answers(id, question_id, obs_value, obs_comm, is_hidden, questions(id, form_question, section_id, form_sections!questions_section_id_fkey(id, title)))';
 const NO_FILTER = { naturalnessId: -1, naturalnessDetailsId: -1, stewardId: -1 };
@@ -78,6 +78,8 @@ export async function listReportsPage(
   const stewardIds = filter.steward || filter.q ? await questionIds('Q13') : [];
   const page = await readReportPage<ReportRow>(caller, {
     view: 'v2', siteSlug: site?.slug, includeInactive: site?.includeInactive && caller.isAdmin,
+    // #524: an admin can add reports on inactive sites to Reports > All, as the Admin Dashboard total does.
+    includeInactiveSite: !site && caller.isAdmin && params.get('inactiveSites') === '1',
   }, BASE, filter, stewardIds);
   if (!page.items.length) return { ...page, items: [] };
   const questionSets = Promise.all([questionIds('Q31'), questionIds('Q13')]).then((all) => all.map((ids) => new Set(ids)));
@@ -177,6 +179,8 @@ async function formatReports(
     // A token (US 6.0.2) gets no personal data: not whose report it is, and no personal answer.
     isOwn: !caller.token && row.user_id === caller.userId,
     isActive: row.is_active !== false,
+    // #524: marks the rows an admin added to Reports > All with "Include reports on inactive sites".
+    ...(caller.isAdmin && row.sites_pa.is_active === false && { siteInactive: true }),
     ...(withAnswers && {
       answers: reduceAnswers(
         visibleAnswers(row.answers ?? [], caller, row.user_id).filter((a) => !tokenHidden?.has(a.question_id)),

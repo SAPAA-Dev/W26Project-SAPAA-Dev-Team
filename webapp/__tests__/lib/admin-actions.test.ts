@@ -8,10 +8,12 @@ const mockCreateServerSupabase = jest.fn();
 const mockRequestsRange = jest.fn();
 const mockRpc = jest.fn();
 const mockPersonLogins = jest.fn();
+const mockResend = jest.fn();
 
 jest.mock("../../utils/supabase/admin", () => ({
   supabaseAdmin: {
     auth: {
+      resend: (...args: unknown[]) => mockResend(...args),
       admin: {
         listUsers: (...args: unknown[]) => mockListUsers(...args),
         createUser: (...args: unknown[]) => mockCreateUser(...args),
@@ -42,27 +44,32 @@ import {
   decideAccessRequest,
 } from "../../utils/admin-actions";
 
+const mockSelectPersonLinks = jest.fn();
+
 // The real repository reads person_logins in pages of 1000 rows.
 const PERSON_LINK_PAGE = 1000;
 
-function personLinks(data: { auth_user_id: string; person_id: number }[], error: unknown = null) {
-  mockPersonLogins.mockImplementation(() => ({
-    select: jest.fn(() => ({
-      order: jest.fn(() => ({
-        range: jest.fn(async (from: number, to: number) => ({
-          data: data.slice(from, to + 1),
-          error,
-        })),
+function personLinks(data: {
+  auth_user_id: string;
+  person_id: number;
+  people?: { display_name?: string | null; member_no: string | null } | null;
+}[], nextPageError: unknown = null) {
+  mockSelectPersonLinks.mockReturnValue({
+    order: jest.fn(() => ({
+      range: jest.fn(async (from: number, to: number) => ({
+        data: data.slice(from, to + 1),
+        error: from >= data.length ? nextPageError : null,
       })),
     })),
-  }));
+  });
+  mockPersonLogins.mockReturnValue({ select: mockSelectPersonLinks });
 }
 
-function mockCaller(role: string | null, authenticated = true) {
+function mockCaller(role: string | null, authenticated = true, userId = "caller-id") {
   const user =
     role === null
       ? null
-      : { id: "caller-id", app_metadata: { role, authenticated } };
+      : { id: userId, app_metadata: { role, authenticated } };
   mockCreateClient.mockResolvedValue({
     auth: {
       getUser: jest.fn().mockResolvedValue({ data: { user }, error: null }),
@@ -131,12 +138,23 @@ describe("admin-actions", () => {
   });
 
   describe("getAllUsers", () => {
-    it("returns nothing for a steward and reads nothing", async () => {
-      mockCaller("steward");
+    it.each([
+      ["steward", true],
+      ["admin", false],
+      [null, false],
+      [null, true],
+    ] as const)(
+      "(F010h AT1, S5-OWN-15) reads no account data for role %s with approval %s",
+      async (role, authenticated) => {
+        mockCaller(role, authenticated);
 
-      expect(await getAllUsers()).toEqual([]);
-      expect(mockListUsers).not.toHaveBeenCalled();
-    });
+        expect(await getAllUsers()).toEqual([]);
+        expect(mockListUsers).not.toHaveBeenCalled();
+        expect(mockRequestsRange).not.toHaveBeenCalled();
+        expect(mockPersonLogins).not.toHaveBeenCalled();
+        expect(mockCreateServerSupabase).not.toHaveBeenCalled();
+      },
+    );
 
     it("lists users for an approved admin", async () => {
       mockCaller("admin");
@@ -158,29 +176,33 @@ describe("admin-actions", () => {
       ]);
     });
 
-    it('(F010 #475) gives each account the person linked to its own login', async () => {
+    it('(F010h AT1) gives each login its saved member number, including shared person links', async () => {
       mockCaller('admin');
       mockListUsers.mockResolvedValue({
         data: {
           users: [
             { id: 'u1', email: 'one@b.com', app_metadata: { role: 'steward', authenticated: true } },
             { id: 'u2', email: 'two@b.com', app_metadata: { role: 'steward', authenticated: true } },
+            { id: 'u3', email: 'three@b.com', app_metadata: { role: 'steward', authenticated: true } },
           ],
         },
         error: null,
       });
       personLinks([
-        { auth_user_id: 'u1', person_id: 11 },
-        { auth_user_id: 'u2', person_id: 22 },
+        { auth_user_id: 'u1', person_id: 11, people: { member_no: 'SAPAA-000011' } },
+        { auth_user_id: 'u2', person_id: 22, people: { member_no: 'SAPAA-000022' } },
+        { auth_user_id: 'u3', person_id: 11, people: { member_no: 'SAPAA-000011' } },
       ]);
 
       expect(await getAllUsers()).toEqual([
-        { id: 'u1', email: 'one@b.com', role: 'steward', authenticated: true, personId: 11 },
-        { id: 'u2', email: 'two@b.com', role: 'steward', authenticated: true, personId: 22 },
+        { id: 'u1', email: 'one@b.com', role: 'steward', authenticated: true, personId: 11, memberNo: 'SAPAA-000011' },
+        { id: 'u2', email: 'two@b.com', role: 'steward', authenticated: true, personId: 22, memberNo: 'SAPAA-000022' },
+        { id: 'u3', email: 'three@b.com', role: 'steward', authenticated: true, personId: 11, memberNo: 'SAPAA-000011' },
       ]);
+      expect(mockSelectPersonLinks).toHaveBeenCalledWith(expect.stringContaining('member_no'));
     });
 
-    it('(F010 #475) finds a person link on a later page of logins', async () => {
+    it('(F010h AT1) finds a member number on a later page of logins', async () => {
       mockCaller('admin');
       mockListUsers.mockResolvedValue({
         data: {
@@ -195,14 +217,18 @@ describe("admin-actions", () => {
         auth_user_id: `filler-${index}`,
         person_id: index + 1,
       }));
-      personLinks([...pageOne, { auth_user_id: 'u2', person_id: 1001 }]);
+      personLinks([...pageOne, {
+        auth_user_id: 'u2',
+        person_id: 1001,
+        people: { member_no: 'SAPAA-001001' },
+      }]);
 
       const users = await getAllUsers();
       expect(users[0].personId).toBeUndefined();
-      expect(users[1].personId).toBe(1001);
+      expect(users[1]).toMatchObject({ personId: 1001, memberNo: 'SAPAA-001001' });
     });
 
-    it('(F010 #475 failure) gives no person to an account whose login has no link', async () => {
+    it('(F010h AT2) leaves the member number empty for a missing number or login link', async () => {
       mockCaller('admin');
       mockListUsers.mockResolvedValue({
         data: {
@@ -213,14 +239,21 @@ describe("admin-actions", () => {
         },
         error: null,
       });
-      personLinks([{ auth_user_id: 'u1', person_id: 11 }]);
+      personLinks([{ auth_user_id: 'u1', person_id: 11, people: { member_no: null } }]);
 
       const users = await getAllUsers();
       expect(users[0].personId).toBe(11);
       expect(users[1].personId).toBeUndefined();
+      for (const user of users) {
+        expect(user.memberNo).toBeUndefined();
+        expect(user.personLinkUnavailable).toBeUndefined();
+      }
     });
 
-    it('(F010 #475 failure) still lists accounts when the person links cannot be read', async () => {
+    it.each([
+      ['first', 0],
+      ['second', PERSON_LINK_PAGE],
+    ] as const)('(F010h AT1, AT2) lists accounts without member numbers when the %s page fails', async (failedPage, linkCount) => {
       const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
       mockCaller('admin');
       mockListUsers.mockResolvedValue({
@@ -229,12 +262,67 @@ describe("admin-actions", () => {
         },
         error: null,
       });
-      personLinks([], { message: 'person_logins is missing' });
+      const links = Array.from({ length: linkCount }, (_, index) => ({
+        auth_user_id: index === 0 ? 'u1' : `filler-${index}`,
+        person_id: index + 1,
+        people: { member_no: `SAPAA-${String(index + 1).padStart(6, '0')}` },
+      }));
+      personLinks(links, { message: `Could not load the ${failedPage} page of person links` });
 
-      expect(await getAllUsers()).toEqual([
+      const users = await getAllUsers();
+      expect(users).toEqual([
         { id: 'u1', email: 'one@b.com', role: 'admin', authenticated: true, personLinkUnavailable: true },
       ]);
+      expect(users[0]).not.toHaveProperty('memberNo');
+      expect(mockSelectPersonLinks).toHaveBeenCalledTimes(1 + linkCount / PERSON_LINK_PAGE);
       errorSpy.mockRestore();
+    });
+
+    it('(F014a AT1) gives each account the display name and member number of its person', async () => {
+      mockCaller('admin');
+      mockListUsers.mockResolvedValue({
+        data: {
+          users: [{ id: 'u1', email: 'amy@b.com', app_metadata: { role: 'steward', authenticated: true } }],
+        },
+        error: null,
+      });
+      personLinks([
+        { auth_user_id: 'u1', person_id: 11, people: { display_name: 'Amy Bell', member_no: 'SAPAA-000011' } },
+      ]);
+
+      expect(await getAllUsers()).toEqual([
+        {
+          id: 'u1',
+          email: 'amy@b.com',
+          role: 'steward',
+          authenticated: true,
+          personId: 11,
+          displayName: 'Amy Bell',
+          memberNo: 'SAPAA-000011',
+        },
+      ]);
+      const select = mockPersonLogins.mock.results[0].value.select;
+      expect(select).toHaveBeenCalledWith('auth_user_id, person_id, people(display_name, member_no)');
+    });
+
+    it('(F014a AT1 failure) gives no display name or member number when the login has no person link', async () => {
+      mockCaller('admin');
+      mockListUsers.mockResolvedValue({
+        data: {
+          users: [{ id: 'u1', email: 'amy@b.com', app_metadata: { role: 'steward', authenticated: true } }],
+        },
+        error: null,
+      });
+      personLinks([]);
+
+      const users = await getAllUsers();
+
+      expect(users).toEqual([
+        { id: 'u1', email: 'amy@b.com', role: 'steward', authenticated: true },
+      ]);
+      expect(users[0]).not.toHaveProperty('personId');
+      expect(users[0]).not.toHaveProperty('displayName');
+      expect(users[0]).not.toHaveProperty('memberNo');
     });
 
     // Admin route auth checks (Sprint 2 dev task): the accounts page must list every user.
@@ -286,6 +374,7 @@ describe("admin-actions", () => {
     it("writes role and approval flag to app_metadata for an approved admin", async () => {
       mockCaller("admin");
       mockCreateUser.mockResolvedValue({ data: {}, error: null });
+      mockResend.mockResolvedValue({ data: {}, error: null });
 
       const result = await addUser({ email: "x@y.com", password: "pass123" });
 
@@ -296,24 +385,78 @@ describe("admin-actions", () => {
         app_metadata: { role: "steward", authenticated: false },
       });
     });
+
+    it("(F010c #502) requests the verification email after the account is created", async () => {
+      mockCaller("admin");
+      mockCreateUser.mockResolvedValue({ data: {}, error: null });
+      mockResend.mockResolvedValue({ data: {}, error: null });
+
+      expect(await addUser({ email: "x@y.com", password: "pass123" })).toEqual({ success: true });
+      expect(mockResend).toHaveBeenCalledWith({ type: "signup", email: "x@y.com" });
+    });
+
+    it("(F010c #502 failure) reports a refused dispatch apart from the created account", async () => {
+      mockCaller("admin");
+      mockCreateUser.mockResolvedValue({ data: {}, error: null });
+      mockResend.mockResolvedValue({ data: {}, error: { message: "Email rate limit exceeded" } });
+
+      expect(await addUser({ email: "x@y.com", password: "pass123" })).toEqual({
+        success: true,
+        emailError: "Email rate limit exceeded",
+      });
+    });
+
+    it("(F010c #502 failure) sends no email when the account was not created", async () => {
+      mockCaller("admin");
+      mockCreateUser.mockResolvedValue({ data: {}, error: { message: "User already registered" } });
+
+      expect(await addUser({ email: "x@y.com", password: "pass123" })).toEqual({
+        success: false,
+        error: "User already registered",
+      });
+      expect(mockResend).not.toHaveBeenCalled();
+    });
   });
 
   describe("deleteUser", () => {
+    const ownId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const otherId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+
     it("refuses a steward and deletes nothing", async () => {
       mockCaller("steward");
 
-      const result = await deleteUser("u1");
+      const result = await deleteUser(otherId);
 
       expect(result.success).toBe(false);
       expect(mockDeleteUser).not.toHaveBeenCalled();
     });
 
-    it("deletes for an approved admin", async () => {
-      mockCaller("admin");
+    it("(S5-PM-27) refuses an approved admin who deletes their own account", async () => {
+      mockCaller("admin", true, ownId);
+
+      expect(await deleteUser(ownId.toUpperCase())).toEqual({
+        success: false,
+        error: "You cannot delete your own account.",
+      });
+      expect(mockDeleteUser).not.toHaveBeenCalled();
+    });
+
+    it.each([null, 42, {}, "invalid-account-id", `${otherId}\n`])("(S5-PM-27) refuses invalid account ID %j before calling Auth", async (value) => {
+      mockCaller("admin", true, ownId);
+
+      expect(await deleteUser(value as unknown as string)).toEqual({
+        success: false,
+        error: "Invalid account ID.",
+      });
+      expect(mockDeleteUser).not.toHaveBeenCalled();
+    });
+
+    it("(S5-PM-27) deletes another account for an approved admin", async () => {
+      mockCaller("admin", true, ownId);
       mockDeleteUser.mockResolvedValue({ error: null });
 
-      expect(await deleteUser("u1")).toEqual({ success: true });
-      expect(mockDeleteUser).toHaveBeenCalledWith("u1");
+      expect(await deleteUser(otherId)).toEqual({ success: true });
+      expect(mockDeleteUser).toHaveBeenCalledWith(otherId);
     });
   });
 

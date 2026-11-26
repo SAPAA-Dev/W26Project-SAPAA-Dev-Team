@@ -31,6 +31,7 @@ function mockReads(aboutArea: ReturnType<typeof getDefaultSiteAbout> = null, nam
     data: key ? reads[key] : undefined,
     error: null,
     loading: false,
+    refreshing: false,
     refetch: jest.fn(),
   }) as ReturnType<typeof useApi>);
 }

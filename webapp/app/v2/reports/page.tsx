@@ -8,6 +8,7 @@ import type { Report } from '@/lib/api/v1/types';
 import { useApi } from '@/app/v2/_lib/useApi';
 import { useDrafts } from '@/app/v2/_components/flows/drafts';
 import { AdminArchivedReports } from '@/app/v2/_components/admin/lazy';
+import { Tag } from '@/app/v2/_components/admin/membership/common';
 import { formatDate, monthLabel, reportPerson, since } from '@/app/v2/_components/flows/format';
 import {
   EmptyState,
@@ -92,6 +93,18 @@ export default function ReportsPage() {
         )}
 
         <ReportListFilters list={controls} site />
+        {me.data?.role === 'admin' && who === 'all' && (
+          // #524: All shows reports on active sites. The Admin Dashboard total also counts inactive sites.
+          <label className="mt-3 flex min-h-11 items-center gap-2 text-sm font-semibold">
+            <input
+              type="checkbox"
+              checked={controls.inactiveSites}
+              onChange={(event) => controls.set('inactiveSites', event.target.checked ? '1' : '')}
+              className="h-5 w-5"
+            />
+            Include reports on inactive sites
+          </label>
+        )}
         <ReportPageNav data={reports.error ? undefined : reports.data} updating={reports.updating} onPage={(page) => controls.set('page', String(page))} />
 
         {reports.error ? (
@@ -156,6 +169,7 @@ function ReportRow({ r, showPerson }: { r: Report; showPerson: boolean }) {
           <span className="whitespace-nowrap">{formatDate(r.date)}</span>
           <span className="num whitespace-nowrap">· {r.inspectionNo ?? `#${r.id}`}</span>
           {showPerson && <span className="min-w-0 truncate">· {person}</span>}
+          {r.siteInactive && <Tag tone="warn">Inactive site</Tag>}
         </span>
       </span>
       <NaturalnessPill value={r.naturalness} />

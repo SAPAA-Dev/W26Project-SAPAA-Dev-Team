@@ -1,11 +1,19 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, ChevronRight, Loader2, Route, Trash2, Upload } from 'lucide-react';
 import { api, ApiError } from '@/lib/api/v1/client';
+import type { SiteVisit } from '@/lib/api/v1/types';
 import { invalidate, useApi } from '../../_lib/useApi';
 import { btn, ErrorState, Sheet } from '../flows/ui';
 import { formatDate } from '../flows/format';
+
+const LATEST_TRACKS = 5;
+
+function visitLabel(visit: SiteVisit): string {
+  const date = formatDate(visit.inspectionDate ?? visit.createdAt);
+  return visit.inspectionNo ? `${date} · ${visit.inspectionNo}` : date;
+}
 
 interface FileStatus {
   name: string;
@@ -25,8 +33,13 @@ export default function GpxTracks({ slug }: { slug: string }) {
   const [statuses, setStatuses] = useState<FileStatus[]>([]);
   const [confirming, setConfirming] = useState<number | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [showOlder, setShowOlder] = useState(false);
+  const [visitId, setVisitId] = useState<number | null>(null);
+  const visits = useApi(open ? `site-visits:${slug}` : null, () => api.siteVisits(slug));
   const picker = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const visitSelectId = useId();
 
   if (tracks.error instanceof ApiError && tracks.error.status === 403) return null;
 
@@ -36,6 +49,8 @@ export default function GpxTracks({ slug }: { slug: string }) {
     setStatuses([]);
     setConfirming(null);
     setDeleteError(null);
+    setVisitId(null);
+    setShowOlder(false);
     requestAnimationFrame(() => trigger.current?.focus());
   };
 
@@ -46,6 +61,10 @@ export default function GpxTracks({ slug }: { slug: string }) {
 
   const upload = async (files: File[]) => {
     if (!files.length || busy) return;
+    if (visitId === null) {
+      setStatuses(files.map((f) => ({ name: f.name, state: 'refused', message: 'Choose the visit this track belongs to.' })));
+      return;
+    }
     setBusy(true);
     setStatuses(files.map((f) => ({ name: f.name, state: 'saving' })));
     const set = (i: number, patch: Partial<FileStatus>) =>
@@ -56,7 +75,7 @@ export default function GpxTracks({ slug }: { slug: string }) {
         continue;
       }
       try {
-        await api.uploadTrack(slug, file);
+        await api.uploadTrack(slug, file, visitId);
         set(i, { state: 'saved' });
       } catch (e) {
         set(i, { state: 'refused', message: e instanceof Error ? e.message : 'The upload failed.' });
@@ -67,6 +86,9 @@ export default function GpxTracks({ slug }: { slug: string }) {
   };
 
   const remove = async (id: number) => {
+    // A second tap would delete a track that is already gone and show a 404.
+    if (deleting) return;
+    setDeleting(true);
     setDeleteError(null);
     try {
       await api.deleteTrack(slug, id);
@@ -74,6 +96,8 @@ export default function GpxTracks({ slug }: { slug: string }) {
       refresh();
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : 'The track was not deleted.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -102,6 +126,34 @@ export default function GpxTracks({ slug }: { slug: string }) {
       </button>
 
       <Sheet open={open} onClose={close} title="GPX tracks" description="Save the track of a visit. It shows on the map.">
+        <div className="mb-4">
+          <label htmlFor={visitSelectId} className="block text-sm font-semibold">
+            Visit
+          </label>
+          <select
+            id={visitSelectId}
+            value={visitId ?? ''}
+            onChange={(e) => setVisitId(e.target.value ? Number(e.target.value) : null)}
+            disabled={busy || visits.loading}
+            className="mt-1.5 min-h-11 w-full rounded-[var(--radius-m)] border border-[var(--line)] bg-[var(--surface)] px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <option value="">Choose the visit for these tracks</option>
+            {(visits.data ?? []).map((visit) => (
+              <option key={visit.id} value={visit.id}>{visitLabel(visit)}</option>
+            ))}
+          </select>
+          {visits.error && (
+            <p role="alert" className="mt-2 text-sm text-[var(--clay-ink)]">
+              The visits did not load. Close this and try again.
+            </p>
+          )}
+          {!visits.loading && !visits.error && visits.data?.length === 0 && (
+            <p className="mt-2 text-sm text-[var(--ink-2)]">
+              No visits are recorded for this site yet. Add an inspection report first.
+            </p>
+          )}
+        </div>
+
         <input
           ref={picker}
           type="file"
@@ -116,7 +168,12 @@ export default function GpxTracks({ slug }: { slug: string }) {
             void upload(files);
           }}
         />
-        <button type="button" onClick={() => picker.current?.click()} disabled={busy} className={`${btn.primary} w-full`}>
+        <button
+          type="button"
+          onClick={() => picker.current?.click()}
+          disabled={busy || visitId === null}
+          className={`${btn.primary} w-full`}
+        >
           {busy ? <Loader2 size={18} aria-hidden className="animate-spin" /> : <Upload size={18} aria-hidden />}
           {busy ? 'Saving the tracks' : 'Choose .gpx files'}
         </button>
@@ -159,42 +216,57 @@ export default function GpxTracks({ slug }: { slug: string }) {
         ) : tracks.data.length === 0 ? (
           <p className="mt-2 text-sm text-[var(--ink-2)]">No tracks yet.</p>
         ) : (
-          <ul className="mt-1 divide-y divide-[var(--line)]">
-            {tracks.data.map((t) => (
-              <li key={t.id} className="flex min-h-14 items-center gap-3 py-2">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{t.fileName}</span>
-                  <span className="block text-sm text-[var(--ink-2)]">
-                    {t.pointCount.toLocaleString('en-CA')} points · {formatDate(t.createdAt)}
-                    {t.uploadedBy && ` · ${t.uploadedBy}`}
-                  </span>
-                </span>
-                {t.canDelete &&
-                  (confirming === t.id ? (
-                    <span className="flex shrink-0 gap-2">
-                      <button type="button" onClick={() => void remove(t.id)} className={`${btn.primary} min-h-11 px-4 text-sm`}>
-                        Delete
-                      </button>
-                      <button type="button" onClick={() => setConfirming(null)} className={`${btn.secondary} min-h-11 px-4 text-sm`}>
-                        Keep
-                      </button>
+          <>
+            <ul className="mt-1 divide-y divide-[var(--line)]">
+              {(showOlder ? tracks.data : tracks.data.slice(0, LATEST_TRACKS)).map((t) => (
+                <li key={t.id} className="flex min-h-14 items-center gap-3 py-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{t.fileName}</span>
+                    <span className="block text-sm text-[var(--ink-2)]">
+                      {t.pointCount.toLocaleString('en-CA')} points · {formatDate(t.createdAt)}
+                      {t.visit
+                        ? ` · Visit ${formatDate(t.visit.inspectionDate ?? t.visit.createdAt)}${t.visit.inspectionNo ? ` · ${t.visit.inspectionNo}` : ''}`
+                        : ' · No visit recorded'}
+                      {t.uploadedBy && ` · ${t.uploadedBy}`}
                     </span>
-                  ) : (
-                    <button
-                      type="button"
-                      aria-label={`Delete ${t.fileName}`}
-                      onClick={() => {
-                        setDeleteError(null);
-                        setConfirming(t.id);
-                      }}
-                      className="press grid size-11 shrink-0 place-items-center rounded-full text-[var(--clay-ink)] hover:bg-[var(--bg-sunken)]"
-                    >
-                      <Trash2 size={18} aria-hidden />
-                    </button>
-                  ))}
-              </li>
-            ))}
-          </ul>
+                  </span>
+                  {t.canDelete &&
+                    (confirming === t.id ? (
+                      <span className="flex shrink-0 gap-2">
+                        <button type="button" onClick={() => void remove(t.id)} disabled={deleting} className={`${btn.primary} min-h-11 px-4 text-sm`}>
+                          Delete
+                        </button>
+                        <button type="button" onClick={() => setConfirming(null)} className={`${btn.secondary} min-h-11 px-4 text-sm`}>
+                          Keep
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={`Delete ${t.fileName}`}
+                        onClick={() => {
+                          setDeleteError(null);
+                          setConfirming(t.id);
+                        }}
+                        className="press grid size-11 shrink-0 place-items-center rounded-full text-[var(--clay-ink)] hover:bg-[var(--bg-sunken)]"
+                      >
+                        <Trash2 size={18} aria-hidden />
+                      </button>
+                    ))}
+                </li>
+              ))}
+            </ul>
+            {tracks.data.length > LATEST_TRACKS && (
+              <button
+                type="button"
+                aria-expanded={showOlder}
+                onClick={() => setShowOlder(!showOlder)}
+                className={`${btn.secondary} mt-3 min-h-11 w-full`}
+              >
+                {showOlder ? 'Show only the latest 5' : `Show older files (${tracks.data.length - LATEST_TRACKS})`}
+              </button>
+            )}
+          </>
         )}
         {deleteError && (
           <p role="alert" className="mt-2 text-sm text-[var(--clay-ink)]">

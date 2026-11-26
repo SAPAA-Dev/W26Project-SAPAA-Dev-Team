@@ -6,17 +6,19 @@ import { useIsAdmin } from '@/app/v2/_components/admin/shared';
 
 let mockDupes: unknown[] = [];
 let mockRole = 'admin';
+let mockPending: unknown[] = [];
 jest.mock('@/utils/person-actions', () => ({ findDuplicates: jest.fn() }));
 jest.mock('@/app/v2/_components/admin/shared', () => ({ ...jest.requireActual('@/app/v2/_components/admin/shared'), useIsAdmin: jest.fn() }));
 jest.mock('@/app/v2/_lib/useApi', () => ({
   useApi: (key: string | null) => ({
-    data: key === 'me' ? { role: mockRole } : key === 'admin:people-dupes' ? mockDupes : key === 'admin-inbox' ? { pendingUsers: [] } : undefined,
+    data: key === 'me' ? { role: mockRole } : key === 'admin:people-dupes' ? mockDupes : key === 'admin-inbox' ? { pendingUsers: mockPending } : undefined,
     error: null,
     refetch: jest.fn(),
   }),
 }));
 beforeEach(() => {
   mockDupes = [];
+  mockPending = [];
   mockRole = 'admin';
   (useIsAdmin as jest.Mock).mockReturnValue(true);
 });
@@ -65,4 +67,13 @@ it('(1.0.7 AT7) the landing card is hidden from a steward', () => {
   (useIsAdmin as jest.Mock).mockReturnValue(false);
   const { container } = render(<AdminPeopleCard />);
   expect(container).toBeEmptyDOMElement();
+});
+
+it('(T01) Manage sends an admin to People for logins waiting for approval', () => {
+  mockPending = [{}, {}];
+  render(<ManageView />);
+  expect(screen.getByRole('link', { name: /^People/ })).toHaveTextContent('2 logins waiting for approval');
+  const accounts = screen.getByRole('link', { name: /^Accounts/ });
+  expect(accounts).toHaveAttribute('href', '/v2/admin/accounts');
+  expect(accounts).not.toHaveTextContent('waiting for approval');
 });

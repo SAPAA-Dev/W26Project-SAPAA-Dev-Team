@@ -25,6 +25,7 @@ jest.mock('@/utils/supabase/sites', () => ({
   restoreSite: jest.fn(),
   permanentlyDeleteSite: jest.fn(),
   getSiteDeleteImpact: jest.fn(),
+  retrySitePhotoCleanup: jest.fn(),
 }));
 
 jest.mock('next/image', () => {
@@ -83,6 +84,12 @@ const impact: SiteDeleteImpact = {
   workOrderCount: 5,
   siteConditionCount: 6,
   workOrderTimeEntryCount: 7,
+  workOrderAssignmentCount: 8,
+  workPartyCount: 9,
+  workPartyRoleCount: 10,
+  workPartyRoleCertificateCount: 11,
+  workPartyRoleSignupCount: 12,
+  conditionPhotoCount: 13,
 };
 
 const restoreResult: SiteRestoreResult = {
@@ -138,6 +145,22 @@ describe('Admin archived sites page (US 2.0.4)', () => {
 
     expect(await screen.findByText('No archived sites')).toBeInTheDocument();
   });
+
+  it.each(['Cancel', 'Close permanent delete confirmation'])(
+    '(2.0.4 AT1, S5-DEL-04) focuses Cancel and restores focus after dismissing with %s',
+    async (dismissLabel) => {
+      await renderLoadedPage();
+      const opener = screen.getByTestId('permanent-delete-site-button-27');
+      await openPermanentDeleteDialog();
+
+      expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+      fireEvent.click(screen.getByRole('button', { name: dismissLabel }));
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await waitFor(() => expect(opener).toHaveFocus());
+      expect(supabaseQueries.permanentlyDeleteSite).not.toHaveBeenCalled();
+    },
+  );
 
   it('restores a site and removes it from the archived list', async () => {
     await renderLoadedPage();
@@ -219,9 +242,11 @@ describe('Admin archived sites page (US 2.0.4)', () => {
     expect(deleted.getAllByRole('term').map((label) => label.textContent)).toEqual([
       'Steward assignments', 'GPX tracks', 'Page fields', 'Site assets', 'Work orders',
       'Reported conditions', 'Work order time entries',
+      'Work order assignments', 'Work parties', 'Work party roles',
+      'Role certificate requirements', 'Work party sign-ups', 'Condition and completion photos',
     ]);
     expect(deleted.getAllByRole('definition').map((count) => count.textContent)).toEqual([
-      '1', '2', '3', '4', '5', '6', '7',
+      '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13',
     ]);
     expect(screen.getByRole('heading', { name: 'Records to keep' })).toBeInTheDocument();
   });
@@ -269,7 +294,7 @@ describe('Admin archived sites page (US 2.0.4)', () => {
   it('blocks confirmation when the database returns the old impact (2.0.4 AT2 failure)', async () => {
     (supabaseQueries.getSiteDeleteImpact as jest.Mock).mockResolvedValue({
       ...impact,
-      siteAssetCount: undefined,
+      workPartyCount: undefined,
     });
     await renderLoadedPage();
     await openPermanentDeleteDialog();
@@ -343,4 +368,36 @@ describe('Admin archived sites page (US 2.0.4)', () => {
 
     expect(mockPush).toHaveBeenCalledWith('/admin/sites');
   });
+  it('keeps deletion successful and offers cleanup retry after a storage failure (2.0.4 AT4)', async () => {
+    jest.mocked(supabaseQueries.permanentlyDeleteSite).mockResolvedValue({ ...impact, photoCleanupPending: true });
+    await renderLoadedPage();
+    await openPermanentDeleteDialog();
+    fireEvent.click(screen.getByTestId('confirm-permanent-delete-site'));
+    expect(await screen.findByText('Site deleted. Photo cleanup is pending. Use Retry photo cleanup.')).toBeInTheDocument();
+    expect(screen.queryByText('Duck Lake')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry photo cleanup' })).toBeInTheDocument();
+    jest.mocked(supabaseQueries.retrySitePhotoCleanup).mockResolvedValue({ removed: 1, pending: 0 });
+    fireEvent.click(screen.getByRole('button', { name: 'Retry photo cleanup' }));
+    expect(await screen.findByText('Photo cleanup is complete.')).toBeInTheDocument();
+    expect(screen.queryByText('Site deleted. Photo cleanup is pending. Use Retry photo cleanup.')).not.toBeInTheDocument();
+  });
+
+  it.each(['partial', 'failed'] as const)('keeps the pending notice after a %s retry (2.0.4 AT4)', async (outcome) => {
+    jest.mocked(supabaseQueries.permanentlyDeleteSite).mockResolvedValue({ ...impact, photoCleanupPending: true });
+    await renderLoadedPage();
+    await openPermanentDeleteDialog();
+    fireEvent.click(screen.getByTestId('confirm-permanent-delete-site'));
+    await screen.findByText('Site deleted. Photo cleanup is pending. Use Retry photo cleanup.');
+    if (outcome === 'partial') {
+      jest.mocked(supabaseQueries.retrySitePhotoCleanup).mockResolvedValue({ removed: 1, pending: 2 });
+    } else {
+      jest.mocked(supabaseQueries.retrySitePhotoCleanup).mockRejectedValue(new Error('Storage failed'));
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Retry photo cleanup' }));
+    await screen.findByText(outcome === 'partial'
+      ? '1 photos cleaned up. 2 still pending. Retry to continue.'
+      : 'Photo cleanup could not finish. Try again.');
+    expect(screen.getByText('Site deleted. Photo cleanup is pending. Use Retry photo cleanup.')).toBeInTheDocument();
+  });
+
 });

@@ -76,6 +76,8 @@ export interface Report {
   isOwn: boolean;
   /** False for a disabled report. Only admins who ask with ?includeInactive=1 receive those. */
   isActive?: boolean;
+  /** True on an admin's read when the report's site is inactive (#524). */
+  siteInactive?: boolean;
   answers?: ReportAnswer[];
 }
 
@@ -216,11 +218,20 @@ export interface TrackCollection {
 }
 
 /** A saved track of one site. canDelete: the uploader or an admin, as the table's delete policy says. */
+export interface SiteVisit {
+  id: number;
+  inspectionNo: string | null;
+  inspectionDate: string | null;
+  createdAt: string;
+}
+
 export interface SiteTrack {
   id: number;
   fileName: string;
   pointCount: number;
   createdAt: string;
+  /** The visit this track records (#334). Null for a track saved before the link existed. */
+  visit: SiteVisit | null;
   /** The uploader as "Display Name · SAPAA-000123" (1.0.7). Null when the login has no person. */
   uploadedBy: string | null;
   canDelete: boolean;
@@ -242,6 +253,12 @@ export type BoundaryColorInput =
 export interface Organization {
   id: number;
   name: string;
+}
+
+export interface OrganizationDetail extends Organization {
+  createdAt: string;
+  sites: { id: number; name: string; archived: boolean }[];
+  canManage: boolean;
 }
 
 export interface CertificationType {
@@ -363,6 +380,8 @@ export interface NewAssetInput {
   longitude?: number | null;
   notes?: string;
 }
+
+export type UpdateAssetInput = Partial<NewAssetInput>;
 
 export type ConditionCategory =
   | 'fallen_tree'

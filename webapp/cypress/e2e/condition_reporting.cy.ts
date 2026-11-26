@@ -82,7 +82,8 @@ describe('Report pinned site conditions (US 10.0.2)', () => {
     cy.intercept({ method: 'POST', url: conditionsPath, times: 1 }, { statusCode: 500, body: { error: 'Condition save failed.' } });
     fillCondition('fallen_tree', 'Second condition is not complete.', '53.50045');
     cy.contains('button', /^Send report$/).click();
-    cy.contains('[role="alert"]', 'Condition save failed.').should('be.visible');
+    // The alert sits at the end of the sheet form, under the sticky footer until it scrolls into view.
+    cy.contains('[role="alert"]', 'Condition save failed.').scrollIntoView().should('be.visible');
     cy.get('#cond-description').should('have.value', 'Second condition is not complete.');
     cy.request(conditionsPath).its('body').should('have.length', 1);
     cy.contains('First condition stays.').should('exist');

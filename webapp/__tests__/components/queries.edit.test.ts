@@ -178,6 +178,23 @@ describe("Supabase edit site functions (US 2.0.5)", () => {
       });
     });
 
+    it("(2.0.2 AT2) explains a name that another site already has, on the edit path", async () => {
+      mockUpdateResponse(null, {
+        code: "23505", message: 'duplicate key value violates unique constraint "sites_pa_namesite_key"',
+      });
+      await expect(queries.updateSite(1, "Name", null)).resolves.toEqual({
+        ok: false, error: "A site with this name already exists.",
+      });
+    });
+
+    it("(#553) does not report a primary key clash on edit as a duplicate name", async () => {
+      mockUpdateResponse(null, {
+        code: "23505", message: 'duplicate key value violates unique constraint "sites_pa_pkey"',
+      });
+      const result = await queries.updateSite(1, "Name", null);
+      expect(result).toEqual({ ok: false, error: expect.stringContaining("database ID conflict") });
+    });
+
     it("explains a missing protected area", async () => {
       mockUpdateResponse(null, { code: "23503", message: "foreign key" });
       await expect(queries.updateSite(1, "Name", null, 9)).resolves.toEqual({

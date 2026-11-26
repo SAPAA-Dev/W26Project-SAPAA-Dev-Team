@@ -21,6 +21,8 @@ jest.mock('@/app/v2/_components/sites/PhotoHero', () => ({ __esModule: true, def
 jest.mock('@/lib/api/v1/client', () => ({ ...jest.requireActual('@/lib/api/v1/client'), api: { me: () => Promise.resolve({ userId: 'u0', role: mockRole }) } }));
 jest.mock('@/lib/membershipFeatures', () => ({ get GROUPS_ENABLED() { return mockGroups; } }));
 jest.mock('@/app/v2/_components/admin/shared', () => ({ ...jest.requireActual('@/app/v2/_components/admin/shared'), toast: jest.fn(), downloadFile: jest.fn() }));
+// T01: People also lists logins waiting for approval; none here.
+jest.mock('@/utils/admin-actions', () => ({ getAllUsers: async () => [], decideAccessRequest: jest.fn() }));
 jest.mock('@/utils/person-actions', () =>
   Object.fromEntries(
     [
@@ -77,7 +79,7 @@ beforeEach(() => {
   m.listPeople.mockResolvedValue(everyone);
   m.findDuplicates.mockResolvedValue([]);
   m.getSuperUserAccess.mockResolvedValue({ isSuperUser: true, bootstrap: false });
-  m.getMergePreview.mockResolvedValue({ groups: [] });
+  m.getMergePreview.mockResolvedValue({ groups: [], reports: [] });
   m.getPerson.mockImplementation(async (id: number) => detail(everyone.find((p) => p.id === id)!));
   ma.listLevels.mockResolvedValue(DEFAULT_LEVELS);
   ma.getMembershipDashboard.mockResolvedValue(dashboard());
@@ -105,6 +107,7 @@ describe('(1.0.7 FA-1) the merge dialog lets the admin pick each differing field
       { group: 'name', label: 'Name', survivor: 'Ann Lee', loser: 'Annie Lee' },
       { group: 'address', label: 'Address', survivor: '1 Elm St, Edmonton', loser: '9 Oak Ave, Calgary' },
     ],
+    reports: [],
   };
   const openMerge = async () => {
     m.getMergePreview.mockResolvedValue(preview);
@@ -153,7 +156,7 @@ describe('(1.0.7 FA-1) the merge dialog lets the admin pick each differing field
     fireEvent.click(within(dialog).getByRole('button', { name: 'Keep all of Ann Lee' }));
     expect(within(dialog).getByText('Every detail stays as it is on Ann Lee.')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Take all of Bob Ng' }));
-    m.getMergePreview.mockResolvedValue({ groups: [{ group: 'name', label: 'Name', survivor: 'Annie Lee', loser: 'Ann Lee' }] });
+    m.getMergePreview.mockResolvedValue({ groups: [{ group: 'name', label: 'Name', survivor: 'Annie Lee', loser: 'Ann Lee' }], reports: [] });
     fireEvent.click(within(dialog).getByRole('button', { name: /Keep Bob Ng \(SAPAA-000002\) instead/ }));
     expect(await within(dialog).findByRole('radio', { name: 'Name: keep Bob Ng’s value, Annie Lee' })).toBeChecked();
     expect(m.getMergePreview).toHaveBeenLastCalledWith(2, 1);
@@ -174,7 +177,7 @@ describe('(1.0.7 FA-1) the merge dialog lets the admin pick each differing field
     reason(dialog, 'Same');
     fireEvent.change(within(dialog).getByLabelText(/Type MERGE/), { target: { value: 'MERGE' } });
     expect(within(dialog).getByRole('button', { name: 'Merge' })).toBeDisabled();
-    release({ groups: [] });
+    release({ groups: [], reports: [] });
     expect(await within(dialog).findByText(/no different details/)).toBeInTheDocument();
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Merge' })).toBeEnabled());
   });

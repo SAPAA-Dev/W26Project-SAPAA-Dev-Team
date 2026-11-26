@@ -126,6 +126,70 @@ it('(GL-11 AT1) keeps the selection and reports a failed owner update', async ()
   expect(screen.getByRole('combobox')).toHaveValue(account.id);
 });
 
+async function openOwnerWith(accounts: unknown[]) {
+  (getAllUsers as jest.Mock).mockResolvedValue(accounts);
+  render(<AdminReportActions report={report} />);
+  fireEvent.click(screen.getByRole('button', { name: /Manage report/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Change report owner' }));
+  return screen.findByRole('combobox', { name: 'New report owner' });
+}
+
+it('(F014a AT1) shows the display name, member number and email in an owner option', async () => {
+  await openOwnerWith([{ ...account, displayName: 'Amy Bell', memberNo: 'SAPAA-000011' }]);
+
+  expect(
+    await screen.findByRole('option', { name: 'Amy Bell · SAPAA-000011 · owner@example.com' }),
+  ).toBeInTheDocument();
+});
+
+it('(F014a AT1 failure) shows only the email when the login has no display name or member number', async () => {
+  await openOwnerWith([account]);
+
+  expect(await screen.findByRole('option', { name: 'owner@example.com' })).toBeInTheDocument();
+  expect(screen.queryByText(/SAPAA-000/)).not.toBeInTheDocument();
+});
+
+it('(F014a AT2) sorts the owner options by display name and tells same-name people apart', async () => {
+  await openOwnerWith([
+    { id: 'u-zed', email: 'zed@example.com', role: 'steward', authenticated: true, displayName: 'Zed Able', memberNo: 'SAPAA-000003' },
+    { id: 'u-alex-b', email: 'alex.b@example.com', role: 'steward', authenticated: true, displayName: 'Alex Kim', memberNo: 'SAPAA-000002' },
+    { id: 'u-alex-a', email: 'alex.a@example.com', role: 'steward', authenticated: true, displayName: 'Alex Kim', memberNo: 'SAPAA-000001' },
+    // No person link: the email sorts first, but the login must still come after the named people.
+    { id: 'u-noname', email: 'aaa@example.com', role: 'steward', authenticated: true },
+  ]);
+
+  await screen.findByRole('option', { name: 'Alex Kim · SAPAA-000001 · alex.a@example.com' });
+  expect(screen.getAllByRole('option').slice(1).map((option) => option.textContent)).toEqual([
+    'Alex Kim · SAPAA-000001 · alex.a@example.com',
+    'Alex Kim · SAPAA-000002 · alex.b@example.com',
+    'Zed Able · SAPAA-000003 · zed@example.com',
+    'aaa@example.com',
+  ]);
+});
+
+it('(F014a AT3) assigns the report to a login with no display name or member number', async () => {
+  (reassignReportOwner as jest.Mock).mockResolvedValue(undefined);
+  const select = await openOwnerWith([account]);
+
+  await screen.findByRole('option', { name: 'owner@example.com' });
+  fireEvent.change(select, { target: { value: account.id } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save report owner' }));
+
+  await waitFor(() => expect(reassignReportOwner).toHaveBeenCalledWith(42, account.id));
+});
+
+it('(F014a AT3 failure) keeps the login selected and shows the error when the assignment fails', async () => {
+  (reassignReportOwner as jest.Mock).mockRejectedValue(new Error('Owner save failed'));
+  const select = await openOwnerWith([{ ...account, displayName: 'Amy Bell', memberNo: 'SAPAA-000011' }]);
+
+  await screen.findByRole('option', { name: /Amy Bell/ });
+  fireEvent.change(select, { target: { value: account.id } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save report owner' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Owner save failed');
+  expect(select).toHaveValue(account.id);
+});
+
 it('(GL-11S AT1, GL-11 AT1) hides assignment tools from stewards', () => {
   mockRole = 'steward';
   const { container } = render(<><AdminSiteTools slug="Northwest" site={site} /><AdminReportActions report={report} /></>);

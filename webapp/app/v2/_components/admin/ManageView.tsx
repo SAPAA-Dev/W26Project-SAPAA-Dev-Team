@@ -7,6 +7,7 @@ import { api } from '@/lib/api/v1/client';
 import { useApi } from '@/app/v2/_lib/useApi';
 import { EmptyState, PageHeader, SectionTitle, btn, card, tabBarPadding } from '@/app/v2/_components/flows/ui';
 import { plural } from './shared';
+import ExportAllFilesButton from '@/components/ExportAllFilesButton';
 
 const ROW =
   'press flex min-h-14 items-center gap-3 px-4 py-2 text-[15px] font-semibold [--press-scale:0.99] hover:bg-[var(--bg)] active:bg-[var(--bg-sunken)]';
@@ -40,12 +41,8 @@ export default function ManageView() {
             <Link href="/v2/admin/accounts" className={ROW}>
               <UsersRound size={20} aria-hidden className={ICON} />
               <span className="min-w-0 flex-1">
-                Accounts and approvals
-                {!!pending && (
-                  <span className="block text-sm font-normal text-[var(--st-due-ink)]">
-                    {plural(pending, 'person', 'people')} waiting for approval
-                  </span>
-                )}
+                Accounts
+                <span className="block text-sm font-normal text-[var(--ink-2)]">Roles, passwords and rejected requests</span>
               </span>
               <ChevronRight size={18} aria-hidden className="text-[var(--ink-2)]" />
             </Link>
@@ -56,6 +53,12 @@ export default function ManageView() {
               <span className="min-w-0 flex-1">
                 People
                 <span className="block text-sm font-normal text-[var(--ink-2)]">Member numbers, merge duplicates</span>
+                {/* T01: new logins are approved in People. */}
+                {!!pending && (
+                  <span className="block text-sm font-normal text-[var(--st-due-ink)]">
+                    {plural(pending, 'login', 'logins')} waiting for approval
+                  </span>
+                )}
               </span>
               <ChevronRight size={18} aria-hidden className="text-[var(--ink-2)]" />
             </Link>
@@ -89,7 +92,7 @@ export default function ManageView() {
               <span className="min-w-0 flex-1">
                 Organization tools
                 <span className="block text-sm font-normal text-[var(--ink-2)]">
-                  Manage work orders, site conditions, volunteer hours, sites and certification types
+                  Find organizations and manage their sites, work orders and certification types
                 </span>
               </span>
               <ChevronRight size={18} aria-hidden className="text-[var(--ink-2)]" />
@@ -109,6 +112,16 @@ export default function ManageView() {
             </Link>
           </li>
         </Group>
+
+        {/* #531: the US 3.0.3 export moved here from the classic Dashboard. Only shown once the role is known. */}
+        {isAdmin && (
+          <section aria-labelledby="system-settings">
+            <SectionTitle id="system-settings">System settings</SectionTitle>
+            <div className="mt-2">
+              <ExportAllFilesButton />
+            </div>
+          </section>
+        )}
 
         <Group title="Classic tools">
           {[

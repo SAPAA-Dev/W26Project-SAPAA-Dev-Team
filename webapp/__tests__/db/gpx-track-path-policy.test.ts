@@ -1,10 +1,11 @@
 /**
  * @jest-environment node
  */
-// PR #309 review: the insert policy on gpx_tracks must check the shape of storage_path.
+// The insert policy on gpx_tracks is gone. The app inserts with the service role, after
+// saveGpxTrack checks the path shape, the visit and the site. The browser cannot insert.
+// The path-shape cases are in __tests__/lib/gpx-track-actions.test.ts.
 // Runs on a REAL local Supabase, not mocks. Skipped unless SUPABASE_LOCAL_URL is set.
-// Run with `npm run test:db -- --runInBand` after `supabase start` and after the migration
-// 20261024020000_check_gpx_track_path.sql is applied.
+// Run with `npm run test:db -- --runInBand` after `supabase start` and migration 20261120190000.
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
@@ -14,7 +15,7 @@ const describeDb = localUrl ? describe : describe.skip;
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const runId = Date.now();
 
-describeDb('gpx_tracks insert policy checks storage_path', () => {
+describeDb('gpx_tracks refuses a direct browser insert', () => {
   let seed: Record<string, string>;
   let service: SupabaseClient;
   let steward: SupabaseClient;
@@ -55,26 +56,8 @@ describeDb('gpx_tracks insert policy checks storage_path', () => {
     });
   }
 
-  it('allows the path that saveGpxTrack writes: <own user id>/<upload id>/<name>.gpx', async () => {
+  it('refuses an approved steward, even with the path saveGpxTrack writes', async () => {
     const storagePath = `${stewardId}/upload-${runId}/walk.gpx`;
-    const { error } = await insert(storagePath);
-    if (!error) insertedPaths.push(storagePath);
-    expect(error).toBeNull();
-  });
-
-  it.each([
-    ['a backslash path', (uid: string) => `${uid}\\..\\..\\start.gpx`],
-    ['a backslash after the user folder', (uid: string) => `${uid}/up/x\\..\\..\\start.gpx`],
-    ['a dot-dot segment', (uid: string) => `${uid}/../walk.gpx`],
-    ['a three-dot segment', (uid: string) => `${uid}/.../walk.gpx`],
-    ['a path with four segments', (uid: string) => `${uid}/a/b/walk.gpx`],
-    ['a path with two segments', (uid: string) => `${uid}/walk.gpx`],
-    ['a name that is not .gpx', (uid: string) => `${uid}/up/walk.txt`],
-    ['a character outside the allowed set', (uid: string) => `${uid}/up/wa lk.gpx`],
-    ['a leading slash', (uid: string) => `/${uid}/up/walk.gpx`],
-    ['a very long name', (uid: string) => `${uid}/up/${'a'.repeat(400)}.gpx`],
-  ])('refuses %s', async (_name, makePath) => {
-    const storagePath = makePath(stewardId);
     const { error } = await insert(storagePath);
     if (!error) insertedPaths.push(storagePath);
     expect(error?.code).toBe('42501');

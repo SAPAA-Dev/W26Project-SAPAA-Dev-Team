@@ -55,12 +55,12 @@ sequenceDiagram
     Server->>DB: Count answers and attachments
     Page-->>Admin: Ask to confirm and explain that data is preserved (AT 1)
     Admin->>Page: Confirm archive
-    Page->>Server: archiveSiteInspectionReport(responseId)
+    Page->>Server: archiveSiteInspectionReport(responseId, reason?)
     Server->>Server: requireApprovedAdmin()
     alt Caller is not an approved Admin (AT 4)
         Server-->>Page: Refused. The SIR stays unchanged
     else Caller is an approved Admin
-        Server->>DB: Lock report and set archived_at in one transaction
+        Server->>DB: Lock report, set archived_at and save the optional reason<br/>(report_archive_notes) in one transaction
         alt Archive fails (AT 5)
             DB-->>Server: Error. Rollback
             Server-->>Page: Show error. Report data stays unchanged

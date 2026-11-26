@@ -1,9 +1,11 @@
+import { processSitePhotoCleanup } from '@/lib/sites/photoCleanup';
 import {
   archiveSite,
   restoreSite,
   permanentlyDeleteSite,
   getArchivedSites,
   getSiteDeleteImpact,
+  retrySitePhotoCleanup,
   type SiteArchiveResult,
   type SiteDeleteImpact,
   type SiteRestoreResult,
@@ -17,6 +19,8 @@ jest.mock('../../utils/supabase/server', () => ({
   createServerSupabase: jest.fn(),
   createClient: jest.fn(),
 }));
+
+jest.mock('@/lib/sites/photoCleanup', () => ({ processSitePhotoCleanup: jest.fn() }));
 
 const impact: SiteDeleteImpact = {
   siteId: 27,
@@ -32,6 +36,12 @@ const impact: SiteDeleteImpact = {
   workOrderCount: 0,
   siteConditionCount: 0,
   workOrderTimeEntryCount: 0,
+  workOrderAssignmentCount: 0,
+  workPartyCount: 0,
+  workPartyRoleCount: 0,
+  workPartyRoleCertificateCount: 0,
+  workPartyRoleSignupCount: 0,
+  conditionPhotoCount: 0,
 };
 
 const archiveResult: SiteArchiveResult = {
@@ -73,6 +83,7 @@ describe('site archive queries (US 2.0.4)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockCaller('admin');
+    jest.mocked(processSitePhotoCleanup).mockResolvedValue({ removed: 0, pending: 0 });
     mockNot.mockReturnValue({ order: mockOrder });
     mockSelect.mockReturnValue({ not: mockNot });
     mockFrom.mockReturnValue({ select: mockSelect });
@@ -140,6 +151,8 @@ describe('site archive queries (US 2.0.4)', () => {
       await expect(getArchivedSites()).rejects.toThrow(
         'Only admins can edit sites.'
       );
+      await expect(retrySitePhotoCleanup()).rejects.toThrow('Only admins can edit sites.');
+      expect(processSitePhotoCleanup).not.toHaveBeenCalled();
       expect(createServerSupabase).not.toHaveBeenCalled();
       expect(mockRpc).not.toHaveBeenCalled();
       expect(mockFrom).not.toHaveBeenCalled();
@@ -225,10 +238,30 @@ describe('site archive queries (US 2.0.4)', () => {
   });
 
   describe('permanentlyDeleteSite', () => {
+    it('keeps a committed delete successful when storage cleanup fails (2.0.4 AT4)', async () => {
+      mockRpc.mockResolvedValue({ data: impact, error: null });
+      const error = new Error('Storage failed');
+      const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+      jest.mocked(processSitePhotoCleanup).mockRejectedValue(error);
+      try {
+        await expect(permanentlyDeleteSite(27)).resolves.toEqual({ ...impact, photoCleanupPending: true });
+        expect(log).toHaveBeenCalledWith('[site-delete] Photo cleanup failed.', { siteId: 27, error });
+      } finally {
+        log.mockRestore();
+      }
+    });
+
+    it('retries jobs after the site has already gone (2.0.4 AT3)', async () => {
+      jest.mocked(processSitePhotoCleanup).mockResolvedValue({ removed: 3, pending: 1 });
+      await expect(retrySitePhotoCleanup()).resolves.toEqual({ removed: 3, pending: 1 });
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
     it('returns the connected record counts for an approved administrator (2.0.4 AT3)', async () => {
       mockRpc.mockResolvedValue({ data: impact, error: null });
 
-      await expect(permanentlyDeleteSite(27)).resolves.toEqual(impact);
+      await expect(permanentlyDeleteSite(27)).resolves.toEqual({ ...impact, photoCleanupPending: false });
+      expect(processSitePhotoCleanup).toHaveBeenCalled();
       expect(mockRpc).toHaveBeenCalledWith('permanently_delete_site', {
         p_site_id: 27,
       });
@@ -253,6 +286,7 @@ describe('site archive queries (US 2.0.4)', () => {
       await expect(permanentlyDeleteSite(27)).rejects.toThrow(
         'Site 27 must be archived before it can be permanently deleted'
       );
+      expect(processSitePhotoCleanup).not.toHaveBeenCalled();
     });
 
     it('rejects an empty transaction result', async () => {

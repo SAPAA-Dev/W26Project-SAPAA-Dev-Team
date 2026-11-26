@@ -49,7 +49,8 @@ describe('Complete a repair work order (11.0.4)', () => {
       volunteerOrder(orderId).contains('button', 'Clock in').click();
       cy.wait('@clockIn').its('response.statusCode').should('eq', 200);
       volunteerOrder(orderId).contains('button', 'Report done').click();
-      cy.get('[role="dialog"]').within(() => {
+      // The report sheet is a native <dialog>, so the role is implicit, not an attribute.
+      cy.get('dialog[open]').within(() => {
         for (const task of tasks) {
           cy.contains('label', task.description).find('input').check().should('be.checked');
         }
@@ -80,7 +81,7 @@ describe('Complete a repair work order (11.0.4)', () => {
         cy.get<string>('@volunteer').then((name) => {
           cy.contains('[role="alert"]', 'Still clocked in:').should('contain.text', name);
         });
-        cy.contains('dd', /^open$/).should('be.visible');
+        cy.contains('dd', 'Open').should('be.visible');
       });
 
       signInWithLocalSeed('STEWARD');

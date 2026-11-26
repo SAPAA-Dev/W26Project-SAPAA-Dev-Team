@@ -18,6 +18,12 @@ export function getSiteDeleteRows(impact: SiteDeleteImpact | null, siteId: numbe
     ['Work orders', impact.workOrderCount],
     ['Reported conditions', impact.siteConditionCount],
     ['Work order time entries', impact.workOrderTimeEntryCount],
+    ['Work order assignments', impact.workOrderAssignmentCount],
+    ['Work parties', impact.workPartyCount],
+    ['Work party roles', impact.workPartyRoleCount],
+    ['Role certificate requirements', impact.workPartyRoleCertificateCount],
+    ['Work party sign-ups', impact.workPartyRoleSignupCount],
+    ['Condition and completion photos', impact.conditionPhotoCount],
   ];
   const counts = [...kept, ...deleted].map(([, count]) => count);
   counts.push(impact.attachmentCount, impact.homepageImageCount);

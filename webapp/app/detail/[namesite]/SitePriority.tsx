@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Gauge, TriangleAlert } from "lucide-react";
 import {
   getSitePriority,
@@ -8,6 +8,7 @@ import {
   SitePriority as SitePriorityData,
 } from "@/utils/site-priority-actions";
 import {
+  computeVisitPriority,
   PRIORITY_MAX,
   PRIORITY_SCORE_LABELS,
   PRIORITY_SCORE_MAX,
@@ -16,6 +17,12 @@ import {
 } from "@/lib/sitePriority";
 
 const SCORE_KEYS = Object.keys(PRIORITY_SCORE_LABELS) as Array<keyof PriorityScores>;
+const SCORE_VALUES = Array.from({ length: PRIORITY_SCORE_MAX - PRIORITY_SCORE_MIN + 1 }, (_, i) => PRIORITY_SCORE_MIN + i);
+
+// Both site pages draw this on a dark header, so it uses the Boreal colours directly.
+// The classic header lightens to #356B43, so small text is birch, or sits on a canopy tint.
+const quietButton =
+  "inline-flex min-h-11 items-center justify-center rounded-full border border-boreal-sage/50 px-4 text-sm font-semibold text-boreal-birch transition-colors hover:bg-boreal-canopy/50 disabled:opacity-60";
 
 export default function SitePriority({ siteId, isAdmin }: { siteId: number; isAdmin: boolean }) {
   const [data, setData] = useState<SitePriorityData | null>(null);
@@ -26,7 +33,20 @@ export default function SitePriority({ siteId, isAdmin }: { siteId: number; isAd
   const [message, setMessage] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   // One request at a time, so a double click does not save twice.
+  // The ref closes the gap before React re-renders with busy = true (QA S5-PRI-14).
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+  const headingRef = useRef<HTMLParagraphElement>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  // The edit button and the form replace each other, so focus must be moved by hand.
+  // The ref stops the first render from taking focus away from the page.
+  const wasEditing = useRef(false);
+
+  useEffect(() => {
+    if (editing) headingRef.current?.focus();
+    else if (wasEditing.current) editButtonRef.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
 
   useEffect(() => {
     getSitePriority(siteId)
@@ -48,7 +68,8 @@ export default function SitePriority({ siteId, isAdmin }: { siteId: number; isAd
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (saving.current) return;
+    saving.current = true;
     setBusy(true);
     setMessage(null);
     try {
@@ -68,100 +89,117 @@ export default function SitePriority({ siteId, isAdmin }: { siteId: number; isAd
     } catch {
       setMessage("The scores were not saved. Try again.");
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
 
+  const draftTotal = SCORE_KEYS.every((key) => draft[key] !== "")
+    ? computeVisitPriority({ abuses: Number(draft.abuses), biological: Number(draft.biological), time: Number(draft.time) })
+    : null;
+
   return (
-    <div className="mt-1 text-border-soft" data-testid="site-priority">
-      <div className="flex items-center gap-2 text-base">
-        <Gauge className="w-5 h-5" />
+    <div className="mt-2 text-boreal-birch" data-testid="site-priority">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Gauge className="h-5 w-5 shrink-0 text-boreal-sage" aria-hidden />
         {data?.priority != null ? (
-          <span>
-            To-visit priority:{" "}
-            <span className="font-semibold" data-testid="site-priority-value">{data.priority}</span> of {PRIORITY_MAX}
+          <span className="text-base">
+            To-visit priority{" "}
+            <span className="text-xl font-bold tabular-nums" data-testid="site-priority-value">{data.priority}</span>
+            <span> of {PRIORITY_MAX}</span>
           </span>
         ) : loadFailed ? (
-          <span>The to-visit priority could not be loaded.</span>
+          <span className="text-base">The to-visit priority could not be loaded.</span>
         ) : (
-          <span>To-visit priority not scored yet</span>
+          <span className="text-base">To-visit priority not scored yet</span>
         )}
         {isAdmin && !editing && !loadFailed && (
-          <button
-            type="button"
-            onClick={startEditing}
-            className="ml-2 inline-flex min-h-11 items-center rounded-lg px-2 text-sm underline"
-            data-testid="site-priority-edit"
-          >
+          <button ref={editButtonRef} type="button" onClick={startEditing} className={quietButton} data-testid="site-priority-edit">
             {data?.scores ? "Edit scores" : "Score site"}
           </button>
         )}
       </div>
 
       {saved && (
-        <p role="status" className="ml-7 text-sm font-medium" data-testid="site-priority-saved">
+        <p role="status" className="ml-8 mt-1 text-sm font-semibold" data-testid="site-priority-saved">
           Saved.
         </p>
       )}
 
-      {data?.savedBy && (
-        <p className="ml-7 text-sm" data-testid="site-priority-saved-by">
-          Scored by {data.savedBy}
-        </p>
-      )}
-
       {data?.needsReassessment && (
-        <p className="ml-7 flex items-center gap-1 text-sm font-semibold text-reminder-ink" data-testid="site-priority-reminder">
-          <TriangleAlert className="w-4 h-4" />
+        <p className="ml-8 mt-1 flex w-fit items-center gap-1.5 rounded-lg bg-boreal-canopy/50 px-2.5 py-1 text-sm font-semibold text-boreal-honey" data-testid="site-priority-reminder">
+          <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
           These points were saved more than a year ago. Reassess them.
         </p>
       )}
 
-      {data?.scores && (
-        <ul className="ml-7 text-sm" data-testid="site-priority-scores">
+      {data?.scores && !editing && (
+        <ul className="ml-8 mt-2 flex flex-wrap gap-1.5 text-sm" data-testid="site-priority-scores">
           {SCORE_KEYS.map((key) => (
-            <li key={key}>{PRIORITY_SCORE_LABELS[key]}: {data.scores![key]}</li>
+            <li key={key} className="rounded-full bg-boreal-canopy/50 px-2.5 py-1 text-boreal-sage">
+              {PRIORITY_SCORE_LABELS[key]}: <span className="font-semibold tabular-nums text-boreal-birch">{data.scores![key]}</span>
+            </li>
           ))}
         </ul>
       )}
 
+      {data?.savedBy && (
+        <p className="ml-8 mt-1.5 text-xs" data-testid="site-priority-saved-by">
+          Scored by {data.savedBy}
+        </p>
+      )}
+
       {isAdmin && editing && (
-        <form onSubmit={save} className="mt-2 bg-white text-brand-deep rounded-xl p-3 shadow-lg max-w-sm space-y-2">
+        <form
+          onSubmit={save}
+          aria-label="To-visit priority scores"
+          className="mt-3 max-w-md rounded-2xl border border-white/15 bg-boreal-canopy/85 p-4 shadow-xl backdrop-blur-md"
+        >
+          <div className="flex items-baseline justify-between gap-3">
+            <p ref={headingRef} tabIndex={-1} className="text-sm font-semibold">Score each from {PRIORITY_SCORE_MIN} (lowest) to {PRIORITY_SCORE_MAX} (highest)</p>
+            <p className="shrink-0 text-sm text-boreal-sage" aria-live="polite">
+              Total <span className="text-lg font-bold tabular-nums text-boreal-birch">{draftTotal ?? "–"}</span> of {PRIORITY_MAX}
+            </p>
+          </div>
+
           {SCORE_KEYS.map((key) => (
-            <label key={key} className="flex items-center justify-between gap-3 text-sm">
-              {PRIORITY_SCORE_LABELS[key]}
-              <input
-                type="number"
-                inputMode="numeric"
-                min={PRIORITY_SCORE_MIN}
-                max={PRIORITY_SCORE_MAX}
-                step={1}
-                value={draft[key]}
-                onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-                className="w-16 border border-input-border-strong rounded-lg px-2 py-1 text-sm"
-                data-testid={`site-priority-input-${key}`}
-              />
-            </label>
+            <fieldset key={key} className="mt-3">
+              <legend className="text-sm text-boreal-sage">{PRIORITY_SCORE_LABELS[key]}</legend>
+              <div className="mt-1.5 grid grid-cols-6 gap-1 rounded-xl bg-white/5 p-1" data-testid={`site-priority-input-${key}`}>
+                {SCORE_VALUES.map((n) => (
+                  <label key={n} className="relative">
+                    <input
+                      type="radio"
+                      name={`site-priority-${key}`}
+                      value={n}
+                      checked={draft[key] === String(n)}
+                      onChange={() => setDraft({ ...draft, [key]: String(n) })}
+                      className="peer sr-only"
+                    />
+                    <span className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg text-[15px] font-semibold tabular-nums text-boreal-birch transition-colors hover:bg-white/10 peer-checked:bg-boreal-birch peer-checked:text-boreal-canopy peer-focus-visible:ring-2 peer-focus-visible:ring-boreal-honey">
+                      {n}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
           ))}
-          <p className="text-xs">Each score is a whole number from {PRIORITY_SCORE_MIN} to {PRIORITY_SCORE_MAX}.</p>
-          <div className="flex gap-2">
+
+          {message && <p className="mt-3 text-sm font-semibold text-boreal-clay" role="alert">{message}</p>}
+
+          <div className="mt-4 flex gap-2">
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold disabled:opacity-60"
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-boreal-honey px-5 text-sm font-bold text-boreal-canopy transition-opacity hover:opacity-90 disabled:opacity-60"
               data-testid="site-priority-save"
             >
-              Save
+              {busy ? "Saving…" : "Save scores"}
             </button>
-            <button
-              type="button"
-              onClick={() => setEditing(false)}
-              className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm"
-            >
+            <button type="button" onClick={() => setEditing(false)} className={quietButton}>
               Cancel
             </button>
           </div>
-          {message && <p className="text-sm text-red-700" role="alert">{message}</p>}
         </form>
       )}
     </div>

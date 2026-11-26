@@ -47,6 +47,8 @@ import Dashboard from "../../app/admin/dashboard/page";
 
 const populatedSummary: Awaited<ReturnType<typeof queries.getSirSummary>> = {
   totalActiveSirs: 3,
+  inactiveSiteSirs: 0,
+  unlistedSiteSirs: 0,
   activeSiteCount: 2,
   lastInspectionDate: "2026-01-03",
   lastRecordDate: "2026-01-11T01:00:00Z",
@@ -70,6 +72,8 @@ const populatedSummary: Awaited<ReturnType<typeof queries.getSirSummary>> = {
 
 const emptySummary: Awaited<ReturnType<typeof queries.getSirSummary>> = {
   totalActiveSirs: 0,
+  inactiveSiteSirs: 0,
+  unlistedSiteSirs: 0,
   activeSiteCount: 0,
   lastInspectionDate: null,
   lastRecordDate: null,
@@ -81,6 +85,8 @@ const emptySummary: Awaited<ReturnType<typeof queries.getSirSummary>> = {
 
 const filteredSummary: Awaited<ReturnType<typeof queries.getSirSummary>> = {
   totalActiveSirs: 1,
+  inactiveSiteSirs: 0,
+  unlistedSiteSirs: 0,
   activeSiteCount: 1,
   lastInspectionDate: "2026-01-03",
   lastRecordDate: "2026-01-10T18:00:00Z",
@@ -118,6 +124,30 @@ describe("Admin Dashboard", () => {
     expect(screen.getByTestId("overview-active-records")).toHaveTextContent("3");
     expect(screen.getByTestId("overview-last-record")).toHaveTextContent("Jan 10, 2026");
     expect(screen.getByRole("link", { name: /Image Gallery/ })).toHaveAttribute("href", "/admin/gallery");
+  });
+
+  it("(#524 AT1 success) shows what the total includes and links to reports on inactive sites", async () => {
+    jest.mocked(queries.getSirSummary).mockResolvedValue({ ...populatedSummary, totalActiveSirs: 10, inactiveSiteSirs: 3, unlistedSiteSirs: 1 });
+    render(<Dashboard />);
+
+    const breakdown = await screen.findByTestId("overview-site-breakdown");
+    expect(breakdown).toHaveTextContent("Includes 3 on inactive sites and 1 with no current site. Reports > All shows 6.");
+    expect(within(breakdown).getByRole("link", { name: "Show reports on inactive sites" }))
+      .toHaveAttribute("href", "/v2/reports?who=all&inactiveSites=1");
+  });
+
+  it("(#524 AT1 failure) leaves out the missing-site part and shows no breakdown before the summary loads", async () => {
+    jest.mocked(queries.getSirSummary).mockRejectedValueOnce(new Error("Summary failed"));
+    const { unmount } = render(<Dashboard />);
+    expect(await screen.findByText("Summary failed")).toBeInTheDocument();
+    expect(screen.queryByTestId("overview-site-breakdown")).not.toBeInTheDocument();
+    unmount();
+
+    jest.mocked(queries.getSirSummary).mockResolvedValue({ ...populatedSummary, inactiveSiteSirs: 2 });
+    render(<Dashboard />);
+    const breakdown = await screen.findByTestId("overview-site-breakdown");
+    expect(breakdown).toHaveTextContent("Includes 2 on inactive sites. Reports > All shows 1.");
+    expect(breakdown).not.toHaveTextContent("no current site");
   });
 
   it("(7.0.3 AT1 failure) shows an empty state when no active SIR matches", async () => {

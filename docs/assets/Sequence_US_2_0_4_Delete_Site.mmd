@@ -140,7 +140,10 @@ sequenceDiagram
                 Archived-->>Admin: Show the error. The Site and all records are unchanged.
             else Archived Site
                 DB->>DB: Set site_id = NULL on form_responses, attachments and homepage_image_uploads.<br/>Delete the sites_pa row. The foreign keys cascade the delete to linked records.
-                DB-->>Actions: Counts from before the delete
+                DB->>DB: Queue distinct unreferenced condition and completion photo paths.<br/>Keep completed paths as tombstones, photo-write triggers block reuse.
+                DB-->>Actions: Commit and return counts from before the delete
+                Actions->>DB: Read pending cleanup jobs and re-check surviving references
+                Actions->>Actions: Remove files through the Storage API after commit.<br/>Keep failed jobs for Retry photo cleanup, report deletion success.
                 deactivate DB
                 Actions-->>Archived: SiteDeleteImpact
                 Archived-->>Admin: Remove the Site from the archived list
@@ -149,5 +152,5 @@ sequenceDiagram
         end
     end
     deactivate Archived
-    Note over Admin,DB: The delete removes the Site, steward assignments, page fields and GPX track rows.<br/>In the PoC project, it also removes site assets, work orders, reported conditions and the work orders' time entries.<br/>SIRs, answers, attachments, homepage images, storage files, protected areas and people stay.
+    Note over Admin,DB: The delete removes the Site, steward assignments, page fields and GPX track rows.<br/>In the PoC project, it also removes site assets, work orders, reported conditions and the work orders' time entries, assignments, work parties, roles, certificate requirements and sign-ups.<br/>SIRs, answers, attachments, homepage images, their storage files, GPX files, protected areas and people stay.<br/>Unshared condition and completion photos are removed after commit, shared photos stay.
     end

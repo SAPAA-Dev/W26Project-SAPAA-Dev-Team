@@ -96,6 +96,8 @@ export type MergeChoices = Partial<Record<MergeFieldGroup, 'survivor' | 'loser'>
 /** Only the groups where both people have a value and the values differ. Values are readable text. */
 export interface MergePreview {
   groups: { group: MergeFieldGroup; label: string; survivor: string; loser: string }[];
+  /** F010g: the loser's active reports that move, the same ones its report count counts. */
+  reports: { id: number; inspectionNo: string | null }[];
 }
 
 export type PersonActionResult<T = undefined> =

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LocateFixed, Plus } from 'lucide-react';
 import { api } from '@/lib/api/v1/client';
 import type { AssetKind, AssetOwnership, LockStatus, NewAssetInput, SiteAsset } from '@/lib/api/v1/types';
@@ -47,17 +47,36 @@ function summary(asset: SiteAsset, children: SiteAsset[]): string {
     .join(' · ');
 }
 
-function AssetItem({ asset, byParent }: { asset: SiteAsset; byParent: Map<number, SiteAsset[]> }) {
+function AssetItem({ asset, byParent, onEdit, editing }: {
+  asset: SiteAsset;
+  byParent: Map<number, SiteAsset[]>;
+  onEdit?: (asset: SiteAsset, button: HTMLButtonElement) => void;
+  editing: boolean;
+}) {
   const children = byParent.get(asset.id) ?? [];
   return (
     <li className="py-3">
-      <p className="font-semibold">{asset.name || label(KINDS, asset.kind)}</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-semibold">{asset.name || label(KINDS, asset.kind)}</p>
+        {onEdit && (
+          <button
+            type="button"
+            aria-label={`Edit ${asset.name || label(KINDS, asset.kind)}`}
+            data-asset-id={asset.id}
+            disabled={editing}
+            onClick={(event) => onEdit(asset, event.currentTarget)}
+            className={`${btn.secondary} min-h-11 px-4 text-sm`}
+          >
+            Edit
+          </button>
+        )}
+      </div>
       <p className="text-sm text-[var(--ink-2)]">{summary(asset, children)}</p>
       {asset.notes && <p className="mt-1 text-sm">{asset.notes}</p>}
       {children.length > 0 && (
         <ul className="mt-1 ml-4 divide-y divide-[var(--line)] border-l border-[var(--line)] pl-3">
           {children.map((c) => (
-            <AssetItem key={c.id} asset={c} byParent={byParent} />
+            <AssetItem key={c.id} asset={c} byParent={byParent} onEdit={onEdit} editing={editing} />
           ))}
         </ul>
       )}
@@ -70,6 +89,26 @@ export default function SiteAssets({ slug, isAdmin }: { slug: string; isAdmin: b
   const key = `site-assets:${slug}`;
   const assets = useApi(key, () => api.siteAssets(slug));
   const [open, setOpen] = useState(false);
+  const [editingAsset, setEditingAsset] = useState<SiteAsset | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const section = useRef<HTMLElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const saving = useRef(false);
+  useEffect(() => {
+    if (open) form.current?.querySelector('select')?.focus();
+    else trigger.current?.focus();
+  }, [open]);
+  useEffect(() => {
+    const previous = trigger.current;
+    // Reparenting mounts the asset under a different list. Restore focus after that refresh
+    // only when removal of the old button left focus on the document body.
+    if (!open && previous && !previous.isConnected && document.activeElement === document.body) {
+      const button = section.current?.querySelector<HTMLButtonElement>(`button[data-asset-id="${previous.dataset.assetId}"]`);
+      button?.focus();
+      trigger.current = button ?? null;
+    }
+  }, [open, assets.data]);
   const [kind, setKind] = useState('');
   const [name, setName] = useState('');
   const [parent, setParent] = useState('');
@@ -86,7 +125,36 @@ export default function SiteAssets({ slug, isAdmin }: { slug: string; isAdmin: b
   const byParent = new Map<number, SiteAsset[]>();
   for (const a of list) if (a.parentId !== null) byParent.set(a.parentId, [...(byParent.get(a.parentId) ?? []), a]);
   const top = list.filter((a) => a.parentId === null);
-  const parents = list.filter((a) => PARENT_KINDS.includes(a.kind));
+  const excludedParents = new Set<number>();
+  if (editingAsset) {
+    const pending = [editingAsset.id];
+    while (pending.length) {
+      const assetId = pending.pop()!;
+      if (excludedParents.has(assetId)) continue;
+      excludedParents.add(assetId);
+      pending.push(...(byParent.get(assetId) ?? []).map((child) => child.id));
+    }
+  }
+  const parents = list.filter((asset) =>
+    !excludedParents.has(asset.id) && (PARENT_KINDS.includes(asset.kind) || asset.id === editingAsset?.parentId),
+  );
+
+  const openForm = (asset: SiteAsset | null, button: HTMLButtonElement) => {
+    trigger.current = button;
+    setEditingAsset(asset);
+    setKind(asset?.kind ?? '');
+    setName(asset?.name ?? '');
+    setParent(asset?.parentId?.toString() ?? '');
+    setOwnership(asset?.ownership ?? 'owned');
+    setLock(asset?.lockStatus ?? '');
+    setLat(asset?.latitude?.toString() ?? '');
+    setLng(asset?.longitude?.toString() ?? '');
+    setNotes(asset?.notes ?? '');
+    setErrors({});
+    setFailure(null);
+    setNotice(null);
+    setOpen(true);
+  };
 
   const useMyLocation = () =>
     navigator.geolocation?.getCurrentPosition(
@@ -100,7 +168,7 @@ export default function SiteAssets({ slug, isAdmin }: { slug: string; isAdmin: b
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (busy) return;
+    if (saving.current) return;
     const next: typeof errors = {};
     if (!kind) next.kind = 'Choose an asset type.';
     const latitude = lat.trim() === '' ? null : Number(lat);
@@ -114,6 +182,7 @@ export default function SiteAssets({ slug, isAdmin }: { slug: string; isAdmin: b
     }
     setErrors(next);
     setFailure(null);
+    setNotice(null);
     if (next.kind || next.location) return;
 
     const input: NewAssetInput = {
@@ -121,14 +190,26 @@ export default function SiteAssets({ slug, isAdmin }: { slug: string; isAdmin: b
       name: name.trim(),
       parentId: parent ? Number(parent) : null,
       ownership,
-      lockStatus: kind === 'gate' && lock ? (lock as LockStatus) : null,
+      lockStatus: lock ? (lock as LockStatus) : null,
       latitude,
       longitude,
       notes: notes.trim(),
     };
+    const changes = editingAsset ? Object.fromEntries(Object.entries(input).filter(
+      ([field, value]) => value !== editingAsset[field as keyof SiteAsset],
+    )) : null;
+    if (changes && Object.keys(changes).length === 0) {
+      setNotice('No changes to save.');
+      return;
+    }
+    saving.current = true;
     setBusy(true);
     try {
-      await api.createAsset(slug, input);
+      if (editingAsset && changes) {
+        await api.updateAsset(slug, editingAsset.id, changes);
+      } else {
+        await api.createAsset(slug, input);
+      }
       setKind('');
       setName('');
       setParent('');
@@ -138,32 +219,38 @@ export default function SiteAssets({ slug, isAdmin }: { slug: string; isAdmin: b
       setLng('');
       setNotes('');
       setOpen(false);
+      setNotice('Asset saved.');
+      setEditingAsset(null);
       invalidate(key);
     } catch (e) {
       setFailure(e instanceof Error ? e.message : 'The asset was not saved.');
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   };
 
   return (
-    <section aria-labelledby="site-assets-title" className="mt-8">
+    <section ref={section} aria-labelledby="site-assets-title" className="mt-8">
       <div className="flex items-center justify-between gap-3">
         <SectionTitle id="site-assets-title">Assets</SectionTitle>
-        {isAdmin && !open && (
-          <button type="button" onClick={() => setOpen(true)} className={`${btn.secondary} min-h-11 px-4 text-sm`}>
+        {isAdmin && (
+          <button type="button" disabled={open} onClick={(event) => openForm(null, event.currentTarget)} className={`${btn.secondary} min-h-11 px-4 text-sm`}>
             <Plus size={16} aria-hidden /> Add asset
           </button>
         )}
       </div>
 
       {isAdmin && open && (
-        <form onSubmit={submit} noValidate aria-label="Add asset" className={`${card} mt-3 space-y-4 p-4`}>
+        <form ref={form} onSubmit={submit} noValidate aria-label={editingAsset ? "Edit asset" : "Add asset"} className={`${card} mt-3 space-y-4 p-4`}>
           <Field id="asset-kind" label="Type" required error={errors.kind}>
             <select
               {...fieldAria('asset-kind', errors.kind)}
               value={kind}
-              onChange={(e) => setKind(e.target.value)}
+              onChange={(event) => {
+                setKind(event.target.value);
+                setLock('');
+              }}
               className={control}
             >
               <option value="">Choose a type</option>
@@ -206,7 +293,7 @@ export default function SiteAssets({ slug, isAdmin }: { slug: string; isAdmin: b
               ))}
             </select>
           </Field>
-          {kind === 'gate' && (
+          {(kind === 'gate' || lock) && (
             <Field id="asset-lock" label="Lock">
               <select id="asset-lock" value={lock} onChange={(e) => setLock(e.target.value)} className={control}>
                 <option value="">Not recorded</option>
@@ -252,13 +339,14 @@ export default function SiteAssets({ slug, isAdmin }: { slug: string; isAdmin: b
             <button type="submit" disabled={busy} className={btn.primary}>
               {busy ? 'Saving' : 'Save asset'}
             </button>
-            <button type="button" onClick={() => setOpen(false)} className={btn.secondary}>
+            <button type="button" onClick={() => setOpen(false)} disabled={busy} className={btn.secondary}>
               Cancel
             </button>
           </div>
         </form>
       )}
 
+      {notice && <p role="status" className="mt-3 text-sm font-semibold">{notice}</p>}
       <div className={`${card} mt-3 px-4`}>
         {assets.error ? (
           <ErrorState title="The assets didn’t load" error={assets.error} onRetry={assets.refetch} />
@@ -269,7 +357,7 @@ export default function SiteAssets({ slug, isAdmin }: { slug: string; isAdmin: b
         ) : (
           <ul className="divide-y divide-[var(--line)]">
             {top.map((a) => (
-              <AssetItem key={a.id} asset={a} byParent={byParent} />
+              <AssetItem key={a.id} asset={a} byParent={byParent} onEdit={isAdmin ? openForm : undefined} editing={open} />
             ))}
           </ul>
         )}

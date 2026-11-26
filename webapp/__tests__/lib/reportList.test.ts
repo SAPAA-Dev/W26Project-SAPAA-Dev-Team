@@ -72,7 +72,7 @@ it.each(['newest', 'oldest'])('returns the %s page in stable date and ID order (
 
 it.each([
   ['site=River%2C%20Lake', 'sites_pa.namesite', 'imatch.River, Lake'],
-  ['q=R-17', 'or', '(inspection_no.imatch."R-17",search_site.not.is.null,search_steward.not.is.null,and(user_id.eq.' + owner.userId + ',search_steward_owner.not.is.null))'],
+  ['q=R-17', 'or', '(inspection_no.imatch."R-17",site_id.in.(7),search_steward.not.is.null,and(user_id.eq.' + owner.userId + ',search_steward_owner.not.is.null))'],
   ['steward=Robin', 'filter_steward.question_id', 'in.(13)'],
   ['from=2026-10-24', 'inspection_date', 'gte.2026-10-24'],
   ['to=2026-10-24', 'inspection_date', 'lte.2026-10-24'],
@@ -82,7 +82,8 @@ it.each([
     const inspected: string[] = [];
     fetchMock.mockImplementation(async (input, init) => {
       const url = new URL(String(input));
-      if (url.pathname.endsWith('/person_logins')) return reply([], init);
+      if (/\/person_(logins|report_credits)$/.test(url.pathname)) return reply([], init);
+      if (url.pathname.endsWith('/sites_pa')) return reply([{ id: 7 }], init);
       const params = url.searchParams;
       if (params.get('inspection_date') === 'is.null') return reply([], init);
       inspected.push(init?.method ?? 'GET');
@@ -106,7 +107,7 @@ describe.each([
   it.each([owner, other, admin])('scopes hidden names and counts for caller %j (#374 AT2, AT4)', async (caller) => {
     fetchMock.mockImplementation(async (input, init) => {
       const url = new URL(String(input));
-      if (url.pathname.endsWith('/person_logins')) return reply([], init);
+      if (/\/person_(logins|report_credits)$/.test(url.pathname)) return reply([], init);
       const params = url.searchParams;
       if (scope.view === 'v2') expect(params.get('sites_pa.namesite')).toBe('eq.River Lake');
       if (scope.view === 'classic-site') expect(params.get('site_id')).toBe('eq.5');
@@ -147,6 +148,7 @@ describe.each([
         const stewardQuestion = params.get('"question key"') === 'like.Q13%';
         return reply(stewardQuestion ? [{ id: 13 }] : [], init);
       }
+      if (url.pathname.endsWith('/person_report_credits')) return reply([], init);
       if (url.pathname.endsWith('/person_logins')) {
         expect(params.get('people.display_name')).toBe(`imatch.${term}`);
         return reply(login ? [{ auth_user_id: owner.userId }] : [], init);
@@ -187,6 +189,7 @@ it('combines the classic all-reports site filter with the report scope (#374 AT2
 it('uses the logged-in owner for Yours and matches linked names through person_logins (#374 AT2)', async () => {
   fetchMock.mockImplementation(async (input, init) => {
     const url = new URL(String(input));
+    if (url.pathname.endsWith('/person_report_credits')) return reply([], init);
     if (url.pathname.endsWith('/person_logins')) {
       expect(url.searchParams.get('people.display_name')).toBe('imatch.Robin \\(steward\\)');
       return reply([{ auth_user_id: owner.userId }], init);
@@ -196,6 +199,45 @@ it('uses the logged-in owner for Yours and matches linked names through person_l
     return reply([], init);
   });
   await expect(page(owner, 'steward=Robin%20(steward)')).resolves.toMatchObject({ total: 0 });
+});
+
+describe('#504 search by the name of a person with credited reports', () => {
+  // Fake form_responses: report 2 is credited to Pat Doe (no login) and visible; report 3 is credited to Pat Doe but
+  // inactive, so the visible-report rules drop it, as the merge preview count does not.
+  const reports = [
+    { ...dates[1], is_active: true },
+    { ...dates[2], is_active: false },
+  ];
+  beforeEach(() => {
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      const params = url.searchParams;
+      if (url.pathname.endsWith('/person_logins')) return reply([], init);
+      if (url.pathname.endsWith('/sites_pa')) return reply([], init); // no site is named after a person
+      if (url.pathname.endsWith('/person_report_credits')) {
+        const matches = /^imatch\.(pat|doe|pat doe)$/i.test(params.get('people.display_name') ?? '');
+        return reply(matches ? [{ response_id: 2 }, { response_id: 3 }] : [], init);
+      }
+      if (params.get('inspection_date') === 'is.null') return reply([], init);
+      expect(params.get('is_active')).toBe('eq.true');
+      if (params.get('user_id')) return reply([], init); // credited reports have no login
+      const credited = /[(,]id\.in\.\(([\d,]+)\)/.exec(params.get('or') ?? '')?.[1].split(',').map(Number) ?? [];
+      return reply(reports.filter((row) => row.is_active && credited.includes(row.id)), init);
+    });
+  });
+
+  it.each(['q=Pat', 'q=pat%20doe', 'steward=Doe'])('finds the visible credited report with %s', async (search) => {
+    const result = await page(other, `${search}&who=all`);
+    expect(result).toMatchObject({ total: 1, items: [reports[0]] });
+  });
+
+  it.each([
+    ['initials, which are not a supported search term', 'q=PD&who=all'],
+    ['the Mine filter, which keeps only the caller’s own login reports', 'q=Pat'],
+  ])('excludes the credited reports for %s', async (_label, search) => {
+    const result = await page(other, search);
+    expect(result).toMatchObject({ total: 0, items: [] });
+  });
 });
 
 it('uses safe defaults for malformed URL parameters and rejects a reversed date range (#374 AT3, AT4)', async () => {
@@ -224,7 +266,7 @@ it.each([owner, other, admin])('hydrates only the selected reports and hides pri
       expect(url.searchParams.get('response_id')).toBe('in.(2)');
       return reply([{ response_id: row.id, question_id: 13, obs_comm: 'Private name', is_hidden: true }], init);
     }
-    if (url.pathname.endsWith('/person_logins')) return reply([], init);
+    if (/\/person_(logins|report_credits)$/.test(url.pathname)) return reply([], init);
     return reply(url.searchParams.get('inspection_date') === 'is.null' ? [] : [row], init);
   });
 
@@ -233,4 +275,63 @@ it.each([owner, other, admin])('hydrates only the selected reports and hides pri
   expect(result.items[0].stewardName).toBe(caller === other ? null : 'Private name');
   expect(result.items[0].isOwn).toBe(caller === owner);
   expect(result.items[0].answers).toBeUndefined();
+});
+
+it.each([
+  { caller: admin, search: 'who=all&inactiveSites=1', inactiveSites: true },
+  { caller: admin, search: 'who=all', inactiveSites: false },
+  { caller: owner, search: 'who=all&inactiveSites=1', inactiveSites: false },
+])('(#524 AT1) adds reports on inactive sites to Reports > All only for an admin who asks: $search', async ({ caller, search, inactiveSites }) => {
+  const reads: URLSearchParams[] = [];
+  fetchMock.mockImplementation(async (input, init) => {
+    const params = new URL(String(input)).searchParams;
+    reads.push(params);
+    return reply([], init);
+  });
+
+  await expect(listReportsPage(caller, new URLSearchParams(search))).resolves.toMatchObject({ total: 0 });
+  expect(reads.length).toBeGreaterThan(0);
+  for (const params of reads) {
+    // Disabled and archived reports and archived sites stay out in every case.
+    expect(params.get('is_active')).toBe('eq.true');
+    expect(params.get('archived_at')).toBe('is.null');
+    expect(params.get('sites_pa.archived_at')).toBe('is.null');
+    expect(params.get('sites_pa.or')).toBe(inactiveSites ? null : '(is_active.eq.true,is_active.is.null)');
+  }
+});
+
+it('(#524 AT1 failure) readReportPage gives a non-admin the default site scope even when a caller passes includeInactiveSite', async () => {
+  const reads: URLSearchParams[] = [];
+  fetchMock.mockImplementation(async (input, init) => {
+    reads.push(new URL(String(input)).searchParams);
+    return reply([], init);
+  });
+
+  await page(owner, 'who=all', { view: 'v2', includeInactive: true, includeInactiveSite: true });
+  expect(reads.length).toBeGreaterThan(0);
+  for (const params of reads) {
+    expect(params.get('is_active')).toBe('eq.true');
+    expect(params.get('sites_pa.or')).toBe('(is_active.eq.true,is_active.is.null)');
+  }
+});
+
+it.each(['QA', 'Nora Nologin'])('(QA S5-PM-40) a search for %s keeps the site restrictions on the only sites_pa embed', async (q) => {
+  const reads: URL[] = [];
+  fetchMock.mockImplementation(async (input, init) => {
+    const url = new URL(String(input));
+    reads.push(url);
+    return reply(url.pathname.endsWith('/sites_pa') ? [{ id: 7 }, { id: 8 }] : [], init);
+  });
+
+  await page(admin, `who=all&q=${encodeURIComponent(q)}`, { view: 'v2' });
+  const reports = reads.filter((url) => url.pathname.endsWith('/form_responses'));
+  expect(reports.length).toBeGreaterThan(0);
+  for (const { searchParams: params } of reports) {
+    // A second embed of sites_pa with its own filters takes over the sites_pa.* filters in PostgREST.
+    expect(params.get('select')).not.toMatch(/:sites_pa/);
+    expect([...params.keys()].filter((key) => key.startsWith('search_site'))).toEqual([]);
+    expect(params.get('sites_pa.archived_at')).toBe('is.null');
+    expect(params.get('sites_pa.or')).toBe('(is_active.eq.true,is_active.is.null)');
+    expect(params.get('or')).toContain('site_id.in.(7,8)');
+  }
 });

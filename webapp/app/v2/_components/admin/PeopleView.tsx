@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useId, useRef, useState } from 'react';
 import { AlertCircle, ArrowLeft, CheckSquare, ChevronRight, Download, FileUp, Loader2, Plus, ShieldCheck, SlidersHorizontal, TriangleAlert, UserX } from 'lucide-react';
 import { api } from '@/lib/api/v1/client';
@@ -22,6 +23,7 @@ import { SavedViews } from './people/SavedViews';
 import { MergeSheet } from './people/IdentityDialogs';
 import { NewPersonSheet } from './people/NewPersonSheet';
 import { PersonSheet, type SuperAccess } from './people/PersonSheet';
+import { PendingLogins } from './people/PendingLogins';
 
 /* US 1.0.7 (F016): one person per volunteer, family or organization, with a permanent member number. The server
    actions (utils/person-actions.ts) check the admin role again; this page only decides what is drawn.
@@ -45,7 +47,9 @@ export default function PeopleView() {
   const levels = useApi(isAdmin ? 'membership:levels:all' : null, () => listLevels(true));
   const groups = useApi(isAdmin && GROUPS_ENABLED ? 'membership:groups' : null, () => listGroups(true));
   const groupMembers = useApi(isAdmin && GROUPS_ENABLED && filters.group ? `membership:group:${filters.group}` : null, () => listGroupMembers(Number(filters.group)));
-  const [openId, setOpenId] = useState<number | null>(null);
+  // #528: Accounts links here with ?person=<id>, so an admin lands on the editable person sheet.
+  const opened = Number(useSearchParams().get('person'));
+  const [openId, setOpenId] = useState<number | null>(Number.isInteger(opened) && opened > 0 ? opened : null);
   const [creating, setCreating] = useState(false);
   const [merge, setMerge] = useState<{ survivor: PersonSummary; loser: PersonSummary | null } | null>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -118,6 +122,14 @@ export default function PeopleView() {
 
       <main className="mx-auto max-w-3xl px-4 pt-2 md:px-8" style={tabBarPadding}>
         {isAdmin && (
+          <PendingLogins
+            onOpen={(id, e) => {
+              remember(e);
+              setOpenId(id);
+            }}
+          />
+        )}
+        {isAdmin && (
           <DashboardStrip
             result={dash}
             filters={filters}
@@ -130,6 +142,7 @@ export default function PeopleView() {
         {isAdmin && (
           <Duplicates
             result={dupes}
+            term={term}
             canMerge={superAccess.isSuperUser}
             onReview={(d, e) => {
               remember(e);
@@ -237,7 +250,7 @@ export default function PeopleView() {
           }}
         />
       )}
-      {openId !== null && (
+      {isAdmin && openId !== null && (
         <PersonSheet
           key={openId}
           id={openId}
@@ -501,16 +514,20 @@ function PersonRow({
 
 function Duplicates({
   result,
+  term,
   canMerge,
   onReview,
 }: {
   result: { data?: DuplicateSuggestion[]; error: Error | null; refetch: () => void };
+  /** F010b (#500): the People search; a pair stays when either person matches it. */
+  term: string;
   /** Only a Super-User can merge; others still see the suggestions. */
   canMerge: boolean;
   onReview: (d: DuplicateSuggestion, e: React.MouseEvent<HTMLElement>) => void;
 }) {
   if (result.error) return <ErrorState title="Possible duplicates didn’t load" error={result.error} onRetry={result.refetch} />;
   if (!result.data?.length) return null;
+  const pairs = result.data.filter((d) => matches(d.a, term) || matches(d.b, term));
   return (
     <section aria-labelledby="people-dupes">
       <SectionTitle id="people-dupes">Possible duplicates</SectionTitle>
@@ -518,8 +535,9 @@ function Duplicates({
         These are only suggestions. The app never merges people on its own. Two people can share a name, for example a father and
         son: check their emails and sites, and leave them apart if they are different people.
       </p>
-      <ul className={`${card} mt-2 divide-y divide-[var(--line)] overflow-hidden`}>
-        {result.data.map((d) => (
+      {pairs.length === 0 && <p className="mt-2 text-sm text-[var(--ink-2)]">No possible duplicates match this search.</p>}
+      <ul hidden={pairs.length === 0} className={`${card} mt-2 divide-y divide-[var(--line)] overflow-hidden`}>
+        {pairs.map((d) => (
           <li key={`${d.a.id}-${d.b.id}`} className="flex items-center gap-3 py-3 pr-3 pl-4">
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">

@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, FileUp, Loader2, Route, Upload, X } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { saveGpxTrack } from '@/utils/gpx-track-actions';
-import { getGpxTracksBySite, type GpxTrackSummary } from '@/utils/supabase/tracks';
+import { getGpxTracksBySite, getSiteVisits, type GpxTrackSummary, type GpxTrackVisit } from '@/utils/supabase/tracks';
+import { formatDate } from '@/lib/dates';
 
 // Matches the bucket that 20261020000000_create_gpx_tracks.sql creates.
 // The name is repeated here because a 'use server' module cannot export a value.
@@ -16,6 +17,13 @@ interface FileStatus {
   fileName: string;
   state: 'saving' | 'saved' | 'refused';
   message?: string;
+}
+
+const LATEST_TRACKS = 5;
+
+function visitLabel(visit: GpxTrackVisit): string {
+  const date = formatDate(visit.inspectionDate ?? visit.createdAt);
+  return visit.inspectionNo ? `${date} · ${visit.inspectionNo}` : date;
 }
 
 export function canUploadGpxTracks(
@@ -50,6 +58,12 @@ export default function GpxTrackUpload({ siteId }: { siteId: number }) {
   const [statuses, setStatuses] = useState<FileStatus[]>([]);
   const [tracks, setTracks] = useState<GpxTrackSummary[]>([]);
   const [tracksVersion, setTracksVersion] = useState(0);
+  const [visits, setVisits] = useState<GpxTrackVisit[] | null>(null);
+  const [visitsError, setVisitsError] = useState<string | null>(null);
+  const [visitId, setVisitId] = useState<number | null>(null);
+  const [showOlder, setShowOlder] = useState(false);
+  const visitSelectId = useId();
+  const visitsLoading = visits === null;
 
   useEffect(() => {
     if (!open) return;
@@ -66,26 +80,56 @@ export default function GpxTrackUpload({ siteId }: { siteId: number }) {
     };
   }, [open, siteId, tracksVersion]);
 
-  const close = () => {
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    getSiteVisits(siteId)
+      .then((list) => {
+        if (!cancelled) setVisits(list);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setVisits([]);
+          setVisitsError('The visits did not load. Close this and try again.');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, siteId]);
+
+  // Every close path clears the visit choice, so a reopened dialog cannot reuse the
+  // previous visit for a new upload.
+  const close = useCallback(() => {
     if (busy) return;
     setOpen(false);
     setStatuses([]);
-  };
+    setVisits(null);
+    setVisitsError(null);
+    setVisitId(null);
+    setShowOlder(false);
+  }, [busy]);
 
-  // Escape closes the dialog, unless an upload is running.
+  // Escape closes the dialog the same way, unless an upload is running.
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || busy) return;
-      setOpen(false);
-      setStatuses([]);
+      if (event.key === 'Escape') close();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, busy]);
+  }, [open, close]);
 
   const runUploads = async (files: File[]) => {
     if (files.length === 0 || busy) return;
+    if (visitId === null) {
+      setStatuses(files.map((file) => ({
+        fileName: file.name,
+        state: 'refused' as const,
+        message: 'Choose the visit this track belongs to.',
+      })));
+      return;
+    }
 
     setBusy(true);
     setStatuses(files.map((file) => ({ fileName: file.name, state: 'saving' as const })));
@@ -140,7 +184,7 @@ export default function GpxTrackUpload({ siteId }: { siteId: number }) {
           continue;
         }
 
-        const result = await saveGpxTrack(siteId, path, file.name);
+        const result = await saveGpxTrack(siteId, path, file.name, visitId);
         if (!result.success) {
           fail(result.error ?? 'The track could not be saved.');
           continue;
@@ -172,7 +216,11 @@ export default function GpxTrackUpload({ siteId }: { siteId: number }) {
   return (
     <>
       <button
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setVisits(null);
+          setVisitsError(null);
+          setOpen(true);
+        }}
         className="w-full flex items-center justify-center gap-2 bg-white text-brand-deep font-bold py-3 px-6 rounded-2xl border-2 border-border-soft shadow-sm hover:border-brand-sage hover:bg-page-cream transition-all"
         data-testid="gpx-upload-button"
       >
@@ -213,6 +261,32 @@ export default function GpxTrackUpload({ siteId }: { siteId: number }) {
             </div>
 
             <div className="p-6 overflow-y-auto">
+              <div className="mb-4">
+                <label htmlFor={visitSelectId} className="mb-1 block text-sm font-semibold text-brand-deep">
+                  Visit
+                </label>
+                <select
+                  id={visitSelectId}
+                  value={visitId ?? ''}
+                  onChange={(event) => setVisitId(event.target.value ? Number(event.target.value) : null)}
+                  disabled={busy || visitsLoading}
+                  className="w-full rounded-xl border-2 border-input-border-strong bg-white px-3 py-2.5 text-sm text-text-primary classic-field-focus focus:border-brand-primary"
+                >
+                  <option value="">Choose the visit for these tracks</option>
+                  {(visits ?? []).map((visit) => (
+                    <option key={visit.id} value={visit.id}>{visitLabel(visit)}</option>
+                  ))}
+                </select>
+                {visitsError && (
+                  <p role="alert" className="mt-2 text-sm text-error">{visitsError}</p>
+                )}
+                {!visitsLoading && !visitsError && (visits?.length ?? 0) === 0 && (
+                  <p className="mt-2 text-sm text-text-muted">
+                    No visits are recorded for this site yet. Add an inspection report first.
+                  </p>
+                )}
+              </div>
+
               <div
                 onDrop={onDrop}
                 onDragOver={(event) => {
@@ -230,7 +304,7 @@ export default function GpxTrackUpload({ siteId }: { siteId: number }) {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={busy}
+                  disabled={busy || visitId === null}
                   className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-primary px-5 py-3 font-semibold text-white disabled:opacity-60"
                   data-testid="gpx-choose-files"
                 >
@@ -286,13 +360,26 @@ export default function GpxTrackUpload({ siteId }: { siteId: number }) {
                     {tracks.length} saved {tracks.length === 1 ? 'track' : 'tracks'} on this site
                   </p>
                   <ul className="mt-2 max-h-40 overflow-y-auto text-sm text-text-muted space-y-1 list-disc pl-5">
-                    {tracks.map((track) => (
+                    {(showOlder ? tracks : tracks.slice(0, LATEST_TRACKS)).map((track) => (
                       <li key={track.id}>
                         {track.originalFileName} ({track.trackPointCount} track{' '}
-                        {track.trackPointCount === 1 ? 'point' : 'points'})
+                        {track.trackPointCount === 1 ? 'point' : 'points'}) ·{' '}
+                        {track.visit
+                          ? `Visit ${formatDate(track.visit.inspectionDate ?? track.visit.createdAt)}${track.visit.inspectionNo ? ` · ${track.visit.inspectionNo}` : ''}`
+                          : 'No visit recorded'}
                       </li>
                     ))}
                   </ul>
+                  {tracks.length > LATEST_TRACKS && (
+                    <button
+                      type="button"
+                      aria-expanded={showOlder}
+                      onClick={() => setShowOlder(!showOlder)}
+                      className="mt-2 min-h-11 text-sm font-semibold text-brand-primary underline"
+                    >
+                      {showOlder ? 'Show only the latest 5' : `Show older files (${tracks.length - LATEST_TRACKS})`}
+                    </button>
+                  )}
                 </div>
               )}
             </div>

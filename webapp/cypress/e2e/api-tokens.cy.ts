@@ -6,7 +6,7 @@ const TOKEN_NAME = `Cypress token ${Date.now()}`;
 function loginAsAdmin() {
   cy.visit('http://localhost:3000/');
   cy.get('#email').type(Cypress.env('ADMIN_EMAIL'));
-  cy.get('#password').type(Cypress.env('ADMIN_PASSWORD'));
+  cy.get('#password').type(Cypress.env('ADMIN_PASSWORD'), { log: false });
   cy.get('button.font-bold').click();
   cy.url().should('include', '/sites', { timeout: 15000 });
 }

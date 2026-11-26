@@ -161,6 +161,10 @@ describe('(1.0.7 FA-9) groups feature switch', () => {
 describe('(1.0.7 FA-1) merge with a choice per field', () => {
   const ann = person(1, 'Ann Lee', { first_name: 'Ann', address_street: '1 Main St', address_city: 'Edmonton', pronouns: 'she/her', biography: 'Birder', member_since: '2020-01-01', membership_type: 'paid_annual', membership_levels: LEVEL });
   const anne = person(2, 'Anne Lee', { first_name: 'Anne', address_street: '9 Oak Rd', address_city: 'Calgary', address_province: 'AB', pronouns: null, biography: 'Birder', member_since: '2019-06-01', membership_type: 'lifetime', membership_levels: { ...LEVEL, name: 'Lifetime', renewal_mode: 'never', renewal_months: null } });
+  // The caller is person 1, and the people mock returns person 1 for the Super-User query too.
+  beforeEach(() => {
+    tables.person_logins = [{ person_id: 1 }];
+  });
 
   it('passes the choices to the database as p_choices', async () => {
     expect(await mergePeople(1, 2, 'Same person', { address: 'loser', name: 'survivor' })).toEqual({ success: true, data: { logId: 7 } });
@@ -205,6 +209,42 @@ describe('(1.0.7 FA-1) merge with a choice per field', () => {
     expect(await getMergePreview(1, 99)).toBeNull();
     signIn('steward');
     expect(await getMergePreview(1, 2)).toBeNull();
+  });
+
+  // F010g: the preview lists the inspection number of each report that moves.
+  it('lists each moving report, its logins\' reports then credits, with a null number when it has none', async () => {
+    tables.people = peopleTable([ann, { ...anne, person_logins: [{ auth_user_id: 'u2' }] }]);
+    tables.form_responses = [{ id: 11, inspection_no: '2026-0042' }];
+    tables.person_report_credits = [{ form_responses: { id: 123, inspection_no: null, archived_at: null } }];
+    const preview = await getMergePreview(1, 2);
+    expect(preview?.reports).toEqual([{ id: 11, inspectionNo: '2026-0042' }, { id: 123, inspectionNo: null }]);
+    const reportQuery = made('form_responses');
+    expect(reportQuery).toContainEqual(['in', ['user_id', ['u2']]]);
+    expect(reportQuery).toContainEqual(['is', ['archived_at', null]]);
+    expect(made('person_report_credits')).toContainEqual(['eq', ['person_id', 2]]);
+  });
+
+  it('lists a report once when it is both owned by the login and credited to the same person', async () => {
+    tables.people = peopleTable([ann, { ...anne, person_logins: [{ auth_user_id: 'u2' }] }]);
+    tables.form_responses = [{ id: 11, inspection_no: '2026-0042' }];
+    tables.person_report_credits = [{ form_responses: { id: 11, inspection_no: '2026-0042', archived_at: null } }];
+    expect((await getMergePreview(1, 2))?.reports).toEqual([{ id: 11, inspectionNo: '2026-0042' }]);
+  });
+
+  it('lists no reports for a person with none, and does not read reports without a login', async () => {
+    tables.people = peopleTable([ann, anne]);
+    tables.form_responses = [{ id: 11, inspection_no: '2026-0042' }];
+    tables.person_report_credits = [];
+    expect((await getMergePreview(1, 2))?.reports).toEqual([]);
+    expect(calls.form_responses).toBeUndefined();
+  });
+
+  it('gives an admin who is not a Super-User nothing, and reads no reports', async () => {
+    tables.people = peopleTable([ann, anne]);
+    tables.person_logins = [{ person_id: 3 }];
+    expect(await getMergePreview(1, 2)).toBeNull();
+    expect(calls.form_responses).toBeUndefined();
+    expect(calls.person_report_credits).toBeUndefined();
   });
 });
 

@@ -38,9 +38,9 @@ function login(email: string, password: string) {
 }
 
 function logout() {
-  cy.get('button[title="Open menu"]').click();
-  cy.contains('Logout').should('exist');
-  cy.contains('button', 'Logout').click();
+  // The profile itself is the legacy page, so go to the v2 settings page that holds Sign out.
+  cy.visit('/v2/me/settings');
+  cy.contains('button', 'Sign out').should('be.visible').click();
 }
 
 // Signs in through the Supabase auth API and returns the user's access token.

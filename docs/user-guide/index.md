@@ -8,6 +8,7 @@ illustrated procedures and troubleshooting for members, stewards and admins.
 
 | Page | For | What it shows |
 | --- | --- | --- |
+| [Screen reference](screen-reference.md) | Everyone | An index of production and demo screenshots with a short description for each screen. |
 | [Steward guide](steward.md) | Stewards | Sign up, sign in, find a site, inspect a site, upload a GPX track, see your reports, photos and profile. |
 | [Admin guide](admin.md) | Admins | Approve accounts, manage stewards, manage sites, manage reports and photos, export data. |
 | [Activity points and the gamification questions](activity-points.md) | Everyone | How the points work, when they reset, the admin views, and the download options. |
@@ -34,9 +35,8 @@ The full permission rules are in the [User Model](../user-model.md).
 
 ## About the screenshots
 
-The screenshots come from a local copy of the app with demo data (demo protected areas, sites, reports and
-people). They do not show real users or real reports. Screens from the proof of concept come from the
-`sprint-4` branch.
+The walkthroughs use local demo data. The [screen reference](screen-reference.md) identifies the source of
+each image. Screens from the proof of concept come from the `sprint-4` branch.
 
 The local copy has no Protomaps map key. For this reason, the map screenshots show the site boundaries,
 the pins and the GPX tracks on a plain background. In production, the same maps show a basemap with roads,

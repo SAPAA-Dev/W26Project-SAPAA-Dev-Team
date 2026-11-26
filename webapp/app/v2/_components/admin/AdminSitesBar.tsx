@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import SitePhotoCleanupButton from '@/components/admin/SitePhotoCleanupButton';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Archive, EyeOff, FileDown, FileUp, History, Loader2, MoreHorizontal, Plus, RotateCcw, Trash2 } from 'lucide-react';
@@ -243,6 +244,7 @@ function ArchivedSheet({
         title="Archived sites"
         description="Hidden everywhere. Restore brings a site back with its reports."
       >
+        <SitePhotoCleanupButton />
         {error ? (
           <ErrorState title="Archived sites didn’t load" error={error} onRetry={retry} />
         ) : !list ? (
@@ -285,9 +287,9 @@ function ArchivedSheet({
       <DeleteSite
         site={target}
         onClose={() => setTarget(null)}
-        onDone={(name) => {
+        onDone={(name, photoCleanupPending) => {
           setTarget(null);
-          toast(`${name} deleted for good.`);
+          toast(photoCleanupPending ? `${name} deleted. Photo cleanup is pending. Use Retry photo cleanup.` : `${name} deleted for good.`);
           refreshSite(null, { site: true });
         }}
       />
@@ -295,7 +297,7 @@ function ArchivedSheet({
   );
 }
 
-function DeleteSite({ site, onClose, onDone }: { site: AdminSite | null; onClose: () => void; onDone: (name: string) => void }) {
+function DeleteSite({ site, onClose, onDone }: { site: AdminSite | null; onClose: () => void; onDone: (name: string, photoCleanupPending: boolean) => void }) {
   const [impact, setImpact] = useState<SiteDeleteImpact | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -323,8 +325,8 @@ function DeleteSite({ site, onClose, onDone }: { site: AdminSite | null; onClose
     setBusy(true);
     setError(null);
     try {
-      await permanentlyDeleteSite(site.id);
-      onDone(site.namesite);
+      const result = await permanentlyDeleteSite(site.id);
+      onDone(site.namesite, result.photoCleanupPending === true);
     } catch (e) {
       setError(errMsg(e, 'The site was not deleted. Try again.'));
     } finally {
@@ -337,7 +339,7 @@ function DeleteSite({ site, onClose, onDone }: { site: AdminSite | null; onClose
       open={!!site}
       onClose={onClose}
       title={`Delete ${site?.namesite ?? 'site'} for good?`}
-      description="This permanently deletes the site. The inspection records stay in the database and lose their site link. Map boundaries stay on the map."
+      description="This permanently deletes the site. The inspection records stay in the database and lose their site link. Unshared condition and completion photos are also deleted. Map boundaries stay on the map."
       confirmLabel={busy ? 'Deleting' : 'Delete for good'}
       busy={busy}
       ready={!!rows}

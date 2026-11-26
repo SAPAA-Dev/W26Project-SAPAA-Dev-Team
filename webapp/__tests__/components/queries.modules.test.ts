@@ -55,7 +55,7 @@ describe('query module split (#379)', () => {
 
   it('(#379 AT1 failure) keeps private helpers and constants out of the public exports', () => {
     const actions = Object.values(domains).flatMap((domain) => Object.keys(domain));
-    expect(actions).toHaveLength(62);
+    expect(actions).toHaveLength(64);
     expect(new Set(actions).size).toBe(actions.length);
     expect(Object.keys(queries).sort()).toEqual(actions.sort());
     for (const exportedActions of [queries, ...Object.values(domains)]) {
@@ -72,7 +72,7 @@ describe('query module split (#379)', () => {
     {
       domain: 'tracks', run: () => tracks.getGpxTracksBySite(7),
       data: [{ id: 2, original_file_name: 'visit.gpx', track_point_count: 3, created_at: '2026-11-01' }],
-      expected: [{ id: 2, originalFileName: 'visit.gpx', trackPointCount: 3, createdAt: '2026-11-01' }],
+      expected: [{ id: 2, originalFileName: 'visit.gpx', trackPointCount: 3, createdAt: '2026-11-01', visit: null }],
       returnsNullOnError: false,
     },
     {

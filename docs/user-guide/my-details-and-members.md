@@ -30,14 +30,18 @@ admin. The app does not take payments. SAPAA does not use groups in 2026, so the
 
 Once a year, every member agrees to the SAPAA terms and conditions.
 
-1. Select **You**. If you have not accepted this year's terms, a banner says
-   **Accept this year's terms**.
-2. Read the terms. The link is in **Settings** > **Terms and conditions**.
-3. Select **Accept**.
+1. Open **You** and find **Membership**. If acceptance is due, the section shows
+   **Accept this year’s terms**.
+2. Select **Read the terms** and read them. Return to **You**.
+3. Select **Accept**. If the save fails, check the error and select **Accept** again.
 
-The banner goes away. For a household or an organization, the person who set up the account
-accepts the terms for everyone. Frank's supplied transcript asks members to click Accept each
-year. The app also has an admin action to record acceptance; whether that action remains is an
+The **Membership terms** section shows the accepted year and stays visible when you return to
+**You**. The next acceptance is due when the next calendar year begins in Edmonton. These are
+the annual membership terms. The terms you accept when requesting access follow their own rules.
+
+For a household or an organization, the person who set up the account accepts the terms for
+everyone. Frank's supplied transcript asks members to click **Accept** each year.
+The app also has an admin action to record acceptance. Its future use is an
 [open decision](../poc-client-requirements.md#source-conflicts-and-open-decisions).
 
 A new membership is **Pending** until an admin approves it, and an admin approves it only after
@@ -89,6 +93,16 @@ asks. Until November 9, 2026 there was a switch to hide them; it is gone. Your a
 emergency contact are never shown to other members.
 
 You can do this from any of your logins. All your logins open the same details.
+
+After a successful save, the sheet closes. **Edit my details** is disabled while the page says
+**Loading saved details…**. When the button is available again, reopen the sheet to see the saved
+values. You do not need to reload the page. If a save fails, the sheet keeps your typed text and
+shows an error. Correct the problem, then save again.
+
+Uploading a photo keeps the sheet open. If the profile cannot load after the upload, the sheet
+shows an error and **Try again**. Your unsaved text stays in the sheet during the failed read
+and the retry. **Try again** only loads the profile; it does not save your other details or
+upload the photo again.
 
 To change your display name, select **Edit profile**. Edit my details has no display name field.
 T-shirt size is the only new form field for US 9.0.1.

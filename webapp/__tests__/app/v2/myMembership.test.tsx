@@ -1,10 +1,11 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import MyMembership from '@/app/v2/me/MyMembership';
 import { invalidate } from '@/app/v2/_lib/useApi';
 import * as actions from '@/utils/person-actions';
 import * as membershipActions from '@/utils/membership-actions';
-import type { CustomFieldValue, PersonProfile } from '@/lib/personTypes';
+import type { CustomFieldValue, PersonProfile, PersonProfileInput } from '@/lib/personTypes';
 
 jest.mock('@/utils/person-actions', () => ({
   getMyProfile: jest.fn(),
@@ -63,6 +64,8 @@ beforeEach(() => {
   ma.getMyGroups.mockResolvedValue([]);
   ma.getMyFieldValues.mockResolvedValue([]);
 });
+
+afterEach(realNow);
 
 describe('US 9.0.1 contact and emergency details', () => {
   const shirt = (value: string | null): CustomFieldValue => ({
@@ -199,6 +202,169 @@ describe('US 9.0.1 contact and emergency details', () => {
   });
 });
 
+describe('(1.0.7 AT14, 9.0.1 AT2) saved details after reopening the editor', () => {
+  const open = async () => {
+    const buttons = await screen.findAllByRole('button', { name: 'Edit my details' });
+    await waitFor(() => buttons.forEach((button) => expect(button).toBeEnabled()));
+    await act(async () => fireEvent.click(buttons[0]));
+    return screen.getByRole('dialog', { name: 'Edit my details' });
+  };
+
+  it.each([
+    ['Biography', 'Updated biography. Final character: Z', false],
+    ['Biography', 'Updated biography. Final character: Z', true],
+    ['Emergency contact phone', '780 555 0199', false],
+  ] as const)('(1.0.7 AT14, 9.0.1 AT2) waits for the saved %s "%s" before reopening; Tab first: %s', async (label, value, tabFirst) => {
+    const user = userEvent.setup();
+    let stored = { ...mine(), missingRequired: ['Street address'] };
+    let finishRead: (value: typeof stored) => void = () => {};
+    const pendingRead = new Promise<typeof stored>((resolve) => { finishRead = resolve; });
+    m.getMyProfile.mockImplementation(async () => stored).mockResolvedValueOnce(stored).mockReturnValueOnce(pendingRead);
+    m.updateMyProfile.mockImplementation(async (patch: PersonProfileInput) => {
+      stored = { ...stored, profile: {
+        ...stored.profile, biography: patch.biography ?? null, nickname: patch.nickname ?? null,
+        emergencyContact: { ...stored.profile.emergencyContact, ...patch.emergencyContact },
+      } };
+      return { success: true };
+    });
+    render(<MyMembership />);
+    const dialog = await open();
+    const field = within(dialog).getByLabelText(label);
+    await user.clear(field);
+    await user.type(field, value);
+    if (tabFirst) await user.tab();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
+    expect(m.getMyProfile).toHaveBeenCalledTimes(2);
+    const buttons = screen.getAllByRole('button', { name: 'Edit my details' });
+    expect(buttons).toHaveLength(2);
+    buttons.forEach((button) => {
+      expect(button).toBeDisabled();
+      fireEvent.click(button);
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Profile update' })).toHaveTextContent('Loading saved details');
+    await act(async () => finishRead(stored));
+    const reopened = await open();
+    expect(within(reopened).getByLabelText(label)).toHaveValue(value);
+    fireEvent.change(within(reopened).getByLabelText('Nickname'), { target: { value: 'Annie' } });
+    fireEvent.click(within(reopened).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(m.updateMyProfile).toHaveBeenCalledTimes(2));
+    expect(label === 'Biography' ? stored.profile.biography : stored.profile.emergencyContact.phone).toBe(value);
+  });
+
+  it.each(['refused', 'network'] as const)('(1.0.7 AT14, 9.0.1 AT2) retains typed text and permits retry after a %s save failure', async (failure) => {
+    m.updateMyProfile.mockResolvedValue({ success: true });
+    if (failure === 'refused') m.updateMyProfile.mockResolvedValueOnce({ success: false, error: 'The change could not be saved.' });
+    else m.updateMyProfile.mockRejectedValueOnce(new Error('No network.'));
+    render(<MyMembership />);
+    const dialog = await open();
+    fireEvent.change(within(dialog).getByLabelText('Biography'), { target: { value: 'Updated biography.' } });
+    fireEvent.change(within(dialog).getByLabelText('Emergency contact phone'), { target: { value: '780 555 0199' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(failure === 'refused' ? 'The change could not be saved.' : 'No network.');
+    expect(dialog).toHaveAttribute('open');
+    expect(within(dialog).getByLabelText('Biography')).toHaveValue('Updated biography.');
+    expect(within(dialog).getByLabelText('Emergency contact phone')).toHaveValue('780 555 0199');
+    expect(m.getMyProfile).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
+    expect(m.updateMyProfile).toHaveBeenLastCalledWith(expect.objectContaining({ biography: 'Updated biography.', emergencyContact: expect.objectContaining({ phone: '780 555 0199' }) }));
+  });
+
+  it('(1.0.7 AT14, 9.0.1 AT2) retries a failed profile refresh before it permits editing', async () => {
+    const saved = mine({ biography: 'Updated biography.' });
+    m.getMyProfile.mockResolvedValueOnce(mine()).mockRejectedValueOnce(new Error('No network.')).mockResolvedValue(saved);
+    m.updateMyProfile.mockResolvedValue({ success: true });
+    render(<MyMembership />);
+    const dialog = await open();
+    fireEvent.change(within(dialog).getByLabelText('Biography'), { target: { value: 'Updated biography.' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Your membership did not load')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit my details' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Try again/ }));
+    expect(within(await open()).getByLabelText('Biography')).toHaveValue('Updated biography.');
+  });
+
+  it('(1.0.7 AT14) waits for the saved custom fields before it permits editing', async () => {
+    let finishRead: (value: CustomFieldValue[]) => void = () => {};
+    const pendingRead = new Promise<CustomFieldValue[]>((resolve) => { finishRead = resolve; });
+    ma.getMyFieldValues.mockResolvedValueOnce([]).mockReturnValueOnce(pendingRead);
+    m.updateMyProfile.mockResolvedValue({ success: true });
+    render(<MyMembership />);
+    const dialog = await open();
+    fireEvent.change(within(dialog).getByLabelText('Biography'), { target: { value: 'Updated biography.' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
+    expect(screen.getByRole('button', { name: 'Edit my details' })).toBeDisabled();
+    await act(async () => finishRead([]));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit my details' })).toBeEnabled());
+  });
+
+  it('(1.0.7 AT14) retains an open draft while the profile refreshes after a photo upload', async () => {
+    m.getMyProfile.mockResolvedValueOnce(mine()).mockResolvedValue(mine({ photoUrl: 'https://img.test/me.jpg' }));
+    m.setMyPhoto.mockResolvedValue({ success: true, data: { photoUrl: 'https://img.test/me.jpg' } });
+    render(<MyMembership />);
+    const dialog = await open();
+    fireEvent.change(within(dialog).getByLabelText('Biography'), { target: { value: 'Unsaved biography.' } });
+    fireEvent.change(within(dialog).getByLabelText('Upload photo'), { target: { files: [new File(['photo'], 'me.webp', { type: 'image/webp' })] } });
+    await waitFor(() => expect(m.getMyProfile).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByRole('status', { name: 'Profile update' })).toBeEmptyDOMElement());
+    expect(screen.getByRole('dialog', { name: 'Edit my details' })).toBe(dialog);
+    expect(dialog).toHaveAttribute('open');
+    expect(within(dialog).getByLabelText('Biography')).toHaveValue('Unsaved biography.');
+    expect(m.updateMyProfile).not.toHaveBeenCalled();
+  });
+
+  it('(1.0.7 AT14, 9.0.1 AT2) retains an open draft through failed photo refreshes and a successful retry', async () => {
+    const user = userEvent.setup();
+    const refreshed = mine({ photoUrl: 'https://img.test/me.jpg' });
+    let finishRead: (value: typeof refreshed) => void = () => {};
+    const pendingRead = new Promise<typeof refreshed>((resolve) => { finishRead = resolve; });
+    m.getMyProfile.mockResolvedValueOnce(mine())
+      .mockRejectedValueOnce(new Error('No network.'))
+      .mockRejectedValueOnce(new Error('Still no network.'))
+      .mockReturnValueOnce(pendingRead);
+    m.setMyPhoto.mockResolvedValue({ success: true, data: { photoUrl: refreshed.profile.photoUrl } });
+    render(<MyMembership />);
+    const dialog = await open();
+    const biography = within(dialog).getByLabelText('Biography');
+    const emergencyPhone = within(dialog).getByLabelText('Emergency contact phone');
+    fireEvent.change(biography, { target: { value: 'Unsaved biography.' } });
+    fireEvent.change(emergencyPhone, { target: { value: '780 555 0199' } });
+    await user.upload(within(dialog).getByLabelText('Upload photo'), new File(['photo'], 'me.webp', { type: 'image/webp' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('No network.');
+    expect(screen.getByRole('dialog', { name: 'Edit my details' })).toBe(dialog);
+    expect(biography).toHaveValue('Unsaved biography.');
+    expect(emergencyPhone).toHaveValue('780 555 0199');
+    expect(within(dialog).getByRole('button', { name: 'Remove photo' })).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Still no network.');
+    expect(screen.getByRole('dialog', { name: 'Edit my details' })).toBe(dialog);
+    expect(biography).toHaveValue('Unsaved biography.');
+    expect(emergencyPhone).toHaveValue('780 555 0199');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(m.getMyProfile).toHaveBeenCalledTimes(4));
+    expect(screen.getByRole('dialog', { name: 'Edit my details' })).toBe(dialog);
+    expect(biography).toHaveValue('Unsaved biography.');
+    fireEvent.change(biography, { target: { value: 'Unsaved biography. Still editing.' } });
+    await act(async () => finishRead(refreshed));
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Edit my details' })).toBe(dialog);
+    expect(within(dialog).getByLabelText('Biography')).toBe(biography);
+    expect(biography).toHaveValue('Unsaved biography. Still editing.');
+    expect(emergencyPhone).toHaveValue('780 555 0199');
+    expect(m.setMyPhoto).toHaveBeenCalledTimes(1);
+    expect(m.updateMyProfile).not.toHaveBeenCalled();
+    expect(m.setMyEmails).not.toHaveBeenCalled();
+    expect(m.setMyPhones).not.toHaveBeenCalled();
+    expect(ma.setMyFieldValues).not.toHaveBeenCalled();
+  });
+});
+
 describe('(1.0.7 F016f) the membership card', () => {
   it('(1.0.7 F016f) shows the member number, type, membership state and expiry date', async () => {
     render(<MyMembership />);
@@ -248,26 +414,41 @@ describe('(1.0.7 F016f) the membership card', () => {
 });
 
 describe('(1.0.7 F016g) this year’s terms', () => {
-  it('(1.0.7 F016g) shows the banner until the terms are accepted, then clears it', async () => {
+  it('(#526 AT1) replaces the Accept button with a persistent status after acceptance', async () => {
+    const year = Number(jest.requireActual('@/lib/dates').edmontonToday().slice(0, 4));
     m.acceptTermsThisYear.mockImplementation(async () => {
-      m.getMyProfile.mockResolvedValue(mine({ acceptedTermsThisYear: true }));
+      m.getMyProfile.mockResolvedValue(mine({
+        acceptedTermsThisYear: true,
+        termsAcceptances: [{ year, acceptedAt: '2026-11-20T12:00:00Z', recordedByEmail: null }],
+      }));
       return { success: true };
     });
-    render(<MyMembership />);
+    const { unmount } = render(<MyMembership />);
     expect(await screen.findByText('Accept this year’s terms')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Read the terms' })).toHaveAttribute('href', expect.stringContaining('/terms'));
-    fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    const button = screen.getByRole('button', { name: 'Accept' });
+    button.focus();
+    fireEvent.click(button);
     await waitFor(() => expect(m.acceptTermsThisYear).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.queryByText('Accept this year’s terms')).not.toBeInTheDocument());
-    expect(screen.getByRole('status')).toHaveTextContent('terms are accepted');
+    const terms = screen.getByRole('region', { name: 'Membership terms' });
+    const statusHeading = await within(terms).findByRole('heading', { name: /membership terms accepted/i });
+    await waitFor(() => expect(statusHeading).toHaveFocus());
+    expect(within(terms).queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('terms are accepted');
+    unmount();
+    invalidate('my-person');
+    render(<MyMembership />);
+    expect(await screen.findByRole('heading', { name: /membership terms accepted/i })).toBeInTheDocument();
   });
 
-  it('(1.0.7 F016g) keeps the banner and shows the error when accepting fails', async () => {
+  it('(#526 AT1) keeps Accept enabled and shows the error when accepting fails', async () => {
     m.acceptTermsThisYear.mockResolvedValue({ success: false, error: 'Sign in again to accept the terms.' });
     render(<MyMembership />);
     fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Sign in again to accept the terms.');
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled();
     expect(screen.getByText('Accept this year’s terms')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /membership terms accepted/i })).not.toBeInTheDocument();
   });
 
   it('(1.0.7 R-edmonton) names the Edmonton year while UTC is already in the next one', async () => {
@@ -276,19 +457,30 @@ describe('(1.0.7 F016g) this year’s terms', () => {
     try {
       m.acceptTermsThisYear.mockResolvedValue({ success: true });
       render(<MyMembership />);
-      expect(await screen.findByText(/first, then accept for 2026\./)).toBeInTheDocument();
+      expect(await screen.findByText(/Accept the 2026 membership terms after reading them\./)).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
-      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('The 2026 terms are accepted.'));
+      await waitFor(() => expect(screen.getByRole('status', { name: '' })).toHaveTextContent('Your membership terms are accepted.'));
     } finally {
       realNow();
     }
   });
 
-  it('(1.0.7 F016g) shows no banner once the year is accepted', async () => {
-    m.getMyProfile.mockResolvedValue(mine({ acceptedTermsThisYear: true }));
-    render(<MyMembership />);
-    await screen.findByRole('article', { name: /Membership card/ });
-    expect(screen.queryByText('Accept this year’s terms')).not.toBeInTheDocument();
+  it('(#526 AT2) explains re-acceptance when the next Edmonton calendar year begins', async () => {
+    pretendNow('2027-01-01T03:00:00Z');
+    const saved = { year: 2026, acceptedAt: '2026-11-20T12:00:00Z', recordedByEmail: null };
+    m.getMyProfile.mockResolvedValue(mine({ acceptedTermsThisYear: true, termsAcceptances: [saved] }));
+    const { rerender } = render(<MyMembership />);
+    const terms = await screen.findByRole('region', { name: 'Membership terms' });
+    expect(within(terms).getByRole('heading')).toHaveTextContent('2026 membership terms accepted');
+    expect(terms).toHaveTextContent('Accept again when 2027 begins in Edmonton.');
+    expect(within(terms).getByRole('link', { name: 'Read the terms' })).toHaveAttribute('href', expect.stringContaining('/terms'));
+    expect(within(terms).queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
+    realNow();
+    pretendNow('2027-01-01T08:00:00Z');
+    rerender(<MyMembership />);
+    expect(await screen.findByRole('button', { name: 'Accept' })).toBeEnabled();
+    expect(screen.getByRole('region', { name: 'Membership terms' })).toHaveTextContent('Accept the 2027 membership terms');
+    expect(screen.queryByRole('heading', { name: /membership terms accepted/i })).not.toBeInTheDocument();
   });
 });
 
@@ -344,6 +536,36 @@ describe('(1.0.7 F016d) Edit my details', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('The biography must be 500 characters or fewer.');
     expect(dialog).toHaveAttribute('open');
+  });
+
+  it('(#501) shows my first and last name to edit, not other names, and does not say an admin manages my name', async () => {
+    const dialog = await open();
+    expect(within(dialog).getByLabelText('First name')).toHaveValue('Ann');
+    expect(within(dialog).getByLabelText('Last name')).toHaveValue('Lee');
+    expect(within(dialog).queryByLabelText('Other names')).not.toBeInTheDocument();
+    expect(dialog).toHaveTextContent('Your membership and sign-in details are managed by an admin.');
+  });
+
+  it('(#501) saves my first and last name through my own action', async () => {
+    m.updateMyProfile.mockResolvedValue({ success: true });
+    const dialog = await open();
+    fireEvent.change(within(dialog).getByLabelText('First name'), { target: { value: ' Annabel ' } });
+    fireEvent.change(within(dialog).getByLabelText('Last name'), { target: { value: 'Leigh' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(m.updateMyProfile).toHaveBeenCalledWith(expect.objectContaining({ firstName: 'Annabel', lastName: 'Leigh' })));
+    expect(m.updateMyProfile.mock.calls[0][0]).not.toHaveProperty('otherNames');
+    expect(await screen.findByText('Your details were saved.')).toBeInTheDocument();
+  });
+
+  it('(#501) shows a refused name change and keeps the sheet open', async () => {
+    m.updateMyProfile.mockResolvedValue({ success: false, error: 'First name is required.' });
+    const dialog = await open();
+    fireEvent.change(within(dialog).getByLabelText('First name'), { target: { value: '' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('First name is required.');
+    expect(m.updateMyProfile).toHaveBeenCalledWith(expect.objectContaining({ firstName: null }));
+    expect(dialog).toHaveAttribute('open');
+    expect(screen.queryByText('Your details were saved.')).not.toBeInTheDocument();
   });
 
   it('(1.0.7 F016d) uploads my photo through my own action', async () => {

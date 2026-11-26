@@ -11,7 +11,7 @@ import type {
 import { edmontonToday } from '@/lib/dates';
 import { getPersonLabels } from '@/lib/personLabels';
 import { HttpError, type Caller } from './auth';
-import { KEY_TAIL, PHOTO_FAILED, signPhotoUrls } from './conditions';
+import { KEY_TAIL, PHOTO_FAILED, photoWriteError, signPhotoUrls } from './conditions';
 import { db, fetchAll } from './db';
 import { requireAdmin } from './orgConditions';
 import { findSite } from './sites';
@@ -319,7 +319,7 @@ export async function createWorkOrder(caller: Caller, body: unknown): Promise<Wo
       // No half-done state: drop the order (the link on any condition clears itself) and give back the statuses.
       await db().from('work_orders').delete().eq('id', order.id);
       for (const { id } of done) await db().from('site_conditions').update({ status: before.get(id) }).eq('id', id);
-      if (linkError) throw new Error(linkError.message);
+      if (linkError) throw photoWriteError(linkError);
       throw new HttpError(409, 'A condition was linked to another order meanwhile. Nothing was saved.');
     }
   }
@@ -779,7 +779,7 @@ export async function reportWorkOrderDone(caller: Caller, rawId: string, body: u
     .in('status', ['assigned', 'reported_done'])
     .select('id')
     .maybeSingle();
-  if (updateError) throw new Error(updateError.message);
+  if (updateError) throw photoWriteError(updateError);
   if (!reported) throw new HttpError(409, 'The work order changed while you reported it. Reload and try again.');
 
   return { id: (assignment as { id: number }).id, status: 'reported_done' as const };

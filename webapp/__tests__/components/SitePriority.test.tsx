@@ -1,7 +1,13 @@
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import SitePriority from "@/app/detail/[namesite]/SitePriority";
 import { getSitePriority, saveSitePriorityScores } from "@/utils/site-priority-actions";
+
+// Each score is a row of 0-5 radio buttons.
+const pick = (key: string, value: string) =>
+  fireEvent.click(within(screen.getByTestId(`site-priority-input-${key}`)).getByLabelText(value));
+const picked = (key: string, value: string) =>
+  within(screen.getByTestId(`site-priority-input-${key}`)).getByLabelText(value);
 
 jest.mock("@/utils/site-priority-actions", () => ({
   getSitePriority: jest.fn(),
@@ -52,9 +58,9 @@ describe("SitePriority", () => {
     render(<SitePriority siteId={7} isAdmin />);
 
     fireEvent.click(await screen.findByTestId("site-priority-edit"));
-    fireEvent.change(screen.getByTestId("site-priority-input-abuses"), { target: { value: "2" } });
-    fireEvent.change(screen.getByTestId("site-priority-input-biological"), { target: { value: "3" } });
-    fireEvent.change(screen.getByTestId("site-priority-input-time"), { target: { value: "4" } });
+    pick("abuses", "2");
+    pick("biological", "3");
+    pick("time", "4");
     fireEvent.click(screen.getByTestId("site-priority-save"));
 
     await waitFor(() => expect(screen.getByTestId("site-priority-value")).toHaveTextContent("9"));
@@ -68,8 +74,8 @@ describe("SitePriority", () => {
     render(<SitePriority siteId={7} isAdmin />);
 
     fireEvent.click(await screen.findByText("Edit scores"));
-    expect(screen.getByTestId("site-priority-input-abuses")).toHaveValue(2);
-    expect(screen.getByTestId("site-priority-input-time")).toHaveValue(4);
+    expect(picked("abuses", "2")).toBeChecked();
+    expect(picked("time", "4")).toBeChecked();
   });
 
   it("shows the server's refusal and keeps the old priority (2.0.12 AT5)", async () => {
@@ -91,11 +97,64 @@ describe("SitePriority", () => {
     render(<SitePriority siteId={7} isAdmin />);
 
     fireEvent.click(await screen.findByTestId("site-priority-edit"));
-    fireEvent.change(screen.getByTestId("site-priority-input-abuses"), { target: { value: "2" } });
+    pick("abuses", "2");
     fireEvent.click(screen.getByTestId("site-priority-save"));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Each score must be a whole number from 0 to 5.");
     expect(saveSitePriorityScores).toHaveBeenCalledWith(7, { abuses: 2, biological: null, time: null });
+  });
+
+  it("shows the running total only once all three scores are picked (#549)", async () => {
+    (getSitePriority as jest.Mock).mockResolvedValue({ scores: null, priority: null, savedAt: null, needsReassessment: false });
+    render(<SitePriority siteId={7} isAdmin />);
+
+    fireEvent.click(await screen.findByTestId("site-priority-edit"));
+    pick("abuses", "2");
+    pick("biological", "3");
+    expect(screen.getByText(/^Total/)).toHaveTextContent("Total – of 15");
+    pick("time", "5");
+    expect(screen.getByText(/^Total/)).toHaveTextContent("Total 10 of 15");
+  });
+
+  it("sends one save when Save is pressed twice before React re-renders (#549, QA S5-PRI-14)", async () => {
+    (getSitePriority as jest.Mock).mockResolvedValue(SCORED);
+    (saveSitePriorityScores as jest.Mock).mockReturnValue(new Promise(() => {}));
+    render(<SitePriority siteId={7} isAdmin />);
+
+    fireEvent.click(await screen.findByTestId("site-priority-edit"));
+    const save = screen.getByTestId("site-priority-save");
+    act(() => {
+      fireEvent.click(save);
+      fireEvent.click(save);
+    });
+    expect(saveSitePriorityScores).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves focus into the form on open and back to the edit button on Cancel (#549)", async () => {
+    (getSitePriority as jest.Mock).mockResolvedValue(SCORED);
+    render(<SitePriority siteId={7} isAdmin />);
+
+    fireEvent.click(await screen.findByTestId("site-priority-edit"));
+    expect(screen.getByText(/^Score each from/)).toHaveFocus();
+    fireEvent.click(screen.getByText("Cancel"));
+    expect(screen.getByTestId("site-priority-edit")).toHaveFocus();
+  });
+
+  it("returns focus to the edit button after a save (#549)", async () => {
+    (getSitePriority as jest.Mock).mockResolvedValue(SCORED);
+    (saveSitePriorityScores as jest.Mock).mockResolvedValue({ success: true, priority: SCORED });
+    render(<SitePriority siteId={7} isAdmin />);
+
+    fireEvent.click(await screen.findByTestId("site-priority-edit"));
+    fireEvent.click(screen.getByTestId("site-priority-save"));
+    await waitFor(() => expect(screen.getByTestId("site-priority-edit")).toHaveFocus());
+  });
+
+  it("does not take focus when the page loads (#549)", async () => {
+    (getSitePriority as jest.Mock).mockResolvedValue(SCORED);
+    render(<SitePriority siteId={7} isAdmin />);
+
+    expect(await screen.findByTestId("site-priority-edit")).not.toHaveFocus();
   });
 
   it("shows an admin who scored the site, as the person with the member number (1.0.7 MA-connect)", async () => {

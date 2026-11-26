@@ -112,6 +112,12 @@ function exportableImageRows<T extends { content_type: string | null; question_i
   );
 }
 
+// The server sets includeInactiveReports from the caller's role. A disabled report is
+// included only when the admin selected its id, not by "Select all" (#525).
+function includeInactiveForSelection(options: PdfOptions): boolean {
+  return options.includeInactiveReports === true && options.selectedResponseIds !== undefined;
+}
+
 function filterResponsesByOptions(
   responses: import('@/utils/supabase/reports').FormResponse[],
   options: PdfOptions,
@@ -171,7 +177,7 @@ async function fetchMultiSiteData(siteNames: string[], options: PdfOptions): Pro
 
   const keyMap = await getReportQuestionKeyMap();
   const siteIds = siteRows.map(s => s.id);
-  const responsesBySite = await getFormResponsesForSiteIds(siteIds, keyMap);
+  const responsesBySite = await getFormResponsesForSiteIds(siteIds, keyMap, includeInactiveForSelection(options));
 
   const sites: PdfSiteData[] = siteRows.map(site => {
     const raw = responsesBySite.get(site.id) ?? [];
@@ -216,7 +222,10 @@ async function fetchSiteData(siteName: string, options: PdfOptions): Promise<Pdf
   const siteInfo = await getSiteByName(siteName);
   if (!siteInfo.length) throw new Error(`Site not found: ${siteName}`);
 
-  const rawResponses = await getFormResponsesBySite(siteName);
+  // An admin sees disabled reports in the picker. The export includes them only when
+  // the admin selected their ids; "Select all" means the active reports (#525).
+  const includeInactive = includeInactiveForSelection(options);
+  const rawResponses = await getFormResponsesBySite(siteName, { includeInactive });
   const keyMap = await getReportQuestionKeyMap();
   const responses = filterResponsesByOptions(rawResponses, options, keyMap);
 
@@ -266,7 +275,9 @@ async function fetchSingleResponse(responseId: number, options: PdfOptions): Pro
   const siteName = site.namesite;
   const county = site.ab_counties?.county ?? null;
 
-  const allResponses = await getFormResponsesBySite(siteName);
+  // The report menu offers Export PDF for a disabled report to an admin (#525).
+  const includeInactive = options.includeInactiveReports === true;
+  const allResponses = await getFormResponsesBySite(siteName, { includeInactive });
   const singleOnly = allResponses.filter((r) => r.id === responseId);
   const keyMap = await getReportQuestionKeyMap();
   const responses = filterResponsesByOptions(singleOnly, options, keyMap);

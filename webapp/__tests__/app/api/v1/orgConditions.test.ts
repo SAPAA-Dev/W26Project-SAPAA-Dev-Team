@@ -74,7 +74,7 @@ describe('(US 10.0.3) filter the conditions (AT1)', () => {
     expect(signed.fn).toHaveBeenCalledWith(['u1/a.jpg'], 3600);
   });
 
-  it('(US 11.0.4 AT2) returns the signed after photo of a resolved condition', async () => {
+  it('(US 11.0.4 AT2) (#365 AT2) returns the signed after photo of a resolved condition', async () => {
     queue('site_conditions', 'select', {
       data: [row({ id: 3, status: 'resolved', resolved_photo_path: 'u1/after.jpg' })],
     });

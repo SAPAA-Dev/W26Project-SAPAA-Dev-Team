@@ -116,7 +116,7 @@ describe("GET /api/homepage-images/[siteId]", () => {
     const body = await response.json();
 
     expect(response.status).toBe(500);
-    expect(body).toEqual({ error: "DB error" });
+    expect(body).toEqual({ error: "Failed to load images" }); // #559: no raw database message
     expect(uploadsEqMock).toHaveBeenCalledWith("site_id", 207);
   });
 

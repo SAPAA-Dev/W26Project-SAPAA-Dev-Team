@@ -108,3 +108,53 @@ it('retries a failed intent prefetch when its screen opens', async () => {
   expect(fetcher).toHaveBeenCalledTimes(2);
   view.unmount();
 });
+
+it('reports refreshing while an expired cached read is renewed, and not after it settles', async () => {
+  const first = renderHook(() => useApi('hook:refreshing', jest.fn().mockResolvedValue('stale list')));
+  await waitFor(() => expect(first.result.current).toMatchObject({ data: 'stale list', refreshing: false }));
+  first.unmount();
+
+  let finish: (value: string) => void = () => {};
+  const renew = jest.fn(() => new Promise<string>((resolve) => { finish = resolve; }));
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 30_001);
+  try {
+    const second = renderHook(() => useApi('hook:refreshing', renew));
+    expect(second.result.current).toMatchObject({ data: 'stale list', refreshing: true });
+    await act(async () => finish('fresh list'));
+    expect(second.result.current).toMatchObject({ data: 'fresh list', refreshing: false });
+    second.unmount();
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it('(1.0.7 AT14) reports a pending refresh while the previous profile remains visible', async () => {
+  let finishRead: (value: string) => void = () => {};
+  const fetcher = jest.fn().mockResolvedValueOnce('old profile')
+    .mockImplementationOnce(() => new Promise<string>((resolve) => { finishRead = resolve; }));
+  const view = renderHook(() => useApi('refresh:profile', fetcher));
+  expect(view.result.current.refreshing).toBe(true);
+  await waitFor(() => expect(view.result.current.refreshing).toBe(false));
+  act(() => invalidate('refresh:profile'));
+  expect(view.result.current.data).toBe('old profile');
+  expect(view.result.current.refreshing).toBe(true);
+  await act(async () => finishRead('saved profile'));
+  expect(view.result.current.data).toBe('saved profile');
+  expect(view.result.current.refreshing).toBe(false);
+  view.unmount();
+});
+
+it('(1.0.7 AT14) ends a failed refresh and reports the next retry as pending', async () => {
+  const fetcher = jest.fn().mockResolvedValueOnce('old profile')
+    .mockRejectedValueOnce(new Error('No network.')).mockResolvedValueOnce('saved profile');
+  const view = renderHook(() => useApi('refresh:retry', fetcher));
+  await waitFor(() => expect(view.result.current.data).toBe('old profile'));
+  act(() => invalidate('refresh:retry'));
+  await waitFor(() => expect(view.result.current.error?.message).toBe('No network.'));
+  expect(view.result.current.refreshing).toBe(false);
+  act(() => view.result.current.refetch());
+  expect(view.result.current.refreshing).toBe(true);
+  await waitFor(() => expect(view.result.current.data).toBe('saved profile'));
+  expect(view.result.current.refreshing).toBe(false);
+  view.unmount();
+});

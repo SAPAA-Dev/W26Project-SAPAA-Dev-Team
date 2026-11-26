@@ -20,6 +20,7 @@ nav:
   - Home: 'index.md'
   - User Guide:
       - Overview: 'user-guide/index.md'
+      - Screen Reference: 'user-guide/screen-reference.md'
       - Steward Guide: 'user-guide/steward.md'
       - Admin Guide: 'user-guide/admin.md'
       - Activity Points: 'user-guide/activity-points.md'
@@ -34,6 +35,7 @@ nav:
       - Frank's Source Register: 'poc-source-register.md'
       - PoC Backlog: 'poc-backlog-polished.md'
       - PoC Backlog Review: 'poc-backlog-review.md'
+      - Winter Team Handoff: 'winter-handoff.md'
   - Project Management: 'project-management.md'
   - Sprint 4 Review: 'sprint-4-review.md'
   - Sprint 4 and 5 Issue Register: 'sprint-4-5-issues.md'
@@ -50,7 +52,12 @@ nav:
   - Contributing: 'contributing.md'
   - Issues Backlog: 'issues.md'
   - Test Plan: 'test-plan.md'
+  - Sprint 5 QA Environment: 'sprint-5-qa-environment.md'
   - Traceability Matrix: 'traceability-matrix.md'
+  - Sprint 5 Migration Evidence: 'sprint-5-migration-evidence.md'
+  - Sprint 5 QA Evidence and Dependencies: 'sprint-5-qa-results.md'
+  - Sprint 5 QA Admin Accounts: 'sprint-5-qa-admin-accounts.md'
+  - Sprint 5 Draft Release Notes: 'sprint-5-release.md'
   - Sprint 4 Release Checks: 'sprint-4-release.md'
   - Sprint 3 Release Checks: 'sprint-3-release.md'
   - Archive (inherited):

@@ -47,7 +47,11 @@ export default function BoundaryUpload({ slug }: { slug: string }) {
   const [saved, setSaved] = useState(false);
 
   if (me.data?.role !== 'admin') return null;
-  const hasBoundary = sites.data?.find((s) => s.slug === slug)?.hasBoundary;
+  // The list holds only the sites an organization added. The server refuses a boundary for a
+  // government site, so the control shows only for a site in the list.
+  const orgSite = sites.data?.find((s) => s.slug === slug);
+  if (!orgSite) return null;
+  const hasBoundary = orgSite.hasBoundary;
 
   const reset = () => {
     setPicked(null);

@@ -268,6 +268,34 @@ describe('fetchReportData', () => {
     expect(ids).not.toContain(20);
   });
 
+  it('(F004a AT1) reads disabled and unpublished reports for a site export', async () => {
+    mockGetFormResponsesBySite.mockResolvedValue([
+      { ...mockResponses[0], id: 101, is_active: false },
+      { ...mockResponses[1], id: 102, inspection_no: null, is_active: false },
+    ]);
+
+    const result = await fetchReportData({
+      mode: 'site',
+      siteName: 'Elk Island',
+      options: { ...DEFAULT_OPTIONS, selectedResponseIds: [101, 102], includeInactiveReports: true },
+    });
+
+    expect(mockGetFormResponsesBySite).toHaveBeenCalledWith('Elk Island', { includeInactive: true });
+    expect(new Set(result.sites[0].responses.map((r) => r.id))).toEqual(new Set([101, 102]));
+  });
+
+  it('(F004a AT2) reads only active reports when the admin selects all', async () => {
+    mockGetFormResponsesBySite.mockResolvedValue([mockResponses[0]]);
+
+    await fetchReportData({
+      mode: 'site',
+      siteName: 'Elk Island',
+      options: { ...DEFAULT_OPTIONS, includeInactiveReports: true },
+    });
+
+    expect(mockGetFormResponsesBySite).toHaveBeenCalledWith('Elk Island', { includeInactive: false });
+  });
+
   it.each([
     { description: 'a previously queued empty selection', options: { selectedResponseIds: [] } },
     { description: 'a selection with an unknown ID', options: { selectedResponseIds: [999999] } },
@@ -459,6 +487,36 @@ describe('fetchReportData', () => {
     expect(mockGetAttachmentsForResponseIds).not.toHaveBeenCalled();
   });
   
+  it('(F004a AT2) reads only active reports for a multi-site export with no selected ids', async () => {
+    mockGetSitesByNames.mockResolvedValue([
+      { id: 7, namesite: 'Site A', ab_county: null, ab_counties: null },
+    ]);
+    mockGetFormResponsesForSiteIds.mockResolvedValue(new Map([[7, [mockResponses[0]]]]));
+
+    await fetchReportData({
+      mode: 'multi-site',
+      siteNames: ['Site A'],
+      options: { ...DEFAULT_OPTIONS, includeInactiveReports: true },
+    });
+
+    expect(mockGetFormResponsesForSiteIds).toHaveBeenCalledWith([7], expect.anything(), false);
+  });
+
+  it('(F004a AT2) reads disabled reports for a multi-site export with explicit ids', async () => {
+    mockGetSitesByNames.mockResolvedValue([
+      { id: 7, namesite: 'Site A', ab_county: null, ab_counties: null },
+    ]);
+    mockGetFormResponsesForSiteIds.mockResolvedValue(new Map([[7, [mockResponses[0]]]]));
+
+    await fetchReportData({
+      mode: 'multi-site',
+      siteNames: ['Site A'],
+      options: { ...DEFAULT_OPTIONS, includeInactiveReports: true, selectedResponseIds: [10] },
+    });
+
+    expect(mockGetFormResponsesForSiteIds).toHaveBeenCalledWith([7], expect.anything(), true);
+  });
+
   it('(F006 AT2) exports the matching inspections even if another site has no matches', async () => {
     mockGetSitesByNames.mockResolvedValue([
       { id: 1, namesite: 'Site A', ab_county: null, ab_counties: { county: 'County 1' } },
@@ -614,6 +672,27 @@ describe('fetchReportData', () => {
     expect(result.sites[0].responses).toHaveLength(1);
     expect(result.sites[0].responses[0].id).toBe(10);
     expect(mockIs).toHaveBeenCalledWith('archived_at', null);
+  });
+
+  it('(F004a AT1) reads a disabled single report, so its PDF is not empty', async () => {
+    mockSupabaseFrom.mockReturnValue({
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      is: jest.fn().mockReturnThis(),
+      single: jest.fn()
+        .mockResolvedValueOnce({ data: { site_id: 99 }, error: null })
+        .mockResolvedValueOnce({ data: { namesite: 'Elk Island', ab_counties: null }, error: null }),
+    });
+    mockGetFormResponsesBySite.mockResolvedValue([{ ...mockResponses[0], id: 10, is_active: false }]);
+
+    const result = await fetchReportData({
+      mode: 'single',
+      responseId: 10,
+      options: { ...DEFAULT_OPTIONS, includeInactiveReports: true },
+    });
+
+    expect(mockGetFormResponsesBySite).toHaveBeenCalledWith('Elk Island', { includeInactive: true });
+    expect(result.sites[0].responses.map((r) => r.id)).toEqual([10]);
   });
 
   it('US 7.0.1 AT3: includes every photo in a single SIR export, past the bulk cap', async () => {

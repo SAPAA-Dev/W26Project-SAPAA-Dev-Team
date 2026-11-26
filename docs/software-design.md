@@ -108,7 +108,8 @@ One Supabase database holds three groups of tables:
   `attachments`, `homepage_image_uploads`, `sites_pa`, `site_page_fields`, `protected_areas`,
   `people`, `site_stewards`, `socials`, `gpx_tracks`, `export_jobs`, `S26_pdf_jobs`. Sprint 3 added
   `gpx_tracks`, `export_jobs`, `protected_areas.boundary_color` and the priority score columns on
-  `sites_pa`.
+  `sites_pa`. Issue #334 adds `gpx_tracks.form_response_id`, a nullable link to the visit
+  (`form_responses`) the track records.
 - **Access terms.** PR #405 added an `access_terms` row for each version. The
   [save and read functions](proposed-access-terms-contract.md) are in
   `20261110020000_manage_access_terms.sql`. A trigger keeps the text of a published version.
@@ -158,11 +159,16 @@ One Supabase database holds three groups of tables:
 
 A steward or an admin uploads a `.gpx` file in two steps. Step 1 gets a one-use signed upload URL in
 the caller's own folder of `gpx-tracks`, and the browser sends the file straight to the bucket.
-Step 2 sends the key and the file name. `saveGpxTrack` (`utils/gpx-track-actions.ts`) reads the file,
-checks the name, the size and the content, and saves a `gpx_tracks` row. It removes a file that it
-refuses. The site page lists the tracks of the site. The map draws all tracks as lines
-(`GET /api/v1/map/tracks`, `lib/map/gpxTrack.ts`). The uploader or an admin can delete a track.
-The `gpx_tracks` policies and the bucket policies need `role` to be `steward` or `admin`.
+Step 2 sends the key, the file name and the visit (`formResponseId`). `saveGpxTrack`
+(`utils/gpx-track-actions.ts`) reads the file, checks the name, the size and the content, checks
+that the site is visible to the caller and that the visit is a current active report of that site, and saves a `gpx_tracks` row with
+`form_response_id`. It removes a file that it refuses. The site page lists the latest five tracks
+by default and shows the rest on request (#334). Each row names its visit, or says that no visit is
+recorded for an older row. The map draws all tracks as lines (`GET /api/v1/map/tracks`,
+`lib/map/gpxTrack.ts`). The uploader or an admin can delete a track. The `gpx_tracks` policies and
+the bucket policies need `role` to be `steward` or `admin`. Migration `20261120190000` adds the
+nullable column and its index, and drops the old authenticated insert policy so the service-role
+path is the only insert. A human applies it in the Supabase dashboard.
 
 ### Offline map tiles (US 4.0.2)
 
@@ -183,6 +189,13 @@ The proof of concept follows the client's v4.0 document (`docs/poc-backlog-polis
   GeoJSON or KML (US 8.0.2, 8.0.3). The boundary is saved as a `protected_areas` row in the folder
   `Organization uploads`.
 - An admin records the fixed assets of a site, for example a gate and its signs (US 8.0.6).
+  Issue #365 adds partial edits through `PATCH /api/v1/sites/{slug}/assets/{id}`. The server checks
+  the approved admin role and resolves the site before calling `update_site_asset`. Migration
+  `20261120200000_update_site_asset.sql` defines this service-role-only function. It takes a
+  `FOR NO KEY UPDATE` lock on the site row, reads the latest asset, merges supplied fields, and
+  checks the parent chain before updating. This site lock permits foreign-key checks for new
+  records linked to the site. Concurrent parent changes at one site use the same lock. Asset IDs, site links,
+  creation metadata and omitted fields retain their saved values.
 - A volunteer reports a site condition with a map pin and an optional photo (US 10.0.2).
 - An organization admin filters and reviews the conditions (US 10.0.3). A status moves forward only:
   `reported`, `reviewed`, `in_work_order`, `resolved`.
@@ -243,6 +256,17 @@ has one Supabase project and no staging database. The steps and the release reco
 
 ---
 
+## Sprint 5 updates
+
+### F019a: Optional report archive reason
+
+November 23, 2026. The archive action accepts an optional reason. Both archive views show a note
+for the report's current archive time. Migration `20261123000000_add_report_archive_notes.sql`
+adds `report_archive_notes` with reason text, author ID, saved author name and archive time
+outside the directly readable report row. A service-only function calls the existing archive
+function and inserts the note in one transaction. Only approved Admin server actions read or
+submit notes.
+
 ## Interfaces
 
 The system has four kinds of interface. The v2 pages (`webapp/app/v2/`) call the REST API in `webapp/app/api/v1/` through the typed client `webapp/lib/api/v1/client.ts`. Each route checks that the caller is approved, then makes the admin or owner check of that route, then uses the service-role client (see [REST API v1](api-documentation.md#1a-rest-api-v1-apiv1)). The text below describes the older pages and the admin tools. Each older page of the web app calls a server action in `webapp/utils/` for most reads and writes. An admin server action checks the caller on the server before it creates the service-role client. The report write actions check that the caller owns the report or is an admin. The read actions in `queries.ts` check for an approved caller (GitHub #251), so no exported read in `queries.ts` is left without a caller check. The service-role reads that only the PDF job needs live in `webapp/lib/pdf/reportQueries.ts`, a server-only module that is not a server action, so the browser cannot call them (GitHub #268, see [API Documentation](api-documentation.md#2-server-actions)). An action calls Supabase with supabase-js. Some actions call a SQL function with `supabase.rpc`, so that a count or a change runs in one transaction. An API route handler in `webapp/app/api/` serves the calls that a server action does not fit: the profile, the image lists and the image delete, the PDF job and the presigned S3 URLs. The browser then sends a photo straight to S3 with the presigned URL. The mobile app skips this layer and calls Supabase directly.
@@ -298,7 +322,7 @@ See the [merge plan](project-management.md#query-module-split-379) and the
 
 ### Delete: archive by default and an admin hard delete
 
-Deleting a site (US 2.0.4) archives it. `archiveSite` sets `sites_pa.archived_at`. An admin can bring the site back with `restoreSite`. Its linked records stay. An admin can also delete an archived site for good with `permanentlyDeleteSite`. Reports, attachments and homepage images stay in the database with no site. Answers stay linked to their reports. The database deletes the site, steward assignments, page fields and GPX track rows. In the PoC project, the cascade also removes site assets, work orders, reported conditions and work order time entries. Both delete dialogs show the counts before confirmation. The server action and RPC details are in [API Documentation](api-documentation.md#delete-behavior).
+Deleting a site (US 2.0.4) archives it. `archiveSite` sets `sites_pa.archived_at`. An admin can bring the site back with `restoreSite`. Its linked records stay. An admin can also delete an archived site for good with `permanentlyDeleteSite`. Reports, attachments and homepage images stay in the database with no site. Answers stay linked to their reports. The database deletes the site, steward assignments, page fields and GPX track rows. In the PoC project, the cascade also removes site assets, work orders, reported conditions, time entries, assignments, work parties, roles, role certificate requirements and sign-ups. Original and completion photos with no surviving reference enter `site_photo_cleanup` in the same transaction. After commit, the server removes them through the Storage API. Failed jobs remain pending; either archived-sites interface can retry them. A photo that still has a reference is kept and its cleanup job is completed. A mixed batch completes both retained and removed jobs after storage succeeds, so a shared file cannot keep later deletes marked pending forever. The classic archive notice clears after a retry reports zero pending jobs; failed or partial retries keep it. Completed paths stay as tombstones, and photo-write triggers prevent reuse. Changed photo references take a non-waiting site lock; a conflict aborts the writer with a retryable 409 instead of forming a site/order lock cycle. Two-session PostgreSQL tests cover site deletion against both close and delete work order. The API returns the reuse guidance as 400 in both photo writers, and cleanup failures are logged without undoing a committed site delete. The queue and helpers are service role only. Archive keeps all photos. Government and organization-uploaded map boundaries retain their documented behavior. Both delete dialogs show the counts before confirmation. The server action and RPC details are in [API Documentation](api-documentation.md#delete-behavior).
 
 The two levels come from two pieces of advice:
 

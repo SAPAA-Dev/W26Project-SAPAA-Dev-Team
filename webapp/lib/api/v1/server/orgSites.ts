@@ -2,7 +2,7 @@ import { BoundaryFileError, validateMultiPolygon } from '@/lib/poc/boundaryFile'
 import { ORGANIZATION_BOUNDARY_FOLDER } from '@/lib/map/boundaries';
 import type { NewOrgSiteInput, Organization, OrgSite } from '../types';
 import { HttpError, type Caller } from './auth';
-import { db } from './db';
+import { db, fetchAll } from './db';
 import { findSite } from './sites';
 
 const ADMIN_ONLY = 'Only organization admins can do this.';
@@ -19,9 +19,9 @@ const object = (body: unknown, what: string) => {
 
 export async function listOrganizations(caller: Caller): Promise<Organization[]> {
   requireAdmin(caller);
-  const { data, error } = await db().from('organizations').select('id, name').order('name');
-  if (error) throw new Error(error.message);
-  return data ?? [];
+  return fetchAll<Organization>((from, to) =>
+    db().from('organizations').select('id, name').order('name').range(from, to),
+  );
 }
 
 interface SiteRow {

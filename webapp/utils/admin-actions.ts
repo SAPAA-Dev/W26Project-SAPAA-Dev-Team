@@ -32,6 +32,10 @@ export interface User {
   personId?: number;
   /** F010 (#475): the person link read failed, so the sheet cannot say if a link exists. */
   personLinkUnavailable?: boolean;
+  /** F014a (#530): the display name of the linked person, when the login has one. */
+  displayName?: string;
+  /** F014a (#530): the permanent member number of the linked person, when the login has one. */
+  memberNo?: string;
 }
 
 type AccessRequestRow = {
@@ -104,7 +108,7 @@ export async function getAllUsers(): Promise<User[]> {
 
   return users.map((u) => {
     const row = requests.get(u.id);
-    const personId = personLinks.get(u.id);
+    const person = personLinks.get(u.id);
     return {
       id: u.id,
       email: u.email ?? '',
@@ -127,7 +131,11 @@ export async function getAllUsers(): Promise<User[]> {
           decidedAt: row.decided_at,
         },
       }),
-      ...(personId !== undefined && { personId }),
+      ...(person && {
+        personId: person.id,
+        ...(person.displayName ? { displayName: person.displayName } : {}),
+        ...(person.memberNo ? { memberNo: person.memberNo } : {}),
+      }),
       ...(personLinksFailed && { personLinkUnavailable: true }),
     };
   });
@@ -152,7 +160,11 @@ async function saveDecision(userId: string, decision: 'approved' | 'rejected' | 
 export async function decideAccessRequest(userId: string, decision: 'approved' | 'rejected') {
   try {
     const caller = await requireApprovedAdmin(NOT_ADMIN_ERROR);
-    if (typeof userId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
+    if (
+      typeof userId !== 'string' ||
+      userId.length !== 36 ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)
+    ) {
       return { success: false, error: 'User not found.' };
     }
     if (decision !== 'approved' && decision !== 'rejected') {
@@ -172,21 +184,37 @@ export async function decideAccessRequest(userId: string, decision: 'approved' |
 // F010 (#475): an account row opens the person profile of the login. A missing link is a clear
 // result in the UI, never another person. Person tables from an older deployment give no links,
 // so the account list still loads.
-async function readPersonLinks(): Promise<{ links: Map<string, number>; failed: boolean }> {
-  const links = new Map<string, number>();
+// F014a (#530): the same read also gives the display name and member number that the report owner
+// picker shows. They are optional, because a login can have no linked person.
+interface PersonLink {
+  id: number;
+  displayName: string | null;
+  memberNo: string | null;
+}
+
+async function readPersonLinks(): Promise<{ links: Map<string, PersonLink>; failed: boolean }> {
+  const links = new Map<string, PersonLink>();
   try {
     // The auth_user_id primary key gives a stable order for the pages.
-    const rows = await fetchAll<{ auth_user_id: string | null; person_id: number | null }>((from, to) =>
+    const rows = await fetchAll<{
+      auth_user_id: string | null;
+      person_id: number | null;
+      people: { display_name: string | null; member_no: string | null } | null;
+    }>((from, to) =>
       supabaseAdmin
         .from('person_logins')
-        .select('auth_user_id, person_id')
+        .select('auth_user_id, person_id, people(display_name, member_no)')
         .order('auth_user_id')
         .range(from, to)
     );
 
     for (const row of rows) {
       if (typeof row.auth_user_id === 'string' && Number.isSafeInteger(row.person_id)) {
-        links.set(row.auth_user_id, row.person_id as number);
+        links.set(row.auth_user_id, {
+          id: row.person_id as number,
+          displayName: row.people?.display_name ?? null,
+          memberNo: row.people?.member_no ?? null,
+        });
       }
     }
   } catch (error) {
@@ -241,6 +269,14 @@ export async function addUser(newUser: { email: string; password: string; role?:
 
     if (error) return { success: false, error: error.message };
 
+    // F010c (#502): createUser sends no email, so the new account stayed unverified. Ask Auth to
+    // send the sign-up verification email, and report a refused dispatch apart from the account.
+    const { error: emailError } = await supabaseAdmin.auth.resend({ type: 'signup', email });
+    if (emailError) {
+      console.error('Verification email not sent', emailError);
+      return { success: true, emailError: emailError.message || 'The email service refused the request.' };
+    }
+
     return { success: true };
   } catch (e) {
     console.error('Add user failed', e);
@@ -250,8 +286,9 @@ export async function addUser(newUser: { email: string; password: string; role?:
 
 export async function deleteUser(userId: string) {
   try {
+    let caller: { userId: string };
     try {
-      await requireApprovedAdmin(NOT_ADMIN_ERROR);
+      caller = await requireApprovedAdmin(NOT_ADMIN_ERROR);
     } catch (error) {
       if (error instanceof Error && error.message === NOT_ADMIN_ERROR) {
         return { success: false, error: NOT_ADMIN_ERROR };
@@ -259,7 +296,18 @@ export async function deleteUser(userId: string) {
       throw error;
     }
 
-    const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
+    if (typeof userId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
+      return { success: false, error: 'Invalid account ID.' };
+    }
+    const accountId = userId.toLowerCase();
+
+    // The Accounts page disables the control for the signed-in admin. The server repeats the
+    // rule so a direct call cannot delete the caller's own account.
+    if (caller.userId.toLowerCase() === accountId) {
+      return { success: false, error: 'You cannot delete your own account.' };
+    }
+
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(accountId);
 
     if (error) return { success: false, error: error.message };
     return { success: true };
