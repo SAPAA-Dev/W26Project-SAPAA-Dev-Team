@@ -69,7 +69,6 @@ A review checks the whole story against its acceptance tests. The TA marks the t
   * **Ideas:** a follow-up that is not for this PR, written as "Not for this PR: ...". Make an issue for it if it is real work.
 * Use "Request changes" for a defect. Use "Comment" for a question. Approve only when your questions have answers.
 * After a new push, read the new commits again before you approve again.
-* An agent can draft a review checklist, but the human reviewer writes and owns the review. An AI-written review does not count.
 
 # Sprint rhythm
 Work is spread over the whole sprint. It is not saved for the last day.

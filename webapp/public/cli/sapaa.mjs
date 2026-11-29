@@ -33,7 +33,111 @@ Commands:
 
 Environment:
   SAPAA_TOKEN   Token to use instead of the saved one
-  SAPAA_URL     Server address (default ${DEFAULT_URL})`;
+  SAPAA_URL     Server address (default ${DEFAULT_URL})
+  NO_COLOR      Plain output on a terminal too (no colours, trees or spinners)`;
+
+// ---- Style ----
+// Colours, trees and spinners only on a terminal. Piped output stays plain, so scripts read the same text.
+
+const styled = (stream) => Boolean(stream.isTTY) && !process.env.NO_COLOR && process.env.TERM !== 'dumb';
+
+function styles(on) {
+  const paint = (codes) => (text) => (on ? `\x1b[${codes}m${text}\x1b[0m` : String(text));
+  return { on, bold: paint('1'), dim: paint('2'), italic: paint('3'), red: paint('31'), green: paint('32'), yellow: paint('33'), cyan: paint('36'), shade: (n, text) => paint(`1;38;5;${n}`)(text) };
+}
+
+const out = styles(styled(process.stdout));
+const err = styles(styled(process.stderr));
+const ok = (st, text) => `${st.green('✔')} ${text}`;
+const heading = (st, text) => `${st.green('◆')} ${st.bold(text)}`;
+
+// Nodes are [label, children?]; returns the lines of a ├─ └─ tree.
+function tree(st, nodes, prefix = '') {
+  return nodes.flatMap(([label, children], index) => {
+    const last = index === nodes.length - 1;
+    const line = prefix + st.dim(last ? '└─ ' : '├─ ') + label;
+    return children?.length ? [line, ...tree(st, children, prefix + st.dim(last ? '   ' : '│  '))] : [line];
+  });
+}
+
+// Aligned "key  value" tree rows; empty values are dimmed.
+function fields(st, entries) {
+  const width = Math.max(...entries.map(([key]) => key.length));
+  return entries.map(([key, value]) => [`${st.dim(key.padEnd(width))}  ${value === '-' ? st.dim(value) : value}`]);
+}
+
+const LOGO = [
+  '███████╗ █████╗ ██████╗  █████╗  █████╗ ',
+  '██╔════╝██╔══██╗██╔══██╗██╔══██╗██╔══██╗',
+  '███████╗███████║██████╔╝███████║███████║',
+  '╚════██║██╔══██║██╔═══╝ ██╔══██║██╔══██║',
+  '███████║██║  ██║██║     ██║  ██║██║  ██║',
+  '╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝  ╚═╝╚═╝  ╚═╝',
+];
+const LOGO_SHADES = [48, 42, 36, 37, 31, 30]; // green to teal, 256-colour palette
+
+const COMMANDS = [
+  ['Account', [
+    ['login', '[--url <url>] [--token-stdin]', 'Save a personal access token'],
+    ['logout', '', 'Delete the saved token'],
+    ['whoami', '', 'Show the token name and expiry'],
+  ]],
+  ['Browse', [
+    ['datasets', '[--json]', 'List the datasets you can export'],
+    ['sites list', '[--json]', 'List the active sites'],
+    ['sites get', '<slug> [--json]', 'Show one site'],
+    ['reports list', '--site <slug> [--from] [--to] [--json]', 'Reports of one site, by date'],
+    ['reports get', '<id> [--json]', 'One report with its answers'],
+  ]],
+  ['Export', [
+    ['export', '<dataset> [--format csv|json] [--out <file>]', 'Every row of a dataset'],
+    ['dump', '[--out-dir <folder>]', 'Every dataset, plus flat report files'],
+    ['get', '</api/v1/path>', 'Raw GET of an API path, as JSON'],
+  ]],
+];
+
+function prettyHelp(st) {
+  const width = Math.max(...COMMANDS.flatMap(([, rows]) => rows.map(([name, args]) => `${name} ${args}`.length)));
+  const lines = [''];
+  LOGO.forEach((row, index) => lines.push(`  ${st.shade(LOGO_SHADES[index], row)}`));
+  lines.push(`  ${st.dim("Stewards of Alberta's Protected Areas")} ${st.dim('·')} ${st.cyan(`v${VERSION}`)}`, '');
+  lines.push(`  ${st.bold('USAGE')}  sapaa ${st.cyan('<command>')} ${st.dim('[options]')}`, '');
+  for (const [group, rows] of COMMANDS) {
+    lines.push(`  ${st.bold(group.toUpperCase())}`);
+    const nodes = rows.map(([name, args, about]) => [`${st.cyan(name)} ${st.dim(args)}${' '.repeat(width - `${name} ${args}`.length)}  ${about}`]);
+    lines.push(...tree(st, nodes, '  '), '');
+  }
+  lines.push(`  ${st.bold('ENVIRONMENT')}`);
+  lines.push(...tree(st, fields(st, [
+    ['SAPAA_TOKEN', 'Token to use instead of the saved one'],
+    ['SAPAA_URL', `Server address ${st.dim(`(default ${DEFAULT_URL})`)}`],
+    ['NO_COLOR', 'Plain output, the same as when piped'],
+  ]), '  '), '');
+  return lines.join('\n');
+}
+
+// A spinner on a terminal; the plain "Doing x..." line otherwise. done() prints the result line.
+function progress(text, announce = true) {
+  if (!err.on) {
+    if (announce) console.error(text);
+    return { done() {} };
+  }
+  const frames = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
+  const started = Date.now();
+  let frame = 0;
+  const draw = () => process.stderr.write(`\r\x1b[2K${err.cyan(frames[frame++ % frames.length])} ${text}`);
+  draw();
+  const timer = setInterval(draw, 80);
+  timer.unref(); // never keeps the process alive
+  return {
+    done(kind, label) {
+      clearInterval(timer);
+      const mark = { ok: err.green('✔'), skip: err.yellow('⊘'), fail: err.red('✖') }[kind];
+      const seconds = err.dim(`${((Date.now() - started) / 1000).toFixed(1)}s`);
+      process.stderr.write(`\r\x1b[2K${mark} ${label}  ${seconds}\n`);
+    },
+  };
+}
 
 class UsageError extends Error {}
 class CliError extends Error {
@@ -138,11 +242,19 @@ function cell(value) {
   return String(value).replace(/[\u0000-\u001f\u007f]/g, ' ');
 }
 
-function printTable(headers, rows) {
+// paint(padded, column, text) colours one cell on a terminal.
+function printTable(headers, rows, paint = (padded) => padded) {
   const lines = [headers, ...rows.map((row) => row.map(cell))];
   const widths = headers.map((_, column) => Math.max(...lines.map((line) => line[column].length)));
-  for (const line of lines) {
-    console.log(line.map((text, column) => text.padEnd(widths[column])).join('  ').trimEnd());
+  const render = (line, style) => line.map((text, column) => style(text.padEnd(widths[column]), column, text)).join('  ').trimEnd();
+  if (!out.on) {
+    for (const line of lines) console.log(render(line, (padded) => padded));
+    return;
+  }
+  console.log(render(headers, (padded) => out.bold(out.cyan(padded))));
+  console.log(out.dim(widths.map((width) => '─'.repeat(width)).join('  ')));
+  for (const line of lines.slice(1)) {
+    console.log(render(line, (padded, column, text) => (text === '-' ? out.dim(padded) : paint(padded, column, text))));
   }
 }
 
@@ -209,30 +321,44 @@ async function login(options, config) {
     throw error;
   }
   writeConfig({ url: baseUrl, token });
+  if (out.on) return console.log(`${ok(out, `Logged in to ${out.cyan(baseUrl)}`)}\n  ${out.dim(`token saved to ${configPath()}`)}`);
   console.log(`Logged in to ${baseUrl}. Token saved to ${configPath()}`);
 }
 
 function logout() {
   fs.rmSync(configPath(), { force: true });
-  console.log('Logged out. The saved token is deleted.');
+  console.log(out.on ? ok(out, 'Logged out. The saved token is deleted.') : 'Logged out. The saved token is deleted.');
 }
 
 async function whoami(baseUrl, token) {
   const index = await requestJson(baseUrl, token, '/api/v1/data');
   if (!index.token) {
+    if (out.on) return console.log([heading(out, baseUrl), ...tree(out, [['signed-in Admin, no token']])].join('\n'));
     console.log(`Server: ${baseUrl}\nNot using a token (signed-in Admin).`);
     return;
   }
   // The server stores the end of an Edmonton day as a UTC instant, which can read as the next day.
   const expires = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Edmonton' }).format(new Date(index.token.expiresAt));
+  if (out.on) {
+    const days = Math.ceil((new Date(index.token.expiresAt) - Date.now()) / 86_400_000);
+    const left = days < 0 ? out.red('expired') : (days <= 7 ? out.yellow : out.green)(`${days} day${days === 1 ? '' : 's'} left`);
+    return console.log([heading(out, 'SAPAA'), ...tree(out, fields(out, [
+      ['server', out.cyan(baseUrl)],
+      ['token', cell(index.token.name)],
+      ['expires', `${expires} ${out.dim('(end of day, Edmonton time)')}  ${left}`],
+    ]))].join('\n'));
+  }
   console.log(`Server:  ${baseUrl}\nToken:   ${cell(index.token.name)}\nExpires: ${expires} (end of day, Edmonton time)`);
 }
 
 async function datasets(baseUrl, token, options) {
   const index = await requestJson(baseUrl, token, '/api/v1/data');
   if (options.json) printJson(index.datasets);
+  else if (out.on) console.log([heading(out, `${index.datasets.length} datasets`), ...tree(out, index.datasets.map((name) => [out.cyan(cell(name))]))].join('\n'));
   else index.datasets.forEach((name) => console.log(name));
 }
+
+const STATUS_COLOURS = { recent: out.green, due: out.yellow, overdue: out.red, never: out.dim };
 
 async function sitesList(baseUrl, token, options) {
   const sites = (await requestJson(baseUrl, token, '/api/v1/sites')).filter((site) => site.isActive);
@@ -240,16 +366,21 @@ async function sitesList(baseUrl, token, options) {
   printTable(
     ['SLUG', 'NAME', 'COUNTY', 'LAST INSPECTION', 'STATUS'],
     sites.map((site) => [site.slug, site.name, site.county, site.lastInspection, site.status]),
+    (padded, column, text) => (column === 0 ? out.cyan(padded) : column === 4 ? (STATUS_COLOURS[text] ?? String)(padded) : padded),
   );
+  if (out.on) console.log(out.dim(`\n${sites.length} active site${sites.length === 1 ? '' : 's'}`));
 }
 
 async function sitesGet(baseUrl, token, slug, options) {
   if (!slug) throw new UsageError('Give a site slug: sapaa sites get <slug>');
   const site = await requestJson(baseUrl, token, `/api/v1/sites/${encodeURIComponent(slug)}`);
   if (options.json) return printJson(site);
-  for (const [key, value] of Object.entries(site)) {
-    if (value === null || typeof value !== 'object') console.log(`${key}: ${cell(value)}`);
+  const entries = Object.entries(site).filter(([, value]) => value === null || typeof value !== 'object');
+  if (out.on) {
+    const rows = fields(out, entries.map(([key, value]) => [key, cell(value)]));
+    return console.log([heading(out, `${cell(site.name ?? slug)} ${out.dim(`(${cell(site.slug ?? slug)})`)}`), ...tree(out, rows)].join('\n'));
   }
+  for (const [key, value] of entries) console.log(`${key}: ${cell(value)}`);
 }
 
 function validateDate(label, value) {
@@ -281,13 +412,30 @@ async function reportsList(baseUrl, token, options) {
       report.submittedBy?.name || report.stewardName,
       report.naturalness?.label,
     ]),
+    (padded, column) => (column === 0 ? out.cyan(padded) : padded),
   );
+  if (out.on) console.log(out.dim(`\n${inRange.length} report${inRange.length === 1 ? '' : 's'} for ${site}${from || to ? `, ${from ?? '…'} to ${to ?? '…'}` : ''}`));
 }
 
 async function reportsGet(baseUrl, token, id, options) {
   if (!/^\d+$/.test(id ?? '')) throw new UsageError('Give a report id: sapaa reports get <id>');
   const report = await requestJson(baseUrl, token, `/api/v1/reports/${id}`);
   if (options.json) return printJson(report);
+  if (out.on) {
+    // Answers grouped by section, in the order the server sent them.
+    const sections = new Map();
+    for (const answer of report.answers ?? []) {
+      const key = cell(answer.section);
+      if (!sections.has(key)) sections.set(key, []);
+      const comment = answer.comment ? [[out.dim(out.italic(`“${cell(answer.comment)}”`))]] : [];
+      const value = cell(answer.value);
+      sections.get(key).push([`${cell(answer.question)} ${out.dim('→')} ${value === '-' ? out.dim(value) : out.bold(value)}`, comment]);
+    }
+    const title = `Report ${report.id} ${out.dim('·')} ${cell(report.siteName)} ${out.dim('·')} ${cell(report.date)} ${out.dim('·')} inspection ${cell(report.inspectionNo)}`;
+    console.log(heading(out, title));
+    console.log(`${out.dim('│')}  naturalness ${out.green(cell(report.naturalness?.label))}`);
+    return console.log(tree(out, [...sections].map(([section, answers]) => [out.cyan(section), answers])).join('\n'));
+  }
   console.log(`Report ${report.id}: ${cell(report.siteName)}, ${cell(report.date)}, inspection ${cell(report.inspectionNo)}`);
   console.log(`Naturalness: ${cell(report.naturalness?.label)}\n`);
   printTable(['SECTION', 'QUESTION', 'ANSWER', 'COMMENT'], (report.answers ?? []).map((a) => [a.section, a.question, a.value, a.comment]));
@@ -353,14 +501,18 @@ async function exportDataset(baseUrl, token, dataset, options) {
   const format = options.format || 'csv';
   if (format !== 'csv' && format !== 'json') throw new UsageError('--format must be csv or json.');
   const output = openOutput(options.out);
+  // A spinner only when the rows go to a file, so it never mixes with rows on the terminal.
+  const task = options.out ? progress(`Exporting ${dataset} → ${options.out}`, false) : { done() {} };
   try {
     await (format === 'csv' ? exportCsv : exportJson)(baseUrl, token, dataset, output);
   } catch (error) {
     output.discard();
+    task.done('fail', `${dataset} not exported`);
     throw error;
   }
   output.finish();
-  if (options.out) console.error(`Wrote ${options.out}`);
+  if (options.out && err.on) task.done('ok', `Wrote ${err.cyan(options.out)}`);
+  else if (options.out) console.error(`Wrote ${options.out}`);
 }
 
 // ---- Dump: everything for analytics in one folder ----
@@ -401,36 +553,47 @@ async function dump(baseUrl, token, options) {
   const failed = [];
   const skipped = [];
   let written = 0;
+  if (err.on) console.error(`${heading(err, `Dumping ${names.length} datasets`)} ${err.dim('→')} ${err.cyan(dir)}`);
   for (const name of names) {
-    console.error(`Exporting ${name}...`);
+    const task = progress(`Exporting ${name}...`);
     const output = openOutput(path.join(dir, `${name}.csv`));
     try {
       await exportCsv(baseUrl, token, name, output);
       output.finish();
       written += 1;
+      task.done('ok', `${name}.csv`);
     } catch (error) {
       output.discard();
       // A dataset whose table the server does not have yet (404) is skipped, not a failure.
       if (error instanceof CliError && error.status === 404) {
         skipped.push(name);
+        task.done('skip', `${name} ${err.dim('not on this server yet')}`);
         continue;
       }
+      task.done('fail', `${name} ${err.red(error.message)}`);
       // A bad token or a lost connection stops the dump; one dataset the server cannot read does not.
       if (!(error instanceof CliError) || error.status === null || error.status === 401) throw error;
       failed.push(`${name} (${error.message})`);
     }
   }
 
-  console.error('Building the flat report files...');
+  const flat = progress('Building the flat report files...');
   try {
     await writeFlatReports(baseUrl, token, dir);
     written += 2;
+    flat.done('ok', `report-headers.csv ${err.dim('+')} report-answers.csv`);
   } catch (error) {
+    flat.done('fail', `flat report files ${err.red(error.message)}`);
     if (!(error instanceof CliError) || error.status === null || error.status === 401) throw error;
     failed.push(`report-headers.csv and report-answers.csv (${error.message})`);
   }
-  console.error(`Wrote ${written} files to ${dir}`);
-  if (skipped.length) console.error(`Skipped, not on this server yet: ${skipped.join(', ')}`);
+  if (err.on) {
+    console.error(`\n${ok(err, `Wrote ${err.bold(written)} files to ${err.cyan(dir)}`)}`);
+    if (skipped.length) console.error(`${err.yellow('⊘')} Skipped, not on this server yet: ${skipped.join(', ')}`);
+  } else {
+    console.error(`Wrote ${written} files to ${dir}`);
+    if (skipped.length) console.error(`Skipped, not on this server yet: ${skipped.join(', ')}`);
+  }
   if (failed.length) throw new CliError(`These could not be exported, so the folder is not complete:\n  ${failed.join('\n  ')}`);
 }
 
@@ -516,7 +679,7 @@ async function main(argv) {
   const [command, subcommand] = positionals;
 
   if (options.version) return console.log(VERSION);
-  if (options.help || command === 'help') return console.log(USAGE);
+  if (options.help || command === 'help' || (!command && out.on)) return console.log(out.on ? prettyHelp(out) : USAGE);
   if (!command) throw new UsageError('Give a command.');
 
   const config = readConfig();
@@ -544,14 +707,16 @@ async function main(argv) {
 try {
   await main(process.argv.slice(2));
 } catch (error) {
+  const fail = (message) => console.error(err.on ? `${err.red(err.bold('✖'))} ${message}` : message);
   if (error instanceof UsageError) {
-    console.error(`${error.message}\n\n${USAGE}`);
+    if (err.on) fail(`${error.message}\n  ${err.dim('Run')} ${err.cyan('sapaa --help')} ${err.dim('to see every command.')}`);
+    else console.error(`${error.message}\n\n${USAGE}`);
     process.exitCode = 2;
   } else if (error.name === 'TimeoutError') {
-    console.error(`The server did not answer within ${TIMEOUT_SECONDS} seconds. Try again later.`);
+    fail(`The server did not answer within ${TIMEOUT_SECONDS} seconds. Try again later.`);
     process.exitCode = 1;
   } else {
-    console.error(error instanceof CliError ? error.message : `Unexpected error: ${error.message}`);
+    fail(error instanceof CliError ? error.message : `Unexpected error: ${error.message}`);
     process.exitCode = 1;
   }
 }
