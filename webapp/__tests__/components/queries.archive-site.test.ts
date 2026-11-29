@@ -75,18 +75,12 @@ function mockCaller(role: string | null, approved = true) {
 
 describe('site archive queries (US 2.0.4)', () => {
   const mockRpc = jest.fn();
-  const mockOrder = jest.fn();
-  const mockNot = jest.fn();
-  const mockSelect = jest.fn();
   const mockFrom = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
     mockCaller('admin');
     jest.mocked(processSitePhotoCleanup).mockResolvedValue({ removed: 0, pending: 0 });
-    mockNot.mockReturnValue({ order: mockOrder });
-    mockSelect.mockReturnValue({ not: mockNot });
-    mockFrom.mockReturnValue({ select: mockSelect });
     (createServerSupabase as jest.Mock).mockReturnValue({
       rpc: mockRpc,
       from: mockFrom,
@@ -299,22 +293,30 @@ describe('site archive queries (US 2.0.4)', () => {
   });
 
   describe('getArchivedSites', () => {
-    it('returns only archived sites, newest archive first', async () => {
-      mockOrder.mockResolvedValue({
-        data: [
-          {
-            id: 27,
-            namesite: 'Duck Lake',
-            ab_county: 4,
-            is_active: true,
-            archived_at: '2026-10-08T20:00:00.000Z',
-            protected_area_id: 9,
-            ab_counties: { county: 'Quack County' },
-            form_responses: [{ inspection_date: '2026-10-01', created_at: null }],
-          },
-        ],
-        error: null,
+    function mockArchivedSites(data: unknown, error: { message: string } | null = null) {
+      const query = Object.assign(Promise.resolve({ data, error }), {
+        select: jest.fn().mockReturnThis(),
+        is: jest.fn().mockReturnThis(),
+        not: jest.fn().mockReturnThis(),
+        order: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
       });
+      mockFrom.mockReturnValueOnce(query);
+      return query;
+    }
+
+    it('returns only archived sites, newest archive first', async () => {
+      const query = mockArchivedSites([{
+        id: 27,
+        namesite: 'Duck Lake',
+        ab_county: 4,
+        is_active: true,
+        archived_at: '2026-10-08T20:00:00.000Z',
+        protected_area_id: 9,
+        ab_counties: { county: 'Quack County' },
+        latest_dated: [{ inspection_date: '2026-10-01' }],
+        latest_undated: [],
+      }]);
 
       await expect(getArchivedSites()).resolves.toEqual([
         {
@@ -329,15 +331,12 @@ describe('site archive queries (US 2.0.4)', () => {
         },
       ]);
       expect(mockFrom).toHaveBeenCalledWith('sites_pa');
-      expect(mockNot).toHaveBeenCalledWith('archived_at', 'is', null);
-      expect(mockOrder).toHaveBeenCalledWith('archived_at', { ascending: false });
+      expect(query.not).toHaveBeenCalledWith('archived_at', 'is', null);
+      expect(query.order).toHaveBeenCalledWith('archived_at', { ascending: false });
     });
 
     it('returns the database error when the query fails', async () => {
-      mockOrder.mockResolvedValue({
-        data: null,
-        error: { message: 'Archived sites query failed' },
-      });
+      mockArchivedSites(null, { message: 'Archived sites query failed' });
 
       await expect(getArchivedSites()).rejects.toThrow(
         'Archived sites query failed'

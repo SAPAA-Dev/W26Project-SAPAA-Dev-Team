@@ -45,7 +45,7 @@ sequenceDiagram
     participant Pages as Web pages<br/>HeaderDropdown menu,<br/>/detail/[namesite]
     participant Profile as Profile page<br/>/profile, /people/[personId]<br/>components/ProfilePage.tsx
     participant Actions as API route<br/>GET /api/profile<br/>app/api/profile/route.ts
-    participant StewardActions as Server actions<br/>utils/steward-actions.ts,<br/>utils/supabase/queries.ts
+    participant StewardActions as Server actions<br/>utils/steward-actions.ts,<br/>utils/supabase/reports.ts
     participant DB as Supabase<br/>PostgreSQL
 
     Note over Steward,DB: Covers US 1.0.1, 1.0.3 and 1.0.4. "(Proposed)" = the step is not in the code on main as of October 11, 2026.
@@ -122,9 +122,9 @@ sequenceDiagram
     opt Open a past SIR (1.0.3 AT2, AT3)
         Steward->>Profile: Select a SIR in the history
         Profile->>Pages: Open /detail/[namesite] of that SIR's site (not scrolled to the SIR)
-        Pages->>StewardActions: getFormResponsesBySite(namesite) in utils/supabase/queries.ts<br/>(exists, no caller check today, see #251)
+        Pages->>StewardActions: getFormResponsesBySite(namesite) in utils/supabase/reports.ts
         activate StewardActions
-        StewardActions->>StewardActions: Same session check (Proposed)
+        StewardActions->>StewardActions: requireApprovedCaller(): signed in and approved (#251)
         StewardActions->>DB: Read form_responses and answers
         activate DB
         DB-->>StewardActions: SIR answers

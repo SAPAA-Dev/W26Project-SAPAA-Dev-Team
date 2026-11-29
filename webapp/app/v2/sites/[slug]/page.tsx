@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api/v1/client';
 import type { SiteSummary } from '@/lib/api/v1/types';
+import { REPORT_SEARCH_TOO_BROAD } from '@/lib/reportList';
 import { useApi } from '../../_lib/useApi';
 import MotionProvider from '../../_lib/MotionProvider';
 import { STATUS_COLOR, STATUS_LABEL } from '../../_lib/siteQuery';
@@ -77,8 +78,15 @@ function SiteView({ slug }: { slug: string }) {
   // The list already has the summary: the header renders instantly while the detail loads.
   const summary = useApi('sites', api.sites).data?.find((s) => s.slug === slug);
   const photos = useApi(`site-photos:${slug}`, () => api.sitePhotos(slug));
+  const [waitForFreshPhotos, setWaitForFreshPhotos] = useState(false);
   const [tab, setTab] = useState<Tab>('reports');
   const questions = useApi(tab === 'questions' ? `site-reports:${slug}` : null, () => api.siteReports(slug));
+
+  const photoAccessLost = photos.error instanceof ApiError && [401, 403, 404].includes(photos.error.status);
+  // A retry clears the error before it replaces any cached photos.
+  if (photoAccessLost && !waitForFreshPhotos) setWaitForFreshPhotos(true);
+  if (waitForFreshPhotos && !photos.error && !photos.refreshing) setWaitForFreshPhotos(false);
+  const visiblePhotos = photoAccessLost || waitForFreshPhotos ? undefined : photos.data;
 
   const s: SiteSummary | undefined = site.data ?? summary;
   const notFound = site.error instanceof ApiError && site.error.status === 404;
@@ -289,17 +297,17 @@ function SiteView({ slug }: { slug: string }) {
           <Segmented tab={tab} onTab={setTab} />
           <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} tabIndex={0} className="mt-4 rounded-[var(--radius-m)]">
             {tab === 'photos' ? (
-              photos.error ? (
-                <Retry what="Photos" onRetry={photos.refetch} />
-              ) : !photos.data ? (
-                <div aria-hidden className="grid grid-cols-3 gap-1.5">
-                  {Array.from({ length: 9 }, (_, i) => (
-                    <span key={i} className="aspect-square animate-pulse rounded-[var(--radius-s)] bg-[var(--bg-sunken)]" />
-                  ))}
-                </div>
-              ) : (
-                <PhotoGrid photos={photos.data} siteName={s?.name ?? 'this site'} />
-              )
+              <>
+                {photos.error && <Retry what="Photos" onRetry={photos.refetch} />}
+                {!photos.error && !visiblePhotos && (
+                  <div aria-hidden className="grid grid-cols-3 gap-1.5">
+                    {Array.from({ length: 9 }, (_, i) => (
+                      <span key={i} className="aspect-square animate-pulse rounded-[var(--radius-s)] bg-[var(--bg-sunken)]" />
+                    ))}
+                  </div>
+                )}
+                {visiblePhotos && <PhotoGrid photos={visiblePhotos} siteName={s?.name ?? 'this site'} />}
+              </>
             ) : tab === 'reports' ? (
               <SiteReportList slug={slug} />
             ) : questions.error ? (
@@ -333,12 +341,13 @@ function SiteView({ slug }: { slug: string }) {
 function SiteReportList({ slug }: { slug: string }) {
   const controls = useReportList('site');
   const reports = useReportPage(`site-reports:${slug}:page:`, controls.request, (request) => api.siteReportPage(slug, request));
+  const broadSearch = reports.error instanceof ApiError && reports.error.status === 400 && reports.error.message === REPORT_SEARCH_TOO_BROAD;
   return (
     <>
       <ReportListFilters list={controls} />
       <ReportPageNav data={reports.error ? undefined : reports.data} updating={reports.updating} onPage={(page) => controls.set('page', String(page))} />
       {reports.error ? (
-        <Retry what="Reports" onRetry={reports.refetch} />
+        <Retry what="Reports" onRetry={reports.refetch} message={broadSearch ? REPORT_SEARCH_TOO_BROAD : undefined} />
       ) : !reports.data ? (
         <>
           <p role="status" className="sr-only">Loading reports</p>

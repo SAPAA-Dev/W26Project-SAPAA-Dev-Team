@@ -9,62 +9,29 @@ import { useRouter } from 'next/navigation';
 import { takeBackDestination } from '@/lib/navigationStack';
 import ActiveSirSummary from "./ActiveSirSummary";
 
-type GalleryItem = {
-  id: string;
-  response_id?: string | null;
-  question_id?: string | null;
-  caption?: string | null;
-  identifier?: string | null;
-  date?: string | null;
-  storage_key: string;
-  file_size_bytes?: number | null;
-  imageUrl: string;
-  content_type?: string | null;
-  photographer?: string | null;
-  filename?: string | null;
-  site_name?: string | null;
-  site_id?: string | null;
-};
-
 export default function Dashboard() {
   const router = useRouter();
-  const [items, setItems] = useState<GalleryItem[]>([]);
+  const [galleryImageCount, setGalleryImageCount] = useState<number | null>(null);
 
   useEffect(() => {
-    const fetchGallery = async () => {
+    let active = true;
+    const fetchGalleryCount = async () => {
       try {
-        const res = await fetch("/api/gallery");
-        const data = await res.json();
-
-        const res1 = await fetch("/api/homepage-images");
-        const data1 = await res1.json();
-
-        if ((!res.ok)) {
-          throw new Error(data.error || "Failed to load gallery");
-        }
-
-        if ((!res1.ok)) {
-          throw new Error(data1.error || "Failed to load homepage-images");
-        }
-
-        const allItems = [
-          ...(data.items || []).map((item: GalleryItem & { created_at?: string | null }) => ({
-            ...item,
-            _sortDate: item.created_at ?? item.date ?? "",
-          })),
-          ...(data1.items || []).map((item: GalleryItem & { created_at?: string | null }) => ({
-            ...item,
-            _sortDate: item.date ?? item.created_at ?? "",
-          })),
-        ].sort((a, b) => new Date(b._sortDate).getTime() - new Date(a._sortDate).getTime());
-
-        setItems(allItems || []);
+        const counts = await Promise.all(["/api/gallery?count=1", "/api/homepage-images?count=1"].map(async (url) => {
+          const response = await fetch(url);
+          if (!response.ok) throw new Error("Failed to load image count");
+          const { count } = await response.json();
+          if (!Number.isSafeInteger(count) || count < 0) throw new Error("Invalid image count");
+          return count as number;
+        }));
+        if (active) setGalleryImageCount(counts.reduce((total, count) => total + count, 0));
       } catch (err) {
-        console.error("Gallery fetch error:", err);
+        console.error("Gallery count error:", err);
       }
     };
 
-    fetchGallery();
+    void fetchGalleryCount();
+    return () => { active = false; };
   }, []);
 
   const handleBack = () => router.push(takeBackDestination());
@@ -111,7 +78,7 @@ export default function Dashboard() {
 
         {/* Main Content */}
         <div className="max-w-7xl mx-auto px-6 py-8 space-y-6">
-          <ActiveSirSummary galleryImageCount={items.length} />
+          <ActiveSirSummary galleryImageCount={galleryImageCount} />
         </div>
       </div>
     </ProtectedRoute>

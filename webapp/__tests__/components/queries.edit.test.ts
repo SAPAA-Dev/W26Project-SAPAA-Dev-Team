@@ -144,10 +144,39 @@ describe("Supabase edit site functions (US 2.0.5)", () => {
       expect(update).toHaveBeenCalledWith({ namesite: "New Name", ab_county: 5, protected_area_id: null });
     });
 
+    it("(#689, 2.0.5 AT1) accepts a rename with 200 characters after trimming", async () => {
+      const { update } = mockUpdateResponse();
+      const name = "A".repeat(200);
+      await expect(queries.updateSite(1, ` ${name} `, 5)).resolves.toEqual({ ok: true });
+      expect(update).toHaveBeenCalledWith({ namesite: name, ab_county: 5, protected_area_id: null });
+    });
+
     it("US 2.0.5: refuses a blank name without touching the database (L17)", async () => {
       await expect(queries.updateSite(1, "   ", 5)).resolves.toEqual({ ok: false, error: "Site name is required." });
       expect(mockFrom).not.toHaveBeenCalled();
       expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it.each([false, true])("(#689, 2.0.5 AT1) allows other edits with an unchanged long name=%s", async (unchanged) => {
+      const name = "A".repeat(201);
+      const update = jest.fn().mockReturnThis();
+      const read = {
+        select: jest.fn().mockReturnThis(),
+        is: jest.fn().mockReturnThis(),
+        eq: jest.fn().mockReturnThis(),
+        update,
+        maybeSingle: jest.fn().mockResolvedValue({ data: { id: 1, namesite: unchanged ? ` ${name} ` : "Old name" }, error: null }),
+      };
+      mockFrom.mockReturnValue(read);
+
+      const result = await queries.updateSite(1, name, 5);
+      if (unchanged) {
+        expect(result).toEqual({ ok: true });
+        expect(update).toHaveBeenCalledWith({ ab_county: 5, protected_area_id: null });
+      } else {
+        expect(result).toEqual({ ok: false, error: "Site name must be at most 200 characters." });
+        expect(update).not.toHaveBeenCalled();
+      }
     });
 
     it("saves the selected protected area", async () => {

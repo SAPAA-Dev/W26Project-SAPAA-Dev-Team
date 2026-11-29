@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useId, useRef, useState } from 'react';
 import { AlertCircle, ArrowLeft, CheckSquare, ChevronRight, Download, FileUp, Loader2, Plus, ShieldCheck, SlidersHorizontal, TriangleAlert, UserX } from 'lucide-react';
 import { api } from '@/lib/api/v1/client';
@@ -31,6 +31,7 @@ import { PendingLogins } from './people/PendingLogins';
 
 /** /v2/admin/people: people, their member numbers and logins, duplicates, merge and undo, new people and the roster export. */
 export default function PeopleView() {
+  const router = useRouter();
   const me = useApi('me', api.me);
   const isAdmin = me.data?.role === 'admin';
   const [showMerged, setShowMerged] = useState(false);
@@ -259,6 +260,11 @@ export default function PeopleView() {
           onClose={() => {
             setOpenId(null);
             backToOpener();
+            const url = new URL(window.location.href);
+            if (url.searchParams.has('person')) {
+              url.searchParams.delete('person');
+              router.replace(url.pathname + url.search + url.hash, { scroll: false });
+            }
           }}
           onMerge={(survivor) => setMerge({ survivor, loser: null })}
           onOpenPerson={setOpenId}

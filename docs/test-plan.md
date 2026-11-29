@@ -6,6 +6,9 @@ the test that checks the AT now, or the test that the team plans to add. The
 
 The current plan is [Sprint 4](#sprint-4-test-plan). It was updated on November 3, 2026, on
 `sprint-4`. The [Sprint 3 plan](#sprint-3-test-plan-past) is kept below as a record.
+For Sprint 5, the [Sprint 5 QA test plan](sprint-5-qa-test-plan.md) gives the test cases, and
+[Sprint 5 QA results](sprint-5-qa-results.md) records the evidence. The
+[Sprint 5 manual acceptance tests](#sprint-5-manual-acceptance-tests) cover what the tools cannot check.
 
 ## Test types
 
@@ -34,6 +37,41 @@ Rules:
 | Partial | A test exists, but it checks only part of the AT. The note tells which part is missing. |
 | Planned | No test exists yet. The team adds the named test with the story's PR. |
 | Manual | The AT is checked by hand. The steps are in the note. |
+
+## Sprint 5 manual acceptance tests
+
+Added November 27, 2026 for [#563](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/563).
+These tests cover the Sprint 5 work that Jest and Cypress cannot check: a real browser going
+offline, a real file picker, a PDF opened by the browser, real email delivery, a screen reader,
+visual contrast, GitHub settings and production data. The
+[Sprint 5 closed work index](traceability-matrix.md#sprint-5-closed-work-index-563) links each
+closed issue to its test.
+
+Rules:
+
+- Use a QA or local environment with test accounts. Do not write test data to production. See the
+  [isolated Sprint 5 QA environment](sprint-5-qa-environment.md).
+- Record the date, the tester, the commit or deployment URL, the browser and the device in the
+  result. A tester must not be the person who wrote the feature.
+- Write **Pass** or **Fail** and one line of evidence (for example the screenshot file name). For a
+  failure, open an issue and put its number in the result.
+
+| ID | Issue or story | Why it is manual | Steps | Expected result | Date | Tester | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| MAT-S5-01 | US 4.0.2 offline map (Sprint 3), #552, #547 | Cypress cannot switch the device network off. | 1. Sign in as a steward in a QA build that has `NEXT_PUBLIC_PROTOMAPS_API_KEY`. 2. Open **Sites → Map** and save a small area. 3. Turn off the network and keep the tab open. 4. Under **Saved areas**, select **Open saved area**. 5. Pan and zoom inside the area, then outside it. 6. Take a screenshot of the opened saved area with the offline message visible, for the [steward guide](user-guide/steward.md#use-the-map-with-no-connection). | The map moves to the saved area. The saved tiles show inside the area. Outside the area, the missing tiles are shown as missing. The map shows "Offline. The basemap only shows saved areas." Closing the app and opening it again offline is a known limit that moved to the winter team (#552), so it is not part of this test. | | | Not yet run |
+| MAT-S5-02 | US 8.0.3 KML or GeoJSON boundary upload | The test needs the browser file picker and a visual check of the map. | 1. Sign in as an admin on a PoC test database. 2. Open an organization site and go to **Site boundary**. 3. Select a `.kml` file with one polygon. 4. Check the preview, then select **Save boundary**. 5. Open **Sites → Map** and select the site. 6. Repeat step 3 with a file that has only a line. | Steps 4–5: "The boundary was saved." and the outline shows on the map. Step 6: the red message "The file has no polygon. Points and lines cannot be a site boundary." The saved boundary does not change. | | | Not yet run |
+| MAT-S5-03 | F004 #358, #472, #473, F004a #525 | The browser opens the PDF. Jest mocks S3 and the PDF renderer. | 1. Sign in as an admin on QA data. 2. Select **Manage → Export PDF** for two sites, where one site has no report in the date range. 3. Wait for the job to finish. 4. Open the PDF. 5. Repeat with a selection that has only inactive reports. | Step 3: the job leaves "Making" and finishes. Step 4: the PDF opens in a new tab. It has the matching reports, and the site with no matching report is left out. Step 5: the dialog says why no PDF is made. | | | Not yet run |
+| MAT-S5-04 | US 5.0.5 #382 | Real email delivery and the link in the email cannot be checked by Jest. | 1. On QA, create an account with a new test email address and accept both terms. 2. Open the test inbox. 3. Select the link in the email. | The confirmation email arrives. The link opens the app, and the access request shows as pending with the accepted terms version. | | | Not yet run |
+| MAT-S5-05 | US 9.0.6 #393 | The test needs a real file picker, a phone camera photo and the preview. | 1. Sign in as a steward on a PoC test database. 2. Open **Profile → Certificates**. 3. Upload a JPEG certificate photo and a PDF. 4. Try a file of a type that is not allowed. | Both allowed files upload and show a preview. The refused file shows a reason and nothing is saved. | | | Not yet run |
+| MAT-S5-06 | US 11.0.4 #403 | The after photo is taken with a phone camera. | 1. On a phone, sign in to a PoC test database as the assigned person. 2. Open an open work order. 3. Take an after photo and close the order. | The order shows as Completed with the after photo. A second account without the role cannot close it. | | | Not yet run |
+| MAT-S5-07 | US 6.0.2 #434, US 6.0.3 #435 | Jest uses a fixture server. The real API and the CLI need a deployed app and a test token. | 1. On QA, create a read-only API token in **API tokens**. 2. Run the CLI to list sites with that token. 3. Revoke the token. 4. Run the same command again. | Step 2 lists the sites with no personal fields. Step 4 prints a clear message and exits with a status that is not zero. | | | Not yet run |
+| MAT-S5-08 | F27 #598, #413 | Jest checks the ARIA attributes, not what a screen reader says. | 1. Turn on VoiceOver (macOS) or NVDA (Windows). 2. Open **Export PDF** and the photo upload dialog. 3. Use only the keyboard to move through each dialog and change each option. 4. Close the dialog with Escape. | Each option says its name and whether it is on or off. Focus stays in the dialog. After Escape, focus goes back to the control that opened it. | | | Not yet run |
+| MAT-S5-09 | #368, #516 | Contrast and visible field borders need a visual check. | 1. Open the password recovery page and one other classic form. 2. Open a v2 form. 3. Tab through the fields. 4. Measure the border, placeholder and focus ring colours with a contrast checker. | Every field border is visible. Placeholder text and borders have a contrast ratio of at least 3:1. The focus ring is visible on each field. | | | Not yet run |
+| MAT-S5-10 | #625 | No automated test checks this fix. | 1. On QA, credit a report to a person who has no login. 2. Note the report count on **People**. 3. Reassign the report to a login of the same person. | The People count does not change. The report is counted once. | | | Not yet run |
+| MAT-S5-11 | #623 (PoC) | No automated test checks this fix. | 1. On a PoC test database, open a site with a gate that has a lock status. 2. Edit the asset, change **Type** to another type, then back to the saved type. 3. Save. | The saved lock status is shown again and is saved unchanged. | | | Not yet run |
+| MAT-S5-12 | #415 | Branch protection is a GitHub setting. | 1. Read the effective rules of the sprint branch and of `main` without changing anything: `gh api repos/UAlberta-CMPUT401/F26project-SAPAA/rules/branches/sprint-5` and the same for `main` (or open the repository settings, **Rules**). 2. Check that the rules require a pull request with a review, and the required CI checks, and that the tester is not on a bypass list. 3. Find one earlier refused direct push (for example the `GH013` or `GH006` message in a terminal log or an old PR comment) and write its date and where it is recorded. Do **not** push a test commit to a real branch. | The effective rules require a review and the CI checks, and the tester has no bypass. An earlier direct push to the protected branch was refused. | | | Not yet run |
+| MAT-S5-13 | F008 #360 | The site links are production data. There is no import code. | 1. Open Alexo (NA), Riverlot 56 and Clyde Fen on production as a steward. 2. Select the SAPAA website link and the iNaturalist link of each site. | Each link opens the page of that site, not the home page of the service. | | | Not yet run |
+| MAT-S5-14 | #367 | No test checks the corrected text. | 1. Open the terms and conditions page. 2. Read section 1 and the Occupational Health and Safety section. | The sentence in section 1 is not repeated. The text says "visit:" and "if you are passionate". | | | Not yet run |
 
 ## Sprint 4 test plan
 
@@ -115,6 +153,8 @@ of both reports under the same inspection order. The revised browser cases still
 
 ### Sprint 5 local browser follow-up
 
+The full Sprint 5 QA cases are in the [Sprint 5 QA test plan](sprint-5-qa-test-plan.md).
+
 The [November 19 run](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/44629633760)
 passed the boundary save refusal case and failed the main case because the test selector engine
 could not match `:focus-visible`. #453 now uses the native browser check. The job stopped before
@@ -182,8 +222,13 @@ The deployed list still includes `profile.cy.ts`, which changes profile data, an
 `password_reset_wrong_code.cy.ts`, which requests recovery codes. Treat both as write checks.
 For a shared target, use an explicitly reviewed read-only set with approved synthetic accounts.
 Before automating deployed acceptance, move or split the two specs and require a separate
-isolated database, storage and mailbox for write cases. Work order creation and combination
-specs exist at this revision and still need local workflow registration or a human-run local result.
+isolated database, storage and mailbox for write cases.
+[PR #542](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/542) registered the work order
+creation and combination specs in the local E2E list. [PR #615](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/615)
+reports that all 27 specs passed across separate local runs, including a rerun of the combination
+spec with signed image responses checked. [#458](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/458)
+still tracks browser acceptance of the combined order on isolated fixtures, including display
+of both photos.
 
 ### Earlier Sprint 4 plan and checks
 
@@ -209,15 +254,17 @@ mock-up as approval. This docs-only review did not run application or database t
 
 ### Scope
 
+Updated on November 27, 2026: the status now records the tests that exist.
+
 | Part | Stories | ATs | Test status |
 |---|---|---|---|
-| Course stories | US 1.0.5, 5.0.5, 5.0.6, 5.0.7, 5.0.8, 5.0.9, 7.0.3 | 54 | US 1.0.5 has local API and component tests on `feat/inspection-activity-points`. US 5.0.6 has Jest and API tests on `feat/access-request` (in review). US 5.0.9 has local component and server-page tests on `feat/access-request-status`. The other five stories have no code and no test yet. |
+| Course stories | US 1.0.5, 5.0.5, 5.0.6, 5.0.7, 5.0.8, 5.0.9, 7.0.3 | 54 | US 1.0.5 has local API and component tests on `feat/inspection-activity-points`. US 5.0.6 has Jest and API tests on `feat/access-request` (in review). US 5.0.9 has local component and server-page tests on `feat/access-request-status`. US 5.0.5, 5.0.7, 5.0.8 and 7.0.3 now have tests. See [Course stories](#course-stories). |
 | Proof of concept, merged | US 8.0.2, 8.0.3, 8.0.6, 10.0.2, 10.0.3, 10.0.4, 10.0.5 | 21 | API and component tests cover 21 ATs. [Browser test tasks](project-management.md#poc-browser-test-tasks) track the open checks. |
 | Proof of concept, in review | US 10.0.1 in [PR #428](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/428) | 3 | Exists: 3 ATs (Jest API and Component tests). |
 | Proof of concept, in progress | US 11.0.3 in [PR #429](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/429), US 13.0.1 | 7 | Exists: US 11.0.3 AT1, AT3 and AT4; AT2 partial. US 13.0.1 AT1 to AT3 pass locally. |
-| Proof of concept, not started | US 9.0.1, 9.0.4, 9.0.6, 9.0.7, 11.0.1, 11.0.2, 11.0.4 | See the backlog | Planned |
+| Proof of concept, not started | US 9.0.1, 9.0.4, 9.0.6, 9.0.7, 11.0.1, 11.0.2, 11.0.4 | See the backlog | Exists: tests for the 22 ATs of these stories in the [traceability matrix](traceability-matrix.md#proof-of-concept-sprint-4). US 9.0.1: `__tests__/app/v2/myMembership.test.tsx`, `__tests__/lib/membershipActions.test.ts`, `__tests__/lib/personProfileActions.test.ts`. US 9.0.4: `__tests__/app/api/v1/certificationTypes.test.ts`, `__tests__/app/v2/CertificationTypesPage.test.tsx`, `__tests__/db/certification-types.test.ts`. US 9.0.6: `__tests__/app/api/v1/certificates.test.ts`, `__tests__/app/v2/Certificates.test.tsx`, `__tests__/db/certificates.test.ts`. US 9.0.7: `__tests__/app/api/v1/certificateReviews.test.ts`, `__tests__/app/v2/CertificateReviews.test.tsx`, `__tests__/db/certificates.test.ts`. US 11.0.1: `__tests__/app/api/v1/workParties.test.ts`, `__tests__/app/v2/ScheduleWorkPartyPage.test.tsx`, `__tests__/db/work-parties.test.ts`, `cypress/e2e/work_party_schedule.cy.ts`. US 11.0.2: `__tests__/app/api/v1/workParties.test.ts`, `__tests__/app/v2/workPartySignup.test.tsx`, `__tests__/db/work-parties-signup.test.ts`, `__tests__/lib/poc/workPartyCertification.test.ts`. US 11.0.4: `__tests__/app/api/v1/workOrderAssignments.test.ts`, `__tests__/app/v2/WorkClockPage.test.tsx`, `cypress/e2e/work_order_completion.cy.ts`. |
 | Sprint 3 follow-up | US 2.0.1 AT1 ([#329](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/329)), US 2.0.8 AT3 ([#331](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/331)), US 4.0.4 AT4 ([#332](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/332)) | 3 | Pass (local Jest). |
-| Go-live fixes | [#349](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/349) to [#354](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/354) | - | In review in [PR #355](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/355). The PR adds its own rows to the matrix. |
+| Go-live fixes | [#349](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/349) to [#354](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/354) | - | [PR #355](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/355) merged into `main` on November 3. See the [go-live rows](traceability-matrix.md#go-live-email-november-1-2026) for test evidence. |
 
 For US 2.0.1 AT1, the rendered map tests use fixtures for sites with and without boundaries,
 and mock MapLibre to check the exact features it receives. They also check site search, the
@@ -241,17 +288,19 @@ statuses; AT4 checks own-row success and other-row refusal in both directions. T
 to `/api/v1/me` with `followRedirect: false` and a `/login` location. Following that redirect
 would return login HTML with status 200. The new browser cases still require a human run.
 
-### Course stories (Planned)
+### Course stories
+
+Updated on November 27, 2026: the status now records the tests that exist.
 
 | Story | Type | Planned tests | Status |
 |---|---|---|---|
 | US 1.0.5 Earn Points for Inspection Activity | Unit, API, Component | Save a report for its site value (AT1). Add 2 points per direct photo (AT2). Show the total and recent contributions only on the owner's profile (AT3). Check incomplete reports, removed contributions, and profile errors. | Pass (local Jest). The end-to-end flow writes to Supabase and S3, so component tests with mock data cover the UI. |
-| US 5.0.5 Request Access During Email Sign-Up | Unit, Integration, Database | The sign-up form fields, the two terms and the errors (AT1 to AT4, AT7). The account and the pending request, with the accepted terms version (AT5, AT6). A partial failure does not report success (AT8). A steward cannot read the private request data (AT9). | Planned |
+| US 5.0.5 Request Access During Email Sign-Up | Unit, Integration, Database | The sign-up form fields, the two terms and the errors (AT1 to AT4, AT7). The account and the pending request, with the accepted terms version (AT5, AT6). A partial failure does not report success (AT8). A steward cannot read the private request data (AT9). | Pass (local Jest). AT6 and AT9 also pass on a local Supabase. Tests: `__tests__/pages/Signup.test.tsx`, `__tests__/pages/AccessRequest.test.tsx`, `__tests__/app/accessRequestPage.test.tsx`, `__tests__/app/api/access-request.test.ts`, `__tests__/app/signup-request.test.ts`, `__tests__/lib/accessRequestSubmission.test.ts`, `__tests__/components/auth.test.ts`, `__tests__/db/access-request-email-policy.test.ts` |
 | US 5.0.6 Complete an Access Request With Google or Microsoft | Unit, API, Component, E2E, Manual | The provider buttons (AT1). The callback redirect to the access-request form (AT2, AT6, AT8, AT10). The prefilled provider name and email (AT3). The required reason and both terms, and optional phone and other details (AT4, AT5). The draft restore and the existing request status (AT7, AT9). A real Google or Microsoft sign-in is a manual check. The Cypress spec is written but not run. | Pass (local Jest and API; Cypress and provider sign-in not run) |
-| US 5.0.7 Review and Decide Access Requests | Unit, Integration, Database | Approve and reject, and both status values (AT3 to AT6). The record of the decision (AT7, AT8). A non-admin is refused (AT9). | Planned |
-| US 5.0.8 Manage Access Terms | Unit, Integration | Edit and save the terms, and refuse empty terms (AT1, AT2). A non-admin is refused (AT7). A failed save keeps the old terms (AT8). | Planned |
+| US 5.0.7 Review and Decide Access Requests | Unit, Integration, Database | Approve and reject, and both status values (AT3 to AT6). The record of the decision (AT7, AT8). A non-admin is refused (AT9). | Pass (Jest). The database test passed on a local Supabase on November 17, 2026. Tests: `__tests__/lib/admin-actions.test.ts`, `__tests__/app/v2/AccountsView.test.tsx`, `__tests__/components/AccountDetailsModal.test.tsx`, `__tests__/pages/AdminAccountManagement.test.tsx`, `__tests__/components/UserApprovalWorkflow.test.tsx`, `__tests__/db/decide-access-requests.test.ts` |
+| US 5.0.8 Manage Access Terms | Unit, Integration | Edit and save the terms, and refuse empty terms (AT1, AT2). A non-admin is refused (AT7). A failed save keeps the old terms (AT8). | Pass (Jest and local database). Tests: `__tests__/lib/access-terms-actions.test.ts`, `__tests__/components/AccessTermsEditor.test.tsx`, `__tests__/pages/AccessTermsPage.test.tsx`, `__tests__/app/access-terms-route.test.ts`, `__tests__/db/access-terms.test.ts` |
 | US 5.0.9 View My Access-Request Status | Routing, Component, Server page, Database, E2E | Check the original approval screen, admin rejection, status refresh and approval (AT1 to AT3). Test own status, denied administrator fields and anonymous access (AT4 to AT6). Check that approved accounts bypass terms (AT7). | Pass (local Jest). The database tests were not rerun for this revision. `authorized_check.cy.ts` covers pending and rejected sign-in and status refresh. Its Cypress run is pending. |
-| US 7.0.3 See All Inspections in One View | Unit, Integration | The counts and the naturalness spread (AT1). The date range (AT2). A steward is refused (AT3). | Planned |
+| US 7.0.3 See All Inspections in One View | Unit, Integration | The counts and the naturalness spread (AT1). The date range (AT2). A steward is refused (AT3). | Pass (Jest). AT1 and AT2 also pass in local Chrome. The Cypress run is pending. Tests: `__tests__/components/queries.sir-summary.test.ts`, `__tests__/pages/AdminDashboard.test.tsx`, `cypress/e2e/admin_inspection_summary.cy.ts` |
 
 Each refusal AT (for example 5.0.7 AT9) needs a test of the refusal on the server, not only in the UI.
 
@@ -334,13 +383,15 @@ cover the entry flows. The follow-up uses Jest for the new read and export check
 
 ### Sprint 4 summary
 
+Updated on November 27, 2026: the status now records the tests that exist.
+
 | Part | Stories | ATs | Exists | Partial | Planned |
 |---|---|---|---|---|---|
-| Course stories | 7 | 54 | 0 | 0 | 54 |
+| Course stories | 7 | 54 | 54 | 0 | 0 |
 | Proof of concept, merged | 7 | 21 | 21 | 0 | 0 |
 | Proof of concept, in review | 1 | 3 | 3 | 0 | 0 |
 | Proof of concept, in progress | 1 | 4 | 3 | 1 | 0 |
-| **Total** | **16** | **82** | **27** | **1** | **54** |
+| **Total** | **16** | **82** | **81** | **1** | **0** |
 
 ## Sprint 3 test plan (past)
 
@@ -358,7 +409,7 @@ in this section changed.
 |---|---|---|---|
 | AT1: the profile lists previous inspections with site and date | Integration | `__tests__/components/ProfilePage.test.tsx:141` (site and date of each row), `:161` (empty history), `:312`, `:318`, `:338` (paging) | Exists |
 | AT2: a past inspection opens with its submitted information | Integration | `__tests__/components/ProfilePage.test.tsx:132` | Exists |
-| AT3: hidden answers are not shown to other stewards | Unit, Integration | `__tests__/components/queries.exportPaging.test.ts:182`, `:208`; `__tests__/app/api/site-images.test.ts:157`, `:193`; `__tests__/pages/SiteDetails.test.tsx:567` | Exists |
+| AT3: hidden answers are not shown to other stewards | Unit, Integration | `__tests__/components/queries.exportPaging.test.ts:183`, `:209`; `__tests__/app/api/site-images.test.ts:157`, `:193`; `__tests__/pages/SiteDetails.test.tsx:610` | Exists |
 
 Follow-up, November 8, 2026: `profileHistory.test.tsx` (1.0.3 AT1) loads twelve rows, checks the
 ten rows on the first page, loads the second page, checks the last two rows, and keeps the rows
@@ -383,9 +434,9 @@ when the profile read fails. The matrix row is Pass.
 
 | AT | Type | Test | Status |
 |---|---|---|---|
-| AT1: every active Site is drawn with its boundary | Integration, E2E | `__tests__/components/SiteMap.test.tsx` (boundary layer and error note, `:324`, `:1160`); `cypress/e2e/map_filter.cy.ts` | Partial: add a `(2.0.1 AT1)` test that checks inactive sites are not drawn |
+| AT1: every active Site is drawn with its boundary | Integration, E2E | `__tests__/components/SiteMap.test.tsx` (boundary layer and error note, `:324`, `:1155`); `cypress/e2e/map_filter.cy.ts` | Partial: add a `(2.0.1 AT1)` test that checks inactive sites are not drawn |
 | AT2: a GPX track is drawn in a style different from the boundary | Unit, Integration | `__tests__/lib/gpxTrack.test.ts:78`; `__tests__/components/SiteMap.test.tsx:1708` | Exists |
-| AT3: the Site page links to its location on the map | Integration | `__tests__/pages/SiteDetails.test.tsx:303` | Exists |
+| AT3: the Site page links to its location on the map | Integration | `__tests__/pages/SiteDetails.test.tsx:338` | Exists |
 | AT4: only the newly selected Site is highlighted | Integration | `__tests__/components/SiteMap.test.tsx:1630`, `:1639`, `:1654`; `__tests__/pages/Sites.test.tsx:1037` | Exists |
 
 ### 2.0.8 View a Site's Details From the Map (Blue)
@@ -400,31 +451,31 @@ when the profile read fails. The matrix row is Pass.
 
 | AT | Type | Test | Status |
 |---|---|---|---|
-| AT1: a valid .gpx file is saved and linked to the Site and the account | Unit, Integration | `__tests__/lib/gpx-track-actions.test.ts:72`, `:90`; `__tests__/components/GpxTrackUpload.test.tsx:68` | Exists |
-| AT2: a file without the .gpx extension shows "only GPX files" | Unit, Integration | `__tests__/lib/gpx-track-actions.test.ts:122`; `__tests__/components/GpxTrackUpload.test.tsx:99` | Exists |
-| AT3: an invalid .gpx file or one with no track points is refused and nothing is saved | Unit, Integration | `__tests__/lib/gpx-track-actions.test.ts:235`, `:246`; `__tests__/components/GpxTrackUpload.test.tsx:140` | Exists |
-| AT4: a stored track reads back with the same track points | Unit, Integration | `__tests__/components/queries.gpxTracks.test.ts:112`; `__tests__/lib/gpxTrack.test.ts:33`; `__tests__/components/GpxTrackUpload.test.tsx:198` | Exists |
-| AT5: a file over the size limit is refused with a message that names the limit | Unit, Integration | `__tests__/lib/gpx-track-actions.test.ts:257`; `__tests__/components/GpxTrackUpload.test.tsx:111` | Exists |
-| AT6: several files at once: each valid file is saved and each refused file is listed with its reason | Unit, Integration | `__tests__/lib/gpx-track-actions.test.ts:289`; `__tests__/components/GpxTrackUpload.test.tsx:123`, `:140` | Exists |
+| AT1: a valid .gpx file is saved and linked to the Site and the account | Unit, Integration | `__tests__/lib/gpx-track-actions.test.ts:110`, `:134`; `__tests__/components/GpxTrackUpload.test.tsx:68` | Exists |
+| AT2: a file without the .gpx extension shows "only GPX files" | Unit, Integration | `__tests__/lib/gpx-track-actions.test.ts:166`; `__tests__/components/GpxTrackUpload.test.tsx:129` | Exists |
+| AT3: an invalid .gpx file or one with no track points is refused and nothing is saved | Unit, Integration | `__tests__/lib/gpx-track-actions.test.ts:280`, `:291`; `__tests__/components/GpxTrackUpload.test.tsx:173` | Exists |
+| AT4: a stored track reads back with the same track points | Unit, Integration | `__tests__/components/queries.gpxTracks.test.ts:328`; `__tests__/lib/gpxTrack.test.ts:33`; `__tests__/components/GpxTrackUpload.test.tsx:264` | Exists |
+| AT5: a file over the size limit is refused with a message that names the limit | Unit, Integration | `__tests__/lib/gpx-track-actions.test.ts:302`; `__tests__/components/GpxTrackUpload.test.tsx:142` | Exists |
+| AT6: several files at once: each valid file is saved and each refused file is listed with its reason | Unit, Integration | `__tests__/lib/gpx-track-actions.test.ts:334`; `__tests__/components/GpxTrackUpload.test.tsx:155`, `:173` | Exists |
 
 ### 2.0.12 Score a Site for To-Visit Priority (Red)
 
 | AT | Type | Test | Status |
 |---|---|---|---|
-| AT1: An Admin enters the three scores and they are saved | Unit, Integration | `__tests__/lib/sitePriority.test.ts:18`, `__tests__/lib/site-priority-actions.test.ts:44`, `__tests__/components/SitePriority.test.tsx:48` | Exists |
-| AT2: The Site page shows one to-visit priority calculated from the scores | Unit, Integration | `__tests__/lib/sitePriority.test.ts:7`, `__tests__/lib/site-priority-actions.test.ts:44`, `__tests__/components/SitePriority.test.tsx:48` | Exists |
-| AT3: Two Sites with the same scores show the same priority | Unit, Integration | `__tests__/lib/sitePriority.test.ts:12`, `__tests__/lib/site-priority-actions.test.ts:137` | Exists |
-| AT4: A Steward sees the priority and the three scores | Unit, Integration | `__tests__/lib/site-priority-actions.test.ts:110`, `__tests__/components/SitePriority.test.tsx:21` | Exists |
-| AT5: The server refuses a Steward's change and the scores stay the same | Unit, Integration | `__tests__/lib/site-priority-actions.test.ts:62`, `__tests__/components/SitePriority.test.tsx:74` | Exists |
+| AT1: An Admin enters the three scores and they are saved | Unit, Integration | `__tests__/lib/sitePriority.test.ts:18`, `__tests__/lib/site-priority-actions.test.ts:50`, `__tests__/components/SitePriority.test.tsx:55` | Exists |
+| AT2: The Site page shows one to-visit priority calculated from the scores | Unit, Integration | `__tests__/lib/sitePriority.test.ts:7`, `__tests__/lib/site-priority-actions.test.ts:50`, `__tests__/components/SitePriority.test.tsx:55` | Exists |
+| AT3: Two Sites with the same scores show the same priority | Unit, Integration | `__tests__/lib/sitePriority.test.ts:12`, `__tests__/lib/site-priority-actions.test.ts:169` | Exists |
+| AT4: A Steward sees the priority and the three scores | Unit, Integration | `__tests__/lib/site-priority-actions.test.ts:140`, `__tests__/components/SitePriority.test.tsx:28` | Exists |
+| AT5: The server refuses a Steward's change and the scores stay the same | Unit, Integration | `__tests__/lib/site-priority-actions.test.ts:78`, `__tests__/components/SitePriority.test.tsx:74` | Exists |
 
 ### 2.0.13 Flag Site Points That Are a Year Old (Red)
 
 | AT | Type | Test | Status |
 |---|---|---|---|
-| AT1: An Admin sees a reminder when the points are more than a year old | Unit, Integration | `__tests__/lib/sitePriority.test.ts:38`, `__tests__/lib/site-priority-actions.test.ts:125`, `__tests__/components/SitePriority.test.tsx:101` | Exists |
-| AT2: No reminder when the points are less than a year old | Unit, Integration | `__tests__/lib/sitePriority.test.ts:42`, `__tests__/lib/site-priority-actions.test.ts:131`, `__tests__/components/SitePriority.test.tsx:107` | Exists |
-| AT3: Saving new points removes the reminder and stores the new date | Unit, Integration | `__tests__/lib/site-priority-actions.test.ts:44`, `__tests__/components/SitePriority.test.tsx:114` | Exists |
-| AT4: A Steward does not see the Admin reminder | Unit, Integration | `__tests__/lib/site-priority-actions.test.ts:110`, `__tests__/components/SitePriority.test.tsx:107` | Exists |
+| AT1: An Admin sees a reminder when the points are more than a year old | Unit, Integration | `__tests__/lib/sitePriority.test.ts:38`, `__tests__/lib/site-priority-actions.test.ts:157`, `__tests__/components/SitePriority.test.tsx:208` | Exists |
+| AT2: No reminder when the points are less than a year old | Unit, Integration | `__tests__/lib/sitePriority.test.ts:42`, `__tests__/lib/site-priority-actions.test.ts:163`, `__tests__/components/SitePriority.test.tsx:214` | Exists |
+| AT3: Saving new points removes the reminder and stores the new date | Unit, Integration | `__tests__/lib/site-priority-actions.test.ts:50`, `__tests__/components/SitePriority.test.tsx:221` | Exists |
+| AT4: A Steward does not see the Admin reminder | Unit, Integration | `__tests__/lib/site-priority-actions.test.ts:140`, `__tests__/components/SitePriority.test.tsx:214` | Exists |
 
 ### 2.0.14 Color Map Sites by Type (Blue)
 
@@ -452,10 +503,10 @@ when the profile read fails. The matrix row is Pass.
 
 | AT | Type | Test | Status |
 |---|---|---|---|
-| AT1: the author opens a past SIR and enters edit mode | Integration, E2E | `__tests__/pages/UserEditSiteInspectionForm.test.tsx:618`, `:643`; `cypress/e2e/edit_own_report.cy.ts` | Exists |
-| AT2: another steward cannot enter edit mode or change the SIR | Unit, Integration, E2E | `__tests__/components/queries.report-writes.test.ts:157`, `__tests__/pages/UserEditSiteInspectionForm.test.tsx:625`; [local browser run](sprint-3-release.md#acceptance-evidence); `cypress/e2e/edit_own_report.cy.ts` | Exists |
-| AT3: clearing a required answer blocks submit and lists missing questions | Unit, Integration, E2E | `__tests__/components/queries.report-writes.test.ts:200,212`, `__tests__/pages/UserEditSiteInspectionForm.test.tsx:725`; [local browser run](sprint-3-release.md#acceptance-evidence) | Exists |
-| AT4: saved edits show everywhere the report is rendered | Integration, E2E | `__tests__/pages/UserEditSiteInspectionForm.test.tsx:827`, `:844`; `cypress/e2e/edit_site_inspection_form.cy.ts` | Partial: add tests for the profile history and the PDF export ([#210](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/210)) |
+| AT1: the author opens a past SIR and enters edit mode | Integration, E2E | `__tests__/pages/UserEditSiteInspectionForm.test.tsx:627`, `:652`; `cypress/e2e/edit_own_report.cy.ts` | Exists |
+| AT2: another steward cannot enter edit mode or change the SIR | Unit, Integration, E2E | `__tests__/components/queries.report-writes.test.ts:292`, `__tests__/pages/UserEditSiteInspectionForm.test.tsx:625`; [local browser run](sprint-3-release.md#acceptance-evidence); `cypress/e2e/edit_own_report.cy.ts` | Exists |
+| AT3: clearing a required answer blocks submit and lists missing questions | Unit, Integration, E2E | `__tests__/components/queries.report-writes.test.ts:200,212`, `__tests__/pages/UserEditSiteInspectionForm.test.tsx:734`; [local browser run](sprint-3-release.md#acceptance-evidence) | Exists |
+| AT4: saved edits show everywhere the report is rendered | Integration, E2E | `__tests__/pages/UserEditSiteInspectionForm.test.tsx:836`, `:844`; `cypress/e2e/edit_site_inspection_form.cy.ts` | Partial: add tests for the profile history and the PDF export ([#210](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/210)) |
 
 Follow-up, November 8, 2026: issue #332 closes the AT4 gap. `reportEditReadback.test.ts` (4.0.4 AT4)
 checks the saved date and answers through the site page, the admin report list, the profile
@@ -467,8 +518,8 @@ filter. The local Jest run passed. The matrix records the CI status separately.
 
 | AT | Type | Test | Status |
 |---|---|---|---|
-| AT1: "Forgot password" with an email sends an email | Integration, E2E | `__tests__/app/password-reset-request-code.test.ts:39,46,52,64,74,83`; `__tests__/pages/ForgotPassword.test.tsx:33`, `:41`; `__tests__/pages/Login.test.tsx:51`; `cypress/e2e/password_reset_wrong_code.cy.ts` | Exists |
-| AT2: the user verifies a code before the reset | Integration, E2E | `__tests__/app/password-reset-verify-code.test.ts:48`, `:55`, `:63`; `__tests__/pages/ForgotPassword.test.tsx:55`, `:74`; `__tests__/pages/ResetPassword.test.tsx:32`; `cypress/e2e/password_reset_wrong_code.cy.ts` | Exists |
+| AT1: "Forgot password" with an email sends an email | Integration, E2E | `__tests__/app/password-reset-request-code.test.ts:39,46,52,64,74,83`; `__tests__/pages/ForgotPassword.test.tsx:33`, `:41`; `__tests__/pages/Login.test.tsx:87`; `cypress/e2e/password_reset_wrong_code.cy.ts` | Exists |
+| AT2: the user verifies a code before the reset | Integration, E2E | `__tests__/app/password-reset-verify-code.test.ts:50`, `:57`, `:65`; `__tests__/pages/ForgotPassword.test.tsx:55`, `:74`; `__tests__/pages/ResetPassword.test.tsx:32`; `cypress/e2e/password_reset_wrong_code.cy.ts` | Exists |
 | AT3: the new password works and the old one does not | Integration, E2E | `__tests__/pages/ResetPassword.test.tsx`; [local SMTP and browser run](sprint-3-release.md#acceptance-evidence) | Exists; real local Auth passed |
 | AT4: no admin step is needed | Integration | `__tests__/pages/ForgotPassword.test.tsx:41`, `:55`; `__tests__/pages/ResetPassword.test.tsx:61` | Exists |
 

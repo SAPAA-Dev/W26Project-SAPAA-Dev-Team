@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight, IdCard, Loader2, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import { api } from '@/lib/api/v1/client';
+import { ACCOUNT_DELETE_WARNING } from '@/lib/accountDeletion';
 import { addUser, decideAccessRequest, deleteUser, getAllUsers, updateUser, type AccessRequestDetails, type User } from '@/utils/admin-actions';
 import { invalidate, useApi } from '@/app/v2/_lib/useApi';
 import {
@@ -274,6 +275,9 @@ function AccountSheet({
           })
         : await addUser({ email: email.trim(), password, role, authenticated: approved });
       if (!r.success) throw new Error(r.error);
+      if ('emailDispatchWarning' in r && r.emailDispatchWarning) {
+        return onSaved(`${email.trim()} was added. ${r.emailDispatchWarning}`, 'error');
+      }
       if ('emailError' in r && r.emailError) {
         return onSaved(`${email.trim()} was added, but the verification email was not sent: ${r.emailError}`, 'error');
       }
@@ -377,13 +381,15 @@ function AccountSheet({
 
           <Toggle
             label="Approved"
-            hint={approved ? 'Can sign in and use the app.' : 'Can sign in to check their status. Access requires approval.'}
+            hint={self
+              ? 'You cannot remove approval from your own account.'
+              : approved ? 'Can sign in and use the app.' : 'Can sign in to check their status. Access requires approval.'}
             checked={approved}
             onChange={(value) => {
               setApproved(value);
               if (value) setRejected(false);
             }}
-            disabled={busy}
+            disabled={busy || self}
           />
           {user?.request && <RequestDetails request={user.request} />}
 
@@ -461,7 +467,7 @@ function AccountSheet({
           open
           onClose={() => setDeleting(false)}
           title={`Delete ${user.email}?`}
-          description="They can no longer sign in. Reports they filed stay on their sites. This cannot be undone."
+          description={ACCOUNT_DELETE_WARNING}
           confirmLabel={removing ? 'Deleting' : 'Delete account'}
           busy={removing}
           error={error}

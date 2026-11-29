@@ -5,7 +5,7 @@
 > October 31, 2026 as `6fd9e58e`. We do not update it. The branch names and hashes below are the
 > state on October 31. Branches made after the audit, for example `feat/poc-sites-and-conditions`
 > (merged into `sprint-4` in [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356))
-> and `fix/frank-go-live-feedback` (open in [PR #355](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/355)),
+> and `fix/frank-go-live-feedback` (merged into `main` on November 3 in [PR #355](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/355)),
 > are not in it. For the current branches, run `git fetch origin` and `git branch -r`.
 
 This audit supports the requested integration PR into the course repository's `main`.

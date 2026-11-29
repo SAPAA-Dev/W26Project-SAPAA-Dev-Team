@@ -13,10 +13,10 @@ import { useApi } from '@/app/v2/_lib/useApi';
 export type PdfTarget =
   { mode: 'single'; responseId: number } | { mode: 'site'; siteName: string } | { mode: 'multi-site'; siteNames: string[] };
 
-export function PdfSheet({ open, onClose, target }: { open: boolean; onClose: () => void; target: PdfTarget; subject: string }) {
+export function PdfSheet({ open, onClose, target, subject }: { open: boolean; onClose: () => void; target: PdfTarget; subject: string }) {
   const reports = useApi(open && target.mode === 'site' ? `admin:pdf-reports:${target.siteName}` : null,
     () => target.mode === 'site' ? getFormResponsesBySiteAdmin(target.siteName) : Promise.resolve([]));
-  return <PdfExportModal open={open} onClose={onClose} {...target} inspections={reports.data ?? []} />;
+  return <PdfExportModal open={open} onClose={onClose} {...target} subject={subject} inspections={reports.data ?? []} />;
 }
 
 /* ---------- recent export jobs (the classic PdfExportsDropdown, as a sheet) ---------- */

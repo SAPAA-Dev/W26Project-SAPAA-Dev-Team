@@ -1,5 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import OfflineSavePanel from '@/components/map/OfflineSavePanel';
 import type { OfflineSavePanelProps } from '@/components/map/OfflineSavePanel';
@@ -49,6 +50,8 @@ let unprojectImplementation: UnprojectImplementation = ({ x, y }) => ({
 function makeMap() {
   const map = {
     getZoom: jest.fn(() => 8),
+    cameraForBounds: jest.fn(),
+    jumpTo: jest.fn(),
     unproject: jest.fn((point: { x: number; y: number }) => unprojectImplementation(point)),
     getContainer: jest.fn(() => ({
       getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 500 }),
@@ -56,7 +59,7 @@ function makeMap() {
     on: jest.fn(),
     off: jest.fn(),
   };
-  return map as unknown as MapLibreMap;
+  return map as unknown as MapLibreMap & Pick<typeof map, 'cameraForBounds' | 'jumpTo'>;
 }
 
 const AREA = {
@@ -232,7 +235,7 @@ describe('OfflineSavePanel (US 4.0.2)', () => {
         resolveDownload = resolve;
       });
     });
-    const props = renderPanel();
+    const props = renderPanel({ savedRegions: REGIONS });
 
     fireEvent.click(screen.getByRole('button', { name: 'Save area' }));
 
@@ -244,13 +247,21 @@ describe('OfflineSavePanel (US 4.0.2)', () => {
 
     expect(screen.getByText('tiles: 2/4')).toBeInTheDocument();
     expect(screen.getByText('1 failed')).toBeInTheDocument();
+    for (const button of screen.getAllByRole('button', { name: 'Open saved area' })) {
+      expect(button).toBeDisabled();
+    }
 
     await act(async () => {
       resolveDownload({ region, failed: 1 });
     });
 
     expect(props.onSaved).toHaveBeenCalledWith(region);
-    expect(screen.getByText(new RegExp(`Saved ${DEFAULT_COUNT} tiles\\.`))).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      `Saved ${DEFAULT_COUNT} tiles. Keep this map open when you go offline.`
+    );
+    for (const button of screen.getAllByRole('button', { name: 'Open saved area' })) {
+      expect(button).toBeEnabled();
+    }
     expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
   });
 
@@ -321,6 +332,93 @@ describe('OfflineSavePanel (US 4.0.2)', () => {
     expect(
       removeRegionMock.mock.invocationCallOrder[0]
     ).toBeLessThan(onRegionRemoved.mock.invocationCallOrder[0]);
+  });
+
+  it('opens the selected saved area with the keyboard while offline (4.0.2 AT2)', async () => {
+    const user = userEvent.setup();
+    const map = makeMap();
+    const center = [-110.5, 54.5];
+    map.cameraForBounds.mockReturnValue({ center, zoom: 5, bearing: 0 });
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+    try {
+      const props = renderPanel({ map, savedRegions: REGIONS });
+      const [, openSecondArea] = screen.getAllByRole('button', { name: 'Open saved area' });
+      expect(openSecondArea).toHaveAccessibleDescription(/z7 to z9\s+55 tiles/);
+
+      screen.getByLabelText('To zoom').focus();
+      await user.tab();
+      await user.tab();
+      await user.tab();
+      expect(openSecondArea).toHaveFocus();
+      await user.keyboard('{Enter}');
+
+      expect(map.cameraForBounds).toHaveBeenCalledWith([[-111, 54], [-110, 55]]);
+      expect(map.jumpTo).toHaveBeenCalledWith({ center, zoom: 7, bearing: 0 });
+      expect(openSecondArea).toHaveFocus();
+      expect(props.onClose).not.toHaveBeenCalled();
+      expect(downloadAreaMock).not.toHaveBeenCalled();
+      expect(removeRegionMock).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    }
+  });
+
+  it.each([
+    [7.5, 7.5],
+    [12, 8],
+  ])('limits the fitted zoom %s to %s in the saved band (4.0.2 AT2)', (fit, expected) => {
+    const map = makeMap();
+    const center = [-112.5, 54.5];
+    map.cameraForBounds.mockReturnValue({ center, zoom: fit });
+    renderPanel({ map, savedRegions: [REGIONS[0]] });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open saved area' }));
+
+    expect(map.cameraForBounds).toHaveBeenCalledWith([[-113, 54], [-112, 55]]);
+    expect(map.jumpTo).toHaveBeenCalledWith({ center, zoom: expected });
+  });
+
+  it('keeps the panel open and allows another attempt if the area does not fit (4.0.2 AT2)', () => {
+    const map = makeMap();
+    const center = [-112.5, 54.5];
+    map.cameraForBounds.mockReturnValueOnce(undefined).mockReturnValue({ center, zoom: 7 });
+    const props = renderPanel({ map, savedRegions: [REGIONS[0]] });
+    const openArea = screen.getByRole('button', { name: 'Open saved area' });
+
+    fireEvent.click(openArea);
+
+    expect(map.jumpTo).not.toHaveBeenCalled();
+    expect(props.onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not open this saved area.');
+
+    fireEvent.click(openArea);
+
+    expect(map.jumpTo).toHaveBeenCalledWith({ center, zoom: 7 });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('reports a saved zoom range that cannot be used (4.0.2 AT2)', () => {
+    const map = makeMap();
+    map.cameraForBounds.mockReturnValue({ center: [-112.5, 54.5], zoom: 7 });
+    renderPanel({ map, savedRegions: [{ ...REGIONS[0], zoomMin: 9 }] });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open saved area' }));
+
+    expect(map.jumpTo).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not open this saved area.');
+  });
+
+  it('reports stored bounds rejected by the map (4.0.2 AT2)', () => {
+    const map = makeMap();
+    map.cameraForBounds.mockImplementation(() => {
+      throw new RangeError('Invalid latitude');
+    });
+    renderPanel({ map, savedRegions: [{ ...REGIONS[0], bounds: { ...REGIONS[0].bounds, north: 91 } }] });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open saved area' }));
+
+    expect(map.jumpTo).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not open this saved area.');
   });
 
   it('calls onClose from the close button', () => {

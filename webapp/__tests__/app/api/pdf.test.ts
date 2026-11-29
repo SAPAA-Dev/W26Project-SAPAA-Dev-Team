@@ -103,7 +103,7 @@ describe('POST /api/pdf', () => {
     mockGetUser.mockResolvedValue({ data: { user: { id: 'admin-1', app_metadata: { role: 'admin', authenticated: true } } } });
     const logging = jest.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      expect((await POST(makeRequest({ mode: 'multi-site', siteNames: [siteName] }))).status).toBe(500);
+      expect((await POST(makeRequest({ mode: 'multi-site', siteNames: [siteName] }))).status).toBe(400);
       expect(mockJobInsert).not.toHaveBeenCalled();
       expect(processPdfJob).not.toHaveBeenCalled();
     } finally {
@@ -164,9 +164,7 @@ describe('POST /api/pdf', () => {
     expect(createServerSupabase).not.toHaveBeenCalled();
   });
 
-  // ── Request Validation Tests (unchanged — parseRequest logic didn't change) ──
-
-  it('returns 500 if request body has no mode', async () => {
+  it('(#685) returns 400 if request body has no mode', async () => {
     mockGetUser.mockResolvedValue({
       data: { user: { id: 'u1', app_metadata: { role: 'admin', authenticated: true } } },
       error: null,
@@ -175,11 +173,11 @@ describe('POST /api/pdf', () => {
     const res = await POST(makeRequest({}));
     const body = await res.json();
 
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(400);
     expect(body.error).toMatch(/mode/i);
   });
 
-  it('returns 500 for single mode without responseId', async () => {
+  it('(#685) returns 400 for single mode without responseId', async () => {
     mockGetUser.mockResolvedValue({
       data: { user: { id: 'u1', app_metadata: { role: 'admin', authenticated: true } } },
       error: null,
@@ -188,11 +186,11 @@ describe('POST /api/pdf', () => {
     const res = await POST(makeRequest({ mode: 'single' }));
     const body = await res.json();
 
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(400);
     expect(body.error).toMatch(/responseId/i);
   });
 
-  it('returns 500 for site mode without siteName', async () => {
+  it('(#685) returns 400 for site mode without siteName', async () => {
     mockGetUser.mockResolvedValue({
       data: { user: { id: 'u1', app_metadata: { role: 'admin', authenticated: true } } },
       error: null,
@@ -201,11 +199,11 @@ describe('POST /api/pdf', () => {
     const res = await POST(makeRequest({ mode: 'site' }));
     const body = await res.json();
 
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(400);
     expect(body.error).toMatch(/siteName/i);
   });
 
-  it('returns 500 for multi-site mode without siteNames', async () => {
+  it('(#685) returns 400 for multi-site mode without siteNames', async () => {
     mockGetUser.mockResolvedValue({
       data: { user: { id: 'u1', app_metadata: { role: 'admin', authenticated: true } } },
       error: null,
@@ -214,11 +212,11 @@ describe('POST /api/pdf', () => {
     const res = await POST(makeRequest({ mode: 'multi-site' }));
     const body = await res.json();
 
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(400);
     expect(body.error).toMatch(/siteNames/i);
   });
 
-  it('returns 500 for multi-site mode with empty siteNames array', async () => {
+  it('(#685) returns 400 for multi-site mode with empty siteNames array', async () => {
     mockGetUser.mockResolvedValue({
       data: { user: { id: 'u1', app_metadata: { role: 'admin', authenticated: true } } },
       error: null,
@@ -227,11 +225,11 @@ describe('POST /api/pdf', () => {
     const res = await POST(makeRequest({ mode: 'multi-site', siteNames: [] }));
     const body = await res.json();
 
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(400);
     expect(body.error).toMatch(/siteNames/i);
   });
 
-  it('returns 500 for invalid mode', async () => {
+  it('(#685) returns 400 for invalid mode', async () => {
     mockGetUser.mockResolvedValue({
       data: { user: { id: 'u1', app_metadata: { role: 'admin', authenticated: true } } },
       error: null,
@@ -240,8 +238,28 @@ describe('POST /api/pdf', () => {
     const res = await POST(makeRequest({ mode: 'invalid' }));
     const body = await res.json();
 
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(400);
     expect(body.error).toMatch(/invalid mode/i);
+  });
+
+  it('(#685) rejects invalid JSON before a job is created', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: stewardUser }, error: null });
+    const request = new Request('https://app.test/api/pdf', { method: 'POST', body: '{' });
+
+    const response = await POST(request as NextRequest);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'The body must be JSON.' });
+    expect(createServerSupabase).not.toHaveBeenCalled();
+    expect(mockJobInsert).not.toHaveBeenCalled();
+  });
+
+  it.each([-1, 1.5])('(#685) rejects an invalid report id %s before a job is created', async (responseId) => {
+    mockGetUser.mockResolvedValue({ data: { user: stewardUser }, error: null });
+    const response = await POST(makeRequest({ mode: 'single', responseId }));
+    expect(response.status).toBe(400);
+    expect(createServerSupabase).not.toHaveBeenCalled();
+    expect(mockJobInsert).not.toHaveBeenCalled();
   });
 
   // ── Job Creation Tests (replaces the old "returns PDF" tests) ──

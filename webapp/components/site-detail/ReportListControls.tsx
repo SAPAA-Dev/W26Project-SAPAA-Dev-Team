@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useApi } from '@/app/v2/_lib/useApi';
-import { hasReportFilters, readReportList, REPORT_FILTER_LENGTH, type ReportPage } from '@/lib/reportList';
+import { hasReportFilters, readReportList, REPORT_FILTER_LENGTH, REPORT_SEARCH_TOO_BROAD, type ReportPage, type ReportSearchTooBroad } from '@/lib/reportList';
 
 const FILTERS = ['site', 'steward', 'from', 'to', 'q'] as const;
 type Field = (typeof FILTERS)[number] | 'sort' | 'page' | 'who' | 'inactiveSites';
@@ -70,13 +70,17 @@ export function useReportList(view: 'all' | 'site' | 'yours') {
   };
 }
 
-export function useReportPage<Page>(
+export function useReportPage<Page extends ReportPage<unknown>>(
   scope: string | null,
   request: string | null,
-  fetchPage: (request: string) => Promise<Page>,
+  fetchPage: (request: string) => Promise<Page | ReportSearchTooBroad>,
 ) {
   const key = scope !== null && request !== null ? scope + request : null;
-  const result = useApi(key, () => fetchPage(request!), scope ?? undefined);
+  const result = useApi(key, async () => {
+    const page = await fetchPage(request!);
+    if ('searchTooBroad' in page) throw new Error(REPORT_SEARCH_TOO_BROAD);
+    return page;
+  }, scope ?? undefined);
   return { ...result, updating: result.loading && Boolean(result.data) };
 }
 

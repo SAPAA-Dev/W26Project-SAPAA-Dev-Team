@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useMemo, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { refreshReportViews } from '@/app/v2/_lib/useApi';
+import { neutralizeCsvFormula } from '@/lib/csv';
 import { takeBackDestination } from '@/lib/navigationStack';
 import {
   getFormResponsesBySiteAdmin,
@@ -322,7 +323,9 @@ export default function AdminSiteDetails() {
         insp.naturalness_details || '',
         insp.is_active ? 'Yes' : 'No',
       ]);
-      const csv = [headers, ...rows].map(row => row.map(cell => `"${cell}"`).join(',')).join('\n');
+      // #633: share formula neutralization with v2 and API exports, then double inner quotes.
+      const csvCell = (cell: unknown) => `"${neutralizeCsvFormula(String(cell ?? '')).replace(/"/g, '""')}"`;
+      const csv = [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\n');
       const blob = new Blob([csv], { type: 'text/csv' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');

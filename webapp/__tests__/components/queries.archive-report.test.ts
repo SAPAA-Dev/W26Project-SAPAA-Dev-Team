@@ -296,7 +296,9 @@ describe('Site Inspection Report archive queries (US 7.0.8)', () => {
     const reportQuery = {
       select: jest.fn().mockReturnThis(),
       not: jest.fn().mockReturnThis(),
-      order: jest.fn().mockResolvedValue({
+      order: jest.fn().mockReturnThis(),
+      // #631: the archive list is read through fetchAll, one .range() page at a time.
+      range: jest.fn().mockResolvedValue({
         data: [{
           id: 41,
           user_id: 'user-1',
@@ -337,14 +339,98 @@ describe('Site Inspection Report archive queries (US 7.0.8)', () => {
       submitterName: 'Alex Steward',
     }]);
     expect(reportQuery.not).toHaveBeenCalledWith('archived_at', 'is', null);
+    expect(reportQuery.order).toHaveBeenCalledWith('archived_at', { ascending: false });
+    expect(reportQuery.order).toHaveBeenCalledWith('id', { ascending: false });
+    expect(reportQuery.range).toHaveBeenCalledWith(0, 999);
   });
 
   it('(F019a AT2) reports a failed archive read instead of showing missing details', async () => {
     const query = {
-      select: jest.fn().mockReturnThis(), not: jest.fn().mockReturnThis(),
-      order: jest.fn().mockResolvedValue({ data: null, error: { message: 'Archive read failed' } }),
+      select: jest.fn().mockReturnThis(), not: jest.fn().mockReturnThis(), order: jest.fn().mockReturnThis(),
+      range: jest.fn().mockResolvedValue({ data: null, error: { message: 'Archive read failed' } }),
     };
     mockFrom.mockReturnValue(query);
     await expect(getArchivedSiteInspectionReports()).rejects.toThrow('Archive read failed');
+  });
+
+  const submitterIds = Array.from({ length: 101 }, (_, index) =>
+    `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`
+  );
+
+  function mockArchivedSubmitters(userIds: Array<string | null>) {
+    const rows = userIds.map((userId, index) => ({
+      id: userIds.length - index,
+      user_id: userId,
+      archived_at: '2026-10-09T10:00:00.000Z',
+    }));
+    const reportsQuery = Object.assign(Promise.resolve({ data: rows, error: null }), {
+      select: jest.fn().mockReturnThis(),
+      not: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      range: jest.fn().mockImplementation(async (from: number, to: number) => ({
+        data: rows.slice(from, to + 1), error: null,
+      })),
+    });
+    const peopleQuery = { select: jest.fn().mockReturnThis(), in: jest.fn() };
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'form_responses') return reportsQuery;
+      if (table === 'person_logins') return peopleQuery;
+      throw new Error(`Unexpected table: ${table}`);
+    });
+    return peopleQuery;
+  }
+
+  it('(#631, F019a AT2) batches distinct login IDs and keeps archived reports without a match', async () => {
+    const peopleQuery = mockArchivedSubmitters([...submitterIds, submitterIds[0], null]);
+    peopleQuery.in
+      .mockResolvedValueOnce({ data: [{ auth_user_id: submitterIds[0], people: { id: 12, display_name: 'First steward' } }], error: null })
+      .mockResolvedValueOnce({ data: [{ auth_user_id: submitterIds[100], people: { id: 98, display_name: 'Last steward' } }], error: null });
+
+    const reports = await getArchivedSiteInspectionReports();
+
+    expect(peopleQuery.select.mock.calls).toEqual([
+      ['auth_user_id, people(id, display_name)'], ['auth_user_id, people(id, display_name)'],
+    ]);
+    expect(peopleQuery.in.mock.calls).toEqual([
+      ['auth_user_id', submitterIds.slice(0, 100)], ['auth_user_id', submitterIds.slice(100)],
+    ]);
+    expect(reports).toHaveLength(103);
+    expect(reports[0]).toMatchObject({ id: 103, submitterId: 12, submitterName: 'First steward' });
+    expect(reports[1]).toMatchObject({ id: 102, submitterId: null, submitterName: null });
+    expect(reports[100]).toMatchObject({ id: 3, submitterId: 98, submitterName: 'Last steward' });
+    expect(reports[101]).toMatchObject({ id: 2, submitterId: 12, submitterName: 'First steward' });
+    expect(reports[102]).toMatchObject({ id: 1, submitterId: null, submitterName: null });
+  });
+
+  it('(#631, F019a AT2) skips the login lookup when no report has a submitter ID', async () => {
+    mockArchivedSubmitters([null]);
+
+    await expect(getArchivedSiteInspectionReports()).resolves.toEqual([
+      expect.objectContaining({ id: 1, submitterId: null, submitterName: null }),
+    ]);
+    expect(mockFrom.mock.calls).toEqual([['form_responses']]);
+  });
+
+  it('(#631, F019a AT2) rejects the archive read if a later login batch fails', async () => {
+    const peopleQuery = mockArchivedSubmitters(submitterIds);
+    peopleQuery.in
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: null, error: { message: 'Submitter read unavailable' } });
+
+    await expect(getArchivedSiteInspectionReports()).rejects.toThrow('Submitter read unavailable');
+    expect(peopleQuery.in).toHaveBeenCalledTimes(2);
+  });
+
+  it('(#631, F019a AT2) reads across multiple 1,000-row pages until a short page stops fetchAll', async () => {
+    const pagedIds = Array.from({ length: 1001 }, (_, index) => (index < 101 ? submitterIds[index] : null));
+    const peopleQuery = mockArchivedSubmitters(pagedIds);
+    peopleQuery.in.mockResolvedValue({ data: [], error: null });
+
+    const reports = await getArchivedSiteInspectionReports();
+
+    expect(reports).toHaveLength(1001);
+    const reportsQuery = mockFrom.mock.results[0]?.value;
+    expect(reportsQuery.range.mock.calls).toEqual([[0, 999], [1000, 1999]]);
+    expect(peopleQuery.in).toHaveBeenCalledTimes(2);
   });
 });

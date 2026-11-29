@@ -80,17 +80,19 @@ export async function GET(
       .order("id", { ascending: false });
 
     if (attachmentsError) {
+      console.error("Site gallery attachments error:", attachmentsError);
       return NextResponse.json(
-        { error: attachmentsError.message },
+        { error: "Failed to load gallery" },
         { status: 500 }
       );
     }
 
-    const { data: site } = await admin
+    const { data: site, error: siteError } = await admin
       .from("sites_pa")
       .select("namesite")
       .eq("id", siteId)
       .single();
+    if (siteError) console.error("Site gallery site lookup error:", siteError);
 
     const visibleAttachments = (attachments || []).flatMap((attachment) => {
       const report = getReportVisibility(attachment.form_responses);
@@ -147,5 +149,3 @@ export async function GET(
     );
   }
 }
-
-

@@ -1,5 +1,5 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { getSitesOnline } from "../../utils/supabase/sites";
+import { getAllSites, getArchivedSites, getSiteByName, getSiteByNameAdmin, getSitesOnline } from "../../utils/supabase/sites";
 import { createClient, createServerSupabase } from "../../utils/supabase/server";
 
 jest.mock("../../utils/supabase/server", () => ({
@@ -10,7 +10,7 @@ jest.mock("../../utils/supabase/server", () => ({
 // The sites page showed the latest inspection date of each site by
 // fetching every report of every site. This builds the real PostgREST request to check that
 // it now fetches at most one dated and one undated report per site.
-describe("getSitesOnline request", () => {
+describe("site summary requests", () => {
   const mockFetch = jest.fn();
 
   const signedInAs = (appMetadata: Record<string, unknown> | null) =>
@@ -46,14 +46,10 @@ describe("getSitesOnline request", () => {
     return url.searchParams;
   }
 
-  it("asks for the newest active report of each kind, not every report", async () => {
-    respondWith(200, []);
-
-    await getSitesOnline();
-
-    const params = requestedParams();
+  function expectLatestReportEmbeds(params: URLSearchParams, includesProtectedArea = false) {
     expect(params.get("select")?.replace(/\s/g, "")).toBe(
-      "id,namesite,ab_county,is_active,archived_at,ab_counties(county)," +
+      "id,namesite,ab_county,is_active,archived_at," +
+        (includesProtectedArea ? "protected_area_id," : "") + "ab_counties(county)," +
         "latest_dated:form_responses(inspection_date,created_at,archived_at)," +
         "latest_undated:form_responses(inspection_date,created_at,archived_at)"
     );
@@ -65,6 +61,17 @@ describe("getSitesOnline request", () => {
     expect(params.get("latest_undated.inspection_date")).toBe("is.null");
     expect(params.get("latest_undated.order")).toBe("created_at.desc");
     expect(params.get("latest_undated.limit")).toBe("1");
+    expect(params.get("latest_dated.is_active")).toBeNull();
+    expect(params.get("latest_undated.is_active")).toBeNull();
+  }
+
+  it("asks for one unarchived report of each kind for the online list", async () => {
+    respondWith(200, []);
+
+    await getSitesOnline();
+
+    const params = requestedParams();
+    expectLatestReportEmbeds(params);
     expect(params.get("archived_at")).toBe("is.null");
     expect(params.get("order")).toBe("namesite.asc");
   });
@@ -106,6 +113,26 @@ describe("getSitesOnline request", () => {
       { id: 1, namesite: "Alpha", county: "County1", ab_county: 10, inspectdate: "2025-09-15T00:00:00Z", is_active: true, archived_at: null },
       { id: 2, namesite: "Beta", county: null, ab_county: null, inspectdate: "2025-10-01", is_active: true, archived_at: null },
     ]);
+  });
+
+  it.each([
+    { name: "the admin site list", role: "admin", load: getAllSites, boundary: true, archived: "is.null", order: "namesite.asc", detail: false },
+    { name: "the archived sites list", role: "admin", load: getArchivedSites, boundary: true, archived: "not.is.null", order: "archived_at.desc", detail: false },
+    { name: "the admin site details", role: "admin", load: () => getSiteByNameAdmin("Test Site"), boundary: false, archived: null, order: null, detail: true },
+    { name: "the steward site details", role: "steward", load: () => getSiteByName("Test Site"), boundary: false, archived: "is.null", order: null, detail: true },
+  ])("(#605 F61) bounds the report rows for $name and keeps its site scope", async ({ role, load, boundary, archived, order, detail }) => {
+    signedInAs({ role, authenticated: true });
+    respondWith(200, []);
+
+    await expect(load()).resolves.toEqual([]);
+
+    const params = requestedParams();
+    expectLatestReportEmbeds(params, boundary);
+    expect(params.get("archived_at")).toBe(archived);
+    expect(params.get("order")).toBe(order);
+    expect(params.get("namesite")).toBe(detail ? "eq.Test Site" : null);
+    expect(params.get("limit")).toBe(detail ? "1" : null);
+    expect(params.get("or")).toBeNull();
   });
 
   it("throws when PostgREST refuses the request", async () => {

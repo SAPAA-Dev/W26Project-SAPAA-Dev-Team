@@ -93,7 +93,7 @@ export function refreshReportViews(reportId: number, siteName: string) {
   [
     'reports', `report:${reportId}`, 'profile:', 'sites', 'boundaries',
     `site:${siteName}`, `site-reports:${siteName}`, `site-photos:${siteName}`,
-    'photos', `admin:responses:${siteName}`, `admin:pdf-reports:${siteName}`,
+    'photos', `admin:responses:${siteName}`, `admin:pdf-reports:${siteName}`, `site-visits:${siteName}`,
   ].forEach(invalidate);
 }
 

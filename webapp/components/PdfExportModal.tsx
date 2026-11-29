@@ -44,6 +44,7 @@ interface PdfExportModalProps {
   siteNames?: string[];
   responseId?: number;
   inspections?: PdfInspection[];
+  subject?: string;
 }
 
 interface PdfModalOptions {
@@ -71,10 +72,12 @@ function PdfExportDialog({
   siteNames,
   responseId,
   inspections = [],
+  subject,
 }: Omit<PdfExportModalProps, 'open'>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const closedDuringExport = useRef(false);
   const titleId = useId();
+  const descriptionId = `${titleId}-description`;
   const reopenDialog = useDialog(dialog, true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -255,10 +258,16 @@ function PdfExportDialog({
     (options.dateFrom || options.dateTo) &&
     dateFilteredCount === 0;
 
-  const noInspectionsSelected =
-    selectedResponseIds !== null &&
-    previewCount === 0 &&
-    dateFilteredCount > 0;
+  let inspectionSelectionHint: string | null = null;
+  if (previewCount === 0 && dateFilteredCount > 0) {
+    if (selectedResponseIds !== null) {
+      inspectionSelectionHint = 'No inspections selected. Please select at least one.';
+    } else if (dateFilteredInspections.every((response) => Boolean(response.inspection_no))) {
+      inspectionSelectionHint = 'Every report in this range is disabled. Select one to include it.';
+    } else {
+      inspectionSelectionHint = 'No reports in this range are active. Select one to include it.';
+    }
+  }
 
   const apiOptions = {
     dateFrom: options.dateFrom || undefined,
@@ -328,7 +337,7 @@ function PdfExportDialog({
     mode === 'single'
       ? 'Single Inspection'
       : mode === 'site'
-        ? `${siteName}`
+        ? siteName ?? 'Site inspections'
         : `${selectedSiteNames.length} of ${siteNames?.length ?? 0} Sites`;
 
   return (
@@ -336,6 +345,7 @@ function PdfExportDialog({
       ref={dialog}
       aria-modal="true"
       aria-labelledby={titleId}
+      aria-describedby={descriptionId}
       className="classic-surface fixed inset-0 m-0 h-dvh w-full max-h-none max-w-none border-0 bg-transparent p-4 items-center justify-center open:flex backdrop:bg-brand-deep/60 backdrop:backdrop-blur-md"
       onCancel={(event) => {
         event.preventDefault();
@@ -365,7 +375,10 @@ function PdfExportDialog({
             </div>
             <div className="min-w-0 break-words">
               <h2 id={titleId} className="text-xl font-bold text-white">Export PDF Report</h2>
-              <p className="text-sm text-border-soft">{modeLabel}</p>
+              <div id={descriptionId} className="text-sm text-border-soft">
+                <p>{modeLabel}</p>
+                {subject && subject !== modeLabel && <p>{subject}</p>}
+              </div>
             </div>
           </div>
           <button
@@ -385,6 +398,8 @@ function PdfExportDialog({
           {/* Quick Options */}
           <div className="bg-page-cream rounded-2xl border-2 border-border-soft">
             <button
+              type="button"
+              aria-expanded={showQuickOptions}
               onClick={() => setShowQuickOptions(!showQuickOptions)}
               className="w-full flex items-center justify-between px-5 py-5 hover:bg-border-soft/40 rounded-2xl transition-all"
             >
@@ -405,6 +420,10 @@ function PdfExportDialog({
 
                   {/* Score Summary */}
                   <button
+                    type="button"
+                    aria-pressed={options.includeNaturalnessSummary}
+                    aria-labelledby={`${titleId}-score-summary`}
+                    aria-describedby={`${titleId}-score-summary-description`}
                     onClick={() => setOptions((p) => ({ ...p, includeNaturalnessSummary: !p.includeNaturalnessSummary }))}
                     className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all text-left ${
                       options.includeNaturalnessSummary
@@ -416,13 +435,17 @@ function PdfExportDialog({
                       <span className={`text-sm font-bold ${options.includeNaturalnessSummary ? 'text-white' : 'text-text-muted'}`}>N</span>
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-brand-deep">Score Summary</p>
-                      <p className="text-xs text-text-muted">Naturalness table</p>
+                      <p id={`${titleId}-score-summary`} className="text-sm font-semibold text-brand-deep">Score Summary</p>
+                      <p id={`${titleId}-score-summary-description`} className="text-xs text-text-muted">Naturalness table</p>
                     </div>
                   </button>
 
                   {/* Cover Page */}
                   <button
+                    type="button"
+                    aria-pressed={options.includeCoverPage}
+                    aria-labelledby={`${titleId}-cover-page`}
+                    aria-describedby={`${titleId}-cover-page-description`}
                     onClick={() => setOptions((p) => ({ ...p, includeCoverPage: !p.includeCoverPage }))}
                     className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all text-left ${
                       options.includeCoverPage
@@ -434,13 +457,17 @@ function PdfExportDialog({
                       <Sparkles className={`w-4 h-4 ${options.includeCoverPage ? 'text-white' : 'text-text-muted'}`} />
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-brand-deep">Cover Page</p>
-                      <p className="text-xs text-text-muted">Title page with summary</p>
+                      <p id={`${titleId}-cover-page`} className="text-sm font-semibold text-brand-deep">Cover Page</p>
+                      <p id={`${titleId}-cover-page-description`} className="text-xs text-text-muted">Title page with summary</p>
                     </div>
                   </button>
 
                   {/* Include Images */}
                   <button
+                    type="button"
+                    aria-pressed={options.includeImages}
+                    aria-labelledby={`${titleId}-include-images`}
+                    aria-describedby={`${titleId}-include-images-description`}
                     onClick={() => setOptions((p) => ({ ...p, includeImages: !p.includeImages }))}
                     className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all text-left ${
                       options.includeImages
@@ -452,13 +479,17 @@ function PdfExportDialog({
                       <ImageIcon className={`w-4 h-4 ${options.includeImages ? 'text-white' : 'text-text-muted'}`} />
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-brand-deep">Include Images</p>
-                      <p className="text-xs text-text-muted">{options.includeImages ? `Max ${options.maxImagesPerInspection}/inspection` : 'Off'}</p>
+                      <p id={`${titleId}-include-images`} className="text-sm font-semibold text-brand-deep">Include Images</p>
+                      <p id={`${titleId}-include-images-description`} className="text-xs text-text-muted">{options.includeImages ? `Max ${options.maxImagesPerInspection}/inspection` : 'Off'}</p>
                     </div>
                   </button>
 
                   {/* Empty Answers */}
                   <button
+                    type="button"
+                    aria-pressed={options.includeEmptyAnswers}
+                    aria-labelledby={`${titleId}-empty-answers`}
+                    aria-describedby={`${titleId}-empty-answers-description`}
                     onClick={() => setOptions((p) => ({ ...p, includeEmptyAnswers: !p.includeEmptyAnswers }))}
                     className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all text-left ${
                       options.includeEmptyAnswers
@@ -470,8 +501,8 @@ function PdfExportDialog({
                       <span className={`text-sm font-bold ${options.includeEmptyAnswers ? 'text-white' : 'text-text-muted'}`}>?</span>
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-brand-deep">Empty Answers</p>
-                      <p className="text-xs text-text-muted">{options.includeEmptyAnswers ? 'Show all fields' : 'Only answered'}</p>
+                      <p id={`${titleId}-empty-answers`} className="text-sm font-semibold text-brand-deep">Empty Answers</p>
+                      <p id={`${titleId}-empty-answers-description`} className="text-xs text-text-muted">{options.includeEmptyAnswers ? 'Show all fields' : 'Only answered'}</p>
                     </div>
                   </button>
 
@@ -557,6 +588,8 @@ function PdfExportDialog({
                   return (
                     <button
                       key={name}
+                      type="button"
+                      aria-pressed={isSelected}
                       onClick={() => toggleSiteName(name)}
                       className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all ${
                         isSelected
@@ -667,12 +700,10 @@ function PdfExportDialog({
                 </div>
               </div>
 
-              {/* Error: user explicitly deselected all inspections
-                  but the date range itself still has results */}
-              {noInspectionsSelected && (
+              {inspectionSelectionHint && (
                 <div role="status" className="flex items-center gap-2 mb-3 px-3 py-2 bg-error-surface rounded-xl">
-                  <AlertCircle className="w-4 h-4 text-error flex-shrink-0" />
-                  <p className="text-xs text-error">No inspections selected. Please select at least one.</p>
+                  <AlertCircle aria-hidden="true" className="w-4 h-4 text-error flex-shrink-0" />
+                  <p className="text-xs text-error">{inspectionSelectionHint}</p>
                 </div>
               )}
 
@@ -726,6 +757,8 @@ function PdfExportDialog({
           {/* Advanced Options */}
           <div className="bg-page-cream rounded-2xl border-2 border-border-soft">
             <button
+              type="button"
+              aria-expanded={showAdvanced}
               onClick={() => {
                 const nextOpen = !showAdvanced;
                 setShowAdvanced(nextOpen);
@@ -754,6 +787,8 @@ function PdfExportDialog({
                     {(['newest', 'oldest'] as const).map((order) => (
                       <button
                         key={order}
+                        type="button"
+                        aria-pressed={options.sortOrder === order}
                         onClick={() => setOptions((p) => ({ ...p, sortOrder: order }))}
                         className={`flex-1 px-4 py-2.5 rounded-xl text-sm font-medium transition-all border-2 ${
                           options.sortOrder === order
@@ -774,6 +809,8 @@ function PdfExportDialog({
                     {(['LETTER', 'A4'] as const).map((size) => (
                       <button
                         key={size}
+                        type="button"
+                        aria-pressed={options.pageSize === size}
                         onClick={() => setOptions((p) => ({ ...p, pageSize: size }))}
                         className={`flex-1 px-4 py-2.5 rounded-xl text-sm font-medium transition-all border-2 ${
                           options.pageSize === size
@@ -837,6 +874,8 @@ function PdfExportDialog({
                         return (
                           <div key={section.title} className="space-y-2">
                             <button
+                              type="button"
+                              aria-pressed={selection === 'some' ? 'mixed' : selection === 'all'}
                               onClick={() => toggleSectionQuestions(section)}
                               className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all ${
                                 selection === 'none' ? idleBox : selectedBox
@@ -861,6 +900,8 @@ function PdfExportDialog({
                                 return (
                                   <button
                                     key={item.id}
+                                    type="button"
+                                    aria-pressed={selected}
                                     onClick={() => toggleQuestion(item.id)}
                                     className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all }`}
                                   >

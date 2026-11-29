@@ -1,18 +1,19 @@
-# Proof of Concept Guide (Sprint 4)
+# Proof of Concept Guide
 
-> **Proof of concept. Code checked on November 16, 2026.**
-> The Sprint 4 sections describe the code on `sprint-4` at `b2e20984`, including prototype work-order screens.
-> **Manage organizations** covers the Sprint 5 workflow.
-> Use demo data to check the workflow and migrations in the deployed test app. The Riverlot 56 field test is on **Sunday, November 29, 2026**;
-> the final time is not confirmed. The screens can change before the field test.
+> **Code checked on November 27, 2026, on `sprint-5` at `8e245e2a`.**
+> The proof of concept (PoC) screens are in the app code. They are under **Manage** →
+> **Organization tools** (`/v2/org`), on the site page and on the **Work** tab. The
+> [screen reference](screen-reference.md#organization-tools) has captures of the SAPAA Dev production
+> app from November 25, 2026 that show these screens.
+> The [winter handoff](../winter-handoff.md#where-the-poc-runs) says that the PoC migrations run only
+> on a separate PoC or test database. Before you enter real records, ask the app owner which
+> database the app uses. The Riverlot 56 field test is on **Sunday, November 29, 2026**; the final
+> time is not confirmed.
 
 Frank's [source folder and transcript](../poc-source-register.md) are recorded in MkDocs.
 The [requirements and app check](../poc-client-requirements.md) lists features that are present,
 features that remain incomplete, and decisions that still need an answer. A guide step is not
 proof that an open story has passed all its ATs or the client's review.
-
-The user deferred the recorded app gaps to **Sprint 5** on November 16. These features remain
-unavailable or incomplete as described below. Related client decisions still need answers.
 
 This page shows how an organization admin and a steward use the proof of concept (PoC) for
 organizational stewards. The path is the one that the client calls the core business process:
@@ -26,31 +27,60 @@ organizational stewards. The path is the one that the client calls the core busi
 
 The user stories are in [PoC backlog](../poc-backlog-polished.md) and [PoC backlog review](../poc-backlog-review.md).
 
-| Section | User story |
-| --- | --- |
-| [Open the organization tools](#open-the-organization-tools) | Hub for US 8.0.2, 10.0.3, 10.0.4 |
-| [Manage organizations](#manage-organizations) | F023 Find, view, rename and remove organizations |
-| [Manage certification types](#manage-certification-types) | US 9.0.4 Certification types (in progress) |
-| [Add a site](#add-a-site) | US 8.0.2 Add a site that is not in the government data |
-| [Upload a site boundary](#upload-a-site-boundary) | US 8.0.3 Upload a GeoJSON or KML site boundary (US 8.0.4 KML is part of it) |
-| [Record site assets](#record-site-assets) | US 8.0.6 Record fixed site assets |
-| [Report a site condition](#report-a-site-condition-steward) | US 10.0.2 Report a site condition with a pin and photo |
-| [Review site conditions](#review-site-conditions) | US 10.0.3 Review site conditions |
-| [Create a work order](#create-a-work-order) | US 10.0.4 Create a work order, US 10.0.5 Combine nearby conditions into one work order |
-| [Assign people and report done](#assign-people-and-report-done) | US 10.0.4 and US 11.0.4 prototype |
-| [Close, reopen or delete a work order](#close-reopen-or-delete-a-work-order) | US 11.0.4 prototype |
-| [Schedule a work party](#schedule-a-work-party) | US 11.0.1 Schedule a work party |
-| [Sign up for a work party role](#sign-up-for-a-work-party-role) | US 11.0.2 Certified role sign-up |
-| [Clock in and out](#clock-in-and-out) | US 11.0.3 Clock in and out on a work order |
-| [See volunteer hours](#see-volunteer-hours) | US 13.0.1 Volunteer hours report |
+## What is in the app
+
+Each feature below has merged code on `sprint-5`. The [winter handoff](../winter-handoff.md#built-features)
+records the pull request and the open browser checks of each story.
+
+| Section | User story | Where in the app |
+| --- | --- | --- |
+| [Open the organization tools](#open-the-organization-tools) | Hub for the stories below | **Manage** → **Organization tools** |
+| [Manage organizations](#manage-organizations) | F023 Find, view, rename and remove organizations | **Organizations** |
+| [Manage certification types](#manage-certification-types) | US 9.0.4 Certification types | **Certification types** |
+| [Add a site](#add-a-site) | US 8.0.2 Add a site that is not in the government data | **Organization sites** |
+| [Upload a site boundary](#upload-a-site-boundary) | US 8.0.3 Upload a GeoJSON or KML site boundary (US 8.0.4 KML is part of it) | Site page, **Site boundary** |
+| [Record site assets](#record-site-assets) | US 8.0.6 Record fixed site assets, and edit them (#535) | Site page, **Assets** |
+| [Report a site condition](#report-a-site-condition-steward) | US 10.0.2 Report a site condition with a pin and photo | Site page, **Site conditions** |
+| [Review site conditions](#review-site-conditions) | US 10.0.3 Review site conditions | **Site conditions** |
+| [Create a work order](#create-a-work-order) | US 10.0.4 Create a work order, US 10.0.5 Combine nearby conditions into one work order, US 10.0.1 Standing work order | **Manage work orders** |
+| [Assign people and report done](#assign-people-and-report-done) | US 10.0.4 and US 11.0.4 | **Manage work orders**, **Work** tab |
+| [Close, reopen or delete a work order](#close-reopen-or-delete-a-work-order) | US 11.0.4 Close a work order with an after photo | **Manage work orders** |
+| [Schedule a work party](#schedule-a-work-party) | US 11.0.1 Schedule a work party | **Manage work orders** |
+| [Sign up for a work party role](#sign-up-for-a-work-party-role) | US 11.0.2 Certified role sign-up | **Work** tab |
+| [Clock in and out](#clock-in-and-out) | US 11.0.3 Clock in and out on a work order | **Work** tab |
+| [See volunteer hours](#see-volunteer-hours) | US 13.0.1 Volunteer hours report | **Volunteer hours** |
+| [Upload and review certificates](#upload-and-review-certificates) | US 9.0.6 Upload my certificate, US 9.0.7 Approve a certificate | **You**, and **Manage** → **Certificate reviews** |
+| [Delete a site for good](admin.md#delete-a-site-for-good) | Site deletion (#533) also deletes the PoC records of the site | **Sites** → **Archived** |
+
+## What is still a proposal
+
+These parts are not in the app. They are proposals in the [PoC backlog](../poc-backlog-polished.md)
+or open client decisions.
+
+* No screen adds an organization admin. A database operator adds `organization_admins` rows by
+  hand (see [Run the PoC](../winter-handoff.md#run-the-poc)).
+* You cannot delete one asset or one condition. You cannot retire a certification type or set
+  equivalent certificates.
+* The **Site conditions** list and the **Volunteer hours** report show the records of every
+  organization. They do not filter by the organizations of the admin.
+* A volunteer cannot clock in without a signal (US 11.0.9), enter hours by hand (US 11.0.5) or
+  correct hours (US 11.0.6).
+* Equipment, organization profiles, external contacts, site obligations, certificate expiry
+  warnings and the other reports are not started. The list is in
+  [Stories for the winter team](../winter-handoff.md#stories-for-the-winter-team).
+* The wider v4 gaps (inventories, obligations, wildlife records, GIS export) are in
+  [PoC client requirements](../poc-client-requirements.md#what-does-not-match-the-app).
 
 ## Before you start
 
-* Open the test version that has the required PoC code and migrations. Check the deployed version
-  with the app owner; this source check did not test production.
-* For the admin sections, sign in with an **Admin** account. The certification types page also needs
-  an organization membership. Its [schema](../proposed-certification-schema.md) is a PoC migration that
-  a person applies by hand. The page cannot save until that schema and membership are in place.
+* Open an app that has the PoC code and migrations. Ask the app owner which database it uses. This
+  source check did not write to production.
+* For the admin sections, sign in with an approved **Admin** account.
+* **Certification types**, **Schedule a work party** and **Certificate reviews** also need an
+  `organization_admins` row that links your login to the organization. No screen adds it. The table
+  comes from `webapp/supabase/migrations/20261110010000_create_certification_types.sql` (see the
+  [schema notes](../proposed-certification-schema.md)). Without the row, these pages show no
+  organization or no orders to schedule.
 * For [Report a site condition](#report-a-site-condition-steward) and
   [Clock in and out](#clock-in-and-out), sign in with any approved account (a steward or an admin).
 * To upload a boundary, have a `.geojson`, `.json` or `.kml` file with a polygon in WGS84 (longitude and latitude).
@@ -72,6 +102,9 @@ The user stories are in [PoC backlog](../poc-backlog-polished.md) and [PoC backl
 | Find organizations and see their linked sites | No | Yes |
 | Rename or remove an organization | No | Super-User only |
 | Manage certification types | No | Only for organizations assigned to the admin |
+| Schedule a work party | No | Only for organizations assigned to the admin |
+| Upload a certificate | Yes | Yes |
+| Approve or reject a certificate | No | Only for organizations assigned to the admin |
 
 If a steward opens an organization page, the page does not load the data. It shows
 "Only an organization admin can do this."
@@ -80,9 +113,11 @@ If a steward opens an organization page, the page does not load the data. It sho
 
 ### What the PoC cannot do yet
 
-* Asset deletion is unavailable.
-* You cannot delete a site or a condition.
+* You cannot delete one asset or one condition. An admin can
+  [delete an archived site for good](admin.md#delete-a-site-for-good). That also deletes the
+  assets, conditions, work orders and work parties of the site.
 * A person who reports the work done cannot clock in again until an admin reopens the order.
+* See [What is still a proposal](#what-is-still-a-proposal) for the other gaps.
 
 ## Open the organization tools
 
@@ -93,9 +128,10 @@ If a steward opens an organization page, the page does not load the data. It sho
 
 3. The **Organization** page opens. Select **Organizations** to find a record or **Organization sites**
    to add a site. The page also links to **Manage work orders**, **Site conditions**, **Volunteer hours**
-   and **Certification types**. The screenshot below shows the earlier hub.
+   and **Certification types**. The production screenshot of November 25 does not show
+   **Organizations**. The current code shows it first in the list.
 
-    ![The Organization Admin page with the links Sites, Conditions and Work orders.](../images/user-guide/poc/02-org-admin-hub.png)
+    ![The Organization page with the links Manage work orders, Site conditions, Volunteer hours, Organization sites and Certification types.](../images/user-guide/screen-reference/organization-home.jpg)
 
 You can also type the address `/v2/org` after the app address.
 
@@ -122,18 +158,22 @@ To link a new site to an existing organization, follow [Add a site](#add-a-site)
 
 ## Manage certification types
 
-The add/edit screen and work-party certificate picker exist in this source version. A person must
-review and apply the [PoC schema](../proposed-certification-schema.md) and assign the admin to an
-organization before these pages can save data. The current screen does not retire a certification
-type or configure equivalent certificates. A profile's self-declared **Certificates** custom field
-is separate from these types and reviewed uploads.
+The add and edit screen and the work party certificate picker are in the app. Your login must be an
+admin of the organization (an `organization_admins` row, see [Before you start](#before-you-start)).
+If it is not, the page shows "No organization is assigned to your admin account." The screen does
+not retire a certification type or configure equivalent certificates. A profile's self-declared
+**Certificates** custom field is separate from these types and reviewed uploads.
 
-1. On the **Admin** page, select **Certification types**.
+![Certification types on a local demo, with the Organization picker, the Name, Description and Issuer fields, the Expiry date required check box and the Add type button.](../images/user-guide/screen-reference/org-certification-types-demo.jpg)
+
+1. Select **Manage**, then **Organization tools**, then **Certification types**.
 2. In **Organization**, select an organization assigned to your admin account.
 3. Enter a **Name**. Enter a **Description** and **Issuer** if needed.
-4. Select **Add type**. The saved type appears in the list.
-5. To change a type, select its **Edit** button, change the description or issuer, then select
-   **Save changes**. Select **Cancel** to stop editing.
+4. Keep **Expiry date required** selected if each certificate of this type must have an expiry
+   date. Clear it if the expiry date is optional.
+5. Select **Add type**. The saved type appears in the list.
+6. To change a type, select its **Edit** button, change the description, issuer or expiry
+   setting, then select **Save changes**. Select **Cancel** to stop editing.
 
 The app refuses an empty name. It also refuses a name that already exists in that organization,
 even when the letters use different case.
@@ -157,6 +197,9 @@ After the record is confirmed, reload **Organization sites** and select it befor
 ### Save the site and check the link
 
 1. Select **Manage**, then **Organization tools**, then **Organization sites**.
+
+    ![Organization sites in production on November 25, 2026. Edmonton Area Land Trust is selected, the Site name field is empty, and the list says "No sites yet."](../images/user-guide/screen-reference/org-sites.jpg)
+
 2. In **Organization**, select the organization responsible for the site. Check the displayed name
    before you save.
 3. In **Site name**, type the name of the site.
@@ -176,8 +219,9 @@ After the record is confirmed, reload **Organization sites** and select it befor
     ![The site page of Bunchberry Meadows (demo). It has no inspections and no steward yet.](../images/user-guide/poc/05-new-site-page.png)
 
 If you leave **Site name** empty, the form shows "Enter the site name." and leaves the site list unchanged.
-If the name is already in use, the form shows `A site named "X" already exists.` with the name you
-entered. Use the existing record for the same site. For a different site, enter a different name.
+If the name is already in use, the form shows **A site with this name already exists.** Use the
+existing record for the same site. For a different site, enter a different name.
+If the form reports a database ID conflict, ask the app owner to have a developer resync the site ID counter.
 
 ### Check the workflow in a test environment
 
@@ -230,7 +274,10 @@ The person who runs these steps must have direct write access approved by the da
 Proof of concept (Sprint 4), US 8.0.3. The boundary file must have one or more polygons. Points and lines are refused.
 
 1. Open the site page (see [Save the site and check the link](#save-the-site-and-check-the-link), step 6).
-2. Scroll down to **Site boundary**.
+2. Scroll down to **Site boundary**. The **Site conditions** and **Assets** sections are above it.
+
+    ![A site page in production on November 25, 2026. Site conditions has the Report a condition button, Assets has the Add asset button, and Site boundary has the button Choose a .geojson, .json or .kml file.](../images/user-guide/screen-reference/site-conditions-assets-boundary.jpg)
+
 3. Select **Choose a .geojson, .json or .kml file**.
 4. Select your boundary file. The app reads the file and shows a preview of the polygon.
 5. Make sure that the preview has the correct shape. Below the preview, the app shows the file name and the number of polygons.
@@ -256,6 +303,9 @@ check what must be there. Proof of concept (Sprint 4), US 8.0.6.
 1. Open the site page.
 2. Scroll down to **Assets**.
 3. Select **Add asset**.
+
+    ![The Add asset form in production on November 25, 2026, with the type, name and location fields.](../images/user-guide/screen-reference/site-add-asset.jpg)
+
 4. In **Type**, select the asset type, for example **Gate**.
 5. In **Name**, type a name, for example "North gate".
 6. If the asset is on a gate, trail or building, select it in **Belongs to**. For example, a sign belongs to a gate.
@@ -295,6 +345,9 @@ Proof of concept (Sprint 4), US 10.0.2. You can do this on a phone in the field.
     ![A phone screen. The Site conditions section says "No conditions reported yet" and has the button Report a condition.](../images/user-guide/poc/10-phone-site-conditions.png)
 
 3. Select **Report a condition**. The **Report a condition** form opens.
+
+    ![The Report a condition form in production on November 25, 2026, with the problem type and severity fields.](../images/user-guide/screen-reference/site-report-condition.jpg)
+
 4. In **What is the problem**, select the problem, for example **Missing sign** or **Fallen tree**.
 5. Optional: in **Description**, type what you see.
 6. Optional: in **Severity**, select **Low**, **Medium** or **High**. If you do not know, keep **Not sure**.
@@ -328,8 +381,12 @@ to send the report without it." The app does not save the report.
 
 Proof of concept (Sprint 4), US 10.0.3. A condition moves through these statuses, in this order:
 **Reported**, **Reviewed**, **In work order**, **Resolved**. It can skip a status, but it cannot go back.
+To set **In work order**, [add the condition to a work order](#create-a-work-order-from-conditions).
 
-1. On the **Admin** page, select **Conditions**. The **Site conditions** page opens.
+1. Select **Manage**, then **Organization tools**, then **Site conditions**.
+
+    ![Site conditions in production on November 25, 2026, with the Site, Severity and Status filters, the Create work order button and the message "No conditions match".](../images/user-guide/screen-reference/org-site-conditions.jpg)
+
 2. Optional: filter the list. Select a **Site**, a **Severity** or a **Status**.
 
     ![The Site conditions page filtered to Bunchberry Meadows (demo). The Fallen tree card shows its photo, Severity: High, Status: Reported, the description and the pin.](../images/user-guide/poc/15-org-conditions-list.png)
@@ -385,9 +442,26 @@ them again for a different work order.
 
 ### Create a work order without conditions
 
-1. On the **Admin** page, select **Work orders**.
-2. In **Site**, select the site.
-3. Do steps 4 to 11 of [Create a work order from conditions](#create-a-work-order-from-conditions).
+1. Select **Manage**, then **Organization tools**, then **Manage work orders**.
+
+    ![The New work order form in production on November 25, 2026, with the fields Order type (Repair), Site, Asset, What to do and Where.](../images/user-guide/screen-reference/org-work-orders.jpg)
+
+2. Keep **Order type** set to **Repair**.
+3. In **Site**, select the site.
+4. Do steps 4 to 11 of [Create a work order from conditions](#create-a-work-order-from-conditions).
+
+### Create a standing inspection order
+
+US 10.0.1. A standing inspection order lets volunteers record visits to a site on one order.
+
+1. On **Manage work orders**, set **Order type** to **Standing inspection**.
+2. Select the **Site** and type **What to do**. Optional: type **Where**. A standing inspection
+   order has no asset, target date, estimated hours, skills or linked conditions.
+3. Select **Save work order**.
+4. Give the order number to the volunteers. When they
+   [report a site condition](#report-a-site-condition-steward), they type it in
+   **Inspection order number**. The order card lists each visit with its number, category and date.
+   If there is no visit, it says "No visits logged yet."
 
 **If you select conditions of two sites**, the app does not select the second one. It shows a message
 that one work order covers one site.
@@ -397,8 +471,8 @@ that one work order covers one site.
 
 ## Assign people and report done
 
-Prototype code present on `sprint-4`. US 10.0.4 and US 11.0.4; acceptance and release checks remain
-separate from this guide.
+US 10.0.4 and US 11.0.4. The code is merged. The browser check on a deployed PoC database is open
+(see the [winter handoff](../winter-handoff.md#built-features)).
 
 An order that is open to everyone can be picked up by any approved person. An admin can also assign
 one or more people.
@@ -406,6 +480,9 @@ one or more people.
 1. On the **Organization** page, select **Manage work orders**.
 2. Find an open order and select **Assign people**. Search the People directory by name, member
    number or login email. Select each person, then select **Done**.
+
+    ![A saved work order on a local demo, with its number, order type, target date and status, the Assign people and Edit work order buttons, Confirm and close, the Work parties list and Schedule a work party.](../images/user-guide/screen-reference/org-work-order-details.jpg)
+
 3. Switch on **Only the assigned people see this order** if the order must be hidden from everyone
    else.
 4. As a steward or admin, open the **Work** tab and find the order.
@@ -423,12 +500,14 @@ login shows "No login". They can be assigned, but they cannot report from the ap
 
 ## Close, reopen or delete a work order
 
-Prototype code present on `sprint-4`. US 11.0.4; check the story's remaining AT and release evidence
-before treating it as complete.
+US 11.0.4. The code is merged. Check the story's remaining AT and release evidence before you treat
+it as complete.
 
 1. On **Manage work orders**, find the order with a completion report.
 2. Check that every linked task is ticked and the report has an after photo. Select **Confirm and
-   close**. The order moves to **Completed**, its linked conditions become **Resolved** with a link
+   close** and check how many assigned people have yet to report. Select **Cancel** to keep the
+   order open or **Close work order** to proceed. The order moves to **Completed**. Its linked
+   conditions become **Resolved** with a link
    to the after photo, and it leaves every volunteer list. The order, its tasks and its people
    change together, so a failed close leaves the order open.
 3. If a volunteer is still clocked in, the app refuses the close and names the person. Clock out
@@ -442,8 +521,10 @@ before treating it as complete.
 6. Use the **Status** filter (All, Open, Completed) and the **Pickup** filter (All, Picked up, Not
    picked up) to find orders. "Picked up" counts a person who chose the order themselves.
 7. Select **Edit work order** to change the title, where, target date, hours, skills or asset while
-   the order is open. The site, order type and linked tasks do not change. An overdue order can keep
-   its date while you change another field; a new date in the past is refused.
+   the order is open. Repair orders require a target date. You can leave **Target date** blank on
+   an education order. An overdue order can keep its saved date while you edit another field.
+   Choose today or a future day when you change the date. The site, order type and linked tasks
+   stay fixed.
 
 ## Schedule a work party
 
@@ -454,8 +535,17 @@ before treating it as complete.
    Add other roles as needed. For each role, set its spots and select the required certificate types.
 4. Select **Schedule work party**. The app returns to the work order and shows the new party.
 
+    ![The Schedule a work party form on a local demo, with the time, meeting point, hazard briefing and volunteer roles.](../images/user-guide/screen-reference/org-work-party.jpg)
+
+Work orders can show orders from other organizations. The schedule link appears only for eligible
+orders at sites in organizations you manage. The missing-membership hint applies when your login
+has no organization admin memberships.
+
 You can schedule more parties for the same order on different Edmonton dates. If the end is at or
 before the start, correct the End field and save again. The app keeps the other values.
+
+If **Work orders** says **Your login does not manage an organization**, ask the app owner to link
+your account to the organization that manages the site.
 
 To see a party as a volunteer, open the **Work** tab or the site page. Open a party under its work order to see the schedule, meeting point, hazard briefing,
 certificate requirements and open spots.
@@ -471,6 +561,9 @@ to use if you cannot see the party.
    approved and valid on the party date.
 3. Select **Sign up as** followed by the role name, for example **Sign up as First Aider**.
    Look for **You hold this role** and check the remaining open spots.
+
+    ![A work party on a local demo, expanded under its work order, with the time, meeting point, hazard briefing and a role with an open spot.](../images/user-guide/screen-reference/volunteer-party-signup.jpg)
+
 4. To take another role, check its requirements and use its sign-up button. Both roles use
    the same work-order clock.
 
@@ -483,13 +576,20 @@ If you need to give the organizer individual arrival details, contact them direc
 
 ## Clock in and out
 
-Proof of concept (Sprint 4), US 11.0.3. Any approved account can record its hours on an open work
-order at an active site. Archived and inactive sites are not in the work order list, and a
-new clock-in on those sites is refused. The app keeps the server time, so you do not type a time.
+Proof of concept (Sprint 4), US 11.0.3. You need an approved account linked to a person to start
+a clock on an open work order at an active, unarchived site. If the app says your account is not
+linked, ask an admin to link it. The app records the time for you.
 
 1. Open the **Work** tab. On a site page, the work order row shows that site's open work orders.
+   If there is no open order, the tab shows **No open work orders**.
+
+    ![The Work tab in production on November 25, 2026, with the message "No open work orders. An admin opens a work order before a volunteer can clock in."](../images/user-guide/screen-reference/volunteer-work.jpg)
+
 2. Find the work order and select **Clock in**. The card shows "Clocked in since 10:15" and the time
    so far.
+
+    ![A work order on a local demo with a running clock and the Clock out button.](../images/user-guide/screen-reference/volunteer-clock-running.jpg)
+
 3. Select **Clock out** when you stop. The card shows "Your time was saved: 90 minutes." and your
    total time on the order.
 
@@ -520,3 +620,44 @@ list and is not part of the completed total.
    select **Run report** again.
 
 The page blocks the report if either date is missing or the end date is before the start date.
+
+![Volunteer hours on a local demo, with the completed-hours total, the rows by volunteer and work order, and the Still clocked in section.](../images/user-guide/screen-reference/org-volunteer-hours-demo.jpg)
+
+## Upload and review certificates
+
+US 9.0.6 and US 9.0.7. A work party role can need an approved certificate (see
+[Sign up for a work party role](#sign-up-for-a-work-party-role)).
+
+### Upload a certificate
+
+Any approved account can upload a certificate.
+
+1. Open **You** and scroll to **Certificates**. The **Add certificate** button shows only when an
+   organization has at least one certification type.
+2. Select **Add certificate**.
+3. In **Certificate type**, select the type. Type the **Issuer** and the **Issue date**. Type the
+   **Expiry date** if the type requires it.
+4. In **Certificate file**, choose a PDF, JPEG, PNG or WebP file of at most 15 MiB.
+5. Select **Upload certificate**. The app shows "Certificate submitted. Waiting for review." The
+   card shows **Waiting for review** until an admin decides.
+
+    ![The Certificates section on a local demo with a certificate that waits for review.](../images/user-guide/screen-reference/volunteer-certificate-profile.jpg)
+
+Each upload is a new entry for review. An older approval is kept. Only the owner and admins can see
+the certificate files and details.
+
+### Review a certificate
+
+You must be an approved admin and an admin of the organization that owns the certificate type (see
+[Before you start](#before-you-start)).
+
+1. Select **Manage**, then **Certificate reviews**. The list shows the certificates that wait for
+   review in the organizations that you manage. If there is none, it says "No certificates are
+   waiting for review."
+2. Select an entry. Read the details and the file.
+3. Optional: type **Review notes**. A rejection needs a reason. The owner can read the notes.
+4. Select **Approve** or **Reject**, then **Done**.
+
+    ![The certificate review on a local demo, with the certificate details, the Review notes field and the Approve and Reject buttons.](../images/user-guide/screen-reference/certificate-review-actions.jpg)
+
+If the type requires an expiry date and the certificate has none, the app blocks approval.

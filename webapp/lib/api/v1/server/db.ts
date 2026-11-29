@@ -19,6 +19,20 @@ export async function fetchAll<T>(page: (from: number, to: number) => Page): Pro
   }
 }
 
+export async function fetchAllByIds<T>(
+  ids: readonly number[],
+  page: (ids: number[], from: number, to: number) => Page,
+): Promise<T[]> {
+  const rows: T[] = [];
+  // A bounded IN filter also fits in the PostgREST URL when all IDs are long.
+  const batchSize = 100;
+  for (let offset = 0; offset < ids.length; offset += batchSize) {
+    const batch = ids.slice(offset, offset + batchSize);
+    for (const row of await fetchAll<T>((from, to) => page(batch, from, to))) rows.push(row);
+  }
+  return rows;
+}
+
 const SCORES: Record<string, number> = { excellent: 4, great: 4, good: 3, fair: 2, poor: 1 };
 
 const LABELS = ['', 'Poor', 'Fair', 'Good', 'Excellent'];

@@ -949,6 +949,15 @@ The action items of Meeting #11 (October 23), checked against this transcript an
 | 7 | Meet the advisory panel and demo the app | Frank | Sunday, November 1 |
 | 8 | Hold the field test | Team and Frank | Saturday, November 28, 10:00 to 14:00 |
 
+**Follow-up on November 27, 2026.** For item 2, the [October 27 test record](test-plan.md#local-run-october-27-2026)
+names the three failing specs. [PR #355](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/355)
+updated all three. [#414](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/414) tracked
+the separate CI base URL fix. The two incomplete acceptance tests await exact references.
+
+For item 4, [#574](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/574) tracks the later
+isolated Sprint 5 QA setup. Confirmation of the separate PoC environment from this meeting remains
+an [open decision](poc-client-requirements.md#source-conflicts-and-open-decisions).
+
 ##### Next Meeting Agenda
 
 The transcript does not set an agenda. The open items from this meeting are:
@@ -957,6 +966,279 @@ The transcript does not set an agenda. The open items from this meeting are:
 - Feedback from Frank's meeting with the advisory panel.
 - The team's answers to the questions in Frank's email, and the first proof of concept work.
 - The map popup question.
+
+---
+
+#### November 6, 2026 – Client meeting with Frank
+
+| Field | Details |
+| --- | --- |
+| **Company** | SAPAA |
+| **Project** | SAPAA SIR and organization proof of concept |
+| **Date** | November 6, 2026 |
+| **Time** | Not recorded |
+| **Location** | Screen-share call |
+| **Attendees** | Frank (client) and team speakers. The transcript names no team member. Full attendance is not recorded. |
+| **Absentees** | Not recorded |
+| **Minute-taker** | No minute-taker. Rebuilt from the partial transcript. |
+| **Source** | [Partial transcript](meetings/week10/transcript.txt) and [November 6 slides](meetings/week10/SAPAA-2026-11-06.pdf) |
+
+##### Agenda
+
+The slides list four items:
+
+1. The app release.
+2. Frank's reported faults.
+3. Proof-of-concept progress.
+4. Questions for Frank.
+
+##### Summary
+
+The transcript covers only the start of the call. The team explained how it would test the
+course release and still build the proof of concept. Frank agreed. The transcript ends while
+Frank starts his first use case. The release and fault items were not recorded.
+
+##### Key Discussions & Decisions
+
+###### The proof of concept and the course
+
+- The team had talked to Mark (the course instructor) and Alex (the TA) about the proof of
+  concept. They had concerns about the plan, but they offered a way to make the proof of
+  concept and the course marking work together.
+- The team proposed this split: the TAs test and mark the course release. The proof-of-concept
+  work stays on another branch. The team merges as much of it as it can, and the rest goes to
+  the SAPAA dev repository later. Frank agreed and said that he will support the team.
+- Frank asked the team to keep Mark satisfied, so that the work fits the marking rubric and the
+  reviews do not take too much of his time. Frank said that he had given Mark notice by email.
+- In the transcript, the team says that Sprint 5 ends on December 4. The
+  [project plan](project-management.md) gives December 1.
+- **Decision:** fix the faults first, then do the proof-of-concept work.
+
+###### Proof-of-concept priorities
+
+- The team asked Frank to mark the items he wants first in the proof-of-concept document. The
+  team will build those first. Frank can do this in his own time.
+- Frank said that there is only one use case for now: BLESS at Lois Hole Provincial Park. BLESS
+  is the only organization that had come forward. The work focuses on that area and on the
+  biggest problem that BLESS has. The transcript ends here.
+
+##### Status of previous action items
+
+The partial transcript does not discuss the action items of Meeting #12 (October 30).
+
+##### Action Items
+
+| # | Action | Owner | Due |
+| --- | --- | --- | --- |
+| 1 | Mark the items to build first in the proof-of-concept document. | Frank | Not set |
+| 2 | Fix Frank's reported faults before the proof-of-concept work. | Team | Not set |
+| 3 | Keep the proof-of-concept work on a separate branch and keep the course release testable. | Team | Not set |
+
+##### Next Meeting Agenda
+
+The transcript gives no next meeting date or agenda.
+
+---
+
+#### November 13, 2026 – Client meeting with Frank
+
+| Field | Details |
+| --- | --- |
+| **Company** | SAPAA |
+| **Project** | SAPAA SIR and organization proof of concept |
+| **Date** | November 13, 2026 |
+| **Time** | Not recorded |
+| **Location** | Not recorded |
+| **Attendees** | Not recorded |
+| **Absentees** | Not recorded |
+| **Minute-taker** | Not recorded |
+| **Source** | [Slides](meetings/week11/SAPAA-2026-11-13.pptx), [speaker script](meetings/week11/SAPAA-2026-11-13-script.docx), [PR #492](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/492). There is no transcript and there are no notes. |
+
+##### Agenda
+
+The slides and the speaker script give the planned agenda:
+
+1. What is new on Sprint 4: people and access, reports and data, and the field-work path.
+2. Frank's faults: the fixes that are merged and the fixes still in review.
+3. The proof of concept: the parts that are in code and the parts of the workflow still open.
+4. The checks before the Sprint 4 freeze on November 15.
+
+##### Summary
+
+There is no record of what was said at this meeting. The slides and the script show only what
+the team planned to present.
+
+##### Key Discussions & Decisions
+
+Not recorded. The deck asked Frank to decide these six items:
+
+- The final wording of the access terms.
+- A controlled retest of the stuck PDF exports.
+- Examples of the old naturalness score formats.
+- The work-party date rule for certificate validity.
+- A working test link, accounts and data for the proof of concept.
+- The first field-path priority for the proof of concept.
+
+Frank's answers, the attendance and the agreed actions are not recorded. The team must confirm
+them, or record that the meeting did not take place as planned.
+
+##### Action Items
+
+Not recorded.
+
+##### Next Meeting Agenda
+
+Not recorded.
+
+### Sprint 5
+
+#### November 20, 2026 – Client meeting with Frank
+
+| Field | Details |
+| --- | --- |
+| **Company** | SAPAA |
+| **Project** | SAPAA SIR and organization proof of concept |
+| **Date** | November 20, 2026 |
+| **Time** | Not recorded |
+| **Location** | Screen-share call. Frank shared his screen. |
+| **Attendees** | Frank (client). The transcript names Chris and Aaron. Frank speaks to the presenter by a name that the transcript spells "Sonya", probably Saumya. Full attendance is not recorded. |
+| **Absentees** | Not recorded |
+| **Minute-taker** | No minute-taker. Rebuilt from the transcript. |
+| **Source** | [November 20 transcript](meetings/week12/2026_11_20_meeting_frank.txt). The team prepared [slides](meetings/week12/SAPAA-2026-11-20.pptx) and a [field notebook deck](meetings/week12/SAPAA-2026-11-20-Field-Notebook.pptx), but Frank led the call from his own priority list. |
+
+##### Agenda
+
+Frank went through his list of six items that he needs before the term ends:
+
+1. The user manual.
+2. The naturalness score that does not show.
+3. Offline maps.
+4. Activity points (gamification) and site priority.
+5. A guide to adding a site, and the role of organizations.
+6. The proof of concept and the winter handoff.
+
+The call ended with the field test, Frank's thank-you page and a data extract.
+
+##### Summary
+
+Frank explained why the app matters: in about two years he must get more organizations to use
+it and then apply for a grant to pay for its support. He then cut the team's remaining work to
+three items for November 27: the security work, the naturalness fix and a guide to adding a
+site. He moved gamification, priority-weighted points, organization membership, offline maps
+and the rest of the proof of concept to the winter team.
+
+##### Key Discussions & Decisions
+
+###### Manual
+
+- Chris has extended the manual. It now covers every part of the app.
+- **Decision:** put all the manual content in one Google Doc. Frank will do the formatting.
+
+###### Naturalness score
+
+- Frank showed a Sheep Creek report that has a naturalness score that is missing from the
+  report list.
+- The team said that a merged PR fixes it on the test build. Some old reports store the score
+  as a word, not a number. The team also corrected the underlying data. The team said that it
+  will deploy the fix to production. The call did not retest it in production.
+
+###### Offline maps
+
+- Frank can see his saved map areas offline, but he cannot select one after he closes and opens
+  the app again.
+- The team said that it could be a problem in the new user interface, or the browser storage
+  limit that the team had discussed with Alex.
+- **Decision:** spend 20 to 30 minutes on the problem. If there is no quick fix, give it to the
+  winter team, and the guide says that offline maps do not work yet.
+
+###### Activity points and site priority
+
+- Frank asked how the points work over a year: when 96 points go back to zero, how an Admin
+  changes the value of an item (for example, photos worth 2 points this year and 1 next year),
+  and how to stop the points on December 31. There is no reset control in the app.
+- The team suggested lifetime totals, so that people do not lose their points. Frank wants
+  people to go out year after year. He called this a business decision, not a technical one.
+- Frank assumed that a visit to a site with a high priority score gives more points. The team
+  said that the priority score does not feed into the points, and that a weighting could be
+  added.
+- **Decision:** take gamification and priority-weighted points off the Sprint 5 list. The team
+  writes a design spec for the winter team. See
+  [Activity points for the winter team](winter-activity-points.md) (#551).
+
+###### Adding a site and organizations
+
+- Frank added a site for part of Lois Hole (the Enjoy Centre portion). The team explained the
+  order: upload the KML or KMZ boundary first, then add the site and link it to the boundary. A
+  "name already exists" error stopped the attempt. The team said that it would fix the small
+  issues it saw.
+- Only Admins can upload a boundary. Organizations are part of the proof of concept. They are
+  groups with their own sites, work orders, Admins and records.
+- Frank wants a person to belong to one or more organizations and to see only the data of their
+  organizations. **Decision:** this is the main build for the winter team.
+- **Decision:** the team writes a guide to adding a site, including the role of organizations.
+
+###### Proof of concept and handoff
+
+- The team estimated the proof of concept at 60 to 70 percent: about 120 of 158 user stories
+  done.
+- Frank does not want to put the proof of concept in production without a test environment,
+  because the team leaves soon. **Decision:** document the proof of concept and move the rest
+  to the winter semester. The team said that the TA does not need the rest of the stories for
+  the course.
+- Frank said that he gave the team the proof of concept because he assumed that people
+  management was finished. He would now focus only on people management.
+- The team said that the handoff docs are on GitHub Pages and that it will add a short
+  beginner's guide.
+
+###### Field test, thank-you page and data extract
+
+- **Decision:** the field test is on Saturday, November 28, from about 13:00 to 15:00. At least
+  three members said they can come. In one place the transcript says "March 28"; the context
+  shows November 28. The undated
+  [client source addendum](#client-source-addendum-recorded-november-16-2026-meeting-date-not-recorded)
+  records November 29.
+- Frank lists past student projects on a thank-you page. No member objected to their name being
+  listed.
+- Frank's collaborators need data access, and Frank wants to dump the data for a minister's
+  report, not a dashboard. The read-only API exists. The ZIP export is a one-time copy. The team
+  will send Frank the API link and find a way to keep the extract up to date.
+
+##### Status of previous action items
+
+The transcript does not review the action items of November 6 or November 13 one by one.
+Frank's priority list replaced them.
+
+##### Action Items
+
+| # | Action | Owner | Due |
+| --- | --- | --- | --- |
+| 1 | Finish the security work. | Team | Friday, November 27 |
+| 2 | Deploy the naturalness fix to production. | Team | Friday, November 27 |
+| 3 | Write the guide to adding a site, including the role of organizations. | Team | Friday, November 27 |
+| 4 | Put all the manual content in one Google Doc. | Team | Not set |
+| 5 | Spend 20 to 30 minutes on offline reopening. If there is no quick fix, document the limit for the winter team. | Team | Not set |
+| 6 | Write the gamification and priority-weighted points design spec for the winter team. | Team | Before handoff |
+| 7 | Document the proof of concept and the organization work for the winter team. | Team | Before handoff |
+| 8 | Send Frank the API link and keep the data extract current. | Team | Not set |
+| 9 | Hold the field test at Riverlot 56. | Team and Frank | Saturday, November 28, 13:00 to 15:00 |
+
+##### Next Meeting Agenda
+
+Frank proposed a short call on November 27 to check the three items and the handoff plan.
+
+### Sprint review, planning and TA lab records
+
+The repository has no minutes, notes or transcript of the Sprint 3 retrospective, the Sprint 4
+planning session or the TA labs after October 7. The table below lists only what other documents
+show. The team must confirm whether each event took place, and add its notes or record that it did
+not happen.
+
+| Event | What the sources establish |
+| --- | --- |
+| October 14 TA lab, Sprint 2 retrospective and Sprint 3 planning | The tasks scheduled the demo, review and retrospective, and asked for lab and planning minutes. The issue records are closed. Attendance, Alex's responses and the meeting decisions are not recorded in the available minutes. [#98](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/98), [#264](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/264). |
+| October 28 Sprint 3 demo, review and retrospective | The closure comment confirms that the demo and retrospective took place on October 28. The release record lists separate follow-ups from an October 26 review, including browser CI, acceptance coverage and accessibility. The October 28 discussion, attendance and retrospective actions are unrecorded. [#218 closure comment](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/218#issuecomment-7044906061), [Sprint 3 release checks](sprint-3-release.md). |
+| October 28 Sprint 4 planning | The project schedule dates Sprint 4 from October 28. The October 30 client transcript says that the sprint was underway. The November 6 plan records the teams, testing priorities and carry-over rules. Discussion and assignments at the October 28 planning session are unverified. [Sprint schedule](project-management.md#re-estimate-after-sprint-3), [October 30 transcript](meetings/week9/transcript.txt), [November 6 Sprint 4 plan](project-management.md#sprint-4-plan-november-6-2026). |
+| Other TA labs after October 7 | The project documents retain Sprint 3 TA feedback and actions, plus the Sprint 4 review's evidence gaps. They give no session minutes or attendance for other labs after October 7. [Sprint 3 TA feedback](project-management.md#sprint-3-ta-feedback-and-revisions), [Sprint 4 feedback review](sprint-4-review.md#revisions-and-ta-feedback). |
 
 ---
 

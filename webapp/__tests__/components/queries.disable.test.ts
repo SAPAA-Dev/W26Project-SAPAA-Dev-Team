@@ -25,6 +25,18 @@ describe("Supabase disable site functions (US 2.0.3)", () => {
   });
 
   describe("getAllSites", () => {
+    function mockSiteList(data: unknown, error: { message: string } | null = null) {
+      const query = Object.assign(Promise.resolve({ data, error }), {
+        select: jest.fn().mockReturnThis(),
+        is: jest.fn().mockReturnThis(),
+        not: jest.fn().mockReturnThis(),
+        order: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+      });
+      mockFrom.mockReturnValueOnce(query);
+      return query;
+    }
+
     it("returns all sites including inactive ones", async () => {
       const mockData = [
         {
@@ -33,7 +45,9 @@ describe("Supabase disable site functions (US 2.0.3)", () => {
           ab_county: 10,
           is_active: true,
           ab_counties: { county: "County1" },
-          form_responses: [{ created_at: "2025-11-30" }],
+          protected_area_id: null,
+          latest_dated: [{ inspection_date: "2025-10-21" }],
+          latest_undated: [{ created_at: "2025-11-30" }],
         },
         {
           id: 2,
@@ -41,20 +55,17 @@ describe("Supabase disable site functions (US 2.0.3)", () => {
           ab_county: null,
           is_active: false,
           ab_counties: null,
-          form_responses: [],
+          protected_area_id: null,
+          latest_dated: [],
+          latest_undated: [],
         },
       ];
 
-      const mockIs = jest.fn().mockReturnThis();
-      mockFrom.mockReturnValueOnce({
-        select: jest.fn().mockReturnThis(),
-        is: mockIs,
-        order: jest.fn().mockResolvedValue({ data: mockData, error: null }),
-      });
+      const query = mockSiteList(mockData);
 
       const result = await queries.getAllSites();
 
-      expect(mockIs).toHaveBeenCalledWith("archived_at", null);
+      expect(query.is).toHaveBeenCalledWith("archived_at", null);
       expect(result).toEqual([
         { id: 1, namesite: "Active Site", county: "County1", ab_county: 10, inspectdate: "2025-11-30", is_active: true, archived_at: null, protected_area_id: null },
         { id: 2, namesite: "Inactive Site", county: null, ab_county: null, inspectdate: null, is_active: false, archived_at: null, protected_area_id: null },
@@ -70,7 +81,8 @@ describe("Supabase disable site functions (US 2.0.3)", () => {
           is_active: true,
           protected_area_id: 42,
           ab_counties: { county: "County1" },
-          form_responses: [],
+          latest_dated: [],
+          latest_undated: [],
         },
         {
           id: 2,
@@ -79,16 +91,12 @@ describe("Supabase disable site functions (US 2.0.3)", () => {
           is_active: true,
           protected_area_id: null,
           ab_counties: null,
-          form_responses: [],
+          latest_dated: [],
+          latest_undated: [],
         },
       ];
 
-      const mockIs = jest.fn().mockReturnThis();
-      mockFrom.mockReturnValueOnce({
-        select: jest.fn().mockReturnThis(),
-        is: mockIs,
-        order: jest.fn().mockResolvedValue({ data: mockData, error: null }),
-      });
+      mockSiteList(mockData);
 
       const result = await queries.getAllSites();
 
@@ -96,11 +104,7 @@ describe("Supabase disable site functions (US 2.0.3)", () => {
     });
 
     it("throws error if Supabase fails", async () => {
-      mockFrom.mockReturnValueOnce({
-        select: jest.fn().mockReturnThis(),
-        is: jest.fn().mockReturnThis(),
-        order: jest.fn().mockResolvedValue({ data: null, error: { message: "Failed" } }),
-      });
+      mockSiteList(null, { message: "Failed" });
 
       await expect(queries.getAllSites()).rejects.toThrow("Failed");
     });

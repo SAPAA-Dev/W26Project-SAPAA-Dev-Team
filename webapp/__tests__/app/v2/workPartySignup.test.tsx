@@ -30,13 +30,16 @@ it('(US 11.0.2 AT1 success) signs up from the role button and confirms it', asyn
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
-it('(US 11.0.2 AT2 failure) shows the refusal that names the missing certificate', async () => {
+it('(US 11.0.2 AT2 failure, #679) shows the missing certificate with readable text on the sunken panel', async () => {
   signUp.mockRejectedValue(new Error('You need an approved certificate that is valid on the work party date: Chainsaw Level 3.'));
   render(<WorkPartyDetails party={party} open canSignUp />);
   fireEvent.click(chainsawButton());
-  expect(await screen.findByRole('alert')).toHaveTextContent(
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent(
     'You were not signed up as Chainsaw Operator. You need an approved certificate that is valid on the work party date: Chainsaw Level 3.',
   );
+  expect(alert.closest('details')).toHaveClass('bg-[var(--bg-sunken)]');
+  expect(alert).toHaveClass('text-[var(--ink)]');
 });
 
 it('(US 11.0.2 AT3 success) shows a held role instead of its button', () => {

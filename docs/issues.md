@@ -4,7 +4,9 @@ Every gap and defect found in the handover audit, written so it can be exported 
 Issues directly.
 
 For the November 17, 2026 sprint snapshot and proposed follow-ups, see the
-[Sprint 4 and 5 Issue Register](sprint-4-5-issues.md). The handover records below keep their dated status.
+[Sprint 4 and 5 Issue Register](sprint-4-5-issues.md). Its issue states were re-checked on
+November 27, 2026, and it lists the [Sprint 5 code review issues](sprint-4-5-issues.md#sprint-5-code-review-issues)
+#619–#637. The handover records below keep their dated status.
 
 **Effort**: S is under a day, M is one to three days, L is three to seven days, XL is over a week.
 

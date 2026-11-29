@@ -24,6 +24,12 @@ export default function AdminPhotoActions({ photo, onDeleted }: { photo: Photo; 
   const [editing, setEditing] = useState(false);
   if (!isAdmin && !photo.canEdit) return null;
 
+  const savedDetails = () => {
+    setEditing(false);
+    invalidate('photos');
+    invalidate('site-photos');
+  };
+
   const remove = async () => {
     setBusy(true);
     setError(null);
@@ -48,7 +54,7 @@ export default function AdminPhotoActions({ photo, onDeleted }: { photo: Photo; 
     <>
       <div {...KEEP_INSIDE} className="contents">
         <button type="button" className={`${btn.onPhoto} mt-3 px-4`} onClick={() => setEditing(true)}><Pencil size={15} aria-hidden />Edit photo details</button>
-        {editing && <PhotoMetadata key={`${photo.kind}-${photo.id}`} photo={photo} onClose={() => setEditing(false)} onSaved={onDeleted} />}
+        {editing && <PhotoMetadata key={`${photo.kind}-${photo.id}`} photo={photo} onClose={() => setEditing(false)} onSaved={savedDetails} />}
       </div>
       {isAdmin && <button
         ref={trigger}
@@ -95,8 +101,8 @@ function PhotoMetadata({ photo, onClose, onSaved }: { photo: Photo; onClose: () 
       const response = await fetch(`/api/site-images?id=${photo.id}&kind=${photo.kind}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fields) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Photo details were not saved.');
-      invalidate('photos'); invalidate('site-photos');
-      toast('Photo details saved.'); onClose(); onSaved();
+      toast('Photo details saved.');
+      onSaved();
     } catch (reason) { setError(errMsg(reason, 'Photo details were not saved.')); }
     finally { setBusy(false); }
   };

@@ -89,6 +89,17 @@ describe("createSite and findSitesWithName (US 2.0.2)", () => {
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
+  it("(#689, 2.0.2 AT3) saves 200 trimmed characters and refuses 201 before inserting", async () => {
+    const name = "A".repeat(200);
+    const insert = jest.fn().mockResolvedValue({ error: null });
+    mockFrom.mockReturnValue({ insert });
+
+    await expect(queries.createSite(`  ${name}  `, null)).resolves.toEqual({ ok: true });
+    await expect(queries.createSite(`${name}B`, null)).resolves.toEqual({ ok: false, error: "Site name must be at most 200 characters." });
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ namesite: name }));
+  });
+
   it("createSite saves the selected protected area (2.0.2 AT1)", async () => {
     const mockInsert = jest.fn().mockResolvedValue({ error: null });
     mockFrom.mockReturnValue({ insert: mockInsert });

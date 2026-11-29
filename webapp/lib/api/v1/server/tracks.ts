@@ -4,6 +4,7 @@ import { createClient, createServerSupabase } from '@/utils/supabase/server';
 import { getGpxTracksForMap, getSiteVisits } from '@/utils/supabase/tracks';
 import { saveGpxTrack } from '@/utils/gpx-track-actions';
 import { getPersonLabels } from '@/lib/personLabels';
+import { approvedGpxCaller, visibleGpxVisit, type GpxVisitRow } from '@/lib/gpxAccess';
 import type { SiteTrack, SiteVisit, TrackCollection, TrackUpload } from '../types';
 import { HttpError, type Caller } from './auth';
 import { findSite } from './sites';
@@ -18,12 +19,7 @@ const DENIED = 'Only approved stewards and admins can use GPX tracks.';
  * The shared actions below check again; this only turns a refusal into a 403.
  */
 async function requireTrackRole(): Promise<void> {
-  const { data, error } = await (await createClient()).auth.getUser();
-  const user = data.user;
-  const role = user?.app_metadata?.role;
-  if (error || user?.app_metadata?.authenticated !== true || (role !== 'steward' && role !== 'admin')) {
-    throw new HttpError(403, DENIED);
-  }
+  if (!await approvedGpxCaller()) throw new HttpError(403, DENIED);
 }
 
 /** Every uploaded track as a line, read by getGpxTracksForMap (it skips a file it cannot read). */
@@ -53,24 +49,13 @@ export async function listSiteTracks(caller: Caller, slug: string): Promise<Site
   // 1.0.7 MA-connect: the uploader as a person, not a login id.
   const people = await getPersonLabels((data ?? []).map((row) => row.user_id));
   return (data ?? []).map((row) => {
-    const visit = row.form_responses as unknown as {
-      id: number;
-      inspection_no: string | null;
-      inspection_date: string | null;
-      created_at: string;
-      archived_at: string | null;
-    } | null;
+    const visit = row.form_responses as unknown as GpxVisitRow | null;
     return {
       id: row.id,
       fileName: row.original_file_name,
       pointCount: row.track_point_count,
       createdAt: row.created_at,
-      visit: visit !== null && visit !== undefined && (caller.isAdmin || visit.archived_at === null) ? {
-        id: visit.id,
-        inspectionNo: visit.inspection_no,
-        inspectionDate: visit.inspection_date,
-        createdAt: visit.created_at,
-      } : null,
+      visit: visibleGpxVisit(visit, caller.isAdmin),
       uploadedBy: people.get(row.user_id)?.label ?? null,
       // The delete policy: the uploader, or an admin.
       canDelete: caller.isAdmin || row.user_id === caller.userId,
@@ -111,11 +96,13 @@ export async function saveTrack(caller: Caller, slug: string, body: unknown): Pr
   if (typeof input.path !== 'string' || !input.path) throw new HttpError(400, 'path is required.');
   if (typeof input.fileName !== 'string' || !input.fileName) throw new HttpError(400, 'fileName is required.');
   const formResponseId = input.formResponseId;
+  const site = await findSite(slug, caller.isAdmin);
   if (typeof formResponseId !== 'number' || !Number.isSafeInteger(formResponseId) || formResponseId <= 0) {
-    throw new HttpError(400, 'formResponseId is required.');
+    // #624: saveGpxTrack refuses a missing visit and removes the caller's staged file, so it is not left behind.
+    await saveGpxTrack(site.id, input.path, input.fileName, 0);
+    throw new HttpError(400, 'Choose the visit this track belongs to.');
   }
 
-  const site = await findSite(slug, caller.isAdmin);
   const result = await saveGpxTrack(site.id, input.path, input.fileName, formResponseId);
   if (!result.success) throw new HttpError(400, result.error ?? 'The track could not be saved.');
   return { id: result.trackId!, pointCount: result.trackPointCount! };

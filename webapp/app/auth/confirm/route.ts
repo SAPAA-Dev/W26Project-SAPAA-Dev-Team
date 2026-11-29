@@ -13,6 +13,7 @@ export async function GET(request: NextRequest) {
     if (!error) {
       return NextResponse.redirect(`${requestUrl.origin}/sites`)
     }
+    return NextResponse.redirect(`${requestUrl.origin}/login?confirmation=retry`)
   }
 
   return NextResponse.redirect(`${requestUrl.origin}/auth/auth-code-error`)

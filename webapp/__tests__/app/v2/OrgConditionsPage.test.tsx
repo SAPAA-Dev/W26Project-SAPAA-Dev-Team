@@ -51,6 +51,12 @@ beforeEach(() => {
   (api.conditions as jest.Mock).mockResolvedValue([condition()]);
 });
 
+it('(#690 AT3) labels the back link Organization on Site conditions', async () => {
+  render(<OrgConditionsPage />);
+  await screen.findByText('Fallen tree');
+  expect(screen.getByRole('link', { name: 'Organization' })).toHaveAttribute('href', '/v2/org');
+});
+
 it('(US 10.0.3) shows the matching conditions with pin, photo and status for the filters in the URL (AT1)', async () => {
   mockParams = new URLSearchParams('site=Riverlot 56&severity=high&status=reviewed');
   (api.conditions as jest.Mock).mockResolvedValue([condition({ id: 2, severity: 'high', status: 'reviewed' })]);
@@ -92,6 +98,27 @@ it('(US 10.0.3) sets the severity and marks a new condition reviewed (AT2)', asy
 
   await waitFor(() => expect(api.reviewCondition).toHaveBeenCalledWith(1, { severity: 'high', status: 'reviewed' }));
   expect(mockInvalidate).toHaveBeenCalledWith('org-conditions');
+});
+
+it('(US 10.0.3 AT1–2, #605 F64) shows the work order status and saves severity without changing it', async () => {
+  mockParams = new URLSearchParams('status=in_work_order');
+  const linked = condition({ status: 'in_work_order', workOrderId: 9 });
+  (api.conditions as jest.Mock).mockResolvedValue([linked]);
+  (api.reviewCondition as jest.Mock).mockResolvedValue({ ...linked, severity: 'high' });
+  render(<OrgConditionsPage />);
+
+  expect(await screen.findByText('Status: In work order')).toBeInTheDocument();
+  expect(screen.getByText('Work order #9')).toBeInTheDocument();
+  const statusFilter = screen.getByRole('combobox', { name: 'Status' });
+  expect(statusFilter).toHaveValue('in_work_order');
+  expect(screen.getAllByRole('option', { name: 'In work order' })).toEqual([
+    within(statusFilter).getByRole('option', { name: 'In work order' }),
+  ]);
+
+  fireEvent.change(screen.getByRole('combobox', { name: 'Severity for condition 1' }), { target: { value: 'high' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save severity' }));
+
+  await waitFor(() => expect(api.reviewCondition).toHaveBeenCalledWith(1, { severity: 'high' }));
 });
 
 it('(US 10.0.3) shows the refusal and keeps the card when the server refuses a move (AT3)', async () => {

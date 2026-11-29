@@ -63,7 +63,8 @@ beforeEach(() => resetFake());
 
 describe('(US 11.0.3) who may use the clock', () => {
   it('(US 11.0.3) lets a steward, not only an admin, clock in', async () => {
-    queue('work_orders', 'select', { data: { id: 5, status: 'open' } });
+    queue('work_orders', 'select', { data: { id: 5, status: 'open', audience: 'everyone' } });
+    queue('person_logins', 'select', { data: { person_id: 9 } });
     queue('work_order_time_entries', 'select', { data: null });
     queue('work_order_time_entries', 'insert', { data: entryRow() });
     expect(await status(clockIn(steward, '5', new Date(IN)))).toBe(200);
@@ -83,7 +84,8 @@ describe('(US 11.0.3) who may use the clock', () => {
 
 describe('(US 11.0.3) clock in', () => {
   it('(US 11.0.3 AT1) saves one 90-minute entry when the caller clocks in at 10:15 and out at 11:45', async () => {
-    queue('work_orders', 'select', { data: { id: 5, status: 'open' } });
+    queue('work_orders', 'select', { data: { id: 5, status: 'open', audience: 'everyone' } });
+    queue('person_logins', 'select', { data: { person_id: 9 } });
     queue('work_order_time_entries', 'select', { data: null });
     queue('work_order_time_entries', 'insert', { data: entryRow() });
     const started = await clockIn(steward, '5', new Date(IN));
@@ -117,6 +119,31 @@ describe('(US 11.0.3) clock in', () => {
     expect(opsOf('work_order_time_entries', 'insert')).toHaveLength(0);
   });
 
+  it('(#683, US 11.0.3 AT1) refuses a new clock on an everyone order without a linked person', async () => {
+    queue('work_orders', 'select', { data: orderRow({ audience: 'everyone' }) });
+    queue('person_logins', 'select', { data: null });
+    queue('work_order_time_entries', 'select', { data: null });
+    queue('work_order_time_entries', 'insert', { data: entryRow() });
+
+    await expect(clockIn(steward, '5', new Date(IN))).rejects.toMatchObject({
+      status: 403,
+      message: 'Your account is not linked to a person. Ask an admin.',
+    });
+    expect(opsOf('work_order_time_entries', 'select')).toHaveLength(0);
+    expect(opsOf('work_order_time_entries', 'insert')).toHaveLength(0);
+  });
+
+  it('(#683, US 11.0.3 AT1) keeps assigned-only orders hidden from a caller without a linked person', async () => {
+    queue('work_orders', 'select', { data: orderRow({ audience: 'assigned' }) });
+    queue('person_logins', 'select', { data: null });
+
+    await expect(clockIn(steward, '5')).rejects.toMatchObject({
+      status: 404,
+      message: 'Work order not found.',
+    });
+    expect(opsOf('work_order_time_entries', 'insert')).toHaveLength(0);
+  });
+
   it.each(['archived', 'inactive'])('(US 11.0.3 AT1) hides orders on an %s site and refuses clock-in', async () => {
     queue('work_orders', 'select', { data: [] }, { data: null });
 
@@ -137,7 +164,8 @@ describe('(US 11.0.3) clock in', () => {
   });
 
   it('(US 11.0.3 AT2) inserts one entry with no role field, so two roles cannot make two entries', async () => {
-    queue('work_orders', 'select', { data: { id: 5, status: 'open' } });
+    queue('work_orders', 'select', { data: { id: 5, status: 'open', audience: 'everyone' } });
+    queue('person_logins', 'select', { data: { person_id: 9 } });
     queue('work_order_time_entries', 'select', { data: null });
     queue('work_order_time_entries', 'insert', { data: entryRow() });
     await clockIn(steward, '5', new Date(IN));
@@ -155,11 +183,13 @@ describe('(US 11.0.3) clock in', () => {
     await signUpForWorkPartyRole(steward, '23', { role: 'chainsaw_operator' });
     expect(rpcCalls).toHaveLength(2);
 
-    queue('work_orders', 'select', { data: { id: 5, status: 'open' } });
+    queue('work_orders', 'select', { data: { id: 5, status: 'open', audience: 'everyone' } });
+    queue('person_logins', 'select', { data: { person_id: 9 } });
     queue('work_order_time_entries', 'select', { data: null });
     queue('work_order_time_entries', 'insert', { data: entryRow() });
     await clockIn(steward, '5', new Date(IN));
-    queue('work_orders', 'select', { data: { id: 5, status: 'open' } });
+    queue('work_orders', 'select', { data: { id: 5, status: 'open', audience: 'everyone' } });
+    queue('person_logins', 'select', { data: { person_id: 9 } });
     queue('work_order_time_entries', 'select', { data: entryRow() });
     await clockIn(steward, '5', new Date(IN));
     queue('work_order_time_entries', 'select', { data: entryRow() });
@@ -176,7 +206,8 @@ describe('(US 11.0.3) clock in', () => {
   });
 
   it('(US 11.0.3 AT2) returns the open entry when a second clock-in races on the unique index', async () => {
-    queue('work_orders', 'select', { data: { id: 5, status: 'open' } });
+    queue('work_orders', 'select', { data: { id: 5, status: 'open', audience: 'everyone' } });
+    queue('person_logins', 'select', { data: { person_id: 9 } });
     queue('work_order_time_entries', 'select', { data: null });
     queue('work_order_time_entries', 'insert', {
       data: null,
@@ -189,7 +220,8 @@ describe('(US 11.0.3) clock in', () => {
   });
 
   it('(US 11.0.4 AT3) answers 409 when a concurrent close holds the order lock', async () => {
-    queue('work_orders', 'select', { data: { id: 5, status: 'open' } });
+    queue('work_orders', 'select', { data: { id: 5, status: 'open', audience: 'everyone' } });
+    queue('person_logins', 'select', { data: { person_id: 9 } });
     queue('work_order_time_entries', 'select', { data: null });
     queue('work_order_time_entries', 'insert', {
       data: null,
@@ -203,7 +235,8 @@ describe('(US 11.0.3) clock in', () => {
   });
 
   it('(US 11.0.3 AT3) returns the running entry on a second clock-in and inserts nothing', async () => {
-    queue('work_orders', 'select', { data: { id: 5, status: 'open' } });
+    queue('work_orders', 'select', { data: { id: 5, status: 'open', audience: 'everyone' } });
+    queue('person_logins', 'select', { data: { person_id: 9 } });
     queue('work_order_time_entries', 'select', { data: entryRow() });
 
     const again = await clockIn(steward, '5', new Date(OUT));
@@ -220,6 +253,7 @@ describe('(US 11.0.3) clock out', () => {
 
     expect(await clockOut(steward, '5', new Date(OUT))).toMatchObject({ id: 31, minutes: 90 });
     expect(opsOf('work_orders', 'select')).toHaveLength(0);
+    expect(opsOf('person_logins', 'select')).toHaveLength(0);
     expect(opsOf('work_order_time_entries', 'select')[0].steps).toContainEqual(['eq', ['user_id', 'u1']]);
   });
 
@@ -334,6 +368,35 @@ describe('(US 11.0.3) list open work orders', () => {
     queue('work_orders', 'select', { data: [] });
     expect(await listOpenWorkOrders(admin)).toEqual([]);
     expect(opsOf('work_order_time_entries', 'select')).toHaveLength(0);
+  });
+
+  it('(#678) includes an assigned order on the next page and bounds all related filters', async () => {
+    const orders = Array.from({ length: 1001 }, (_, index) =>
+      orderRow({ id: 1001 - index, audience: index === 1000 ? 'assigned' : 'everyone' }),
+    );
+    queue('work_orders', 'select', { data: orders.slice(0, 1000) }, { data: orders.slice(1000) });
+    queue('person_logins', 'select', { data: { person_id: 9 } });
+    queue('work_order_assignments', 'select', ...Array.from({ length: 11 }, (_, batch) => ({
+      data: batch === 10 ? [{ work_order_id: 1 }] : [],
+    })));
+
+    const list = await listOpenWorkOrders(steward);
+
+    expect(list.map((order) => order.id)).toEqual(orders.map((order) => order.id));
+    expect(opsOf('work_orders', 'select')[1].steps).toEqual(expect.arrayContaining([
+      ['is', ['sites_pa.archived_at', null]], ['eq', ['status', 'open']],
+      ['order', ['id', { ascending: false }]], ['range', [1000, 1999]],
+    ]));
+    const related = [
+      ...opsOf('work_order_assignments', 'select'),
+      ...opsOf('work_order_time_entries', 'select'),
+      ...opsOf('site_conditions', 'select'),
+    ];
+    expect(related).toHaveLength(44);
+    for (const { steps } of related) {
+      const filter = steps.find(([method]) => method === 'in');
+      expect((filter?.[1][1] as number[]).length).toBeLessThanOrEqual(100);
+    }
   });
 
   it('(US 11.0.3 AT1) includes completed minutes after the first 1000 entries', async () => {

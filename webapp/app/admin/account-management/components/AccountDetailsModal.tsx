@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { User } from "../../../../utils/admin-actions";
 import { X, Mail, Lock, Shield, Trash2, Save, Eye, EyeOff } from "lucide-react";
+import { ACCOUNT_DELETE_WARNING } from "@/lib/accountDeletion";
 
 export type AccountFormData = { email: string; password?: string; role: string; authenticated?: boolean; accessRejected?: boolean };
 
@@ -15,12 +16,14 @@ export default function AccountDetailsModal({
   onClose,
   onSave,
   onDelete,
+  ownAccount = false,
 }: {
   visible: boolean;
   user: User | null;
   onClose: () => void;
   onSave: (data: AccountFormData) => void;
   onDelete?: (id: string) => void;
+  ownAccount?: boolean;
 }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("steward");
@@ -30,6 +33,7 @@ export default function AccountDetailsModal({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const passwordId = useId();
 
   useEffect(() => {
     if (user) {
@@ -59,8 +63,12 @@ export default function AccountDetailsModal({
       return;
     }
 
-    if (password && password.length < 6) {
+    if ((!user || password) && password.length < 6) {
       alert("Password must be at least 6 characters.");
+      return;
+    }
+    if (!user && !password.trim()) {
+      alert("Password must include a non-whitespace character.");
       return;
     }
 
@@ -165,8 +173,9 @@ export default function AccountDetailsModal({
                 <button
                   type="button"
                   aria-pressed={!authenticated && !rejected}
+                  disabled={ownAccount}
                   onClick={() => { setAuthenticated(false); setRejected(false); }}
-                  className={`flex-1 px-4 py-3 rounded-xl font-semibold transition-all border-2 ${
+                  className={`flex-1 px-4 py-3 rounded-xl font-semibold transition-all border-2 disabled:opacity-50 ${
                     !authenticated && !rejected
                       ? 'choice-selected'
                       : 'bg-white text-brand-deep border-input-border-strong hover:border-brand-primary'
@@ -177,8 +186,9 @@ export default function AccountDetailsModal({
                 <button
                   type="button"
                   aria-pressed={rejected}
+                  disabled={ownAccount}
                   onClick={() => { setAuthenticated(false); setRejected(true); }}
-                  className={`flex-1 px-4 py-3 rounded-xl font-semibold transition-all border-2 ${
+                  className={`flex-1 px-4 py-3 rounded-xl font-semibold transition-all border-2 disabled:opacity-50 ${
                     rejected
                       ? 'bg-error text-white border-error shadow-md'
                       : 'bg-white text-brand-deep border-input-border-strong hover:border-error'
@@ -187,6 +197,7 @@ export default function AccountDetailsModal({
                   ✕ Rejected
                 </button>
               </div>
+              {ownAccount && <p className="mt-2 text-sm text-text-muted">You cannot remove approval from your own account.</p>}
             </div>
           )}
 
@@ -221,14 +232,17 @@ export default function AccountDetailsModal({
 
           {/* Password Field */}
           <div>
-            <label className="block text-sm font-semibold text-brand-deep mb-2 flex items-center gap-2">
+            <label htmlFor={passwordId} className="block text-sm font-semibold text-brand-deep mb-2 flex items-center gap-2">
               <Lock className="w-4 h-4 text-brand-primary" />
-              Password {user && <span className="text-text-muted text-xs font-normal">(leave blank to keep existing)</span>}
+              Password <span className="text-text-muted text-xs font-normal">{user ? "(leave blank to keep existing)" : "(at least 6 characters)"}</span>
             </label>
             <div className="relative">
               <input
+                id={passwordId}
                 type={showPassword ? "text" : "password"}
                 autoComplete="new-password"
+                minLength={6}
+                required={!user}
                 className="w-full px-4 py-3 pr-12 bg-page-cream border-2 border-input-border-strong rounded-xl text-text-primary placeholder:text-text-muted classic-field-focus focus:border-brand-primary transition-all"
                 placeholder={user ? "Leave blank to keep current" : "Enter password"}
                 value={password}
@@ -288,7 +302,7 @@ export default function AccountDetailsModal({
               <button
                 className="px-6 py-3 bg-red-600 text-white rounded-xl font-semibold hover:bg-red-700 transition-all flex items-center gap-2"
                 onClick={() => {
-                  if (confirm(`Are you sure you want to delete ${user.email}?`)) {
+                  if (confirm(`Delete ${user.email}?\n\n${ACCOUNT_DELETE_WARNING}`)) {
                     onDelete(user.id);
                   }
                 }}

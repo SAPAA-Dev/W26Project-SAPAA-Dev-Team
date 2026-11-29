@@ -7,15 +7,52 @@ from a SAPAA Admin.
 The token can only **read** data. It cannot add, change or delete anything, and it cannot open
 account pages or manage tokens.
 
+## Quick start: get all the data as spreadsheets
+
+1. Get a token from a SAPAA Admin. Refer to [1. Get a token](#1-get-a-token).
+2. Install Node.js 20 or newer.
+3. Download the tool and sign in with the token:
+
+    ```bash
+    curl -fsSLo sapaa.mjs https://w26-project-sapaa-dev-team.vercel.app/cli/sapaa.mjs
+    node sapaa.mjs login
+    ```
+
+4. Write every dataset to a folder:
+
+    ```bash
+    node sapaa.mjs dump --out-dir sapaa-data
+    ```
+
+5. Open the CSV files in Google Sheets or Excel.
+
 ## 1. Get a token
 
-An Admin opens **Settings → Admin tools → API tokens** in the web app, enters your name and an
-expiry date (at most one year ahead), and selects **Create token**. The token starts with
-`sapaa_pat_`. The page shows it **once**. The Admin sends it to you by a private channel. Do not
-put the token in a shared file, a repository, an email thread or a chat channel.
+An Admin makes the token in the web app:
 
-If a token is lost or leaked, ask the Admin to revoke it on the same page and to make a new one.
-A revoked or expired token stops working at once.
+1. Select **Manage** in the tab bar.
+2. Under **Data**, select **API tokens** (**Read-only data access for outside groups**).
+3. Under **New token**, type the name of the person or group in **Name**, for example
+   "Visualization group". The limit is 100 characters.
+4. In **Expires on**, select an expiry date. The token stops working at the end of that day.
+   The latest date is one year from today.
+5. Select **Create token**.
+6. The page shows the token **once**. Select **Copy** to copy it. The token starts with `sapaa_pat_`.
+7. Send the token to the user by a private channel.
+
+![The API tokens page with the New token form: Name, Expires on and Create token](../images/user-guide/screen-reference/manage-api-tokens.jpg)
+
+Do not put the token in a shared file, a repository, an email thread or a chat channel.
+
+If a token is lost or leaked, the Admin who made it selects **Revoke token** beside it under **Your tokens**,
+then makes a new one. A revoked or expired token stops working at once.
+
+| Message on the API tokens page | What to do |
+| --- | --- |
+| **Give the token a name.** | Type a name. |
+| **Pick an expiry date within the next year.** | Select a date that is less than one year ahead. |
+| **The token was not created. Try again.** | Select **Create token** again. |
+| **The token was not revoked. Try again.** | Select **Revoke token** again. |
 
 ## 2. Use the command-line tool
 

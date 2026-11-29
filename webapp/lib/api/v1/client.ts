@@ -78,9 +78,12 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   });
-  // Middleware redirects signed-out calls to /login (HTML 200); treat that as 401.
-  if (res.redirected || !res.headers.get('content-type')?.includes('application/json')) {
+  const destination = res.redirected && res.url ? new URL(res.url) : null;
+  if (destination?.pathname === '/login' && destination.origin === globalThis.location?.origin) {
     throw new ApiError(401, 'Your session expired. Sign in again.');
+  }
+  if (!res.headers.get('content-type')?.includes('application/json')) {
+    throw new ApiError(res.status, `Request failed (${res.status})`);
   }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, body.error ?? `Request failed (${res.status})`);
@@ -147,6 +150,7 @@ export const api = {
   },
   photos: () => call<Photo[]>('/photos'),
   adminInbox: () => call<AdminInbox>('/admin/inbox'),
+  pendingAdminInbox: () => call<Pick<AdminInbox, 'pendingUsers'>>('/admin/inbox?pendingOnly=1'),
 
   // ---- US 6.0.2: personal access tokens (Admins) ----
   apiTokens: () => call<ApiToken[]>('/admin/tokens', { cache: 'no-store' }),

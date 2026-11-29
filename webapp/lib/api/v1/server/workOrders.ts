@@ -11,8 +11,8 @@ import type {
 import { edmontonToday } from '@/lib/dates';
 import { getPersonLabels } from '@/lib/personLabels';
 import { HttpError, type Caller } from './auth';
-import { KEY_TAIL, PHOTO_FAILED, photoWriteError, signPhotoUrls } from './conditions';
-import { db, fetchAll } from './db';
+import { ownPhotoPath, PHOTO_FAILED, photoWriteError, removeRefusedPhoto, signPhotoUrls } from './conditions';
+import { db, fetchAll, fetchAllByIds } from './db';
 import { requireAdmin } from './orgConditions';
 import { findSite } from './sites';
 
@@ -107,13 +107,15 @@ function toOrder(
 async function readAssignments(orderIds: number[]): Promise<Map<number, WorkOrderAssignment[]>> {
   const byOrder = new Map<number, WorkOrderAssignment[]>();
   if (!orderIds.length) return byOrder;
-  const { data, error } = await db()
-    .from('work_order_assignments')
-    .select(ASSIGNMENT_COLUMNS)
-    .in('work_order_id', orderIds)
-    .order('assigned_at');
-  if (error) throw new Error(error.message);
-  const rows = (data ?? []) as unknown as AssignmentRow[];
+  const rows = await fetchAllByIds<AssignmentRow>(orderIds, (ids, from, to) =>
+    db()
+      .from('work_order_assignments')
+      .select(ASSIGNMENT_COLUMNS)
+      .in('work_order_id', ids)
+      .order('assigned_at')
+      .order('id')
+      .range(from, to),
+  );
   const photos = await signPhotoUrls(rows.map((row) => row.photo_path));
   for (const row of rows) {
     byOrder.set(row.work_order_id, [
@@ -143,46 +145,46 @@ export async function listWorkOrders(caller: Caller, request: Request): Promise<
   const slug = new URL(request.url).searchParams.get('site');
   const site = slug ? await findSite(slug) : null;
 
-  // ponytail: one PostgREST page (1000 rows) for the orders and their linked conditions; add a
-  // cursor if an organization ever outgrows it. The inspection visits use fetchAll below.
-  let query = db().from('work_orders').select(COLUMNS).is('deleted_at', null);
-  if (site) query = query.eq('site_id', site.id);
-  const { data, error } = await query.order('id', { ascending: false });
-  if (error) throw new Error(error.message);
-  const rows = (data ?? []) as unknown as Row[];
+  const rows = await fetchAll<Row>((from, to) => {
+    let query = db().from('work_orders').select(COLUMNS).is('deleted_at', null);
+    if (site) query = query.eq('site_id', site.id);
+    return query.order('id', { ascending: false }).range(from, to);
+  });
   if (!rows.length) return [];
 
-  const linked = await db()
-    .from('site_conditions')
-    .select('id, work_order_id')
-    .in('work_order_id', rows.map((row) => row.id))
-    .order('id');
-  if (linked.error) throw new Error(linked.error.message);
+  const orderIds = rows.map((row) => row.id);
+  const linked = await fetchAllByIds<{ id: number; work_order_id: number }>(orderIds, (ids, from, to) =>
+    db()
+      .from('site_conditions')
+      .select('id, work_order_id')
+      .in('work_order_id', ids)
+      .order('id')
+      .range(from, to),
+  );
   const byOrder = new Map<number, number[]>();
-  for (const c of (linked.data ?? []) as { id: number; work_order_id: number }[]) {
-    byOrder.set(c.work_order_id, [...(byOrder.get(c.work_order_id) ?? []), c.id]);
+  for (const condition of linked) {
+    const conditionIds = byOrder.get(condition.work_order_id) ?? [];
+    conditionIds.push(condition.id);
+    byOrder.set(condition.work_order_id, conditionIds);
   }
-  const assignmentsByOrder = await readAssignments(rows.map((row) => row.id));
+  const assignmentsByOrder = await readAssignments(orderIds);
 
   // US 10.0.1: the conditions that volunteers logged as visits on each standing order.
   const standingIds = rows.filter((row) => row.kind === 'standing').map((row) => row.id);
   const visitsByOrder = new Map<number, WorkOrderInspectionVisit[]>();
-  if (standingIds.length) {
-    const visits = await fetchAll<VisitRow>((from, to) =>
-      db()
-        .from('site_conditions')
-        .select('id, inspection_order_id, observed_at, category')
-        .in('inspection_order_id', standingIds)
-        .order('observed_at', { ascending: false })
-        .order('id', { ascending: false })
-        .range(from, to),
-    );
-    for (const visit of visits) {
-      visitsByOrder.set(visit.inspection_order_id, [
-        ...(visitsByOrder.get(visit.inspection_order_id) ?? []),
-        { id: visit.id, observedAt: visit.observed_at, category: visit.category },
-      ]);
-    }
+  const visits = await fetchAllByIds<VisitRow>(standingIds, (ids, from, to) =>
+    db()
+      .from('site_conditions')
+      .select('id, inspection_order_id, observed_at, category')
+      .in('inspection_order_id', ids)
+      .order('observed_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(from, to),
+  );
+  for (const visit of visits) {
+    const orderVisits = visitsByOrder.get(visit.inspection_order_id) ?? [];
+    orderVisits.push({ id: visit.id, observedAt: visit.observed_at, category: visit.category });
+    visitsByOrder.set(visit.inspection_order_id, orderVisits);
   }
   return rows.map((row) =>
     toOrder(row, byOrder.get(row.id) ?? [], visitsByOrder.get(row.id) ?? [], assignmentsByOrder.get(row.id) ?? []),
@@ -270,7 +272,6 @@ export async function createWorkOrder(caller: Caller, body: unknown): Promise<Wo
     throw new HttpError(400, `The conditions must be a list of at most ${MAX_CONDITIONS} ids.`);
   }
   const conditionIds = [...new Set(rawIds as number[])];
-  const before = new Map<number, string>();
   if (conditionIds.length) {
     const { data, error } = await db().from('site_conditions').select('id, site_id, status, work_order_id').in('id', conditionIds);
     if (error) throw new Error(error.message);
@@ -286,43 +287,23 @@ export async function createWorkOrder(caller: Caller, body: unknown): Promise<Wo
     if (resolved) throw new HttpError(400, `Condition #${resolved.id} is already resolved.`);
     const linked = found.find((c) => c.work_order_id !== null);
     if (linked) throw new HttpError(400, `Condition #${linked.id} is already in work order #${linked.work_order_id}.`);
-    for (const c of found) before.set(c.id, c.status);
   }
 
-  const { data: created, error } = await db()
-    .from('work_orders')
-    .insert({
-      site_id: site.id,
-      asset_id: assetId,
-      kind,
-      title,
-      location_note: locationNote,
-      target_date: targetDate,
-      estimated_hours: estimatedHours,
-      skills_needed: skillsNeeded,
-      created_by: caller.userId,
-    })
-    .select(COLUMNS)
-    .single();
-  if (error) throw new Error(error.message);
-  const order = created as unknown as Row;
-
-  if (conditionIds.length) {
-    const { data: updated, error: linkError } = await db()
-      .from('site_conditions')
-      .update({ work_order_id: order.id, status: 'in_work_order' })
-      .in('id', conditionIds)
-      .is('work_order_id', null)
-      .select('id');
-    const done = (updated ?? []) as { id: number }[];
-    if (linkError || done.length !== conditionIds.length) {
-      // No half-done state: drop the order (the link on any condition clears itself) and give back the statuses.
-      await db().from('work_orders').delete().eq('id', order.id);
-      for (const { id } of done) await db().from('site_conditions').update({ status: before.get(id) }).eq('id', id);
-      if (linkError) throw photoWriteError(linkError);
-      throw new HttpError(409, 'A condition was linked to another order meanwhile. Nothing was saved.');
-    }
-  }
+  // One database transaction inserts the order and links the conditions, so a failure saves nothing.
+  const { data: created, error } = await db().rpc('create_work_order', {
+    order_site_id: site.id,
+    order_asset_id: assetId,
+    order_kind: kind,
+    order_title: title,
+    order_location_note: locationNote,
+    order_target_date: targetDate,
+    order_estimated_hours: estimatedHours,
+    order_skills_needed: skillsNeeded,
+    actor_id: caller.userId,
+    condition_ids: conditionIds,
+  });
+  if (error) throw photoWriteError(error);
+  const order = { ...(created as Omit<Row, 'sites_pa'>), sites_pa: { namesite: site.namesite } };
   return toOrder(order, conditionIds);
 }
 
@@ -359,7 +340,7 @@ export async function updateWorkOrder(caller: Caller, rawId: string, body: unkno
   }
 
   let targetDate: string | null = null;
-  if (row.kind !== 'standing') {
+  if (row.kind === 'repair' || (input.targetDate !== undefined && input.targetDate !== null && input.targetDate !== '')) {
     if (typeof input.targetDate !== 'string' || !isDate(input.targetDate)) {
       throw new HttpError(400, 'The target date must be a date like 2026-11-20.');
     }
@@ -412,7 +393,7 @@ export async function updateWorkOrder(caller: Caller, rawId: string, body: unkno
     .update({
       title,
       location_note: locationNote,
-      target_date: targetDate,
+      ...(row.kind === 'education' && input.targetDate === undefined ? {} : { target_date: targetDate }),
       estimated_hours: estimatedHours,
       skills_needed: skillsNeeded,
       asset_id: assetId,
@@ -622,25 +603,13 @@ export async function reopenWorkOrder(caller: Caller, rawId: string) {
   const order = await findOrder(orderId);
   if (order.status !== 'closed') throw new HttpError(409, 'The work order is not closed.');
 
-  // Reset the people first. If the order update then fails, the order stays closed and the
-  // people are assigned again, which is safe. The reverse order would leave an open order with
-  // confirmed people who cannot clock in or report.
-  const { error: assignmentError } = await db()
-    .from('work_order_assignments')
-    .update({ status: 'assigned', confirmed_at: null, confirmed_by: null })
-    .eq('work_order_id', orderId)
-    .eq('status', 'confirmed');
-  if (assignmentError) throw new Error(assignmentError.message);
-
-  const { data: reopened, error } = await db()
-    .from('work_orders')
-    .update({ status: 'open', closed_at: null })
-    .eq('id', orderId)
-    .eq('status', 'closed')
-    .select('id, status')
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!reopened) throw new HttpError(409, 'The work order changed while you reopened it. Reload and try again.');
+  // The database function resets the confirmed people and opens the order in one transaction.
+  const { error } = await db().rpc('reopen_work_order', { reopen_order_id: orderId });
+  if (error) {
+    if (error.code === 'PT404') throw new HttpError(404, error.message);
+    if (error.code === 'PT409') throw new HttpError(409, error.message);
+    throw new Error(error.message);
+  }
 
   return { id: orderId, status: 'open' as const };
 }
@@ -717,6 +686,15 @@ export async function deleteWorkOrder(caller: Caller, rawId: string) {
 
 /** The assigned person reports the work done. Only an admin can close the order after this. */
 export async function reportWorkOrderDone(caller: Caller, rawId: string, body: unknown) {
+  try {
+    return await saveWorkOrderDone(caller, rawId, body);
+  } catch (error) {
+    await removeRefusedPhoto(caller, (body as { photoPath?: unknown } | null)?.photoPath);
+    throw error;
+  }
+}
+
+async function saveWorkOrderDone(caller: Caller, rawId: string, body: unknown) {
   const orderId = parseOrderId(rawId);
   const order = await findVisibleOrder(orderId);
   if (order.status !== 'open') throw new HttpError(409, ORDER_CLOSED);
@@ -757,9 +735,7 @@ export async function reportWorkOrderDone(caller: Caller, rawId: string, body: u
   if (note.length > MAX_NOTE) throw new HttpError(400, `The note is longer than ${MAX_NOTE} characters.`);
   const photoPath = input.photoPath ?? null;
   if (photoPath === null) throw new HttpError(400, 'Add an after photo before you report the work done.');
-  if (typeof photoPath !== 'string' || !photoPath.startsWith(`${caller.userId}/`) || !KEY_TAIL.test(photoPath.slice(caller.userId.length + 1))) {
-    throw new HttpError(400, PHOTO_FAILED);
-  }
+  if (!ownPhotoPath(caller, photoPath)) throw new HttpError(400, PHOTO_FAILED);
   // Signing also proves the file is in the bucket: a report that points at a missing photo is not saved.
   const photos = await signPhotoUrls([photoPath]);
   if (!photos.has(photoPath)) throw new HttpError(400, PHOTO_FAILED);

@@ -43,7 +43,7 @@ export default function VolunteerHoursPage() {
   const report = useApi(reportKey, () => api.volunteerHours(start, end));
   return (
     <>
-      <PageHeader eyebrow="Organization" title="Volunteer hours" back={<Link href="/v2/org" className={btn.onPhoto}>Admin</Link>} />
+      <PageHeader eyebrow="Organization" title="Volunteer hours" back={<Link href="/v2/org" className={btn.onPhoto}>Organization</Link>} />
       <main className="mx-auto max-w-3xl space-y-6 px-4 pt-4 md:px-8" style={tabBarPadding}>
         <form
           className={`${card} grid gap-3 p-4 sm:grid-cols-2`}

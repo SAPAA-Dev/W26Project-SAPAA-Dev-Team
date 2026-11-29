@@ -9,7 +9,7 @@ const LINKS = [
   ['/v2/org/work-orders', 'Manage work orders', 'Create orders, schedule work parties and assign people.'],
   ['/v2/org/conditions', 'Site conditions', 'Review the problems volunteers reported.'],
   ['/v2/org/volunteer-hours', 'Volunteer hours', 'See completed and running volunteer time by work order.'],
-  ['/v2/org/sites', 'Organization sites', 'Add a site, its boundary and its assets.'],
+  ['/v2/org/sites', 'Organization sites', 'Add an organization site. Open the site page to add its boundary and assets.'],
   ['/v2/org/certification-types', 'Certification types', 'Set up the certificates needed for work party roles.'],
 ] as const;
 

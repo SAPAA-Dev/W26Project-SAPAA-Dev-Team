@@ -94,3 +94,105 @@ persisted note with the same archive time as its report.
 
 See the [case outcomes](traceability-matrix.md#sprint-5-migration-qa-573) for the release gates and
 the remaining app, browser and storage checks.
+
+## November 27, 2026 evidence (all Sprint 5 migrations)
+
+This run closes [#697](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/697). It adds
+the three migrations that came after the November 24 run.
+
+* Source commit: `sprint-5` at `a1b9c2ec411d9f5dc4664a14450e9cffe5da021e`.
+* Target: local Docker Supabase project `webapp` (Colima 0.10.3), Supabase CLI 2.121.0,
+  PostgreSQL 17.11, Node 26.7.0. No hosted project was used.
+* Tester: local automated run. All records are synthetic `QA ...` rows.
+
+### Steps
+
+1. Start a disposable local Supabase project (see "Use a disposable project for the replay"), then run `supabase db reset
+   --local` against that project only. The reset applied all
+   75 migration files in order, then `supabase/seed.sql`. Exit status 0.
+   `supabase_migrations.schema_migrations` had 75 rows, and the last version was `20261126000000`.
+2. Insert the retained organization, the retained site and one pending cleanup job, as the
+   runner does. Take an MD5 snapshot of the organization, site and cleanup rows, and of every
+   `public` sequence value.
+3. Repeat pass: send each of the nine Sprint 5 SQL files again to the database container with
+   `psql -v ON_ERROR_STOP=1`.
+4. Run `webapp/supabase/tests/sprint_5_migration_checks.sql`, the fresh-connection archive note
+   read, and the PostgREST `update_site_asset` request from the runner.
+5. Run the checks for the three new migrations in the second table.
+
+### Use a disposable project for the replay
+
+The checked-in `webapp/supabase/config.toml` sets the project ID `webapp` and the ports 54320 to
+54329. A developer's shared local project uses them. `supabase db reset` deletes every row in the
+project that it targets. **Never run it from `webapp/` with the checked-in configuration.** The
+November 27 run was made on a machine where the `webapp` project held no other data. Anyone who
+repeats it must use a copy of the configuration with a new project ID and unused ports:
+
+```sh
+revision=a1b9c2ec411d9f5dc4664a14450e9cffe5da021e
+if lsof -iTCP:55920-55929 -sTCP:LISTEN; then
+  echo 'Ports 55920 to 55929 are in use. Choose another range.' >&2
+else
+  stack=$(mktemp -d) &&
+  mkdir "$stack/supabase" &&
+  git show "${revision}:webapp/supabase/config.toml" |
+    sed -E -e 's/^project_id = .*/project_id = "sapaa_migration_rehearsal_697"/' \
+      -e 's/5432([0-9])/5592\1/g' -e 's/:3000/:55900/g' > "$stack/supabase/config.toml" &&
+  git archive "$revision" webapp/supabase/migrations webapp/supabase/templates webapp/supabase/seed.sql |
+    tar -x -C "$stack" --strip-components=1 &&
+  supabase start --workdir "$stack" -x studio,postgres-meta,edge-runtime,logflare,vector,realtime
+fi
+```
+
+Then check the project, and only then reset it:
+
+```sh
+supabase status --workdir "$stack"
+```
+
+The project ID must be `sapaa_migration_rehearsal_697` and the database port must be 55922. If
+either is different, stop. Do not reset. When both are right, run:
+
+```sh
+supabase db reset --local --workdir "$stack"
+```
+
+`lsof` prints nothing when the ports are free. When the replay ends, run
+`supabase stop --workdir "$stack" --no-backup` and delete `$stack`.
+
+### Repeat pass and earlier checks
+
+| Migration | First pass (`db reset`) | Repeat pass |
+| --- | --- | --- |
+| `20261120173041` | OK | OK |
+| `20261120180000` | OK | OK |
+| `20261120183510` | OK | OK |
+| `20261120190000` | OK | OK |
+| `20261120200000` | OK | OK |
+| `20261123000000` | OK | OK |
+| `20261124000000_resync_id_sequences.sql` | OK | OK |
+| `20261125000000_unique_gpx_track_storage_path.sql` | OK | OK |
+| `20261126000000_retry_site_photo_guard_lock.sql` | OK | OK |
+
+The organization, site and pending cleanup snapshot matched after the repeat pass. The MD5 of all
+`public` sequence values also matched, so a second run of the resync migration changed nothing.
+All 12 checks in `sprint_5_migration_checks.sql` printed `passed` and the file returned exit
+status 0 (S5-DEL-03, S5-DEL-14, S5-DEL-18, S5-DEL-24 three times, S5-GPX-26 twice, the
+seven-RPC grant check, S5-ARC-11, S5-ARC-23 twice). A fresh service-role connection read one
+committed archive note. The PostgREST request for a nonexistent asset returned `404 / PT404`.
+
+### Checks for the three new migrations
+
+| Migration | Check | Result |
+| --- | --- | --- |
+| `20261124000000` (#553) | Insert a `sites_pa` row with an explicit id 500 above the maximum, so the sequence is behind (max 507, sequence 7). Apply the migration. | Pass. The sequence moved to 507 with `is_called = true`. The next insert without an id got 508. |
+| `20261124000000` (#553) | Move the `organizations` sequence 40 above its maximum, then apply. | Pass. The sequence stayed at 43. The migration does not lower a sequence. |
+| `20261124000000` (#553) | After the run, compare every `public` sequence column with its maximum. | Pass. 38 sequence columns checked, 0 behind their maximum. |
+| `20261125000000` (#426 F51) | Index definition. | Pass. `CREATE UNIQUE INDEX gpx_tracks_storage_path_key ON public.gpx_tracks (storage_path)`. |
+| `20261125000000` (#426 F51) | Service-role insert of two tracks with the same `storage_path`. | Pass. The second insert returned `duplicate key value violates unique constraint "gpx_tracks_storage_path_key"`. |
+| `20261125000000` (#426 F51) | In a rolled-back transaction, drop the index, insert two rows with one path and one row with another path, then apply the migration. | Pass. 3 rows became 2. The oldest row of the repeated path and the other row were kept. The index was created again. |
+| `20261126000000` (#637) | Hold `for update` on a disposable site row for 0.5 s, then insert a site condition with a photo. | Pass. The insert waited and saved the condition after 0.32 s. |
+| `20261126000000` (#637) | Hold the same lock for 3 s (a long permanent delete), then insert a site condition with a photo. | Pass. The insert returned `PT409: The site is being changed. Reload and try again.` after 1.2 s. |
+
+The disposable rows from these checks were deleted after the run. The resync check used
+sequence values, which do not roll back, so the local sequences stay ahead of the data.

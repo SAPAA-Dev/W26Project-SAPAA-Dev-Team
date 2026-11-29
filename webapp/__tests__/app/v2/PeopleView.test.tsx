@@ -12,7 +12,13 @@ import type { PersonDetail, PersonProfile, PersonSummary } from '@/lib/personTyp
 
 let mockRole = 'admin';
 let mockSearch = '';
-jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }), usePathname: () => '/v2/admin/people', useSearchParams: () => new URLSearchParams(mockSearch) }));
+const mockPush = jest.fn();
+const mockReplace = jest.fn();
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
+  usePathname: () => '/v2/admin/people',
+  useSearchParams: () => new URLSearchParams(mockSearch),
+}));
 jest.mock('@/app/v2/_components/sites/PhotoHero', () => ({ __esModule: true, default: ({ children }: React.PropsWithChildren) => <div>{children}</div> }));
 jest.mock('@/lib/api/v1/client', () => ({ ...jest.requireActual('@/lib/api/v1/client'), api: { me: () => Promise.resolve({ userId: 'u0', role: mockRole }) } }));
 jest.mock('@/app/v2/_components/admin/shared', () => ({ ...jest.requireActual('@/app/v2/_components/admin/shared'), toast: jest.fn() }));
@@ -409,10 +415,12 @@ describe('T01: one place to approve a new login', () => {
     expect(within(await section()).getByRole('button', { name: 'Approve login ann.old@x.test' })).toBeEnabled();
   });
 
-  it('opens the person the waiting login belongs to', async () => {
+  it('(#679) opens the linked person with an accessible name that includes the visible label', async () => {
     aa.getAllUsers.mockResolvedValue([waiting]);
     render(<PeopleView />);
-    fireEvent.click(within(await section()).getByRole('button', { name: 'Open the person for ann.old@x.test' }));
+    const openPerson = within(await section()).getByRole('button', { name: 'Open person for ann.old@x.test' });
+    expect(openPerson).toHaveTextContent('Open person');
+    fireEvent.click(openPerson);
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('SAPAA member number SAPAA-000001')).toBeInTheDocument();
   });
@@ -457,5 +465,42 @@ describe('F010d #528 edit a person opened from Accounts', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save changes' }));
     expect(await within(sheet).findByText('Only approved admins can do this.')).toBeInTheDocument();
     expect(toast).not.toHaveBeenCalledWith('Profile saved.');
+  });
+});
+
+describe('#629 person sheet URL', () => {
+  it.each([
+    ['/v2/admin/people?person=1', '/v2/admin/people'],
+    ['/v2/admin/people?filter=active&person=1&tag=one&tag=two#results', '/v2/admin/people?filter=active&tag=one&tag=two#results'],
+  ])('(#629 AT1) closes the sheet and replaces %s with %s', async (initialUrl, expectedUrl) => {
+    const originalUrl = window.location.href;
+    window.history.replaceState(null, '', initialUrl);
+    mockSearch = window.location.search;
+    try {
+      render(<PeopleView />);
+      const sheet = await screen.findByRole('dialog');
+      expect(await within(sheet).findByText('SAPAA member number SAPAA-000001')).toBeInTheDocument();
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(mockReplace).toHaveBeenCalledTimes(1);
+      expect(mockReplace).toHaveBeenCalledWith(expectedUrl, { scroll: false });
+      expect(mockPush).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(null, '', originalUrl);
+    }
+  });
+
+  it('(#629 AT1) returns focus without changing the URL when opened from the list', async () => {
+    render(<PeopleView />);
+    const opener = await screen.findByRole('button', { name: /Ann Lee SAPAA-000001/ });
+    fireEvent.click(opener);
+    const sheet = await screen.findByRole('dialog');
+    await within(sheet).findByText('SAPAA member number SAPAA-000001');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 });

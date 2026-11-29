@@ -1,5 +1,4 @@
 import { getGpxTrackPoints, getGpxTracksBySite, getGpxTracksForMap, getSiteVisits } from '../../utils/supabase/tracks';
-import { clearGpxMapTrackCache } from '../../lib/map/gpxTrack';
 import { createServerSupabase, createClient } from '../../utils/supabase/server';
 
 jest.mock('../../utils/supabase/server', () => ({
@@ -16,6 +15,7 @@ const mockOrder = jest.fn();
 const mockSingle = jest.fn();
 const mockMaybeSingle = jest.fn();
 const mockOr = jest.fn();
+const mockRange = jest.fn();
 const queryChain = {
   eq: mockEq,
   is: mockIs,
@@ -23,6 +23,7 @@ const queryChain = {
   single: mockSingle,
   maybeSingle: mockMaybeSingle,
   or: mockOr,
+  range: mockRange,
 };
 
 function mockCaller(role: string, approved = true) {
@@ -43,7 +44,6 @@ function mockCaller(role: string, approved = true) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  clearGpxMapTrackCache();
   mockCaller('steward');
   (createServerSupabase as jest.Mock).mockReturnValue({
     from: mockServiceFrom,
@@ -212,8 +212,17 @@ describe('getGpxTracksBySite (US 2.0.9)', () => {
 });
 
 describe('getSiteVisits (F004 #334 AT2)', () => {
+  // #631: the visits are read through fetchAll, one .range() page at a time.
+  beforeEach(() => {
+    mockOrder.mockImplementation(() => queryChain);
+  });
+  afterEach(() => {
+    mockOrder.mockReset();
+    mockRange.mockReset();
+  });
+
   it('lists the current active visits of the site', async () => {
-    mockOrder.mockResolvedValue({
+    mockRange.mockResolvedValue({
       data: [
         {
           id: 11,
@@ -228,9 +237,12 @@ describe('getSiteVisits (F004 #334 AT2)', () => {
     const visits = await getSiteVisits(7);
 
     expect(mockServiceFrom).toHaveBeenCalledWith('form_responses');
-    expect(mockEq).toHaveBeenCalledWith('site_id', 7);
-    expect(mockEq).toHaveBeenCalledWith('is_active', true);
-    expect(mockIs).toHaveBeenCalledWith('archived_at', null);
+    expect(mockEq.mock.calls).toEqual([['id', 7], ['site_id', 7], ['is_active', true]]);
+    expect(mockIs.mock.calls).toEqual([['archived_at', null], ['archived_at', null]]);
+    expect(mockOrder).toHaveBeenCalledWith('inspection_date', { ascending: false, nullsFirst: false });
+    expect(mockOrder).toHaveBeenCalledWith('id', { ascending: false });
+    expect(mockRange).toHaveBeenCalledTimes(1);
+    expect(mockRange).toHaveBeenCalledWith(0, 999);
     expect(visits).toEqual([
       {
         id: 11,
@@ -265,7 +277,7 @@ describe('getSiteVisits (F004 #334 AT2)', () => {
   });
 
   it('limits a steward to active sites, and lets an admin read an inactive site', async () => {
-    mockOrder.mockResolvedValue({ data: [], error: null });
+    mockRange.mockResolvedValue({ data: [], error: null });
 
     await getSiteVisits(7);
     expect(mockOr).toHaveBeenCalledWith('is_active.eq.true,is_active.is.null');
@@ -273,16 +285,39 @@ describe('getSiteVisits (F004 #334 AT2)', () => {
     jest.clearAllMocks();
     mockCaller('admin');
     mockMaybeSingle.mockResolvedValue({ data: { id: 7 }, error: null });
-    mockOrder.mockResolvedValue({ data: [], error: null });
+    mockRange.mockResolvedValue({ data: [], error: null });
 
     await getSiteVisits(7);
     expect(mockOr).not.toHaveBeenCalled();
   });
 
   it('throws the database message when the read fails', async () => {
-    mockOrder.mockResolvedValue({ data: null, error: { message: 'relation missing' } });
+    mockRange.mockResolvedValue({ data: null, error: { message: 'relation missing' } });
 
     await expect(getSiteVisits(7)).rejects.toThrow('relation missing');
+  });
+
+  it('(#631) reads across multiple 1,000-row pages until a short page stops fetchAll', async () => {
+    const firstPage = Array.from({ length: 1000 }, (_, index) => ({
+      id: 2000 - index,
+      inspection_no: `2026-${index + 1}`,
+      inspection_date: '2026-10-08',
+      created_at: '2026-10-08T18:00:00.000Z',
+    }));
+    const secondPage = [{
+      id: 1,
+      inspection_no: '2025-001',
+      inspection_date: '2025-05-01',
+      created_at: '2025-05-01T12:00:00.000Z',
+    }];
+    mockRange
+      .mockResolvedValueOnce({ data: firstPage, error: null })
+      .mockResolvedValueOnce({ data: secondPage, error: null });
+
+    const visits = await getSiteVisits(7);
+
+    expect(visits).toHaveLength(1001);
+    expect(mockRange.mock.calls).toEqual([[0, 999], [1000, 1999]]);
   });
 });
 
@@ -358,11 +393,37 @@ describe('getGpxTrackPoints (US 2.0.9 AT4)', () => {
 
 describe('getGpxTracksForMap', () => {
   const TRACK_ROWS = [
-    { id: 9, original_file_name: 'visit.gpx', storage_path: 'user-uuid/upload-1/visit.gpx' },
-    { id: 10, original_file_name: 'broken.gpx', storage_path: 'user-uuid/upload-2/broken.gpx' },
+    { id: 9, original_file_name: 'visit.gpx', storage_path: 'user-uuid/upload-1/visit.gpx', map_line: null },
+    { id: 10, original_file_name: 'broken.gpx', storage_path: 'user-uuid/upload-2/broken.gpx', map_line: null },
   ];
+  const STORED_LINE = [[-113.4938, 53.5461], [-113.501, 53.556]];
+  const STORED_POINTS = [
+    { lat: 53.5461, lon: -113.4938, ele: null, time: null },
+    { lat: 53.556, lon: -113.501, ele: null, time: null },
+  ];
+  const mockUpdate = jest.fn();
+  const mockUpdateEq = jest.fn();
+  const mockUpdateIs = jest.fn();
 
-  it('returns every readable track with its parsed points', async () => {
+  beforeEach(() => {
+    mockServiceFrom.mockImplementation(() => ({ select: mockSelect, update: mockUpdate }));
+    mockUpdate.mockImplementation(() => ({ eq: mockUpdateEq }));
+    mockUpdateEq.mockImplementation(() => ({ is: mockUpdateIs }));
+    mockUpdateIs.mockResolvedValue({ error: null });
+  });
+
+  it('(#636) draws a track from its stored line and downloads no file', async () => {
+    mockOrder.mockResolvedValue({ data: [{ ...TRACK_ROWS[0], map_line: STORED_LINE }], error: null });
+
+    const tracks = await getGpxTracksForMap();
+
+    expect(mockSelect).toHaveBeenCalledWith('id, original_file_name, storage_path, map_line');
+    expect(mockDownload).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(tracks).toEqual([{ id: 9, originalFileName: 'visit.gpx', points: STORED_POINTS }]);
+  });
+
+  it('(#636) reads an older track without a stored line from its file once and stores the line', async () => {
     mockOrder.mockResolvedValue({ data: [TRACK_ROWS[0]], error: null });
     mockDownload.mockResolvedValue({
       data: { arrayBuffer: async () => encode(VALID_GPX).buffer },
@@ -373,16 +434,26 @@ describe('getGpxTracksForMap', () => {
 
     expect(mockServiceFrom).toHaveBeenCalledWith('gpx_tracks');
     expect(mockDownload).toHaveBeenCalledWith('user-uuid/upload-1/visit.gpx');
-    expect(tracks).toEqual([
-      {
-        id: 9,
-        originalFileName: 'visit.gpx',
-        points: [
-          { lat: 53.5461, lon: -113.4938, ele: 650.5, time: null },
-          { lat: 53.556, lon: -113.501, ele: null, time: null },
-        ],
-      },
-    ]);
+    expect(mockUpdate).toHaveBeenCalledWith({ map_line: STORED_LINE });
+    expect(mockUpdateEq).toHaveBeenCalledWith('id', 9);
+    // A concurrent load that stored the line first is not overwritten.
+    expect(mockUpdateIs).toHaveBeenCalledWith('map_line', null);
+    expect(tracks).toEqual([{ id: 9, originalFileName: 'visit.gpx', points: STORED_POINTS }]);
+  });
+
+  it('(#636) still draws an older track when its line cannot be stored', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockOrder.mockResolvedValue({ data: [TRACK_ROWS[0]], error: null });
+    mockDownload.mockResolvedValue({
+      data: { arrayBuffer: async () => encode(VALID_GPX).buffer },
+      error: null,
+    });
+    mockUpdateIs.mockResolvedValue({ error: { message: 'update failed' } });
+
+    const tracks = await getGpxTracksForMap();
+
+    expect(tracks).toEqual([{ id: 9, originalFileName: 'visit.gpx', points: STORED_POINTS }]);
+    expect(console.error).toHaveBeenCalledWith('Failed to store the map line of a GPX track', { message: 'update failed' });
   });
 
   it('skips an unreadable file so the other tracks still load', async () => {
@@ -399,20 +470,7 @@ describe('getGpxTracksForMap', () => {
 
     expect(tracks).toHaveLength(1);
     expect(tracks[0].id).toBe(9);
-  });
-
-  it('reads a saved track from storage once and reuses it on the next map load (US 2.0.1)', async () => {
-    mockOrder.mockResolvedValue({ data: [TRACK_ROWS[0]], error: null });
-    mockDownload.mockResolvedValue({
-      data: { arrayBuffer: async () => encode(VALID_GPX).buffer },
-      error: null,
-    });
-
-    await getGpxTracksForMap();
-    const second = await getGpxTracksForMap();
-
-    expect(mockDownload).toHaveBeenCalledTimes(1);
-    expect(second[0].points).toHaveLength(2);
+    expect(mockUpdateEq).toHaveBeenCalledTimes(1);
   });
 
   it('keeps 2000 evenly spaced points, first and last included, of a very long track (US 2.0.1)', async () => {
@@ -432,6 +490,7 @@ describe('getGpxTracksForMap', () => {
     expect(track.points).toHaveLength(2000);
     expect(track.points[0].lat).toBe(53);
     expect(track.points[1999].lat).toBeCloseTo(53.05, 5);
+    expect(mockUpdate.mock.calls[0][0].map_line).toHaveLength(2000);
   });
 
   it('refuses a caller who is not approved', async () => {
@@ -454,6 +513,7 @@ describe('getGpxTracksForMap', () => {
       id: index + 1,
       original_file_name: `visit-${index + 1}.gpx`,
       storage_path: `user-uuid/upload-${index + 1}/visit.gpx`,
+      map_line: null,
     }));
     mockOrder.mockResolvedValue({ data: rows, error: null });
     let running = 0;

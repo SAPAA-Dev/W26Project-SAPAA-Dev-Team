@@ -2,6 +2,9 @@ import { isIsoDate } from '@/lib/dates';
 
 export const REPORT_PAGE_SIZE = 20;
 export const REPORT_FILTER_LENGTH = 100;
+export const REPORT_SEARCH_TOO_BROAD = 'Too many people or sites match. Type more of the name.';
+
+export type ReportSearchTooBroad = { searchTooBroad: true };
 
 export function positiveReportNumber(value: string | null) {
   const number = Number(value);

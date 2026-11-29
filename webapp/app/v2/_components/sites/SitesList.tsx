@@ -38,8 +38,8 @@ export default function SitesList() {
 function SitesHome({ onRetry }: { onRetry: () => void }) {
   const router = useRouter();
   const { query, update } = useSiteQuery();
-  const { sites, me, meSettled, error } = useSites();
-  const drafts = useDrafts(me?.userId);
+  const { sites, me, meSettled, error, draftOwnerId } = useSites();
+  const drafts = useDrafts(draftOwnerId, sites);
   const [picking, setPicking] = useState(false);
 
   // The URL (and so the query) updates as soon as typing pauses; the list catches up at lower priority.
@@ -398,7 +398,7 @@ function LoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
 }
 
 function DraftBanner({ draft }: { draft: DraftEntry }) {
-  const count = Math.max(1, draft.sectionCount || 1);
+  const count = draft.sectionCount ?? 0;
   const done = Math.min(Math.max(draft.sectionIndex || 0, 0), count - 1); // sectionIndex is 0-based
   return (
     <section
@@ -410,7 +410,7 @@ function DraftBanner({ draft }: { draft: DraftEntry }) {
           <p className="text-[13px] font-semibold text-[var(--st-due-ink)]">Draft inspection</p>
           <p className="mt-0.5 text-base leading-snug font-bold">{draft.siteName}</p>
           <p className={`text-sm text-[var(--ink-2)] ${TNUM}`}>
-            Section {done + 1} of {count}
+            {count > 0 ? `Section ${done + 1} of ${count}` : 'Saved on this device'}
             {draft.updatedAt && `, saved ${fmtDate(new Date(draft.updatedAt).toISOString(), 'medium', { includeTime: true })}`}
           </p>
         </div>
@@ -421,7 +421,7 @@ function DraftBanner({ draft }: { draft: DraftEntry }) {
           Resume
         </Link>
       </div>
-      <div
+      {count > 0 && <div
         role="progressbar"
         aria-label="Sections finished"
         aria-valuemin={0}
@@ -437,7 +437,7 @@ function DraftBanner({ draft }: { draft: DraftEntry }) {
             }`}
           />
         ))}
-      </div>
+      </div>}
     </section>
   );
 }

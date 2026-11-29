@@ -249,7 +249,8 @@ export default function SiteAssets({ slug, isAdmin }: { slug: string; isAdmin: b
               value={kind}
               onChange={(event) => {
                 setKind(event.target.value);
-                setLock('');
+                // #623: going back to the asset's saved type restores its saved lock instead of erasing it.
+                setLock(event.target.value === editingAsset?.kind ? editingAsset.lockStatus ?? '' : '');
               }}
               className={control}
             >

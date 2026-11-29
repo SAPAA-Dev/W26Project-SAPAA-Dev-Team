@@ -40,7 +40,11 @@ describe('Complete a repair work order (11.0.4)', () => {
     cy.then(() => createRepairOrder(title, conditionIds)).then((orderId) => {
       cy.visit('/v2/org/work-orders');
       cy.get(`#work-order-${orderId}`).contains('button', 'Confirm and close').click();
-      cy.get(`#work-order-${orderId}`).contains('[role="alert"]', 'A person must report the work done').should('be.visible');
+      cy.get(`#work-order-${orderId}`).find('dialog[open]').within(() => {
+        cy.contains('button', 'Close work order').click();
+        cy.contains('[role="alert"]', 'A person must report the work done').should('be.visible');
+        cy.contains('button', 'Cancel').click();
+      });
 
       signInWithLocalSeed('STEWARD');
       cy.request<{ person: { name: string } }>('GET', '/api/v1/me').its('body.person.name').as('volunteer');
@@ -78,8 +82,12 @@ describe('Complete a repair work order (11.0.4)', () => {
         cy.contains('p', `Tasks done: ${conditionIds.map((id) => `#${id}`).join(', ')}`).should('be.visible');
         expectAfterPhoto();
         cy.contains('button', 'Confirm and close').click();
-        cy.get<string>('@volunteer').then((name) => {
-          cy.contains('[role="alert"]', 'Still clocked in:').should('contain.text', name);
+        cy.get('dialog[open]').within(() => {
+          cy.contains('button', 'Close work order').click();
+          cy.get<string>('@volunteer').then((name) => {
+            cy.contains('[role="alert"]', 'Still clocked in:').should('contain.text', name);
+          });
+          cy.contains('button', 'Cancel').click();
         });
         cy.contains('dd', 'Open').should('be.visible');
       });
@@ -92,6 +100,7 @@ describe('Complete a repair work order (11.0.4)', () => {
       cy.visit('/v2/org/work-orders');
       cy.get(`#work-order-${orderId}`).within(() => {
         cy.contains('button', 'Confirm and close').click();
+        cy.get('dialog[open]').contains('button', 'Close work order').click();
         cy.contains('dd', 'Completed').should('be.visible');
         cy.contains('button', 'Confirm and close').should('not.exist');
       });

@@ -32,6 +32,11 @@ function setRange(start: string, end: string) {
 
 const runReport = () => fireEvent.click(screen.getByRole('button', { name: 'Run report' }));
 
+it('(#690 AT3) labels the back link Organization on Volunteer hours', () => {
+  render(<VolunteerHoursPage />);
+  expect(screen.getByRole('link', { name: 'Organization' })).toHaveAttribute('href', '/v2/org');
+});
+
 it('(13.0.1 AT1, AT2) shows two hours with separate person, order, and running rows', async () => {
   render(<VolunteerHoursPage />);
   setRange(report.startDate, report.endDate);

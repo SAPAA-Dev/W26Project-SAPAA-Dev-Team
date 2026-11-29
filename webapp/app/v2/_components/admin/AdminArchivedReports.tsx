@@ -97,7 +97,8 @@ export default function AdminArchivedReports() {
                         type="button"
                         onClick={() => restore(r)}
                         disabled={busy !== null || !r.siteName}
-                        title={r.siteName ? undefined : 'Its site was deleted'}
+                        aria-label={`Restore ${title(r)}`}
+                        aria-describedby={r.siteName ? undefined : `restore-reason-${r.id}`}
                         className={`${btn.secondary} min-h-11 flex-1 px-3 text-[15px]`}
                       >
                         {busy === r.id ? <Loader2 size={16} aria-hidden className="animate-spin" /> : <RotateCcw size={16} aria-hidden />}
@@ -107,12 +108,18 @@ export default function AdminArchivedReports() {
                         type="button"
                         onClick={() => setTarget(r)}
                         disabled={busy !== null}
+                        aria-label={`Delete for good, ${title(r)}`}
                         className="press flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[var(--radius-m)] px-3 text-[15px] font-semibold text-[var(--clay-ink)] hover:bg-[var(--bg-sunken)]"
                       >
                         <Trash2 size={16} aria-hidden />
                         Delete for good
                       </button>
                     </div>
+                    {!r.siteName && (
+                      <p id={`restore-reason-${r.id}`} className="mt-1 text-sm text-[var(--ink-2)]">
+                        Cannot restore this report because its site was deleted.
+                      </p>
+                    )}
                   </li>
                 ))}
               </ul>

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import WorkOrdersPage from '@/app/v2/work-orders/page';
 import { api } from '@/lib/api/v1/client';
 import type { ClockedWorkOrder, WorkOrderClockEntry, WorkParty } from '@/lib/api/v1/types';
@@ -109,7 +110,7 @@ it('(11.0.1 AT2) shows a retry for a failed party read and still lets the volunt
   expect(screen.getByRole('button', { name: 'Clock in' })).toBeEnabled();
 });
 
-it('(US 11.0.4 AT1) asks for an after photo before it reports the work done', async () => {
+it('(US 11.0.4 AT1, #679) exposes keyboard focus on the required after-photo picker', async () => {
   const myAssignment = {
     id: 41,
     personId: 9,
@@ -128,8 +129,14 @@ it('(US 11.0.4 AT1) asks for an after photo before it reports the work done', as
   ]);
 
   render(<WorkOrdersPage />);
+  const user = userEvent.setup();
   fireEvent.click(await screen.findByRole('button', { name: 'Report done' }));
   const dialog = await screen.findByRole('dialog');
+  const photo = within(dialog).getByLabelText('Choose a photo');
+  within(dialog).getByRole('textbox', { name: 'Note' }).focus();
+  await user.tab();
+  expect(photo).toHaveFocus();
+  expect(photo.closest('label')).toHaveClass('focus-control');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Report done' }));
 
   expect(await within(dialog).findByText('Add an after photo before you report the work done.')).toBeVisible();

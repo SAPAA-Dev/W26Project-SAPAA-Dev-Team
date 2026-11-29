@@ -158,7 +158,38 @@ function id(value: unknown, label: string): number | null {
   return value;
 }
 
+/** True when `path` is a photo key in the caller's own folder. */
+export function ownPhotoPath(caller: Caller, path: unknown): path is string {
+  return typeof path === 'string' && path.startsWith(`${caller.userId}/`) && KEY_TAIL.test(path.slice(caller.userId.length + 1));
+}
+
+/**
+ * #681: the client uploads before the server saves, so a refused save leaves its photo behind.
+ * Removes the caller's photo unless a saved row uses it. Never throws: the refusal stays the error.
+ */
+export async function removeRefusedPhoto(caller: Caller, path: unknown): Promise<void> {
+  if (!ownPhotoPath(caller, path)) return;
+  try {
+    const { data: referenced, error } = await db().rpc('is_site_delete_photo_referenced', { p_photo_path: path });
+    // An unknown answer must never authorize storage deletion.
+    if (error || referenced !== false) return;
+    const { error: removeError } = await db().storage.from(BUCKET).remove([path]);
+    if (removeError) console.error('[api/v1] could not remove a refused photo', removeError);
+  } catch (error) {
+    console.error('[api/v1] could not remove a refused photo', error);
+  }
+}
+
 export async function createSiteCondition(caller: Caller, slug: string, body: unknown): Promise<SiteCondition> {
+  try {
+    return await saveSiteCondition(caller, slug, body);
+  } catch (error) {
+    await removeRefusedPhoto(caller, (body as { photoPath?: unknown } | null)?.photoPath);
+    throw error;
+  }
+}
+
+async function saveSiteCondition(caller: Caller, slug: string, body: unknown): Promise<SiteCondition> {
   const input = asObject(body);
   if (!CATEGORIES.includes(input.category as ConditionCategory)) throw new HttpError(400, 'Choose what the problem is.');
   const { latitude, longitude } = input;
@@ -178,12 +209,7 @@ export async function createSiteCondition(caller: Caller, slug: string, body: un
   const assetId = id(input.assetId, 'The asset');
   const inspectionOrderId = id(input.inspectionOrderId, 'The inspection order');
   const photoPath = input.photoPath ?? null;
-  if (
-    photoPath !== null &&
-    (typeof photoPath !== 'string' || !photoPath.startsWith(`${caller.userId}/`) || !KEY_TAIL.test(photoPath.slice(caller.userId.length + 1)))
-  ) {
-    throw new HttpError(400, PHOTO_FAILED);
-  }
+  if (photoPath !== null && !ownPhotoPath(caller, photoPath)) throw new HttpError(400, PHOTO_FAILED);
 
   const site = await findSite(slug, caller.isAdmin);
   const supabase = db();
@@ -206,7 +232,7 @@ export async function createSiteCondition(caller: Caller, slug: string, body: un
   // Signing also proves the file is in the bucket: a report that points at a missing photo is not saved.
   let signedPhotoUrl: string | null = null;
   if (photoPath !== null) {
-    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(photoPath as string, READ_SECONDS);
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(photoPath, READ_SECONDS);
     if (error || !data) throw new HttpError(400, PHOTO_FAILED);
     signedPhotoUrl = data.signedUrl;
   }

@@ -3,7 +3,7 @@
 import { createServerSupabase, createClient } from './server';
 import { requireApprovedAdmin, requireApprovedCaller } from '../auth-checks';
 import { refreshProtectedAreaLinks } from './siteLinks';
-import { READ_DENIED } from './queryErrors';
+import { READ_DENIED, siteWriteError } from './queryErrors';
 import {
   normalizeBoundaryColor,
   toBoundaryFeatureCollection,
@@ -11,8 +11,11 @@ import {
   type ProtectedAreaBoundaryRow,
 } from '../../lib/map/boundaries';
 import { processSitePhotoCleanup } from '@/lib/sites/photoCleanup';
+import { MAX_SITE_NAME_LENGTH } from '@/lib/sites/name';
 import { SITE_PAGE_FIELDS } from '@/lib/sitePageFields';
 import { validateSiteAbout, type SiteAbout } from '@/lib/sapaa/siteAbout';
+
+const siteNameTooLong = `Site name must be at most ${MAX_SITE_NAME_LENGTH} characters.`;
 
 export interface SiteSummary {
   id: number;
@@ -37,6 +40,12 @@ export interface County {
   county: string;
 }
 
+interface SiteLinkResponseRow {
+  inspection_date?: string | null;
+  created_at?: string | null;
+  archived_at?: string | null;
+}
+
 // The untyped client types a many-to-one embed as an array; at runtime it is one object.
 interface SiteRow {
   id: number;
@@ -46,16 +55,11 @@ interface SiteRow {
   archived_at: string | null;
   protected_area_id?: number | null;
   ab_counties: { county: string } | null;
-  form_responses: Array<{ inspection_date: string | null; created_at: string | null; archived_at: string | null }> | null;
+  latest_dated: SiteLinkResponseRow[] | null;
+  latest_undated: SiteLinkResponseRow[] | null;
 }
 
-function getLatestInspectionDate(
-  responses: Array<{
-    inspection_date?: string | null;
-    created_at?: string | null;
-    archived_at?: string | null;
-  }>
-): string | null {
+function getLatestInspectionDate(responses: SiteLinkResponseRow[]): string | null {
   // An archived report must not set the latest date shown for a site.
   const visibleResponses = responses.filter((response) => !response.archived_at);
   if (visibleResponses.length === 0) return null;
@@ -88,7 +92,7 @@ export async function getCurrentSiteId(siteName: string) {
   return data?.id;
 }
 
-function sitesWithLatestReports() {
+function sitesWithLatestReports(includeProtectedArea = false) {
   const supabase = createServerSupabase();
 
   return supabase
@@ -99,6 +103,7 @@ function sitesWithLatestReports() {
       ab_county,
       is_active,
       archived_at,
+      ${includeProtectedArea ? 'protected_area_id,' : ''}
       ab_counties (
         county
       ),
@@ -113,7 +118,6 @@ function sitesWithLatestReports() {
         archived_at
       )
     `)
-    .is('archived_at', null)
     // Only the newest report sets the date of a site. A report without an inspection date
     // uses its created_at, so fetch the newest report of each kind instead of every report.
     .is('latest_dated.archived_at', null)
@@ -124,13 +128,13 @@ function sitesWithLatestReports() {
     .is('latest_undated.inspection_date', null)
     .order('created_at', { referencedTable: 'latest_undated', ascending: false })
     .limit(1, { referencedTable: 'latest_undated' });
-
 }
 
 export async function getSitesOnline(): Promise<SiteSummary[]> {
   await requireApprovedCaller(READ_DENIED);
 
   const { data, error } = await sitesWithLatestReports()
+    .is('archived_at', null)
     .or('is_active.eq.true,is_active.is.null')
     .order('namesite', { ascending: true });
 
@@ -140,11 +144,7 @@ export async function getSitesOnline(): Promise<SiteSummary[]> {
 }
 
 function mapSitesWithLatestReports(data: unknown) {
-  type OnlineSiteRow = Omit<SiteRow, 'form_responses'> & {
-    latest_dated: SiteRow['form_responses'];
-    latest_undated: SiteRow['form_responses'];
-  };
-  return ((data ?? []) as OnlineSiteRow[]).map((site): SiteSummary => {
+  return ((data ?? []) as SiteRow[]).map((site): SiteSummary => {
     const latestDate = getLatestInspectionDate([...(site.latest_dated ?? []), ...(site.latest_undated ?? [])]);
 
     return {
@@ -155,6 +155,7 @@ function mapSitesWithLatestReports(data: unknown) {
       inspectdate: latestDate,
       is_active: site.is_active ?? true,
       archived_at: site.archived_at ?? null,
+      ...(site.protected_area_id !== undefined && { protected_area_id: site.protected_area_id }),
     };
   });
 }
@@ -172,12 +173,6 @@ interface ProtectedAreaLink {
   is_active: boolean | null;
   site_name: string | null;
   last_inspection_date: string | null;
-}
-
-interface SiteLinkResponseRow {
-  inspection_date?: string | null;
-  created_at?: string | null;
-  archived_at?: string | null;
 }
 
 interface SiteLinkRow {
@@ -296,46 +291,14 @@ export async function getProtectedAreaBoundaries(): Promise<BoundaryFeatureColle
 
 export async function getAllSites(): Promise<SiteSummary[]> {
   await requireApprovedAdmin();
-  const supabase = createServerSupabase();
 
-  const { data, error } = await supabase
-    .from('sites_pa')
-    .select(`
-      id,
-      namesite,
-      ab_county,
-      is_active,
-      archived_at,
-      protected_area_id,
-      ab_counties (
-        county
-      ),
-      form_responses (
-        inspection_date,
-        created_at,
-        archived_at
-      )
-    `)
+  const { data, error } = await sitesWithLatestReports(true)
     .is('archived_at', null)
     .order('namesite', { ascending: true });
 
   if (error) throw new Error(error.message || 'Failed to fetch sites');
 
-  return ((data ?? []) as unknown as SiteRow[]).map((site) => {
-    const responses = site.form_responses ?? [];
-    const latestDate = getLatestInspectionDate(responses);
-
-    return {
-      id: site.id,
-      namesite: site.namesite,
-      county: site.ab_counties?.county ?? null,
-      ab_county: site.ab_county ?? null,
-      inspectdate: latestDate,
-      is_active: site.is_active ?? true,
-      archived_at: site.archived_at ?? null,
-      protected_area_id: site.protected_area_id ?? null,
-    };
-  });
+  return mapSitesWithLatestReports(data);
 }
 
 export async function getCounties(): Promise<County[]> {
@@ -362,23 +325,6 @@ export async function getProtectedAreaChoices(): Promise<ProtectedAreaChoice[]> 
 
   if (error) throw new Error(error.message || 'Failed to fetch protected areas');
   return data ?? [];
-}
-
-function siteWriteError(error: { code?: string; message?: string }, fallback: string): Error {
-  if (error.code === '23505') {
-    const message = error.message ?? '';
-    if (message.includes('namesite')) return new Error('A site with this name already exists.');
-    if (message.includes('protected_area')) return new Error('That protected area is already linked to a site.');
-    // #553: a bulk import left the site ID counter behind, so a new name collided on the primary key.
-    return new Error('The site could not be saved because of a database ID conflict. Ask a developer to resync the site ID counter.');
-  }
-  if (error.code === '23503') {
-    if (/ab_county|ab_counties/i.test(error.message ?? '')) {
-      return new Error('The selected county does not exist. Choose another county.');
-    }
-    return new Error('The selected protected area does not exist.');
-  }
-  return new Error(error.message || fallback);
 }
 
 function validateCountyId(countyId: number | null) {
@@ -439,10 +385,28 @@ async function updateSiteOrThrow(
   }
   const aboutArea = details.aboutArea === undefined ? undefined : validateSiteAbout(details.aboutArea);
   const supabase = createServerSupabase();
+  const keepLongName = name.length > MAX_SITE_NAME_LENGTH;
+  if (keepLongName) {
+    const { data, error } = await supabase
+      .from('sites_pa')
+      .select('namesite')
+      .eq('id', id)
+      .is('archived_at', null)
+      .maybeSingle();
+    if (error) throw siteWriteError(error, 'Failed to read site');
+    if (!data) throw new Error('This site is missing or archived.');
+    if (data.namesite.trim() !== name) throw new Error(siteNameTooLong);
+  }
 
   const { data, error } = await supabase
     .from('sites_pa')
-    .update({ namesite: name, ab_county, protected_area_id, is_active: isActive, about_area: aboutArea })
+    .update({
+      ...(!keepLongName ? { namesite: name } : {}),
+      ab_county,
+      protected_area_id,
+      is_active: isActive,
+      about_area: aboutArea,
+    })
     .eq('id', id)
     .is('archived_at', null)
     .select('id')
@@ -477,6 +441,7 @@ async function createSiteOrThrow(
 
   const name = namesite.trim();
   if (!name) throw new Error('Site name is required.');
+  if (name.length > MAX_SITE_NAME_LENGTH) throw new Error(siteNameTooLong);
   const protected_area_id = protectedAreaIdOrNull(protectedAreaId);
   const about_area = aboutArea === undefined ? undefined : validateSiteAbout(aboutArea);
 
@@ -683,46 +648,14 @@ export async function retrySitePhotoCleanup() {
  */
 export async function getArchivedSites(): Promise<SiteSummary[]> {
   await requireApprovedAdmin();
-  const supabase = createServerSupabase();
 
-  const { data, error } = await supabase
-    .from('sites_pa')
-    .select(`
-      id,
-      namesite,
-      ab_county,
-      is_active,
-      archived_at,
-      protected_area_id,
-      ab_counties (
-        county
-      ),
-      form_responses (
-        inspection_date,
-        created_at,
-        archived_at
-      )
-    `)
+  const { data, error } = await sitesWithLatestReports(true)
     .not('archived_at', 'is', null)
     .order('archived_at', { ascending: false });
 
   if (error) throw new Error(error.message || 'Failed to fetch archived sites');
 
-  return ((data ?? []) as unknown as SiteRow[]).map((site) => {
-    const responses = site.form_responses ?? [];
-    const latestDate = getLatestInspectionDate(responses);
-
-    return {
-      id: site.id,
-      namesite: site.namesite,
-      county: site.ab_counties?.county ?? null,
-      ab_county: site.ab_county ?? null,
-      inspectdate: latestDate,
-      is_active: site.is_active ?? true,
-      archived_at: site.archived_at ?? null,
-      protected_area_id: site.protected_area_id ?? null,
-    };
-  });
+  return mapSitesWithLatestReports(data);
 }
 
 // Containment on very short names (e.g. "Elk") would match many sites, so it needs a minimum length.
@@ -795,7 +728,10 @@ export async function toggleSiteActive(
 export async function getSiteByName(namesite: string): Promise<SiteSummary[]> {
   await requireApprovedCaller(READ_DENIED);
 
-  const { data, error } = await sitesWithLatestReports().eq('namesite', namesite).limit(1);
+  const { data, error } = await sitesWithLatestReports()
+    .is('archived_at', null)
+    .eq('namesite', namesite)
+    .limit(1);
   if (error) throw new Error(error.message || 'Failed to fetch site');
 
   return mapSitesWithLatestReports(data);
@@ -808,49 +744,12 @@ export async function getSiteByName(namesite: string): Promise<SiteSummary[]> {
 export async function getSiteByNameAdmin(
   namesite: string
 ): Promise<SiteSummary[]> {
-  //Verify user before using client that bypasses RLS
   await requireApprovedAdmin();
-  const supabase = createServerSupabase();
 
-  //Do not filter by is_active since this is for admins to view
-  const { data, error } = await supabase
-    .from('sites_pa')
-    .select(`
-      id,
-      namesite,
-      ab_county,
-      is_active,
-      archived_at,
-      ab_counties (
-        county
-      ),
-      form_responses (
-        inspection_date,
-        created_at,
-        archived_at
-      )
-    `)
-    .eq('namesite', namesite)
-    .limit(1);
-  //Process termination if query fails
-  if (error) {
-    throw new Error(error.message || 'Failed to fetch site');
-  }
-  //Convert database row into the site summary used by the page
-  return ((data ?? []) as unknown as SiteRow[]).map((site) => {
-    const responses = site.form_responses ?? [];
-    const latestDate = getLatestInspectionDate(responses);
+  const { data, error } = await sitesWithLatestReports().eq('namesite', namesite).limit(1);
+  if (error) throw new Error(error.message || 'Failed to fetch site');
 
-    return {
-      id: site.id,
-      namesite: site.namesite,
-      county: site.ab_counties?.county ?? null,
-      ab_county: site.ab_county ?? null,
-      inspectdate: latestDate,
-      is_active: site.is_active ?? true,
-      archived_at: site.archived_at ?? null,
-    };
-  });
+  return mapSitesWithLatestReports(data);
 }
 
 export interface SitePageFieldValue {

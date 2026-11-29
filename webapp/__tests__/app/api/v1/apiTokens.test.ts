@@ -45,6 +45,7 @@ const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 const HOUR = 3_600_000;
 
 const admin = { id: 'admin-1', email: 'a@x.ca', app_metadata: { role: 'admin', authenticated: true } };
+const otherAdmin = { id: 'admin-2', email: 'b@x.ca', app_metadata: { role: 'admin', authenticated: true } };
 const steward = { id: 'steward-1', email: 's@x.ca', app_metadata: { role: 'steward', authenticated: true } };
 
 // What the tokens table holds for TOKEN, and for the rows the list and revoke routes read.
@@ -90,11 +91,12 @@ beforeEach(() => {
   mockGetUserById.mockResolvedValue({ data: { user: admin }, error: null });
   mockHandle.mockImplementation((call: Call) => {
     const filter = (column: string) => call.filters.find(([name]) => name === column)?.[1];
+    const matches = (row: Record<string, unknown>) => call.filters.every(([column, value]) => row[column] === value);
     if (call.action === 'insert') return { data: storedRow({ ...call.payload, id: 9 }), error: null };
     if (call.action === 'update') return { data: null, error: null };
     if (filter('token_hash')) return { data: filter('token_hash') === sha256(TOKEN) ? tokenRow : null, error: null };
-    if (filter('id') !== undefined) return { data: revokeRow, error: null };
-    return { data: listRows, error: null };
+    if (filter('id') !== undefined) return { data: revokeRow && matches(revokeRow) ? revokeRow : null, error: null };
+    return { data: listRows.filter(matches), error: null };
   });
 });
 
@@ -194,6 +196,7 @@ describe('create a token (6.0.2 AT1)', () => {
     signedInAs(admin);
     const response = await createToken(new Request('http://localhost/api/v1/admin/tokens', { method: 'POST', body: 'nope' }), undefined);
     expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'The body must be JSON.' });
   });
 });
 
@@ -217,7 +220,7 @@ describe('a token is read-only (6.0.2 AT3)', () => {
   });
 
   it('(6.0.2 AT3) a token revoking a token is refused and nothing is revoked', async () => {
-    revokeRow = { id: 5, revoked_at: null };
+    revokeRow = { id: 5, created_by: 'admin-1', revoked_at: null };
     const response = await revokeToken(request('DELETE', '/api/v1/admin/tokens/5', { headers: bearer() }), idParams('5'));
     expect(response.status).toBe(403);
     expect(calls.filter((call) => call.payload && 'revoked_at' in call.payload)).toHaveLength(0);
@@ -528,13 +531,13 @@ describe('list, last use and revoke (6.0.2 AT6)', () => {
 
   it('(6.0.2 AT6) an Admin revokes a token, and the token is then refused', async () => {
     signedInAs(admin);
-    revokeRow = { id: 5, revoked_at: null };
+    revokeRow = { id: 5, created_by: 'admin-1', revoked_at: null };
     const response = await revokeToken(request('DELETE', '/api/v1/admin/tokens/5'), idParams('5'));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ id: 5 });
     const [update] = writes();
     expect(update.payload?.revoked_at).toEqual(expect.any(String));
-    expect(update.filters).toEqual([['id', 5], ['revoked_at', null]]);
+    expect(update.filters).toEqual([['id', 5], ['created_by', 'admin-1'], ['revoked_at', null]]);
 
     tokenRow = storedRow({ revoked_at: update.payload?.revoked_at });
     const after = await route(async () => ({}))(request('GET', '/api/v1/sites', { headers: bearer() }), undefined);
@@ -543,7 +546,7 @@ describe('list, last use and revoke (6.0.2 AT6)', () => {
 
   it('(6.0.2 AT6) revoking a token twice returns 200 and changes nothing', async () => {
     signedInAs(admin);
-    revokeRow = { id: 5, revoked_at: '2026-11-01T00:00:00Z' };
+    revokeRow = { id: 5, created_by: 'admin-1', revoked_at: '2026-11-01T00:00:00Z' };
     const response = await revokeToken(request('DELETE', '/api/v1/admin/tokens/5'), idParams('5'));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ id: 5 });
@@ -587,7 +590,7 @@ describe('a Steward and tokens (6.0.2 AT7)', () => {
 
   it('(6.0.2 AT7) a Steward cannot revoke a token', async () => {
     signedInAs(steward);
-    revokeRow = { id: 5, revoked_at: null };
+    revokeRow = { id: 5, created_by: 'admin-1', revoked_at: null };
     const response = await revokeToken(request('DELETE', '/api/v1/admin/tokens/5'), idParams('5'));
     expect(response.status).toBe(403);
     expect(calls).toHaveLength(0);
@@ -597,5 +600,76 @@ describe('a Steward and tokens (6.0.2 AT7)', () => {
     expect((await listTokens(request('GET', '/api/v1/admin/tokens'), undefined)).status).toBe(401);
     signedInAs({ ...admin, app_metadata: { role: 'admin', authenticated: false } });
     expect((await listTokens(request('GET', '/api/v1/admin/tokens'), undefined)).status).toBe(403);
+  });
+});
+
+describe('each Admin manages only their own tokens (#668)', () => {
+  const tokenOfA = () => storedRow({ id: 5, name: 'Visualization group', created_by: 'admin-1' });
+  const tokenOfB = () => storedRow({ id: 7, name: 'Mapping group', created_by: 'admin-2' });
+  const revokes = () => calls.filter((call) => call.payload && 'revoked_at' in call.payload);
+
+  it('(#668) the list of Admin B does not contain the token of Admin A', async () => {
+    listRows = [tokenOfA(), tokenOfB()];
+    signedInAs(otherAdmin);
+    const body = await (await listTokens(request('GET', '/api/v1/admin/tokens'), undefined)).json();
+    expect(body.map((token: { id: number }) => token.id)).toEqual([7]);
+    expect(calls[0].filters).toEqual([['created_by', 'admin-2']]);
+
+    signedInAs(admin);
+    const own = await (await listTokens(request('GET', '/api/v1/admin/tokens'), undefined)).json();
+    expect(own.map((token: { id: number }) => token.id)).toEqual([5]);
+  });
+
+  it('(#668) an Admin with no tokens of their own gets an empty list, not the tokens of others', async () => {
+    listRows = [tokenOfA()];
+    signedInAs(otherAdmin);
+    const response = await listTokens(request('GET', '/api/v1/admin/tokens'), undefined);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([]);
+  });
+
+  it('(#668) Admin B cannot revoke the token of Admin A: 404 and nothing is revoked', async () => {
+    revokeRow = { id: 5, created_by: 'admin-1', revoked_at: null };
+    signedInAs(otherAdmin);
+    const response = await revokeToken(request('DELETE', '/api/v1/admin/tokens/5'), idParams('5'));
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: 'Token not found.' });
+    expect(revokes()).toHaveLength(0);
+    expect(calls[0].filters).toEqual([['id', 5], ['created_by', 'admin-2']]);
+  });
+
+  it('(#668) a revoked token of another Admin is also 404, so its state does not show', async () => {
+    revokeRow = { id: 5, created_by: 'admin-1', revoked_at: '2026-11-01T00:00:00Z' };
+    signedInAs(otherAdmin);
+    const response = await revokeToken(request('DELETE', '/api/v1/admin/tokens/5'), idParams('5'));
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: 'Token not found.' });
+  });
+
+  it('(#668) Admin A still revokes their own token, and the update is limited to that Admin', async () => {
+    revokeRow = { id: 5, created_by: 'admin-1', revoked_at: null };
+    signedInAs(admin);
+    const response = await revokeToken(request('DELETE', '/api/v1/admin/tokens/5'), idParams('5'));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ id: 5 });
+    const [update] = revokes();
+    expect(update.filters).toContainEqual(['created_by', 'admin-1']);
+  });
+
+  it('(#668) an unapproved Admin and a signed-out caller cannot revoke, and nothing is read', async () => {
+    revokeRow = { id: 5, created_by: 'admin-1', revoked_at: null };
+    expect((await revokeToken(request('DELETE', '/api/v1/admin/tokens/5'), idParams('5'))).status).toBe(401);
+    signedInAs({ ...admin, app_metadata: { role: 'admin', authenticated: false } });
+    expect((await revokeToken(request('DELETE', '/api/v1/admin/tokens/5'), idParams('5'))).status).toBe(403);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('(#668) a Steward cannot list or revoke the token of an Admin', async () => {
+    listRows = [tokenOfA()];
+    revokeRow = { id: 5, created_by: 'admin-1', revoked_at: null };
+    signedInAs(steward);
+    expect((await listTokens(request('GET', '/api/v1/admin/tokens'), undefined)).status).toBe(403);
+    expect((await revokeToken(request('DELETE', '/api/v1/admin/tokens/5'), idParams('5'))).status).toBe(403);
+    expect(calls).toHaveLength(0);
   });
 });

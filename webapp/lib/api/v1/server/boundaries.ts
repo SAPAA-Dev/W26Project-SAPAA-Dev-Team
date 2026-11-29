@@ -16,7 +16,7 @@ export async function getBoundaries(caller: Caller): Promise<BoundaryCollection>
         .range(from, to)
     ),
     // Admins see inactive sites' areas too, so those keep their site link and status for them.
-    loadSites(undefined, caller.isAdmin, { geometry: false }),
+    loadSites(undefined, caller.isAdmin),
     // Areas of deactivated sites are hidden from non-admins, as in getProtectedAreaBoundaries.
     caller.isAdmin
       ? Promise.resolve([])

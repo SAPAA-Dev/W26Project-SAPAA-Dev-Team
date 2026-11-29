@@ -44,7 +44,7 @@ sequenceDiagram
     actor Steward
     participant Edit as Edit page<br/>/detail/[namesite]/edit-report/[responseId]
     participant Auth as Supabase Auth
-    participant Server as Server actions<br/>utils/supabase/queries.ts
+    participant Server as Server actions<br/>utils/supabase/reports.ts
     participant DB as Supabase DB
 
     Note over Steward,DB: Covers US 4.0.4. Platform: web. The edit page exists.<br/>"(proposed)" = the step is not in the code today.

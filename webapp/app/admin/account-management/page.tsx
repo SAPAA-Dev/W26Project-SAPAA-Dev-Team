@@ -6,6 +6,7 @@ import AccountDetailsModal, { AccountFormData } from "./components/AccountDetail
 import { ArrowLeft, Search, UserPlus, Users, Filter, Shield, ChevronDown, Clock, CheckCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { takeBackDestination } from '@/lib/navigationStack';
+import { useAuth } from '@/hooks/useAuth';
 import AdminNavBar from "../../admin/AdminNavBar";
 import ProtectedRoute from "../../../components/ProtectedRoute";
 import Image from 'next/image';
@@ -28,6 +29,7 @@ export default function AccountManagementPage() {
   const [loading, setLoading] = useState(true);
 
   const router = useRouter();
+  const currentUser = useAuth()?.user ?? null;
 
   const loadUsers = async () => {
     setLoading(true);
@@ -62,7 +64,11 @@ export default function AccountManagementPage() {
   const handleAddUser = async (data: AccountFormData) => {
     const result = await addUser(data as Parameters<typeof addUser>[0]);
     if (!result.success) return alert(result.error || "Failed to add user");
-    if ("emailError" in result && result.emailError) alert(`The account was added, but the verification email was not sent: ${result.emailError}`);
+    if ("emailDispatchWarning" in result && result.emailDispatchWarning) {
+      alert(`The account was added. ${result.emailDispatchWarning}`);
+    } else if ("emailError" in result && result.emailError) {
+      alert(`The account was added, but the verification email was not sent: ${result.emailError}`);
+    }
 
     setAddModalVisible(false);
     loadUsers();
@@ -342,6 +348,7 @@ export default function AccountManagementPage() {
           <AccountDetailsModal
             visible
             user={editUser}
+            ownAccount={currentUser?.id.toLowerCase() === editUser.id.toLowerCase()}
             onClose={() => setEditUser(null)}
             onSave={handleUpdateUser}
             onDelete={handleDeleteUser}

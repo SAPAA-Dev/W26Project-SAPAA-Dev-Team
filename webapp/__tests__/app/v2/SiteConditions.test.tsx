@@ -1,13 +1,18 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import SiteConditions from '@/app/v2/_components/site/SiteConditions';
 import { api } from '@/lib/api/v1/client';
 import type { SiteCondition } from '@/lib/api/v1/types';
 
-const mockPins: { label: string | null; lngLat?: number[] }[] = [];
+const mockPins: { element: HTMLElement; lngLat?: number[] }[] = [];
 jest.mock('maplibre-gl', () => ({
   Map: class {
+    container: HTMLElement;
     fitBounds = jest.fn();
     remove = jest.fn();
+    constructor({ container }: { container: HTMLElement }) {
+      this.container = container;
+    }
   },
   LngLatBounds: class {
     extend() {
@@ -15,16 +20,17 @@ jest.mock('maplibre-gl', () => ({
     }
   },
   Marker: class {
-    private pin: { label: string | null; lngLat?: number[] };
+    private pin: { element: HTMLElement; lngLat?: number[] };
     constructor({ element }: { element: HTMLElement }) {
-      this.pin = { label: element.getAttribute('aria-label') };
+      this.pin = { element };
       mockPins.push(this.pin);
     }
     setLngLat(lngLat: number[]) {
       this.pin.lngLat = lngLat;
       return this;
     }
-    addTo() {
+    addTo(map: { container: HTMLElement }) {
+      map.container.append(this.pin.element);
       return this;
     }
   },
@@ -103,21 +109,34 @@ describe('(US 10.0.2) report a condition', () => {
     expect(screen.getByLabelText('Longitude')).toHaveValue('-113.400000');
   });
 
-  it('(AT2) shows the gate sign and the fallen tree as two separate pins and two list rows', async () => {
+  it('(AT2, #679) keeps two named pins that focus their corresponding reports', async () => {
     mockData['site-conditions'] = [
       condition(2, { category: 'fallen_tree', latitude: 53.5005, longitude: -113.5, photoUrl: 'https://signed/tree' }),
       condition(1),
     ];
+    const user = userEvent.setup();
     render(<SiteConditions slug="Riverlot 56" />);
 
     await waitFor(() => expect(mockPins).toHaveLength(2));
-    expect(mockPins.map((p) => p.label)).toEqual([expect.stringMatching(/^Fallen tree pin/), expect.stringMatching(/^Missing sign pin/)]);
+    expect(mockPins.map(({ element }) => element.getAttribute('aria-label'))).toEqual([
+      expect.stringMatching(/^Fallen tree pin/), expect.stringMatching(/^Missing sign pin/),
+    ]);
     expect(mockPins.map((p) => p.lngLat)).toEqual([[-113.5, 53.5005], [-113.5, 53.5]]);
     const rows = screen.getAllByRole('listitem');
     expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveAccessibleName('Fallen tree');
     expect(within(rows[0]).getByText('Fallen tree')).toBeInTheDocument();
     expect(within(rows[0]).getByRole('img', { name: 'Photo of fallen tree' })).toHaveAttribute('src', 'https://signed/tree');
     expect(screen.getAllByText(/^Reported/)).toHaveLength(2);
+
+    const map = within(screen.getByRole('group', { name: 'Map of reported conditions' }));
+    const fallenTree = map.getByRole('button', { name: /^Fallen tree pin/ });
+    expect(fallenTree).toHaveAttribute('aria-controls', rows[0].id);
+    fallenTree.focus();
+    await user.keyboard('{Enter}');
+    expect(rows[0]).toHaveFocus();
+    await user.click(map.getByRole('button', { name: /^Missing sign pin/ }));
+    expect(rows[1]).toHaveFocus();
   });
 
   it('(1.0.7 MA-connect) names the reporting person with the member number, and nothing when there is none', async () => {
@@ -142,12 +161,17 @@ describe('(US 10.0.2) report a condition', () => {
     expect(screen.getByLabelText('Description')).toHaveValue('Only two signs');
   });
 
-  it('asks for a category and a pin before it sends anything', async () => {
+  it('(#679) announces an invalid pin, describes both fields and keeps the report unsent', async () => {
     render(<SiteConditions slug="Riverlot 56" />);
     fireEvent.click(screen.getByRole('button', { name: /Report a condition/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Send report' }));
     expect(await screen.findByText('Choose what the problem is.')).toBeInTheDocument();
-    expect(screen.getByText(/Use your location, or enter/)).toBeInTheDocument();
+    const pinError = screen.getByRole('alert');
+    expect(pinError).toHaveTextContent('Use your location, or enter a latitude and longitude.');
+    for (const label of ['Latitude', 'Longitude']) {
+      expect(screen.getByLabelText(label)).toHaveAccessibleDescription(pinError.textContent);
+      expect(screen.getByLabelText(label)).toHaveAttribute('aria-invalid', 'true');
+    }
     expect(api.uploadConditionPhoto).not.toHaveBeenCalled();
     expect(api.reportCondition).not.toHaveBeenCalled();
   });

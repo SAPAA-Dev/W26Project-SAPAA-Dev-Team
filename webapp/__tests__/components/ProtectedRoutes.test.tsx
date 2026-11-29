@@ -150,7 +150,7 @@ describe('ProtectedRoute Component', () => {
     });
   });
 
-  it('shows awaiting approval message if authenticated is false', async () => {
+  it('(5.0.9 AT1, #674) tells a signed-in applicant to check again later when approval is pending', async () => {
     mockUseAuth(true, false);
     mockSupabaseSession('steward', false);
 
@@ -163,6 +163,8 @@ describe('ProtectedRoute Component', () => {
     await waitFor(() => {
       expect(screen.getByText('Awaiting Admin Approval')).toBeInTheDocument();
       expect(screen.getByText(/administrator needs to review and approve your access/i)).toBeInTheDocument();
+      expect(screen.getByText('Sign in again later to check your approval status.')).toBeInTheDocument();
+      expect(screen.queryByText(/email notification|within 24 hours/i)).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Sign Out/i })).toBeInTheDocument();
     });
   });

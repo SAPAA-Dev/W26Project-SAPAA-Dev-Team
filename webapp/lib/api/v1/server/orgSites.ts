@@ -1,12 +1,13 @@
 import { BoundaryFileError, validateMultiPolygon } from '@/lib/poc/boundaryFile';
 import { ORGANIZATION_BOUNDARY_FOLDER } from '@/lib/map/boundaries';
+import { MAX_SITE_NAME_LENGTH } from '@/lib/sites/name';
+import { siteWriteError } from '@/utils/supabase/queryErrors';
 import type { NewOrgSiteInput, Organization, OrgSite } from '../types';
 import { HttpError, type Caller } from './auth';
 import { db, fetchAll } from './db';
 import { findSite } from './sites';
 
 const ADMIN_ONLY = 'Only organization admins can do this.';
-const MAX_NAME = 200;
 
 function requireAdmin(caller: Caller) {
   if (!caller.isAdmin) throw new HttpError(403, ADMIN_ONLY);
@@ -42,18 +43,17 @@ const toOrgSite = (row: SiteRow): OrgSite => ({
 export async function listOrgSites(caller: Caller, request: Request): Promise<OrgSite[]> {
   requireAdmin(caller);
   const raw = new URL(request.url).searchParams.get('organization');
-  let q = db()
-    .from('sites_pa')
-    .select('id, namesite, organization_id, protected_area_id')
-    .not('organization_id', 'is', null)
-    .is('archived_at', null);
-  if (raw !== null) {
-    if (!/^\d{1,15}$/.test(raw)) throw new HttpError(400, 'organization must be a number.');
-    q = q.eq('organization_id', Number(raw));
-  }
-  const { data, error } = await q.order('namesite');
-  if (error) throw new Error(error.message);
-  return (data as SiteRow[]).map(toOrgSite);
+  if (raw !== null && !/^\d{1,15}$/.test(raw)) throw new HttpError(400, 'organization must be a number.');
+  const rows = await fetchAll<SiteRow>((from, to) => {
+    let query = db()
+      .from('sites_pa')
+      .select('id, namesite, organization_id, protected_area_id')
+      .not('organization_id', 'is', null)
+      .is('archived_at', null);
+    if (raw !== null) query = query.eq('organization_id', Number(raw));
+    return query.order('namesite').order('id').range(from, to);
+  });
+  return rows.map(toOrgSite);
 }
 
 /** US 8.0.2: a site added by hand. It has no protected area, so no government ID. */
@@ -62,7 +62,7 @@ export async function createOrgSite(caller: Caller, body: unknown): Promise<OrgS
   const input = object(body, 'site') as Partial<Record<keyof NewOrgSiteInput, unknown>>;
   if (typeof input.name !== 'string' || !input.name.trim()) throw new HttpError(400, 'The name field is required.');
   const name = input.name.trim();
-  if (name.length > MAX_NAME) throw new HttpError(400, `The name field must be at most ${MAX_NAME} characters.`);
+  if (name.length > MAX_SITE_NAME_LENGTH) throw new HttpError(400, `The name field must be at most ${MAX_SITE_NAME_LENGTH} characters.`);
   if (typeof input.organizationId !== 'number' || !Number.isInteger(input.organizationId) || input.organizationId < 1) {
     throw new HttpError(400, 'The organizationId field must be an organization id.');
   }
@@ -77,7 +77,9 @@ export async function createOrgSite(caller: Caller, body: unknown): Promise<OrgS
     .select('id, namesite, organization_id, protected_area_id')
     .single();
   if (error) {
-    if (error.code === '23505') throw new HttpError(409, `A site named "${name}" already exists.`);
+    if (error.code === '23505') {
+      throw new HttpError(409, siteWriteError(error, 'Failed to create site').message);
+    }
     throw new Error(error.message);
   }
   return toOrgSite(data as SiteRow);

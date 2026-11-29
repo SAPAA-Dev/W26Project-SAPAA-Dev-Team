@@ -202,6 +202,41 @@ describe('hidden naturalness in site statistics', () => {
   });
 });
 
+describe('(#602) site centres in the sites list', () => {
+  const site = (id: number, namesite: string, protectedAreas: unknown) => ({
+    id, namesite, is_active: true, protected_area_id: protectedAreas ? id : null, ab_counties: null, protected_areas: protectedAreas,
+  });
+  const area = (id: number, centre_longitude: number | null, centre_latitude: number | null) => ({
+    id, area_type: 'NA', hectares: 10, area_ha: null, centre_longitude, centre_latitude,
+  });
+
+  it('(#602) reads the stored centre, not the geometry, and rounds it as the map expects', async () => {
+    fakeDb({
+      sites_pa: [site(1, 'Alexo (NA)', area(11, -113.5512345, 53.3000049)), site(2, 'No Area', null)],
+      questions: questionsByPrefix,
+      form_responses: [],
+      answers: [],
+      site_stewards: [],
+    });
+    const { sites } = await loadSites();
+    expect(sites.map((s) => s.center)).toEqual([[-113.55123, 53.3], null]);
+    const select = calls.sites_pa.find(([method]) => method === 'select')![1][0] as string;
+    expect(select).toContain('centre_longitude, centre_latitude');
+    expect(select).not.toContain('geometry');
+  });
+
+  it('(#602) gives no centre when the boundary has no position', async () => {
+    fakeDb({
+      sites_pa: [site(1, 'Empty (NA)', area(11, null, null))],
+      questions: questionsByPrefix,
+      form_responses: [],
+      answers: [],
+      site_stewards: [],
+    });
+    expect((await loadSites()).sites[0].center).toBeNull();
+  });
+});
+
 describe('profile counts', () => {
   it('counts only reports that still have a site, like the profile route', async () => {
     fakeDb({ person_logins: [], form_responses: [{ site_id: 5 }] });

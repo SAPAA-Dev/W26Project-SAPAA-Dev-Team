@@ -5,7 +5,7 @@
 %% webapp/lib/map/basemap.ts, webapp/lib/map/offline/tileCache.ts, webapp/components/map/*.ts(x),
 %% webapp/supabase/migrations/*.sql, webapp/scripts/local_*.js, FNR/src/services/*.ts, FNR/src/screens/*.tsx,
 %% .github/workflows/*.yaml, docs/software-design.md (Web app structure, Sprint 4)
-%% Checked against sprint-4 d26a0539 on November 3, 2026.
+%% Checked against sprint-4 d26a0539 on November 3, 2026, and against sprint-5 ee41c02f on November 27, 2026.
 flowchart TB
     subgraph Legend["Legend"]
         direction LR
@@ -19,11 +19,12 @@ flowchart TB
 
     subgraph ClientLayer["1. Client layer"]
         Browser["Web browser<br/>admins and stewards"]
-        V2Ui["v2 user interface, webapp/app/v2/<br/>sites, reports, photos, me, admin/accounts,<br/>proof of concept: org, org/sites, org/conditions, org/work-orders<br/>typed client lib/api/v1/client.ts"]
+        V2Ui["v2 user interface, webapp/app/v2/<br/>sites, reports, photos, me, work-orders, members,<br/>admin: accounts, people, membership, certificates, api-tokens<br/>org: sites, conditions, work-orders, organizations,<br/>certification-types, volunteer-hours<br/>typed client lib/api/v1/client.ts"]
         Maps["Web maps, MapLibre GL<br/>components/map/SiteMap.tsx, app/v2/_components/map/<br/>site boundaries and GPX tracks"]
         TileCache[("Offline tile cache<br/>Cache Storage protomaps-tiles-v1<br/>saved areas in localStorage")]
         Mobile["StewardLog mobile app<br/>Expo 54, React Native 0.81<br/>FNR/"]
         SQLite[("expo-sqlite<br/>offline copy of site data")]
+        TokenClient["Command-line tool sapaa, US 6.0.3<br/>webapp/public/cli/sapaa.mjs, or another API client<br/>Authorization: Bearer sapaa_pat_..., US 6.0.2, read only"]
     end
 
     subgraph AppLayer["2. Application layer: Vercel, SAPAA Dev project"]
@@ -37,15 +38,15 @@ flowchart TB
     subgraph DataLayer["3. Data and storage layer"]
         subgraph Supabase["Supabase"]
             Auth["Supabase Auth<br/>sessions and OAuth sign-in"]
-            Database[("PostgreSQL<br/>web app tables, for example sites_pa, form_responses,<br/>gpx_tracks, export_jobs, S26_pdf_jobs<br/>proof of concept: organizations, site_assets,<br/>site_conditions, work_orders<br/>legacy tables: mobile app")]
-            Storage[("Supabase Storage, private buckets<br/>kml-imports: KML and KMZ staging<br/>gpx-tracks: GPX files<br/>site-condition-photos: condition photos")]
+            Database[("PostgreSQL<br/>web app tables, for example sites_pa, form_responses,<br/>gpx_tracks, export_jobs, S26_pdf_jobs<br/>people and person_* tables, access_requests, access_terms,<br/>api_tokens, report_archive_notes, site_photo_cleanup<br/>organizations, organization_admins, site_assets, site_conditions,<br/>work_orders, work_order_assignments, work_order_time_entries,<br/>work_parties, certification_types, volunteer_certificates<br/>legacy tables: mobile app")]
+            Storage[("Supabase Storage, private buckets<br/>kml-imports: KML and KMZ staging<br/>gpx-tracks: GPX files<br/>site-condition-photos: condition and after photos<br/>person-photos: profile photos<br/>volunteer-certificates: certificate files")]
             Edge["Edge Functions get-users, add-user, delete-user<br/>source is not in this repository"]
         end
         S3[("AWS S3 bucket, ca-central-1<br/>inspection and homepage photos,<br/>PDF files, export ZIP files")]
     end
 
     subgraph ExternalLayer["4. External services"]
-        OAuth{{"OAuth providers<br/>Google, Microsoft Azure, GitHub"}}
+        OAuth{{"OAuth providers<br/>Google, Microsoft Azure"}}
         Protomaps{{"Protomaps basemap<br/>api.protomaps.com style, tiles, fonts, sprites<br/>needs NEXT_PUBLIC_PROTOMAPS_API_KEY"}}
         Fonts{{"Google Fonts<br/>Inter, DM Sans"}}
         OpenCage{{"OpenCage Geocoding API"}}
@@ -70,10 +71,11 @@ flowchart TB
     Browser -->|"runs the /v2 pages"| V2Ui
     Browser -->|"fetch /api/*"| Api
     Browser -->|"PUT photo with presigned URL"| S3
-    Browser -->|"upload: KML with supabase-js,<br/>GPX and condition photo with signed upload URL"| Storage
+    Browser -->|"upload: KML with supabase-js,<br/>GPX, condition photo and certificate<br/>with signed upload URL"| Storage
     Browser -->|"web fonts, globals.css"| Fonts
     Browser -->|"older /sites and /admin/sites map"| Maps
     V2Ui -->|"fetch /api/v1/*"| ApiV1
+    TokenClient -->|"GET /api/v1/data, sites, reports, form,<br/>map/boundaries; token checked in route()"| ApiV1
     V2Ui -->|"some admin server actions"| Next
     V2Ui -->|"/api/pdf, PATCH /api/site-images"| Api
     V2Ui -->|"v2 map"| Maps

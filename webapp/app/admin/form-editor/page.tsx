@@ -774,6 +774,13 @@ function EditQuestionForm({
   );
 
   const titleValid = isValidQuestionTitle(question.form_question || "");
+  const missingOptions = needsOptions && !question.options.some(
+    (option) => option.is_active && option.option_text.trim()
+  );
+  const blankActiveOption = needsOptions && question.options.some(
+    (option) => option.is_active && !option.option_text.trim()
+  );
+  const canSave = titleValid && !missingOptions && !blankActiveOption;
 
   return (
     <div className="bg-white border-2 border-brand-primary rounded-xl p-5 shadow-md">
@@ -908,14 +915,19 @@ function EditQuestionForm({
                 Add option
               </button>
             </div>
+            {(missingOptions || blankActiveOption) && (
+              <p className="mt-2 text-xs text-error" role="alert">
+                {missingOptions ? "Add at least one answer option." : "Enter text for every active answer option."}
+              </p>
+            )}
           </div>
         )}
       </div>
 
       <div className="flex gap-2 mt-5 pt-4 border-t-2 border-border-soft">
         <button
-          onClick={() => titleValid && onSave()}
-          disabled={saving || !titleValid}
+          onClick={() => canSave && onSave()}
+          disabled={saving || !canSave}
           className="flex items-center gap-2 px-4 py-2.5 classic-action-gradient text-white text-sm font-semibold rounded-xl disabled:opacity-50 hover:shadow-lg transition-all"
           data-testid="save-question-button"
         >
@@ -964,6 +976,7 @@ function AddQuestionForm({
   const [type, setType] = useState("option");
   const [required, setRequired] = useState(false);
   const [options, setOptions] = useState(["", ""]);
+  const [optionsEdited, setOptionsEdited] = useState(false);
   const [questionKey, setQuestionKey] = useState("");
 
   const needsOptions = ["option", "selectall"].includes(type);
@@ -971,7 +984,14 @@ function AddQuestionForm({
   const titleValid = isValidQuestionTitle(title);
   const keyValid = isValidQuestionKey(questionKey);
   const qMatch = qNumbersMatch(title, questionKey);
-  const canSubmit = titleValid && keyValid && qMatch;
+  const answerOptions = options.filter((option) => option.trim());
+  const missingOptions = needsOptions && !answerOptions.length;
+  const canSubmit = titleValid && keyValid && qMatch && !missingOptions;
+
+  const updateOptions = (nextOptions: string[]) => {
+    setOptions(nextOptions);
+    setOptionsEdited(true);
+  };
 
   // Sync with preview panel whenever local state changes
   useEffect(() => {
@@ -1128,7 +1148,7 @@ function AddQuestionForm({
                     onChange={(e) => {
                       const newOpts = [...options];
                       newOpts[i] = e.target.value;
-                      setOptions(newOpts);
+                      updateOptions(newOpts);
                     }}
                     placeholder={`Option ${i + 1}`}
                     className="flex-1 px-3 py-2 border-2 border-input-border-strong rounded-lg text-sm focus:outline-none focus:border-brand-primary transition-colors placeholder:text-text-muted"
@@ -1136,7 +1156,7 @@ function AddQuestionForm({
                   {options.length > 2 && (
                     <button
                       onClick={() =>
-                        setOptions(options.filter((_, idx) => idx !== i))
+                        updateOptions(options.filter((_, idx) => idx !== i))
                       }
                       className="w-8 h-8 rounded-lg flex items-center justify-center text-error hover:bg-error-surface transition-all"
                     >
@@ -1146,13 +1166,22 @@ function AddQuestionForm({
                 </div>
               ))}
               <button
-                onClick={() => setOptions([...options, ""])}
+                onClick={() => updateOptions([...options, ""])}
                 className="text-sm text-brand-primary font-semibold hover:underline flex items-center gap-1"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add option
               </button>
             </div>
+            {missingOptions && (
+              <p
+                key={optionsEdited ? "option-error" : "option-instruction"}
+                className={`mt-2 text-xs ${optionsEdited ? "text-error" : "text-text-muted"}`}
+                role={optionsEdited ? "alert" : undefined}
+              >
+                Add at least one answer option.
+              </p>
+            )}
           </div>
         )}
       </div>
@@ -1166,7 +1195,7 @@ function AddQuestionForm({
               subtext,
               question_type: type,
               is_required: required,
-              options: needsOptions ? options.filter((o) => o.trim()) : [],
+              options: needsOptions ? answerOptions : [],
               question_key: questionKey.trim(),
             })
           }

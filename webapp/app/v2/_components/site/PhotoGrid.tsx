@@ -11,7 +11,7 @@ const describe = (p: Photo, i: number, siteName: string) => p.caption ?? p.ident
 
 /** The site's photos in the Photos tab's tile style, opening the same viewer (swipe, arrows, fade). */
 export default function PhotoGrid({ photos, siteName }: { photos: Photo[]; siteName: string }) {
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState<Photo | null>(null);
   if (!photos.length) return <NoPhotos />;
 
   return (
@@ -19,11 +19,11 @@ export default function PhotoGrid({ photos, siteName }: { photos: Photo[]; siteN
       <ul className="grid grid-cols-3 gap-1.5">
         {photos.map((p, i) => (
           <li key={`${p.kind}-${p.id}`}>
-            <Tile photo={p} label={`Open photo: ${describe(p, i, siteName)}`} onOpen={() => setOpen(i)} />
+            <Tile photo={p} label={`Open photo: ${describe(p, i, siteName)}`} onOpen={() => setOpen(p)} />
           </li>
         ))}
       </ul>
-      <Lightbox photos={photos} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />
+      <Lightbox photos={photos} selected={open} onSelect={setOpen} onClose={() => setOpen(null)} />
     </>
   );
 }

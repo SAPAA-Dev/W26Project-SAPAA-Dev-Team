@@ -281,8 +281,12 @@ export function EditProfileSheet({
             </Group>
 
             <Group title="Skills and focus areas" note="What you know and what you look for, so other stewards know who to ask.">
-              <TagPicker label="Skills" values={draft.skills} options={options.skills} onChange={(skills) => set({ skills })} />
-              <TagPicker label="Focus areas" values={draft.focusAreas} options={options.focusAreas} onChange={(focusAreas) => set({ focusAreas })} />
+              <div className={TAG_ROW}>
+                <TagPicker label="Skills" values={draft.skills} options={options.skills} onChange={(skills) => set({ skills })} />
+              </div>
+              <div className={TAG_ROW}>
+                <TagPicker label="Focus areas" values={draft.focusAreas} options={options.focusAreas} onChange={(focusAreas) => set({ focusAreas })} />
+              </div>
             </Group>
 
             <Group title="Contact" note="Signed-in members can see these. Email is required, the rest are optional.">
@@ -385,6 +389,10 @@ const rowInput = (id: string, error?: string) => ({
   'aria-describedby': error ? `${id}-msg` : undefined,
   className: 'h-10 w-full min-w-0 bg-transparent text-[16px] text-[var(--ink)]',
 });
+
+// TagPicker is shared with the old profile page, so restyle it here to match the other rows in the card.
+const TAG_ROW =
+  'focus-control px-4 pt-2.5 pb-3 [&_legend]:text-[13px] [&_legend]:text-[var(--ink-2)] [&_select]:mt-1.5 [&_select]:h-10 [&_select]:border-[var(--line)] [&_select]:bg-transparent [&_select]:text-[16px] [&_select]:text-[var(--ink)]';
 
 function Group({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (

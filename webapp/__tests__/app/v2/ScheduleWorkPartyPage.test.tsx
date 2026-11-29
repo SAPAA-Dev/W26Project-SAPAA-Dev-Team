@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import CertificationTypesPage from '@/app/v2/org/certification-types/page';
 import ScheduleWorkPartyPage from '@/app/v2/org/work-orders/[id]/schedule/page';
 import { ApiError, api } from '@/lib/api/v1/client';
 import { invalidate } from '@/app/v2/_lib/useApi';
@@ -10,7 +11,12 @@ jest.mock('@/lib/api/v1/client', () => ({
   ApiError: class ApiError extends Error {
     constructor(public status: number, message: string) { super(message); }
   },
-  api: { workPartyScheduleOptions: jest.fn(), scheduleWorkParty: jest.fn() },
+  api: {
+    workPartyScheduleOptions: jest.fn(),
+    scheduleWorkParty: jest.fn(),
+    certificationTypes: jest.fn(),
+    createCertificationType: jest.fn(),
+  },
 }));
 
 const params = Promise.resolve({ id: '42' });
@@ -60,6 +66,38 @@ it('(11.0.1 AT1, AT2, AT3) saves the form and returns to the same order', async 
       { role: 'chainsaw_operator', spots: 2, certificateTypeIds: [] },
     ],
   });
+});
+
+it('(9.0.4 AT1) lets an admin pick a newly added type on return to the scheduler', async () => {
+  const type = { id: 10, organizationId: 7, name: 'Standard First Aid', description: '', issuer: '', expiryRequired: true };
+  const order = { title: 'Clear the west trail', siteName: 'Wagner Natural Area' };
+  jest.mocked(api.workPartyScheduleOptions)
+    .mockResolvedValueOnce({ ...order, certificates: [] })
+    .mockResolvedValueOnce({ ...order, certificates: [{ id: type.id, name: type.name }] });
+  jest.mocked(api.certificationTypes).mockResolvedValue([{ id: 7, name: 'Test organization', types: [] }]);
+  jest.mocked(api.createCertificationType).mockResolvedValue(type);
+
+  await schedulePage();
+  expect(await screen.findByRole('link', { name: 'Add a certificate type' }))
+    .toHaveAttribute('href', '/v2/org/certification-types');
+  cleanup();
+
+  const typesPage = render(<CertificationTypesPage />);
+  fireEvent.change(await screen.findByRole('textbox', { name: /^Name/ }), { target: { value: type.name } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add type' }));
+  await screen.findByText(`${type.name} was saved.`);
+  typesPage.unmount();
+
+  await schedulePage();
+  await fill();
+  fireEvent.click(await screen.findByText('Certificates · 0 selected'));
+  fireEvent.click(firstAid());
+  save();
+
+  expect(api.workPartyScheduleOptions).toHaveBeenCalledTimes(2);
+  expect(api.scheduleWorkParty).toHaveBeenCalledWith(42, expect.objectContaining({
+    roles: [{ role: 'first_aider', spots: 1, certificateTypeIds: [type.id] }],
+  }));
 });
 
 it('(11.0.1 AT2) opens the certificate picker and focuses it when First Aid has no certificate', async () => {

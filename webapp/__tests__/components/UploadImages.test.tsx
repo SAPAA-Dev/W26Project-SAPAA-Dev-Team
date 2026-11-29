@@ -91,6 +91,34 @@ describe("W26 US 2.0.8 - User Upload of Standalone Site Images", () => {
     expect(screen.getByTestId('upload-submit-btn')).toBeDisabled();
   });
 
+  it('(#672) advertises and accepts the three photo formats used by the upload routes', async () => {
+    const user = userEvent.setup();
+    render(<UploadImages open />);
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(screen.getByText('JPEG, PNG or WebP')).toBeVisible();
+    expect(input).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp');
+
+    await user.upload(input, [makeFile(), makeFile('map.png', 'image/png'), makeFile('trail.webp', 'image/webp')]);
+    expect(await screen.findByText('Image 1 of 3')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('(#672) refuses dropped and picked HEIC files before creating a preview or requesting upload', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    render(<UploadImages open />);
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const picker = screen.getByRole('button', { name: /browse files/i });
+    const heic = makeFile('trail.heic', 'image/heic');
+
+    fireEvent.drop(picker, { dataTransfer: { files: [heic] } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose JPEG, PNG or WebP images.');
+    await user.upload(input, heic);
+    expect(picker).toBeVisible();
+    expect(screen.getByTestId('upload-submit-btn')).toBeDisabled();
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   it('(F7 AT1) keeps the current photo when Add more photos rejects every file', async () => {
     render(<UploadImages open />);
     fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [makeFile()] } });

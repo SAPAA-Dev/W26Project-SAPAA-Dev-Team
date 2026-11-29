@@ -554,16 +554,24 @@ describe('(1.0.7 MA-import) the CSV import wizard', () => {
     expect(within(dialog).getByRole('button', { name: 'Import 2 people' })).toBeEnabled();
   });
 
-  it('(1.0.7 R-edmonton) offers the year columns around the Edmonton year, not the browser year', async () => {
+  it('(1.0.7 R-edmonton) (#569 S2871) orders detected years around the Edmonton year', async () => {
     // 03:00 UTC on 1 January 2027 is still 31 December 2026 in Edmonton. The browser here is on UTC.
     jest.useFakeTimers({ now: new Date('2027-01-01T03:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame'] });
     const utcYear = jest.spyOn(Date.prototype, 'getFullYear').mockImplementation(function (this: Date) { return this.getUTCFullYear(); });
     try {
-      ma.previewImport.mockResolvedValueOnce({ success: true, data: firstPreview });
+      ma.previewImport.mockResolvedValueOnce({
+        success: true,
+        data: {
+          ...firstPreview,
+          columns: [...firstPreview.columns, '2090', '2025', '2001'],
+          mapping: { ...firstPreview.mapping, 3: 'membership_year:2090', 4: 'membership_year:2025', 5: 'membership_year:2001' },
+          totalRows: 1,
+        },
+      });
       const dialog = await open();
-      await upload(dialog);
+      await upload(dialog, file('Name,Email,Plan,2090,2025,2001\nAnn,ann@x.test,Paid,y,y,y\n'));
       const years = within(within(dialog).getByLabelText('Plan goes to')).getAllByRole('option').map((o) => o.textContent).filter((t) => t?.startsWith('Membership year'));
-      expect(years).toEqual(['Membership year 2024', 'Membership year 2025', 'Membership year 2026', 'Membership year 2027']);
+      expect(years).toEqual([2001, 2024, 2025, 2026, 2027, 2090].map((year) => `Membership year ${year}`));
     } finally {
       utcYear.mockRestore();
       jest.useRealTimers();

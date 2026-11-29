@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { ArrowLeft, ChevronRight, MapPin, PencilLine } from 'lucide-react';
 import { api } from '@/lib/api/v1/client';
 import type { Report } from '@/lib/api/v1/types';
 import { useApi } from '@/app/v2/_lib/useApi';
 import { formatDate, questionNumber, reportPerson, siteHref } from '@/app/v2/_components/flows/format';
-import { EditReportSheet } from '@/app/v2/_components/flows/EditReport';
+import { openReportEditor } from '@/app/v2/_components/flows/EditReport';
 import { AdminReportActions } from '@/app/v2/_components/admin/lazy';
 import { HiddenTag } from '@/app/v2/_components/flows/HiddenTag';
 import MarkdownText from '@/components/MarkdownText';
@@ -53,7 +53,6 @@ export default function ReportDetailPage() {
   const report = useApi(valid ? `report:${id}${includeInactive ? ':inactive' : ''}` : null, () => api.report(id, includeInactive));
   const r = report.data;
   const isAdmin = useApi('me', api.me).data?.role === 'admin';
-  const [editing, setEditing] = useState(false);
   const sections = useMemo(() => (r ? groupAnswers(r) : []), [r]);
   const back = () => (window.history.length > 1 ? router.back() : router.push('/v2/reports'));
   const person = r && reportPerson(r);
@@ -143,7 +142,7 @@ export default function ReportDetailPage() {
             {(r.isOwn || isAdmin) && (
               <button
                 type="button"
-                onClick={() => setEditing(true)}
+                onClick={() => openReportEditor(r, reportPath)}
                 className={`${card} lift mt-3 flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left`}
               >
                 <PencilLine size={20} aria-hidden className="shrink-0 text-[var(--ink-2)]" />
@@ -184,14 +183,6 @@ export default function ReportDetailPage() {
                 </section>
               ))
             )}
-            <EditReportSheet
-              open={editing}
-              onClose={() => setEditing(false)}
-              report={r}
-              title={r.inspectionNo ? `Report ${r.inspectionNo}` : `Report from ${formatDate(r.date)}`}
-              returnTo={reportPath}
-              onSaved={() => setEditing(false)}
-            />
           </>
         )}
       </main>

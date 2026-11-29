@@ -79,11 +79,13 @@ function mockFetchSuccess(items = mockGalleryItems) {
     if (url.includes("/api/homepage-images")) {
       return Promise.resolve({
         ok: true,
+        headers: new Headers(),
         json: async () => ({ items: homePageItemsForAdmin }),
       });
     }
     return Promise.resolve({
       ok: true,
+      headers: new Headers(),
       json: async () => ({ items }),
     });
   });
@@ -99,6 +101,41 @@ describe("AdminGalleryPage", () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it("(#678) merges later homepage photos with earlier report photos in stable date order", async () => {
+    const reports = [
+      { ...mockGalleryItems[0], identifier: "Gallery report tie", date: "2026-11-05" },
+      { ...mockGalleryItems[0], id: "report-2", identifier: "Gallery older report", date: "2026-11-01" },
+    ];
+    const uploads = [
+      { ...homePageItemsForAdmin[0], identifier: "Gallery newest upload", date: "2026-11-10" },
+      { ...homePageItemsForAdmin[1], identifier: "Gallery first upload tie", date: "2026-11-05" },
+    ];
+    const later = {
+      ...homePageItemsForAdmin[1], id: 10, identifier: "Gallery second upload tie", date: "2026-11-05",
+    };
+    (global.fetch as jest.Mock).mockImplementation(async (url: string) => {
+      const firstHomepage = url === "/api/homepage-images";
+      const headers = new Headers(firstHomepage ? { "X-Next-Cursor": "2026-11-05:21" } : {});
+      return { ok: true, headers, json: async () => ({
+        items: url === "/api/gallery" ? reports : firstHomepage ? uploads : [later],
+      }) };
+    });
+    render(<GalleryPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Load more images" }));
+    await screen.findByRole("img", { name: "Gallery second upload tie" });
+
+    expect(screen.getAllByRole("img", { name: /^Gallery / }).map((img) => img.getAttribute("alt"))).toEqual([
+      "Gallery newest upload",
+      "Gallery report tie",
+      "Gallery first upload tie",
+      "Gallery second upload tie",
+      "Gallery older report",
+    ]);
+    expect(global.fetch).toHaveBeenCalledTimes(3);
+    expect(global.fetch).toHaveBeenLastCalledWith("/api/homepage-images?cursor=2026-11-05%3A21");
   });
 
   it("renders all uploaded image cards after fetch", async () => {
@@ -231,7 +268,7 @@ describe("AdminGalleryPage", () => {
 
   it("shows empty state when API returns no images", async () => {
     (global.fetch as jest.Mock).mockImplementation(() =>
-      Promise.resolve({ ok: true, json: async () => ({ items: [] }) })
+      Promise.resolve({ ok: true, headers: new Headers(), json: async () => ({ items: [] }) })
     );
     render(<GalleryPage />);
 

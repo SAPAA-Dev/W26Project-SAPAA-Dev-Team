@@ -51,7 +51,7 @@ export async function middleware(request: NextRequest) {
   }
 
   const path = request.nextUrl.pathname
-  const publicAccessTerms = request.method === 'GET' && path === '/api/access-terms'
+  const publicAccessTerms = request.method === 'GET' && (path === '/terms' || path === '/api/access-terms')
   // A signed-out gallery request must reach its route and get the same 401 JSON as a direct call.
   // A login redirect would hand back HTML to a client that expects JSON (issue #369 AC3).
   const publicGallery =

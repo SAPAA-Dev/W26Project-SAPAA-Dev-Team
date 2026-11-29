@@ -1,3 +1,4 @@
+import { neutralizeCsvFormula } from '@/lib/csv';
 import type { DataIndex, DataPage } from '../types';
 import { HttpError, type Caller } from './auth';
 import { db, personalQuestionIds } from './db';
@@ -92,8 +93,7 @@ function wholeNumber(value: string | null, fallback: number): number {
 function csvField(value: unknown): string {
   if (value === null || value === undefined) return '';
   const raw = typeof value === 'object' ? JSON.stringify(value) : String(value);
-  // A spreadsheet runs a text cell that starts with one of these as a formula.
-  const text = typeof value === 'string' && /^[=+\-@\t\r]/.test(value) ? `'${raw}` : raw;
+  const text = typeof value === 'string' ? neutralizeCsvFormula(raw) : raw;
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 

@@ -56,8 +56,10 @@ async function countCredits(admin: Admin, personIds?: number[]): Promise<Map<num
   const rows = await fetchAll<{ person_id: number }>((from, to) => {
     const query = admin
       .from('person_report_credits')
-      .select('person_id, form_responses!inner(archived_at)')
-      .is('form_responses.archived_at', null);
+      .select('person_id, form_responses!inner(archived_at, user_id)')
+      .is('form_responses.archived_at', null)
+      // #625: once a login owns the report (reassign owner), countReports counts it; do not count it twice.
+      .is('form_responses.user_id', null);
     return (personIds ? query.in('person_id', personIds) : query).order('response_id').range(from, to);
   });
   for (const row of rows) counts.set(row.person_id, (counts.get(row.person_id) ?? 0) + 1);
@@ -310,6 +312,7 @@ function toProfile(row: PersonRow, summary: PersonSummary, directory: Directory,
     membership: summary.membership,
     termsAcceptances: terms,
     acceptedTermsThisYear: terms.some((t) => t.year === year),
+    termsYear: year,
     shareContactWithMembers: row.share_contact === true,
     sirRole: !summary.logins.some((login) => login.approved && login.role === 'admin') ? 'member' : summary.isSuperUser ? 'super_user' : 'administrator',
     branchedFrom: row.branched_from == null ? null : personRef(directory.byId.get(row.branched_from), row.branched_from),
@@ -507,9 +510,10 @@ async function movingReports(admin: Admin, row: PersonRow): Promise<MergePreview
   const credited = await fetchAll<{ form_responses: Report }>((from, to) =>
     admin
       .from('person_report_credits')
-      .select('form_responses!inner(id, inspection_no, archived_at)')
+      .select('form_responses!inner(id, inspection_no, archived_at, user_id)')
       .eq('person_id', row.id)
       .is('form_responses.archived_at', null)
+      .is('form_responses.user_id', null) // #625: the same rule as countCredits
       .order('response_id')
       .range(from, to)
   );

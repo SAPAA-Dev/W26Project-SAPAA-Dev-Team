@@ -79,6 +79,17 @@ it('lets a swipe expand the list and a downward swipe dismiss selected details',
   expect(dismiss).toHaveBeenCalledWith(false);
 });
 
+it('(US 2.0.1 AT1, #569 S6959) keeps the first equally close list position', () => {
+  const onCover = jest.fn();
+  render(<MapSheet mode="list" top={120} header="Two sites" onCover={onCover} onDismissCard={jest.fn()}><p>Rows</p></MapSheet>);
+  fireEvent.click(screen.getByRole('button', { name: 'Expand the list' }));
+  expect(onCover).toHaveBeenLastCalledWith(330);
+
+  act(() => mockDragEnd(null, { offset: { y: -135 }, velocity: { y: -750 } }));
+
+  expect(screen.getByRole('button', { name: 'Expand the list' })).toHaveAttribute('aria-expanded', 'true');
+  expect(onCover).toHaveBeenLastCalledWith(330);
+});
 
 it('(V3-07 AT2) measures controls that mount after switching to mobile', () => {
   function Controls({ mobile }: { mobile: boolean }) {

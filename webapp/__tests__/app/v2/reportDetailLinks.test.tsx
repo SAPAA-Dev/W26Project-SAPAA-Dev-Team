@@ -1,11 +1,18 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ReportDetailPage from '@/app/v2/reports/[id]/page';
-import { EditReportSheet } from '@/app/v2/_components/flows/EditReport';
+import AdminReportActions from '@/app/v2/_components/admin/AdminReportActions';
+import { openReportEditor } from '@/app/v2/_components/flows/EditReport';
+import type { Report } from '@/lib/api/v1/types';
 
-jest.mock('next/navigation', () => ({ useParams: () => ({ id: '42' }), useRouter: () => ({ back: jest.fn(), push: jest.fn() }), useSearchParams: () => new URLSearchParams() }));
+jest.mock('next/navigation', () => ({ useParams: () => ({ id: '42' }), useRouter: () => ({ back: jest.fn(), push: jest.fn() }), useSearchParams: () => new URLSearchParams(mockSearch) }));
+jest.mock('@/app/v2/_components/flows/EditReport', () => ({
+  ...jest.requireActual('@/app/v2/_components/flows/EditReport'),
+  openReportEditor: jest.fn(),
+}));
 let mockRole = 'steward';
 let mockIsOwn = false;
+let mockSearch = '';
 const mockReport = { id: 42, siteName: 'Northwest', siteSlug: 'Northwest', date: '2023-07-23' };
 jest.mock('@/app/v2/_lib/useApi', () => ({ useApi: (key: string) => ({ data: key === 'me' ? { role: mockRole } : {
   ...mockReport,
@@ -23,7 +30,6 @@ jest.mock('@/utils/supabase/reports', () => ({
   setFormResponseActive: jest.fn(),
 }));
 jest.mock('@/app/v2/_components/admin/pdf', () => ({ PdfSheet: () => null }));
-jest.mock('@/app/v2/_components/flows/EditReport', () => ({ EditReportSheet: jest.fn(() => null) }));
 jest.mock('@/app/v2/_components/flows/ui', () => ({
   ...jest.requireActual('@/app/v2/_components/flows/ui'),
   Sheet: ({ open, title, children }: { open: boolean; title: string; children: React.ReactNode }) =>
@@ -35,36 +41,35 @@ jest.mock('@/app/v2/_components/sites/PhotoHero', () => ({ __esModule: true, def
 beforeEach(() => {
   mockRole = 'steward';
   mockIsOwn = false;
-  jest.mocked(EditReportSheet).mockClear();
+  mockSearch = '';
+  jest.mocked(openReportEditor).mockClear();
 });
-
-function expectEditorToOpen() {
-  expect(jest.mocked(EditReportSheet).mock.calls.map(([props]) => props)).toContainEqual(
-    expect.objectContaining({ open: true, report: expect.objectContaining(mockReport) }),
-  );
-}
 
 it.each([
   ['steward', true],
   ['admin', false],
-] as const)('(#373 AT1) opens the report editor from the V2 report page as %s', async (role, isOwn) => {
+] as const)('(#373 AT1, F52 AT1) opens the editor on every activation of the v2 report action for %s', async (role, isOwn) => {
   const user = userEvent.setup();
   mockRole = role;
   mockIsOwn = isOwn;
   render(<ReportDetailPage />);
   const editButton = screen.getByRole('button', { name: 'Edit report' });
-  expect(editButton).toHaveTextContent(/^Edit report$/);
 
   screen.getByRole('link', { name: 'View site page' }).focus();
   await user.tab();
   expect(editButton).toHaveFocus();
   await user.keyboard('{Enter}');
-  expectEditorToOpen();
+  expect(openReportEditor).toHaveBeenCalledTimes(1);
+  expect(openReportEditor).toHaveBeenLastCalledWith(expect.objectContaining(mockReport), '/v2/reports/42');
+  await user.click(editButton);
+  expect(openReportEditor).toHaveBeenCalledTimes(2);
+  expect(openReportEditor).toHaveBeenLastCalledWith(expect.objectContaining(mockReport), '/v2/reports/42');
 });
 
-it('(#373 AT1) opens the report editor from the V2 admin menu', async () => {
+it('(#373 AT1, F52 AT1) reopens the admin editor and keeps the inactive report view as its return path', async () => {
   const user = userEvent.setup();
   mockRole = 'admin';
+  mockSearch = 'includeInactive=1';
   render(<ReportDetailPage />);
   const manageButton = screen.getByRole('button', { name: /^Manage report/ });
   screen.getByRole('button', { name: 'Edit report' }).focus();
@@ -76,15 +81,29 @@ it('(#373 AT1) opens the report editor from the V2 admin menu', async () => {
   expect(editButton).toHaveAccessibleDescription('Fix typos and wrong answers');
   await user.tab();
   expect(editButton).toHaveFocus();
-  await user.keyboard(' ');
-  expectEditorToOpen();
+  await user.keyboard('[Space]');
+  expect(openReportEditor).toHaveBeenCalledTimes(1);
+  expect(openReportEditor).toHaveBeenLastCalledWith(expect.objectContaining(mockReport), '/v2/reports/42?includeInactive=1');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  await user.click(manageButton);
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Edit report' }));
+  expect(openReportEditor).toHaveBeenCalledTimes(2);
 });
 
-it('(#373 AT1) hides both edit entry points on the V2 report page from a steward who does not own the report', () => {
+it('(F52 AT1) returns to the site when the editor is opened from the site timeline', async () => {
+  const user = userEvent.setup();
+  mockRole = 'admin';
+  render(<AdminReportActions report={mockReport as Report} />);
+
+  await user.click(screen.getByRole('button', { name: /^Manage report/ }));
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Edit report' }));
+  expect(openReportEditor).toHaveBeenCalledWith(mockReport, '/v2/sites/Northwest');
+});
+
+it('(#373 AT1, F52 AT1) hides both edit entry points from a steward who does not own the report', () => {
   render(<ReportDetailPage />);
-  expect(screen.queryByRole('button', { name: /edit/i })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Edit report' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /^Manage report/ })).not.toBeInTheDocument();
-  expect(jest.mocked(EditReportSheet).mock.calls.map(([props]) => props.open)).toEqual([false]);
 });
 
 it('(GL-08 AT1) renders report values and notes as safe external links and keeps internal site navigation', () => {

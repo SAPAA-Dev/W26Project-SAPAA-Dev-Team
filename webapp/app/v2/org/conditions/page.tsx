@@ -56,7 +56,7 @@ export default function OrgConditionsPage() {
       <PageHeader
         eyebrow="Organization"
         title="Site conditions"
-        back={<Link href="/v2/org" className={btn.onPhoto}>Admin</Link>}
+        back={<Link href="/v2/org" className={btn.onPhoto}>Organization</Link>}
         action={<Link href="/v2/org/work-orders" className={btn.onPhoto}>Work orders</Link>}
       />
       <main className="mx-auto max-w-3xl px-4 pt-4 md:px-8" style={tabBarPadding}>

@@ -29,6 +29,8 @@ import { createClient, createServerSupabase } from "@/utils/supabase/server";
 import { POST } from "../../app/api/s3/presign/route";
 import { GET } from "../../app/api/gallery/route";
 
+const galleryRequest = () => new Request("http://localhost/api/gallery");
+
 const mockGetSignedUrl = getSignedUrl as jest.Mock;
 const mockCreateClient = createClient as jest.Mock;
 const mockCreateServerSupabase = createServerSupabase as jest.Mock;
@@ -437,7 +439,7 @@ describe("Acceptance Test 2 – Image metadata is stored in the database", () =>
   it("gallery returns attachments with DB metadata fields populated", async () => {
     mockGetSignedUrl.mockResolvedValue("https://s3.amazonaws.com/signed-url");
 
-    const res = await GET();
+    const res = await GET(galleryRequest());
     const body = await parseBody(res);
 
     expect(res.status).toBe(200);
@@ -456,7 +458,7 @@ describe("Acceptance Test 2 – Image metadata is stored in the database", () =>
   it("gallery links each image to its site name from the database", async () => {
     mockGetSignedUrl.mockResolvedValue("https://s3.amazonaws.com/signed-url");
 
-    const res = await GET();
+    const res = await GET(galleryRequest());
     const body = await parseBody(res);
 
     const item1 = body.items.find((i) => i.site_id === "site-1");
@@ -482,7 +484,7 @@ describe("Acceptance Test 3 – Uploaded images are accessible through the appli
       "https://s3.amazonaws.com/bucket/key?X-Amz-Signature=abc"
     );
 
-    const res = await GET();
+    const res = await GET(galleryRequest());
     const body = await parseBody(res);
 
     expect(res.status).toBe(200);
@@ -497,7 +499,7 @@ describe("Acceptance Test 3 – Uploaded images are accessible through the appli
       .mockResolvedValueOnce("https://s3.amazonaws.com/valid-url")
       .mockRejectedValueOnce(new Error("S3 error"));
 
-    const res = await GET();
+    const res = await GET(galleryRequest());
     const body = await parseBody(res);
 
     expect(res.status).toBe(200);
@@ -508,14 +510,14 @@ describe("Acceptance Test 3 – Uploaded images are accessible through the appli
   it("gallery returns 401 for unauthenticated requests", async () => {
     mockUnauthenticated();
 
-    const res = await GET();
+    const res = await GET(galleryRequest());
     expect(res.status).toBe(401);
   });
 
   it("gallery returns 403 for authenticated non-admin users", async () => {
     mockNonAdminUser();
 
-    const res = await GET();
+    const res = await GET(galleryRequest());
     expect(res.status).toBe(403);
   });
 
@@ -541,7 +543,7 @@ describe("Acceptance Test 3 – Uploaded images are accessible through the appli
       from: makeGalleryFrom(),
     });
 
-    const res = await GET();
+    const res = await GET(galleryRequest());
     expect(res.status).toBe(500);
   });
 
@@ -571,7 +573,7 @@ describe("Acceptance Test 3 – Uploaded images are accessible through the appli
   it("gallery signed URLs are valid for 1 hour", async () => {
     mockGetSignedUrl.mockResolvedValue("https://s3.amazonaws.com/signed-url");
 
-    await GET();
+    await GET(galleryRequest());
 
     expect(mockGetSignedUrl).toHaveBeenCalledWith(
       expect.anything(),

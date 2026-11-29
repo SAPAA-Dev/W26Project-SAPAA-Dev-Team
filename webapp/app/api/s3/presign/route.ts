@@ -4,13 +4,12 @@ import { createClient } from "@/utils/supabase/server";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { generateFilename } from "@/utils/media/generateFilename";
+import { PHOTO_UPLOAD_TYPES } from "@/utils/media/photoUploadTypes";
 import { isAllowedStorageKey } from "@/utils/media/storageKeys";
 import { requireReportWriter } from "@/utils/supabase/reports";
 import { s3Client } from "@/lib/s3/client";
 const BUCKET = process.env.AWS_S3_BUCKET_NAME!;
 
-// allowed file types
-const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_SIZE = 10 * 1024 * 1024; // 10MB
 
 export async function POST(request: Request) {
@@ -54,7 +53,7 @@ export async function POST(request: Request) {
     }
 
     // Validate file
-    if (!ALLOWED_TYPES.includes(contentType)) {
+    if (!PHOTO_UPLOAD_TYPES.includes(contentType)) {
       return NextResponse.json(
         { error: "Unsupported file type" },
         { status: 400 }

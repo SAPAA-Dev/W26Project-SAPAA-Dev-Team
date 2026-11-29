@@ -19,7 +19,6 @@ jest.mock('@/utils/supabase/reports', () => ({}));
 jest.mock('@/app/v2/_components/admin/SiteSheet', () => ({ SiteSheet: () => null, useArchivedSites: () => ({ data: [] }) }));
 jest.mock('@/app/v2/_components/admin/BoundaryColorSheet', () => ({ BoundaryColorSheet: () => null }));
 jest.mock('@/app/v2/_components/admin/pdf', () => ({ PdfSheet: () => null }));
-jest.mock('@/app/v2/_components/flows/EditReport', () => ({ EditReportSheet: () => null }));
 jest.mock('@/app/v2/_components/flows/ui', () => ({
   chip: jest.requireActual('@/app/v2/_components/flows/ui').chip,
   btn: {}, inputCls: '', ErrorState: () => null,

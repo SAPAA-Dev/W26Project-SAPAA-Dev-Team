@@ -1,0 +1,90 @@
+---
+title: "US 6.0.2, 6.0.3: Create, Use and Revoke a Personal Access Token"
+config:
+  theme: base
+  sequence:
+    actorMargin: 75
+    boxMargin: 12
+    diagramMarginX: 45
+    diagramMarginY: 30
+    messageMargin: 40
+    noteMargin: 16
+    mirrorActors: false
+    width: 190
+    height: 90
+  themeVariables:
+    background: "#ffffff"
+    primaryColor: "#69a8ef"
+    primaryBorderColor: "#333333"
+    primaryTextColor: "#111111"
+    actorBkg: "#69a8ef"
+    actorBorder: "#333333"
+    actorTextColor: "#111111"
+    actorLineColor: "#555555"
+    signalColor: "#333333"
+    signalTextColor: "#111111"
+    activationBkgColor: "#cdd3db"
+    activationBorderColor: "#cdd3db"
+    noteBkgColor: "#ffe344"
+    noteBorderColor: "#d4ba24"
+    noteTextColor: "#111111"
+    labelBoxBkgColor: "#ffffff"
+    labelBoxBorderColor: "#555555"
+    labelTextColor: "#111111"
+    loopTextColor: "#111111"
+    altBackground: "#ffffff"
+  themeCSS: |
+    .actor-line {
+      stroke-dasharray: 10 10 !important;
+      stroke-width: 1.25px !important;
+    }
+---
+sequenceDiagram
+    autonumber off
+    actor Admin
+    participant Page as v2 page<br/>admin/api-tokens
+    actor Client as CLI sapaa.mjs<br/>or other API client
+    participant MW as middleware.ts
+    participant API as /api/v1 route()<br/>lib/api/v1/server/<br/>auth.ts, apiTokens.ts, data.ts
+    participant Auth as Supabase Auth<br/>Admin API
+    participant DB as Supabase DB<br/>api_tokens
+
+    Note over Admin,DB: Covers US 6.0.2 and 6.0.3. Only the sha256 hash of a token is stored.<br/>RLS is on with no policy, so only the service role reads api_tokens.
+
+    Admin->>Page: Create a token with a name and an expiry date
+    Page->>API: POST /api/v1/admin/tokens (cookie session)
+    API->>API: requireCaller(): signed in and approved.<br/>createApiToken(): requireSignedInAdmin() refuses a token caller and a non-admin
+    API->>API: Check the name (1 to 100 characters) and the date (1 to 366 days ahead)
+    API->>DB: Insert name, token_hash = hashToken(token), created_by,<br/>expires_at = end of that Edmonton day
+    API-->>Page: The plain token, one time only, Cache-Control no-store
+    Page-->>Admin: Show the token once. Admin gives it to the person.
+
+    Client->>MW: GET /api/v1/data/{dataset} with Authorization: Bearer sapaa_pat_...
+    alt Method is not GET
+        MW-->>Client: 403 A token can only read data
+    else GET
+        MW->>API: Pass the request on with no cookie session check
+        API->>API: callerFromToken(): prefix check, rate limit for each address and token
+        API->>DB: Find the row by token_hash
+        API->>Auth: getUserById(created_by)
+        alt Unknown, revoked or expired token, or creator is no longer an approved admin
+            API-->>Client: 401 The token is expired or revoked
+        else Token is valid
+            API->>API: refuseTokenRequest(): allow only data, sites, reports, form and map/boundaries.<br/>Refuse me and admin/tokens.
+            API->>DB: Set last_used_at
+            API->>DB: readDataset() page of rows
+            API-->>Client: JSON with personal fields set to null, Cache-Control no-store
+        end
+    end
+
+    Admin->>Page: Revoke the token
+    Page->>API: DELETE /api/v1/admin/tokens/{id}
+    API->>API: revokeApiToken(): requireSignedInAdmin()
+    API->>DB: Find the token by id and created_by = caller
+    alt The token is not found or another admin made it
+        API-->>Page: 404 Token not found.
+    else The caller made the token
+        API->>DB: Set revoked_at where id, created_by = caller and revoked_at is null
+        API-->>Page: id
+    end
+    Note over Client,API: The next request with that token gets 401.

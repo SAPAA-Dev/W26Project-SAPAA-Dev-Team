@@ -18,6 +18,7 @@ import {
   UserRoundCog,
 } from 'lucide-react';
 import type { SiteSummary } from '@/lib/api/v1/types';
+import { neutralizeCsvFormula } from '@/lib/csv';
 import {
   archiveSite,
   getSiteDeleteImpact,
@@ -73,11 +74,11 @@ export default function AdminSiteTools({ slug, site }: { slug: string; site?: Si
         ['Date', 'Score', 'Steward', 'Naturalness Details', 'Active'],
         ...rows.map((r) => [date(r), r.naturalness_score ?? '', r.steward ?? '', r.naturalness_details ?? '', r.is_active ? 'Yes' : 'No']),
       ];
-      downloadFile(
-        `${slug}-inspections.csv`,
-        cells.map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n'),
-        'text/csv',
-      );
+      const csv = cells.map((row) => row.map((cell) => {
+        const text = neutralizeCsvFormula(String(cell));
+        return `"${text.replaceAll('"', '""')}"`;
+      }).join(',')).join('\n');
+      downloadFile(`${slug}-inspections.csv`, csv, 'text/csv');
     } else {
       downloadFile(`${slug}-inspections.json`, JSON.stringify({ site, inspections: rows }, null, 2), 'application/json');
     }
@@ -189,12 +190,13 @@ export default function AdminSiteTools({ slug, site }: { slug: string; site?: Si
             siteId={site.id}
             onSaved={({ name }) => {
               toast('Site saved.');
-              refreshSite(slug, { site: true });
               close();
-              if (name !== site.name) {
-                refreshSite(name, { site: true });
-                router.replace(`/v2/sites/${encodeURIComponent(name)}`);
-              }
+              // #620: navigate after the save action has left Next's action queue, then refetch.
+              setTimeout(() => {
+                if (name !== site.name) router.replace(`/v2/sites/${encodeURIComponent(name)}`);
+                refreshSite(slug, { site: true });
+                if (name !== site.name) refreshSite(name, { site: true });
+              });
             }}
           />
           {panel === 'links' && <LinksSheet key={site.id} onClose={close} siteId={site.id} slug={slug} />}
@@ -238,8 +240,10 @@ export default function AdminSiteTools({ slug, site }: { slug: string; site?: Si
             onDone={() => {
               setPanel(null);
               toast(`${site.name} archived. Restore it from Archived sites.`);
-              refreshSite(slug, { site: true });
-              router.push('/v2/sites');
+              setTimeout(() => {
+                router.push('/v2/sites');
+                refreshSite(slug, { site: true });
+              });
             }}
           />
         </>

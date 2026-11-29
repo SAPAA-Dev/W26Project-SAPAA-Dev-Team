@@ -107,7 +107,7 @@ export default function ProtectedRoute({
             Your account has been created successfully, but an administrator needs to review and approve your access before you can use the application.
           </p>
           <p className="text-sm text-text-muted mb-6">
-            You&apos;ll receive an email notification once you&apos;ve been approved. This typically happens within 24 hours.
+            Sign in again later to check your approval status.
           </p>
           <button
             onClick={signOut}

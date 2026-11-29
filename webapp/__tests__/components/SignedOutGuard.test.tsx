@@ -38,6 +38,25 @@ describe('SignedOutGuard (5.0.4 AT2)', () => {
       expect(redirect).not.toHaveBeenCalled();
     },
   );
+
+  it('(#675) keeps public terms open when signed out, including on browser restore', async () => {
+    window.history.pushState({}, '', '/terms');
+    const redirect = jest.fn();
+    getSession.mockResolvedValue({ data: { session: null } });
+    render(<SignedOutGuard redirect={redirect} />);
+    pageShow(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(getSession).not.toHaveBeenCalled();
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it('(#675) still checks the session on neighboring protected paths', async () => {
+    window.history.pushState({}, '', '/terms/history');
+    const redirect = jest.fn();
+    getSession.mockResolvedValue({ data: { session: null } });
+    render(<SignedOutGuard redirect={redirect} />);
+    await waitFor(() => expect(redirect).toHaveBeenCalledTimes(1));
+  });
 });
 
 it('clears the page after an account change but ignores refresh for the same account', async () => {

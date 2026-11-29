@@ -70,7 +70,7 @@ describe('AdminSitesPage', () => {
     expect(screen.getByRole('button', { name: /Try Again/i })).toBeInTheDocument();
   });
 
-  it('renders stats cards and sites after successful fetch', async () => {
+  it('(#690 AT6) labels the recent inspection count when it renders stats cards and sites', async () => {
     const mockSites = [
       { id: 1, namesite: 'Alpha', county: 'CountyA', ab_county: 10, is_active: true, inspectdate: new Date().toISOString() },
       { id: 2, namesite: 'Beta', county: 'CountyB', ab_county: 20, is_active: true, inspectdate: '1900-01-01' },
@@ -87,6 +87,7 @@ describe('AdminSitesPage', () => {
 
     // Now verify stats cards
     expect(screen.getByText('Total Sites')).toBeInTheDocument();
+    expect(screen.getByText('Inspected in the last 365 days').closest('.stat-card')).toHaveTextContent('1');
     expect(screen.getByText('Total Reports').closest('.stat-card')).toHaveTextContent('All non-archived reports');
   });
 

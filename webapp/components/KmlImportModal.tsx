@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, FileUp, Loader2, Upload, X } from 'lucide-react';
+import { createUploadFolderId } from '@/lib/uploadFolderId';
 import { createClient } from '@/utils/supabase/client';
 import { importProtectedAreasFromStorage, ImportKmlResult } from '@/utils/kml-import-actions';
 
@@ -31,13 +32,6 @@ const STAGE_LABELS: Record<Exclude<Stage, 'idle' | 'done' | 'error'>, string> = 
 function hasAcceptedExtension(filename: string): boolean {
   const lower = filename.toLowerCase();
   return ACCEPTED_EXTENSIONS.some((extension) => lower.endsWith(extension));
-}
-
-function uploadFolder(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 function safeFileName(filename: string): string {
@@ -78,10 +72,10 @@ export default function KmlImportModal({ open, onClose, onImported }: KmlImportM
       return;
     }
 
-    const path = `${BUCKET}/${uploadFolder()}/${safeFileName(file.name)}`;
     const contentType = file.name.toLowerCase().endsWith('.kmz') ? KMZ_CONTENT_TYPE : KML_CONTENT_TYPE;
 
     try {
+      const path = `${BUCKET}/${createUploadFolderId()}/${safeFileName(file.name)}`;
       setStage('uploading');
       const supabase = createClient();
       const { error: uploadError } = await supabase.storage

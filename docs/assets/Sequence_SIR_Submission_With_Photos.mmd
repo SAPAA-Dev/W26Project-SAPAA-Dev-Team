@@ -43,7 +43,7 @@ sequenceDiagram
     autonumber off
     actor Steward
     participant Page as New report page<br/>/detail/[namesite]/new-report
-    participant Actions as Server actions<br/>utils/supabase/queries.ts
+    participant Actions as Server actions<br/>utils/supabase/reports.ts,<br/>sites.ts, media.ts
     participant Presign as POST /api/s3/presign
     participant DB as Supabase DB
     participant S3 as AWS S3

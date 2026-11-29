@@ -50,10 +50,13 @@ export async function getAuthState(): Promise<AuthState> {
 // Subscribe to auth changes. onAuthStateChange already emits SIGNED_IN and SIGNED_OUT
 // for login() and logout(), so there is no second list of listeners to notify.
 export function subscribeToAuth(callback: (state: AuthState) => void): () => void {
-  getAuthState().then(callback);
+  let subscribed = true;
+  let hasConfirmedState = false;
 
-  // Listen to Supabase auth state changes
-  const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+  // An empty startup read can be temporary. A session or an auth change takes precedence.
+  const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    if (!subscribed || (event === 'INITIAL_SESSION' && hasConfirmedState)) return;
+    hasConfirmedState = event !== 'INITIAL_SESSION' || Boolean(session?.user);
     if (session?.user) {
       const user: User = {
         id: session.user.id,
@@ -65,7 +68,18 @@ export function subscribeToAuth(callback: (state: AuthState) => void): () => voi
     }
   });
 
+  getAuthState()
+    .then((state) => {
+      if (!subscribed || hasConfirmedState) return;
+      hasConfirmedState = state.isAuthenticated;
+      return callback(state);
+    })
+    .catch((error: unknown) => {
+      console.error('Failed to notify auth subscriber', error);
+    });
+
   return () => {
+    subscribed = false;
     subscription.unsubscribe();
   };
 }

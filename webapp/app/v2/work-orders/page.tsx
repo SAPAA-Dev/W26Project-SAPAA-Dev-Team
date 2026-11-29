@@ -326,7 +326,7 @@ function ReportDoneSheet({ order, onClose, onDone }: { order: ClockedWorkOrder; 
         <div className="flex flex-col gap-1">
           <span className="text-[15px] font-semibold">After photo</span>
           <div className="flex flex-wrap items-center gap-3">
-            <label className={`${btn.secondary} min-h-11 cursor-pointer px-4 text-[15px]`}>
+            <label className={`${btn.secondary} focus-control min-h-11 cursor-pointer px-4 text-[15px]`}>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/heic,image/heif"

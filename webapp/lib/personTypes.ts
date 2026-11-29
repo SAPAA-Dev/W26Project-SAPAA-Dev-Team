@@ -165,6 +165,7 @@ export interface PersonProfile {
   membership: MembershipStatus;
   termsAcceptances: TermsAcceptance[];
   acceptedTermsThisYear: boolean;
+  termsYear?: number;
   /** The member chose to show their emails and phones in the members roster. */
   shareContactWithMembers: boolean;
   /** Derived from the logins: administrator if any login is an approved admin; super_user if also flagged. */

@@ -30,11 +30,10 @@ it('(1.0.7 AT1) Manage lists People for an admin, next to Accounts', () => {
   expect(link).toHaveTextContent('Member numbers, merge duplicates');
 });
 
-it('(1.0.7 MA-entry) Manage lists Membership settings for an admin', () => {
+it('(1.0.7 MA-entry, #690 AT2) Manage lists Membership settings for an admin with the default flags', () => {
   render(<ManageView />);
-  const link = screen.getByRole('link', { name: /^Membership settings/ });
+  const link = screen.getByRole('link', { name: 'Membership settings Levels and custom fields' });
   expect(link).toHaveAttribute('href', '/v2/admin/membership');
-  expect(link).toHaveTextContent('Levels, custom fields and groups');
 });
 
 it('(1.0.7 MA-entry) Manage shows no Membership settings row to a steward', () => {

@@ -9,6 +9,7 @@ const describeDatabase = process.env.SUPABASE_LOCAL_URL && database ? describe :
 const migrations = [
   '20261120173041_remove_unlinked_organization.sql',
   '20261120183510_rename_organization.sql',
+  '20261127020000_record_organization_history.sql',
 ].map((name) => readFileSync(path.join(__dirname, '../../supabase/migrations', name), 'utf8')).join('\n');
 
 function runSql(script: string): string[] {
@@ -139,5 +140,96 @@ describeDatabase('Manage organizations (F023)', () => {
       select pg_temp.try_remove(id, admin) from removal_targets cross join removal_actors where kind = 'unlinked';
       select count(*) from public.organizations where id = (select id from removal_targets where kind = 'unlinked');
     `)).toEqual(['f|f', 'PT403', '1']);
+  });
+});
+
+describeDatabase('Record organization history (#546)', () => {
+  it('records a rename and a removal and keeps both after the organization is removed', () => {
+    expect(runSql(`
+      ${setup}
+      set local role service_role;
+      select pg_temp.try_rename(id, 'F023 renamed ' || id, super_user)
+      from removal_targets cross join removal_actors where kind = 'unlinked';
+      select pg_temp.try_remove(id, super_user) from removal_targets cross join removal_actors where kind = 'unlinked';
+      select count(*) from public.organizations where id = (select id from removal_targets where kind = 'unlinked');
+      select history.action
+        || '|' || (history.previous_name like 'F023 unlinked %')::text
+        || '|' || (history.previous_name = 'F023 renamed ' || target.id)::text
+        || '|' || coalesce((history.new_name = 'F023 renamed ' || target.id)::text, 'null')
+        || '|' || (history.actor = super_user)::text
+        || '|' || (history.created_at is not null)::text
+      from public.organization_history as history
+      join removal_targets as target on target.id = history.organization_id
+      cross join removal_actors
+      where target.kind = 'unlinked'
+      order by history.id;
+    `)).toEqual([
+      'renamed', 'removed', '0',
+      'rename|true|false|true|true|true',
+      'remove|false|true|null|true|true',
+    ]);
+  });
+
+  it('records nothing for a refused rename or removal, or for an unchanged name', () => {
+    expect(runSql(`
+      ${setup}
+      set local role service_role;
+      select pg_temp.try_rename(id, 'Unauthorized rename', admin)
+      from removal_targets cross join removal_actors where kind = 'unlinked';
+      select pg_temp.try_rename(target.id, lower(existing.name), super_user)
+      from removal_targets as target cross join removal_actors
+      join removal_targets as other on other.kind = 'site'
+      join public.organizations as existing on existing.id = other.id
+      where target.kind = 'unlinked';
+      select pg_temp.try_rename(id, ' padded', super_user)
+      from removal_targets cross join removal_actors where kind = 'unlinked';
+      select pg_temp.try_rename(target.id, organization.name, super_user)
+      from removal_targets as target cross join removal_actors
+      join public.organizations as organization on organization.id = target.id
+      where target.kind = 'unlinked';
+      select pg_temp.try_remove(id, admin) from removal_targets cross join removal_actors where kind = 'unlinked';
+      select pg_temp.try_remove(id, super_user) from removal_targets cross join removal_actors where kind = 'site';
+      select count(*) from public.organization_history where organization_id in (select id from removal_targets);
+    `)).toEqual(['PT403', 'PT409', 'PT400', 'renamed', 'PT403', 'PT409', '0']);
+  });
+
+  it('rolls back the change when the history row cannot be written', () => {
+    expect(runSql(`
+      ${setup}
+      create function pg_temp.reject_history() returns trigger language plpgsql as $$
+      begin raise check_violation using message = 'History refused'; end;
+      $$;
+      create trigger reject_history before insert on public.organization_history
+        for each row execute function pg_temp.reject_history();
+      create function pg_temp.try_change(statement text) returns text language plpgsql as $$
+      begin
+        execute statement;
+        return 'changed';
+      exception when check_violation then
+        return sqlstate;
+      end;
+      $$;
+      set local role service_role;
+      select pg_temp.try_change(format('select public.rename_organization(%s, %L, %L)', id, 'F023 refused rename', super_user))
+      from removal_targets cross join removal_actors where kind = 'unlinked';
+      select pg_temp.try_change(format('select public.remove_unlinked_organization(%s, %L)', id, super_user))
+      from removal_targets cross join removal_actors where kind = 'unlinked';
+      select name like 'F023 unlinked %' from public.organizations
+      where id = (select id from removal_targets where kind = 'unlinked');
+    `)).toEqual(['23514', '23514', 't']);
+  });
+
+  it('keeps the history away from client roles and lets only the server read it', () => {
+    expect(runSql(`
+      select relrowsecurity from pg_class where oid = 'public.organization_history'::regclass;
+      select string_agg(role || ':' || privilege || ':' || has_table_privilege(role::name, 'public.organization_history', privilege)::text, ',' order by role, privilege)
+      from (values ('anon'), ('authenticated'), ('service_role')) as roles(role)
+      cross join (values ('select'), ('insert'), ('update'), ('delete')) as privileges(privilege);
+    `)).toEqual([
+      't',
+      'anon:delete:false,anon:insert:false,anon:select:false,anon:update:false,'
+        + 'authenticated:delete:false,authenticated:insert:false,authenticated:select:false,authenticated:update:false,'
+        + 'service_role:delete:false,service_role:insert:false,service_role:select:true,service_role:update:false',
+    ]);
   });
 });

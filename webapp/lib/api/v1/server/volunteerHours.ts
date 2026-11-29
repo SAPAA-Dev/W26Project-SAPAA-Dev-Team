@@ -11,6 +11,12 @@ type EntryRow = {
   work_orders: { title: string; sites_pa: { namesite: string } | null } | null;
 };
 
+type VolunteerLogin = {
+  auth_user_id: string;
+  person_id: number;
+  people: { display_name: string } | null;
+};
+
 const dateValue = (value: string | null, name: string) => {
   const date = new Date(`${value}T00:00:00Z`);
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-') ||
@@ -59,22 +65,23 @@ export async function volunteerHours(caller: Caller, request: Request, now = new
       .range(from, to),
   );
   const userIds = [...new Set(entries.map((entry) => entry.user_id))];
-  const names = new Map<string, string>();
+  const personByLogin = new Map<string, VolunteerLogin>();
   // Bound the URL length of the ID filter. A range can include more than one page of volunteers.
   for (let index = 0; index < userIds.length; index += 100) {
-    const { data, error } = await db().from('people')
-      .select('auth_user_id, display_name')
+    const { data, error } = await db().from('person_logins')
+      .select('auth_user_id, person_id, people(display_name)')
       .in('auth_user_id', userIds.slice(index, index + 100));
     if (error) throw new Error(error.message);
-    for (const person of data ?? []) names.set(person.auth_user_id, person.display_name);
+    for (const login of (data ?? []) as unknown as VolunteerLogin[]) personByLogin.set(login.auth_user_id, login);
   }
 
   const completed = new Map<string, VolunteerHoursReport['completed'][number]>();
   const running: VolunteerHoursReport['running'] = [];
   for (const entry of entries) {
+    const person = personByLogin.get(entry.user_id);
     const contribution = {
       userId: entry.user_id,
-      personName: names.get(entry.user_id) ?? 'Unknown volunteer',
+      personName: person?.people?.display_name ?? 'Unknown volunteer',
       workOrderId: entry.work_order_id,
       workOrderTitle: entry.work_orders?.title ?? `Work order #${entry.work_order_id}`,
       siteName: entry.work_orders?.sites_pa?.namesite ?? null,
@@ -88,9 +95,9 @@ export async function volunteerHours(caller: Caller, request: Request, now = new
       continue;
     }
     const minutes = wholeMinutes(entry.clocked_in_at, Date.parse(entry.clocked_out_at));
-    const key = `${entry.user_id}:${entry.work_order_id}`;
+    const key = `${person?.person_id ?? entry.user_id}:${entry.work_order_id}`;
     const current = completed.get(key);
-    completed.set(key, { ...contribution, minutes: (current?.minutes ?? 0) + minutes });
+    completed.set(key, { ...(current ?? contribution), minutes: (current?.minutes ?? 0) + minutes });
   }
   const completedRows = [...completed.values()];
   return { startDate, endDate, totalMinutes: completedRows.reduce((total, row) => total + row.minutes, 0), completed: completedRows, running };

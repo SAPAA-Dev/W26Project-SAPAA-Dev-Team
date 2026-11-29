@@ -43,6 +43,7 @@ import { boundaryFilterOptions, CARD_STATUS_OPTIONS, countyFilterOptions, defaul
 import MapAreaFilters from '@/components/map/MapAreaFilters';
 import MapSearchInput from '@/components/map/MapSearchInput';
 import { availableProtectedAreas } from '@/lib/sites/availableProtectedAreas';
+import { MAX_SITE_NAME_LENGTH } from '@/lib/sites/name';
 
 type UnifiedSite = SiteSummary;
 
@@ -288,12 +289,18 @@ export default function AdminSitesPage() {
       const currentSite = sites.find((s) => s.id === data.id);
       const result = await updateSite(data.id, data.namesite, data.ab_county, data.protected_area_id);
       if (!result.ok) throw new Error(result.error);
-      // The name, county and area are saved now, so show them even if the status change fails.
+      // Show the saved details even if the status change fails.
       const countyObj = counties.find((c) => c.id === data.ab_county);
       setSites((prev) =>
         prev.map((s) =>
           s.id === data.id
-            ? { ...s, namesite: data.namesite, ab_county: data.ab_county, county: countyObj?.county ?? null, protected_area_id: data.protected_area_id }
+            ? {
+                ...s,
+                namesite: data.namesite.length > MAX_SITE_NAME_LENGTH ? s.namesite : data.namesite,
+                ab_county: data.ab_county,
+                county: countyObj?.county ?? null,
+                protected_area_id: data.protected_area_id,
+              }
             : s
         )
       );
@@ -517,7 +524,7 @@ const handleCloseArchive = () => {
               },
               {
                 icon: <TrendingUp className="w-5 h-5 text-success-ink" />,
-                label: 'Active over 365 Days',
+                label: 'Inspected in the last 365 days',
                 value: stats.activeThisYear,
                 tooltip: 'Sites inspected within the last 365 days, considered actively monitored.',
                 bg: 'bg-success-surface', border: 'border-success-ink/20',

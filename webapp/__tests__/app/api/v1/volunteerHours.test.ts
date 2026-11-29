@@ -64,8 +64,8 @@ describe('volunteer hours report (US 13.0.1)', () => {
         work_orders: { title: 'Clear trail', sites_pa: { namesite: 'Riverside' } },
       }),
     ] });
-    queue('people', 'select', { data: [
-      { auth_user_id: 'u1', display_name: 'Jamie Rivera' },
+    queue('person_logins', 'select', { data: [
+      { auth_user_id: 'u1', person_id: 7, people: { display_name: 'Jamie Rivera' } },
     ] });
 
     await expect(volunteerHours(admin, request('2026-11-01', '2026-11-07'))).resolves.toEqual({
@@ -85,7 +85,7 @@ describe('volunteer hours report (US 13.0.1)', () => {
       entry({ user_id: 'u2', clocked_out_at: '2026-11-06T16:15:00.000Z' }),
       entry({ clocked_in_at: '2026-11-06T18:00:00.000Z', clocked_out_at: '2026-11-06T18:30:00.000Z' }),
     ] });
-    queue('people', 'select', { data: [{ auth_user_id: 'u1', display_name: 'Jamie Rivera' }] });
+    queue('person_logins', 'select', { data: [{ auth_user_id: 'u1', person_id: 7, people: { display_name: 'Jamie Rivera' } }] });
     const report = await volunteerHours(admin, request('2026-11-06', '2026-11-06'));
     expect(report.totalMinutes).toBe(135);
     expect(report.completed).toEqual([
@@ -110,12 +110,33 @@ describe('volunteer hours report (US 13.0.1)', () => {
     expectClockInRange('2026-03-09', '2026-03-10');
   });
 
+  it('(13.0.1 AT1, #676) groups two merged logins by person and work order', async () => {
+    queue('work_order_time_entries', 'select', { data: [
+      entry(),
+      entry({ user_id: 'u2', clocked_in_at: '2026-11-06T18:00:00Z', clocked_out_at: '2026-11-06T18:30:00Z' }),
+      entry({ user_id: 'u3', clocked_in_at: '2026-11-06T19:00:00Z', clocked_out_at: '2026-11-06T19:15:00Z' }),
+    ] });
+    queue('person_logins', 'select', { data: [
+      { auth_user_id: 'u1', person_id: 7, people: { display_name: 'Jamie Rivera' } },
+      { auth_user_id: 'u2', person_id: 7, people: { display_name: 'Jamie Rivera' } },
+      { auth_user_id: 'u3', person_id: 8, people: { display_name: 'Jamie Rivera' } },
+    ] });
+
+    const report = await volunteerHours(admin, request('2026-11-06', '2026-11-06'));
+
+    expect(report.totalMinutes).toBe(135);
+    expect(report.completed).toEqual([
+      expect.objectContaining({ userId: 'u1', personName: 'Jamie Rivera', workOrderId: 5, minutes: 120 }),
+      expect.objectContaining({ userId: 'u3', personName: 'Jamie Rivera', workOrderId: 5, minutes: 15 }),
+    ]);
+  });
+
   it('(13.0.1 AT2) lists a running clock beside completed work without changing the total', async () => {
     queue('work_order_time_entries', 'select', { data: [
       entry(),
       entry({ clocked_in_at: '2026-11-06T18:00:00.000Z', clocked_out_at: null }),
     ] });
-    queue('people', 'select', { data: [{ auth_user_id: 'u1', display_name: 'Jamie Rivera' }] });
+    queue('person_logins', 'select', { data: [{ auth_user_id: 'u1', person_id: 7, people: { display_name: 'Jamie Rivera' } }] });
 
     const report = await volunteerHours(admin, request('2026-11-01', '2026-11-07'), new Date('2026-11-06T18:15:00.000Z'));
 

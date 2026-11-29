@@ -118,7 +118,9 @@ it('(11.0.1 AT1) returns the schedule action and party history only for the admi
   read('organization_admins', [{ organization_id: 3 }]);
   read('work_parties', [party]);
   const response = await getOrganizationParties(request('org/work-parties'), undefined);
-  expect(await response.json()).toMatchObject({ schedulableOrderIds: [42], parties: [{ id: 23 }] });
+  expect(await response.json()).toMatchObject({
+    schedulableOrderIds: [42], parties: [{ id: 23 }], hasOrganizationAdminAccess: true,
+  });
   expectFilter('organization_admins', 'eq', 'user_id', 'caller');
   expectFilter('work_orders', 'in', 'sites_pa.organization_id', [3]);
   expectFilter('work_parties', 'in', 'organization_id', [3]);
@@ -163,6 +165,57 @@ it('(11.0.1 AT1) hides the schedule action before organization memberships are i
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ schedulableOrderIds: [], parties: [] });
   expect(queryCalls.some((call) => call.table === 'work_parties')).toBe(false);
+});
+
+it('(#677, 11.0.1 AT1) reports missing membership when the work party table exists', async () => {
+  read('organization_admins', []);
+  read('work_parties', []);
+
+  const response = await getOrganizationParties(request('org/work-parties'), undefined);
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ schedulableOrderIds: [], parties: [], hasOrganizationAdminAccess: false });
+  expectFilter('organization_admins', 'eq', 'user_id', 'caller');
+  expect(queryCalls.filter((call) => call.table !== 'organization_admins')).toEqual([
+    { table: 'work_parties', method: 'select', values: ['id'] },
+    { table: 'work_parties', method: 'limit', values: [0] },
+  ]);
+});
+
+it('(#677, 11.0.1 AT1) keeps the old response for zero memberships before the work party table is installed', async () => {
+  read('organization_admins', []);
+  reads.set('work_parties', {
+    data: null,
+    error: { code: 'PGRST205', message: "Could not find the table 'public.work_parties' in the schema cache" },
+  });
+
+  const response = await getOrganizationParties(request('org/work-parties'), undefined);
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ schedulableOrderIds: [], parties: [] });
+  expectFilter('work_parties', 'limit', 0);
+});
+
+it.each([
+  ['query error', { code: '42501', message: 'Permission denied' }],
+  ['request timeout', { code: '', message: 'TimeoutError: The operation timed out' }],
+])('(#677, 11.0.1 AT1) keeps the old response when the work party table check gets a %s', async (_failure, error) => {
+  read('organization_admins', []);
+  reads.set('work_parties', { data: null, error });
+
+  const response = await getOrganizationParties(request('org/work-parties'), undefined);
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ schedulableOrderIds: [], parties: [] });
+});
+
+it.each([['steward', true], ['admin', false]])('(#677, 11.0.1 AT1) refuses role %s with approval %s before reading scheduling access', async (role, approved) => {
+  caller(role, approved);
+
+  const response = await getOrganizationParties(request('org/work-parties'), undefined);
+
+  expect(response.status).toBe(403);
+  expect(queryCalls).toEqual([]);
 });
 
 it('(11.0.1 AT1) refuses a volunteer, a user awaiting approval, and an admin outside the organization', async () => {

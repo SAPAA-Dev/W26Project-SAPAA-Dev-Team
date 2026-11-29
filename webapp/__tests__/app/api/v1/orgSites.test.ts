@@ -1,4 +1,5 @@
 /** @jest-environment node */
+const mockGetUser = jest.fn();
 const mockFindSite = jest.fn();
 const results: Record<string, jest.Mock> = {};
 const calls: { table: string; op: string; args: unknown[] }[] = [];
@@ -19,12 +20,13 @@ function chain(table: string) {
   });
   return proxy;
 }
-jest.mock('@/lib/api/v1/server/db', () => ({
-  ...jest.requireActual('@/lib/api/v1/server/db'),
-  db: () => ({ from: (t: string) => chain(t) }),
+jest.mock('@/utils/supabase/server', () => ({
+  createClient: async () => ({ auth: { getUser: mockGetUser } }),
+  createServerSupabase: () => ({ from: (table: string) => chain(table) }),
 }));
 jest.mock('@/lib/api/v1/server/sites', () => ({ findSite: (...a: unknown[]) => mockFindSite(...a) }));
 
+import { POST } from '@/app/api/v1/org/sites/route';
 import { HttpError, type Caller } from '@/lib/api/v1/server/auth';
 import { createOrgSite, listOrganizations, listOrgSites, saveSiteBoundary } from '@/lib/api/v1/server/orgSites';
 
@@ -41,12 +43,23 @@ const status = async (p: Promise<unknown>) => {
 const on = (key: string, value: unknown) => (results[key] = jest.fn().mockReturnValue(value));
 const sawWrite = (table: string, op: string) => calls.some((c) => c.table === table && c.op === op);
 
+function postSite(name: string) {
+  return POST(new Request('http://localhost/api/v1/org/sites', {
+    method: 'POST',
+    body: JSON.stringify({ name, organizationId: 1 }),
+  }), undefined);
+}
+
 const ring = [[-113.5, 53.5], [-113.4, 53.5], [-113.4, 53.6], [-113.5, 53.5]];
 const geometry = { type: 'MultiPolygon', coordinates: [[ring]] };
 
 beforeEach(() => {
   calls.length = 0;
   for (const k of Object.keys(results)) delete results[k];
+  mockGetUser.mockReset().mockResolvedValue({
+    data: { user: { id: admin.userId, app_metadata: { role: 'admin', authenticated: true } } },
+    error: null,
+  });
   mockFindSite.mockReset().mockResolvedValue({ id: 9, namesite: 'Bunchberry Meadows' });
 });
 
@@ -54,8 +67,9 @@ describe('add a site by hand (US 8.0.2)', () => {
   it('(US 8.0.2) saves the site for the organization with no government ID and returns it (AT1, AT2)', async () => {
     on('organizations.select', { data: { id: 1 }, error: null });
     on('sites_pa.insert', { data: { id: 9, namesite: 'Bunchberry Meadows', organization_id: 1, protected_area_id: null }, error: null });
-    const site = await createOrgSite(admin, { name: '  Bunchberry Meadows ', organizationId: 1 });
-    expect(site).toEqual({ id: 9, slug: 'Bunchberry Meadows', name: 'Bunchberry Meadows', organizationId: 1, hasBoundary: false });
+    const response = await postSite('  Bunchberry Meadows ');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ id: 9, slug: 'Bunchberry Meadows', name: 'Bunchberry Meadows', organizationId: 1, hasBoundary: false });
     const insert = calls.find((c) => c.op === 'insert')!.args[0];
     expect(insert).toEqual({ namesite: 'Bunchberry Meadows', is_active: true, organization_id: 1, ab_county: null, protected_area_id: null });
   });
@@ -86,16 +100,44 @@ describe('add a site by hand (US 8.0.2)', () => {
     }
   );
 
-  it('(US 8.0.2) refuses a bad organization, a duplicate name, a non-object body and non-admins', async () => {
+  it('(US 8.0.2) refuses a bad organization, a non-object body and non-admins', async () => {
     expect(await status(createOrgSite(admin, { name: 'A', organizationId: 'x' }))).toBe(400);
     on('organizations.select', { data: null, error: null });
     expect(await status(createOrgSite(admin, { name: 'A', organizationId: 99 }))).toBe(400);
-    on('organizations.select', { data: { id: 1 }, error: null });
-    on('sites_pa.insert', { data: null, error: { code: '23505', message: 'dup' } });
-    expect(await status(createOrgSite(admin, { name: 'A', organizationId: 1 }))).toBe(409);
     expect(await status(createOrgSite(admin, [1]))).toBe(400);
     for (const call of [() => createOrgSite(steward, { name: 'A', organizationId: 1 }), () => listOrgSites(steward, new Request('http://x/a')), () => listOrganizations(steward)]) {
       expect(await status(call())).toBe(403);
+    }
+  });
+
+  it.each([
+    ['W26_sites-pa_namesite_key', 'A site with this name already exists.'],
+    ['W26_sites-pa_pkey', 'The site could not be saved because of a database ID conflict. Ask a developer to resync the site ID counter.'],
+  ])('(US 8.0.2 AT1, #634) returns HTTP 409 with the message for %s', async (constraint, message) => {
+    on('organizations.select', { data: { id: 1 }, error: null });
+    on('sites_pa.insert', {
+      data: null,
+      error: { code: '23505', message: `duplicate key value violates unique constraint "${constraint}"` },
+    });
+
+    const response = await postSite('Alder');
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: message });
+  });
+
+  it('(US 8.0.2 AT1, #634) keeps a generic response for other database write errors', async () => {
+    const errorLog = jest.spyOn(console, 'error').mockImplementation(() => {});
+    on('organizations.select', { data: { id: 1 }, error: null });
+    on('sites_pa.insert', { data: null, error: { code: '23503', message: 'Organization foreign key conflict' } });
+
+    try {
+      const response = await postSite('Alder');
+
+      expect(response.status).toBe(500);
+      expect(await response.json()).toEqual({ error: 'Something went wrong.' });
+    } finally {
+      errorLog.mockRestore();
     }
   });
 
@@ -148,6 +190,26 @@ describe('save a site boundary (US 8.0.3)', () => {
 
 describe('read back an organization site (US 8.0.2)', () => {
   const organizationSitesRequest = () => new Request('http://x/api/v1/org/sites?organization=1');
+
+  it('(#678) returns all the organization sites with the same filter and order on each page', async () => {
+    const rows = Array.from({ length: 1001 }, (_, index) => ({
+      id: index + 1, namesite: `Site ${String(index).padStart(4, '0')}`,
+      organization_id: 1, protected_area_id: null,
+    }));
+    on('sites_pa.select', { data: [], error: null })
+      .mockReturnValueOnce({ data: rows.slice(0, 1000), error: null })
+      .mockReturnValueOnce({ data: rows.slice(1000), error: null });
+
+    const list = await listOrgSites(admin, organizationSitesRequest());
+
+    expect(list.map((site) => site.id)).toEqual(rows.map((site) => site.id));
+    expect(calls.filter((call) => call.op === 'range').map((call) => call.args))
+      .toEqual([[0, 999], [1000, 1999]]);
+    expect(calls.filter((call) => call.op === 'order').map((call) => call.args))
+      .toEqual([['namesite'], ['id'], ['namesite'], ['id']]);
+    expect(calls.filter((call) => call.op === 'eq').map((call) => call.args))
+      .toEqual([['organization_id', 1], ['organization_id', 1]]);
+  });
 
   it('(US 8.0.2) reads the saved site back without a government ID (AT2)', async () => {
     const row = { id: 9, namesite: 'Bunchberry Meadows', organization_id: 1, protected_area_id: null };

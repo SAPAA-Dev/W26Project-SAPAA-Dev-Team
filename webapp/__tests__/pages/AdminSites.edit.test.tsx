@@ -57,7 +57,7 @@ describe('AdminSitesPage – Edit Site (US 2.0.5)', () => {
     expect(screen.getByTestId('edit-site-button-2')).toBeInTheDocument();
   });
 
-  it('opens edit modal when pencil button is clicked (2.0.5 AT1)', async () => {
+  it('opens the edit modal with a 200-character name limit (2.0.5 AT1, #689)', async () => {
     const mockSites = [
       { id: 1, namesite: 'Alpha', county: 'CountyA', ab_county: 10, inspectdate: new Date().toISOString(), is_active: true },
     ];
@@ -75,6 +75,7 @@ describe('AdminSitesPage – Edit Site (US 2.0.5)', () => {
     await waitFor(() => {
       expect(screen.getByTestId('edit-site-modal')).toBeInTheDocument();
       expect(screen.getByTestId('edit-site-name-input')).toHaveValue('Alpha');
+      expect(screen.getByTestId('edit-site-name-input')).toHaveAttribute('maxlength', '200');
     });
   });
 
@@ -116,7 +117,7 @@ describe('AdminSitesPage – Edit Site (US 2.0.5)', () => {
 
     // Change name
     const nameInput = screen.getByTestId('edit-site-name-input');
-    fireEvent.change(nameInput, { target: { value: 'Alpha Renamed' } });
+    fireEvent.change(nameInput, { target: { value: '  Alpha Renamed  ' } });
 
     // Save
     fireEvent.click(screen.getByTestId('edit-site-save-button'));
@@ -126,6 +127,31 @@ describe('AdminSitesPage – Edit Site (US 2.0.5)', () => {
       expect(screen.queryByTestId('edit-site-modal')).not.toBeInTheDocument();
       expect(screen.getByText('Alpha Renamed')).toBeInTheDocument();
     });
+  });
+
+  it('keeps the saved address of a longer existing name after a county edit (2.0.5 AT1, #689)', async () => {
+    const name = 'A'.repeat(201);
+    const savedName = ` ${name} `;
+    jest.mocked(supabaseQueries.getAllSites).mockResolvedValue([
+      { id: 1, namesite: savedName, county: 'CountyA', ab_county: 10, inspectdate: null, is_active: true, archived_at: null },
+    ]);
+    jest.mocked(supabaseQueries.getCounties).mockResolvedValue([{ id: 10, county: 'CountyA' }]);
+    jest.mocked(supabaseQueries.updateSite).mockResolvedValue({ ok: true });
+
+    render(<AdminSitesPage />);
+    fireEvent.click(await screen.findByTestId('edit-site-button-1'));
+    expect(screen.getByTestId('edit-site-name-input')).toHaveValue(savedName);
+    fireEvent.click(screen.getByTestId('edit-site-county-clear'));
+    fireEvent.click(screen.getByTestId('edit-site-save-button'));
+
+    await waitFor(() => expect(screen.queryByTestId('edit-site-modal')).not.toBeInTheDocument());
+    expect(supabaseQueries.updateSite).toHaveBeenCalledWith(1, name, null, null);
+    const card = screen.getByRole('button', { name: new RegExp(name) });
+    expect(card).not.toHaveTextContent('CountyA');
+    fireEvent.click(card);
+    expect(mockPush).toHaveBeenLastCalledWith(`/admin/sites/${encodeURIComponent(savedName)}`);
+    fireEvent.click(screen.getByTestId('user-view-button-1'));
+    expect(mockPush).toHaveBeenLastCalledWith(`/detail/${encodeURIComponent(savedName)}`);
   });
 
   it('updates county via edit modal and reflects change on card (2.0.5 AT1)', async () => {

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import AdminArchivedReports from '@/app/v2/_components/admin/AdminArchivedReports';
-import { getArchivedSiteInspectionReports, type ArchivedSiteInspectionReport } from '@/utils/supabase/reports';
+import { getArchivedSiteInspectionReports, restoreSiteInspectionReport, type ArchivedSiteInspectionReport } from '@/utils/supabase/reports';
 import { invalidate } from '@/app/v2/_lib/useApi';
 import { formatDate } from '@/lib/dates';
 
@@ -58,6 +58,28 @@ it('(F019a AT2) does not show note details for an archive without a reason', asy
   await screen.findByText('Report 2026-041');
   expect(screen.queryByText('Reason for archive')).not.toBeInTheDocument();
   expect(screen.queryByText(/Recorded by/)).not.toBeInTheDocument();
+});
+
+it('(#679) names both report actions and shows why a deleted-site report cannot be restored', async () => {
+  jest.mocked(getArchivedSiteInspectionReports).mockResolvedValue([
+    report, { ...report, id: 42, inspectionNo: null, siteId: null, siteName: null, archiveNote: null },
+  ]);
+  render(<AdminArchivedReports />);
+  fireEvent.click(screen.getByRole('button', { name: /Archived/ }));
+
+  const restore = await screen.findByRole('button', { name: 'Restore Report 2026-041' });
+  const blocked = screen.getByRole('button', { name: 'Restore Report #42' });
+  const reason = 'Cannot restore this report because its site was deleted.';
+  expect(restore).toBeEnabled();
+  expect(blocked).toBeDisabled();
+  expect(blocked).toHaveAccessibleDescription(reason);
+  expect(screen.getByText(reason)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Delete for good, Report 2026-041' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Delete for good, Report #42' })).toBeEnabled();
+  fireEvent.click(blocked);
+  expect(restoreSiteInspectionReport).not.toHaveBeenCalled();
+  fireEvent.click(restore);
+  expect(restoreSiteInspectionReport).toHaveBeenCalledWith(41);
 });
 
 it('(F019a AT4) does not show archive controls or read notes for a steward', () => {

@@ -9,7 +9,7 @@ owns: webapp/ (not webapp/cypress/, webapp/cypress.config.ts, or .env files)
 
 ## Stack
 
-Next.js 16 (App Router), React 19, TypeScript (strict), MUI 7, Tailwind 4, `@supabase/ssr`, AWS S3 SDK, `@react-pdf`, Leaflet. Jest 30 with ts-jest and jsdom.
+Next.js 16 (App Router), React 19, TypeScript (strict), MUI 7, Tailwind 4, `@supabase/ssr`, AWS S3 SDK, `@react-pdf`, MapLibre GL. Jest 30 with ts-jest and jsdom.
 
 ## Before you start
 

@@ -1,5 +1,37 @@
 # Contributing
 
+## Start here
+
+This page is the onboarding guide for developers. It gives the rules for branches, commits, reviews,
+CI and database migrations. Other pages give the details, so this page links to them.
+
+| Task | Where |
+| --- | --- |
+| Set up the web app and run it locally | [Quick start](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/main/webapp/README.md#quick-start) and [Local development and tests](#local-development-and-tests) |
+| Learn the architecture and the data model | [Software Design](software-design.md) and [Architecture Decisions](architecture-decisions.md) |
+| Add or change an API route | [API Documentation](api-documentation.md) |
+| Add a database migration | [Production database migrations](#production-database-migrations) and [Diagrams](#diagrams) |
+| Make a release, or roll one back | [SAPAA Dev production deployment](sapaa-dev-production-deployment.md) |
+| Take over the proof of concept | [Winter Team Handoff](winter-handoff.md) |
+
+### How the systems connect
+
+* The course repository holds the code. Each push runs CI on the team's self-hosted runner.
+* A release moves course `prod` forward. After CI passes on `prod`, the release sync copies the commit
+  to the `main` branch of the deployment repository (`SAPAA-Dev/W26Project-SAPAA-Dev-Team`).
+* Vercel builds that commit. A person with Vercel access promotes the build to the stable production address.
+* The app uses one Supabase project for Auth, the Postgres database and file storage (GPX tracks, KML
+  imports). There is no staging database. Inspection photos are in AWS S3. Map tiles come from Protomaps.
+* Nothing applies SQL migrations automatically. A person runs them by hand (see below).
+* MkDocs builds this documentation site from `docs/` on each push to `main`.
+
+### Who owns what
+
+The teams and their ownership areas rotate each sprint. The current teams, the ownership areas and the
+Scrum roles are in [Project Management](project-management.md#ownership-areas). The team that owns
+**Platform / CI/CD / releases** makes releases and runs migrations. **Green** reviews each schema
+change. `.github/CODEOWNERS` names the reviewers for `.github/` and `.githooks/`.
+
 ## Commit messages
 
 Every commit message starts with a type in parentheses, then a short description:
@@ -23,6 +55,7 @@ Allowed types:
 | `ci` | GitHub Actions and other pipeline changes |
 | `test` | tests only |
 | `del` | removing code, files, or features |
+| `release` | release pull requests and commits |
 
 Examples:
 
@@ -83,6 +116,12 @@ ruleset (id 27738669) and checked it on November 20, 2026 with
 release built from `main` (step 7 below). `sprint-2` was the first sprint branch. It was merged into
 `main` in [#284](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/284) on October 13 and
 then deleted. The Sprint 2 work before it merged straight into `main`.
+
+**State on November 27, 2026.** `sprint-4` was released with tag `sprint-4` (see
+[Sprint 4 release checks](sprint-4-release.md)). `sprint-5` is the current sprint branch. It was merged
+into `main` in [#618](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/618) on November 26,
+and fixes continue on `sprint-5`. Course `prod` is still at the Sprint 4 commit `eb8dd203`. The record
+below is the earlier state.
 
 **One branch and one PR for each user story.** From Sprint 3, make one feature branch for each user
 story, from `sprint-N`, for example `feat/gpx-track-upload` for US 2.0.9. Put every task of the story
@@ -249,9 +288,19 @@ Run the files in this order.
 | 50 | `20261114000000_add_tshirt_size_custom_field.sql` | From [PR #506](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/506) (US 9.0.1). Adds the member-editable `tshirt_size` select field (XS to 3XL) to `person_field_definitions`. Run after step 40, before deploying the US 9.0.1 code. A second run does nothing. |
 | 51 | `20261116180000_record_email_access_request_consent.sql` | From [PR #469](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/469) (US 5.0.5 AT6). Adds the service-role-only `submit_email_access_request` function. It records the server sign-up time for a new request and keeps the time on an existing request. Run after step 45 and before deploying email sign-up. |
 | 52 | `20261116190000_publish_client_access_terms.sql` | From the US 5.0.5 AT11 test branch (issue [#306](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/306)). Publishes the client's confidentiality terms as access terms version 2 and retires version 1. The trigger keeps the text of version 1, because an applicant can have accepted it. Run after step 44. If version 2 exists or version 1 is not active, the file does nothing. A second run is safe. |
+| 53 | `20261120180000_complete_site_delete_impact.sql` | Proposed fix for #418 / PR #533. Version `20261120180000` is later than the base and distinct from the other open November 20 migrations. Green schema review and human application are required. Run after step 47 and, in the PoC project, after all work order, work party, completion-photo and sign-up migrations. Run before deploying the updated dialogs. If PoC tables are added later, re-run this file to install their photo-write triggers. Optional tables that are absent return zero counts. Adds service-role-only cleanup jobs and helpers; photo writers return a retryable conflict rather than wait behind a site delete; completed photo paths must stay as tombstones. Safe to run twice. |
 | 54 | `20261123000000_add_report_archive_notes.sql` | From [PR #556](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/556) (F019a). Adds `report_archive_notes` (RLS on, service role only) and the three-argument `archive_site_inspection_report(bigint, text, uuid)`, which archives a report and saves the optional reason in one transaction. Run after steps 12 and 38 (it reads `form_responses.archived_at` and `person_logins`), before the F019a code is deployed. Without it the Archived lists and the archive action fail. A second run is safe. |
+| 55 | `20261120190000_link_gpx_tracks_to_visits.sql` | From [PR #534](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/534) (#334). Adds `gpx_tracks.form_response_id` (a link to the visit, cleared when the report is deleted) and drops the authenticated GPX insert policy. Run after step 28, **before** the GPX visit code is deployed. Without it every GPX upload fails ("The track could not be saved"), the classic site page shows no saved tracks and the tracks API returns 500 (#619). Existing tracks show "No visit recorded". A second run is safe. |
+| 56 | `20261124000000_resync_id_sequences.sql` | Fix for #553. Moves each identity or serial sequence of a public table to at least the column's maximum, because bulk imports used explicit ids. Without it Add Site fails with "database ID conflict". It never lowers a sequence, so a second run changes nothing. Re-run it after any import that writes explicit ids. |
+| 57 | `20261125000000_unique_gpx_track_storage_path.sql` | From [PR #568](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/568) (#426 F51). Deletes newer duplicate `gpx_tracks` rows that point at the same stored file (the oldest row is kept; nothing references `gpx_tracks`) and makes `storage_path` unique. Run after step 55. A second run is safe. |
+| 58 | `20261127010000_search_reports_in_sql.sql` | #621. Adds `report_people` and `report_site`, which let the report search match names and sites in SQL. Service role only. Run after steps 38 and 39 (person tables), **before** the #621 report search code is deployed. A second run is safe. |
+| 59 | `20261127000000_site_delete_cleanup_followups.sql` | #622, #630, #637. Adds `site_photo_cleanup.bucket`, the batch cleanup functions and GPX cleanup, and the advisory lock for the photo guard. Run after step 53 (and after `20261126000000` in the PoC project). **Deploy the code that reads `site_photo_cleanup.bucket` first, then apply this file.** The old cleanup worker ignores the bucket: it removes a queued GPX job from `site-condition-photos` and marks it done, so the GPX file stays forever. Between the deploy and the apply, photo cleanup only stays pending. A second run is safe. |
+| 60 | `20261128110000_add_protected_area_centre.sql` | #602 (F39). Adds the immutable function `geojson_bounds_centre` and the stored generated columns `protected_areas.centre_longitude` and `centre_latitude`. Adding them rewrites the table once and fills every row; later imports, uploads and edits keep them current. Run after step 9, **before** the code that reads them is deployed: until then `GET /api/v1/sites` returns 500. A second run is safe. Do it in the PoC project too. |
+| 61 | `20261128120000_store_gpx_map_line.sql` | #636. Adds the nullable `gpx_tracks.map_line` (a JSON array) for the thinned map line. Existing rows stay null: the first map load reads each older file once and stores its line. Run after step 57, **before** the code that reads it is deployed: until then the map tracks fail to load and every GPX upload fails. A second run is safe. |
 | - | `20261102000000_create_poc_sites_assets_conditions.sql` | **Never run this on production.** From [PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356) on `sprint-4`. It creates the proof of concept tables (`organizations`, `site_assets`, `site_conditions`, `work_orders`), the column `sites_pa.organization_id` and the private bucket `site-condition-photos`. Run it only in the proof of concept Supabase project (see [PoC backlog review](poc-backlog-review.md)). |
+| - | `20261107000100_create_api_tokens.sql` | PoC project (US 6.0.2). Creates `api_tokens` for personal access tokens: only the SHA-256 hash of a token is stored, RLS is on with no policies, and `anon` and `authenticated` have no grants. Run it before the token screens and `/api/v1/data` are used. Safe to run twice. See the [API documentation](api-documentation.md). |
 | - | `20261106010000_create_work_order_time_entries.sql` | **Never run this on production.** US 11.0.3. It creates `work_order_time_entries` and the unique partial index for one open entry per user and work order. Run it only in the proof of concept Supabase project, after `20261102000000_create_poc_sites_assets_conditions.sql`. |
+| - | `20261110010000_create_certification_types.sql` | **Never run this on production.** US 9.0.4. Creates `organization_admins` and `certification_types`. Run it in the proof of concept project after `20261102000000_create_poc_sites_assets_conditions.sql`. Add the first `organization_admins` rows by hand. Safe to run twice. See the [certification schema](proposed-certification-schema.md). |
 | - | `20261112010000_create_work_parties.sql` | **Never run this on production.** US 11.0.1. Run it in one transaction in the proof of concept project after the work order and certification type migrations. See the [work party schema](proposed-work-party-schema.md). |
 | - | `20261113010000_work_order_assignments.sql` | **Never run this on production.** From `feat/org-work`, not merged (US 10.0.4 and US 11.0.4 prototype). Adds `work_orders.audience` and `work_order_assignments` for admin assignments, self-pickup, completion reports and admin confirmation. Run it in the proof of concept project after `20261112010000_create_work_parties.sql`. A second run is safe. |
 | - | `20261113020000_work_order_soft_delete.sql` | **Never run this on production.** From `feat/org-work`, not merged. Adds `work_orders.deleted_at` so a completed order leaves the lists while its recorded volunteer hours stay in the reports. Run it after the assignment migration. A second run is safe. |
@@ -262,9 +311,11 @@ Run the files in this order.
 | - | `20261114040000_allow_certificate_deletion.sql` | US 9.0.6 follow-up. Apply in the PoC project after `20261114020000_create_volunteer_certificates.sql`, before confirmed certificate deletion is used. Grants DELETE to service_role only. Safe to repeat; no rows are deleted by this migration. |
 | - | `20261117000000_work_party_role_signups.sql` | **Never run this on production.** US 11.0.2. Apply in the PoC project **before** deploying the sign-up code, after `20261112010000_create_work_parties.sql`, `20261113010000_work_order_assignments.sql`, `20261113020000_work_order_soft_delete.sql` (the function reads `work_orders.deleted_at`) and the three certificate migrations (`20261114020000` to `20261114040000`). Adds `work_party_role_signups` (RLS on, no client grants) and the service-role-only `sign_up_for_work_party_role` function. Until it is applied, both work party lists return 500. Safe to run twice. See the [work party schema](proposed-work-party-schema.md#role-sign-up-us-1102). |
 | - | `20261120173041_remove_unlinked_organization.sql` | PoC project only. Review and apply by hand after the Super-User, organization sites, certification types and work party migrations. Adds a service-role-only function for F023. The function locks the organization and blocks removal while any site, administrator, certification type or work party is linked. The migration itself changes no organization records. |
-| 53 | `20261120180000_complete_site_delete_impact.sql` | Proposed fix for #418 / PR #533. Version `20261120180000` is later than the base and distinct from the other open November 20 migrations. Green schema review and human application are required. Run after step 47 and, in the PoC project, after all work order, work party, completion-photo and sign-up migrations. Run before deploying the updated dialogs. If PoC tables are added later, re-run this file to install their photo-write triggers. Optional tables that are absent return zero counts. Adds service-role-only cleanup jobs and helpers; photo writers return a retryable conflict rather than wait behind a site delete; completed photo paths must stay as tombstones. Safe to run twice. |
 | - | `20261120183510_rename_organization.sql` | PoC project only. Review and apply by hand after the Super-User and organization migrations. Adds a service-role-only rename function. It serializes requests for the same name and refuses names that another organization already uses, ignoring case. Existing names remain in the database. |
 | - | `20261120200000_update_site_asset.sql` | PoC project only, issue #365. Apply before deploying asset editing, after `20261102000000_create_poc_sites_assets_conditions.sql`. Adds the service-role-only `update_site_asset` function. It locks the site, merges supplied fields and refuses invalid parents, cycles and incomplete locations. Existing rows are preserved. Safe to run twice. |
+| - | `20261126000000_retry_site_photo_guard_lock.sql` | PoC project only, #637. Apply after step 53. Replaces the body of `guard_site_delete_photo_reuse` so a condition or work order photo write retries the site lock for about one second instead of failing while a site is archived, restored or renamed. A permanent delete still returns the conflict. Safe to run twice. |
+| - | `20261127020000_record_organization_history.sql` | PoC project only, #546. Apply after `20261120173041` and `20261120183510`. Adds `organization_history` (RLS on, service role reads only) and replaces `rename_organization` and `remove_unlinked_organization` so each successful change writes one history row in the same transaction. The function signatures do not change, so the order with the code deploy does not matter. Safe to run twice. |
+| - | `20261128100000_reopen_and_create_work_order_atomically.sql` | **Never run this on production.** PoC project only, #682. Apply after `20261113040000_delete_work_order_atomically.sql`, before deploying the code that calls it. Adds the service-role-only functions `reopen_work_order` and `create_work_order`. Reopen locks the order, sets confirmed assignments back to assigned and opens the order in one transaction. Create inserts the order and links its conditions in one transaction; a condition that changed meanwhile rolls back the whole save. Until it is applied, creating and reopening a work order return 500. Safe to run twice. |
 
 For certificate migrations, use filename order: create the table (`20261114020000`),
 add review (`20261114030000`), then grant deletion (`20261114040000`).

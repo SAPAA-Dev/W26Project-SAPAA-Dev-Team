@@ -43,7 +43,7 @@ sequenceDiagram
     autonumber off
     actor Admin
     participant Page as Admin sites page<br/>/admin/sites, AddSiteModal.tsx
-    participant Actions as Server actions<br/>utils/supabase/queries.ts
+    participant Actions as Server actions<br/>utils/supabase/sites.ts
     participant DB as Supabase<br/>PostgreSQL
 
     Note over Admin,DB: Covers US 2.0.2. The Add Site flow exists (#153), with name suggestions and a similar-name warning (#162) and boundary selection (#167).<br/>ProtectedRoute requireAdmin hides the page in the browser only. It reads app_metadata in the browser, so it is not a security check.

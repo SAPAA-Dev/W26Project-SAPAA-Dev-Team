@@ -1,11 +1,20 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { login, signInWithGoogle, signInWithMicrosoft } from '@/services/auth';
 import { createClient } from '@/utils/supabase/client';
 import { Mail, Lock, Loader2, Eye, EyeOff, Leaf, MapPin, TrendingUp } from 'lucide-react';
 import Image from 'next/image';
+
+function subscribeToHistoryChange(notify: () => void) {
+  window.addEventListener('popstate', notify);
+  return () => window.removeEventListener('popstate', notify);
+}
+
+function hasConfirmationRetry() {
+  return new URLSearchParams(window.location.search).get('confirmation') === 'retry';
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -14,6 +23,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const showConfirmationRecovery = useSyncExternalStore(subscribeToHistoryChange, hasConfirmationRetry, () => false);
 
   useEffect(() => {
     const checkSession = async () => {
@@ -154,6 +164,16 @@ export default function LoginPage() {
                 Sign in to access site inspections.
               </p>
             </div>
+
+            {showConfirmationRecovery && (
+              <div role="status" className="mb-6 rounded-xl border border-warning-ink bg-warning-surface px-4 py-3 text-sm text-warning-ink">
+                <p className="font-semibold">Your email may already be confirmed. Sign in.</p>
+                <p className="mt-1">
+                  If you still need to confirm your email, open the link in the browser where you signed up.
+                  Select <strong>Resend confirmation</strong> on the sign-up confirmation screen if you need a new email.
+                </p>
+              </div>
+            )}
 
             <div className="space-y-3 mb-6">
               <button

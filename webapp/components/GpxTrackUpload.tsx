@@ -6,6 +6,7 @@ import { createClient } from '@/utils/supabase/client';
 import { saveGpxTrack } from '@/utils/gpx-track-actions';
 import { getGpxTracksBySite, getSiteVisits, type GpxTrackSummary, type GpxTrackVisit } from '@/utils/supabase/tracks';
 import { formatDate } from '@/lib/dates';
+import { createUploadFolderId } from '@/lib/uploadFolderId';
 
 // Matches the bucket that 20261020000000_create_gpx_tracks.sql creates.
 // The name is repeated here because a 'use server' module cannot export a value.
@@ -36,13 +37,6 @@ export function canUploadGpxTracks(
 
 function hasGpxExtension(filename: string): boolean {
   return filename.toLowerCase().endsWith('.gpx');
-}
-
-function uploadFolder(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 function safeFileName(filename: string): string {
@@ -169,11 +163,10 @@ export default function GpxTrackUpload({ siteId }: { siteId: number }) {
         continue;
       }
 
-      // .from(BUCKET) already scopes the key, and the first folder must be the
-      // uploader's user id for the storage policies.
-      const path = `${user.id}/${uploadFolder()}/${safeFileName(file.name)}`;
-
       try {
+        // .from(BUCKET) already scopes the key, and the first folder must be the
+        // uploader's user id for the storage policies.
+        const path = `${user.id}/${createUploadFolderId()}/${safeFileName(file.name)}`;
         const { error: uploadError } = await supabase.storage
           .from(BUCKET)
           .upload(path, file, { cacheControl: '3600', upsert: false, contentType: GPX_CONTENT_TYPE });

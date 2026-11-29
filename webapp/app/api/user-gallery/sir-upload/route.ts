@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
+import pLimit from "p-limit";
 import { createClient, createServerSupabase } from "@/utils/supabase/server";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { s3Client } from "@/lib/s3/client";
 import { imageResponseHeaders } from "@/utils/media/imageResponseHeaders";
+import { fetchAllByIds } from "@/lib/api/v1/server/db";
+import { isPhotoIdCursor, PHOTO_CURSOR_HEADER, PHOTO_PAGE_SIZE, PHOTO_PRESIGN_CONCURRENCY } from "@/lib/galleryPaging";
 
 
 const BUCKET = process.env.AWS_S3_BUCKET_NAME!;
@@ -19,7 +22,7 @@ function getReportVisibility(value: ReportVisibility | ReportVisibility[] | null
   return Array.isArray(value) ? value[0] ?? null : value;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const supabase = await createClient();
 
@@ -35,69 +38,53 @@ export async function GET() {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
+    const cursor = new URL(request.url).searchParams.get("cursor");
+    if (cursor !== null && !isPhotoIdCursor(cursor)) {
+      return NextResponse.json({ error: "Invalid photo cursor" }, { status: 400 });
+    }
+
     const isAdmin = user.app_metadata?.role === "admin";
     const admin = createServerSupabase();
     // Archived and deactivated reports keep their images for restore, but user galleries must hide them.
     // The route reads with the service role, so an Admin sees every report and a steward sees only
     // the reports that they submitted (issue #369).
-    let attachmentsQuery = admin
-      .from("attachments")
-      .select(`
-        id,
-        response_id,
-        question_id,
-        caption,
-        identifier,
-        date,
-        storage_key,
-        content_type,
-        file_size_bytes,
-        filename,
-        site_id,
-        form_responses!inner (archived_at, is_active, user_id, answers(question_id, is_hidden))
-      `)
-      .is("form_responses.archived_at", null)
-      .eq("form_responses.is_active", true);
-
-    if (!isAdmin) {
-      attachmentsQuery = attachmentsQuery.eq("form_responses.user_id", user.id);
-    }
-
-    const { data: attachments, error: attachmentsError } = await attachmentsQuery
-      .in("content_type", ALLOWED_IMAGE_TYPES)
-      .order("id", { ascending: false });
-
-    if (attachmentsError) {
-      console.error("Error fetching attachments:", attachmentsError);
-      return NextResponse.json(
-        { error: attachmentsError.message },
-        { status: 500 }
-      );
-    }
-
-
+    let query = admin
+        .from("attachments")
+        .select(`
+          id,
+          cursor_id:id::text,
+          response_id,
+          question_id,
+          caption,
+          identifier,
+          date,
+          storage_key,
+          content_type,
+          file_size_bytes,
+          filename,
+          site_id,
+          form_responses!inner (archived_at, is_active, user_id, answers(question_id, is_hidden))
+        `)
+        .is("form_responses.archived_at", null)
+        .eq("form_responses.is_active", true)
+        .in("content_type", ALLOWED_IMAGE_TYPES)
+        .order("id", { ascending: false });
+    if (!isAdmin) query = query.eq("form_responses.user_id", user.id);
+    if (cursor !== null) query = query.lt("id", cursor);
+    const { data, error } = await query.range(0, PHOTO_PAGE_SIZE);
+    if (error) throw new Error(error.message);
+    const attachments = (data ?? []).slice(0, PHOTO_PAGE_SIZE);
+    const last = (data?.length ?? 0) > PHOTO_PAGE_SIZE ? attachments.at(-1) : undefined;
     const siteIds = [
-      ...new Set((attachments || []).map((attachment) => attachment.site_id).filter(Boolean)),
+      ...new Set(attachments.map((attachment) => attachment.site_id).filter(Boolean)),
     ];
 
-    const { data: sites, error: sitesError } = await admin
-      .from("sites_pa")
-      .select("id, namesite")
-      .in("id", siteIds);
-
-    if (sitesError) {
-      console.error("Error fetching sites:", sitesError);
-      return NextResponse.json(
-        { error: sitesError.message },
-        { status: 500 }
-      );
-    }
-
-    const siteMap = new Map(
-      (sites || []).map((site) => [site.id, site.namesite])
+    const sites = await fetchAllByIds<{ id: number; namesite: string }>(siteIds, (ids, from, to) =>
+      admin.from("sites_pa").select("id, namesite").in("id", ids).order("id").range(from, to)
     );
+    const siteMap = new Map(sites.map((site) => [site.id, site.namesite]));
     
-    const visibleAttachments = (attachments || []).flatMap((attachment) => {
+    const visibleAttachments = attachments.flatMap((attachment) => {
       const report = getReportVisibility(attachment.form_responses);
       const isHidden = report?.answers?.some(
         (answer) => answer.question_id === attachment.question_id && answer.is_hidden === true
@@ -106,8 +93,9 @@ export async function GET() {
       return isHidden && !canReadHidden ? [] : [{ attachment, isHidden }];
     });
 
+    const sign = pLimit(PHOTO_PRESIGN_CONCURRENCY);
     const items = await Promise.all(
-      visibleAttachments.map(async ({ attachment, isHidden }) => {
+      visibleAttachments.map(({ attachment, isHidden }) => sign(async () => {
         let imageUrl: string | null = null;
 
         try {
@@ -143,13 +131,13 @@ export async function GET() {
             ...(isHidden ? { is_hidden: true } : {}),
             imageUrl,
           };
-      })
+      }))
     );
     const validItems = items.filter((item) => item.imageUrl);
 
     return NextResponse.json({
       items: validItems,
-    });
+    }, { headers: last ? { [PHOTO_CURSOR_HEADER]: last.cursor_id } : undefined });
   } catch (err) {
     console.error("Gallery route error:", err);
     return NextResponse.json(

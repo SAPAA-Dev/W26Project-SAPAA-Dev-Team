@@ -192,9 +192,9 @@ export default function SignupPage() {
             <Smartphone className="w-5 h-5 text-brand-sage" />
           </div>
           <div>
-            <h3 className="font-semibold text-lg mb-1">Sync With SAPAA in the Field</h3>
+            <h3 className="font-semibold text-lg mb-1">Site inspections in your browser</h3>
             <p className="text-border-soft leading-relaxed">
-              Sign up to access inspection data collected in the SAPAA mobile app from your browser.
+              Apply for access to file site inspection reports and view inspection data in your browser.
             </p>
           </div>
         </div>

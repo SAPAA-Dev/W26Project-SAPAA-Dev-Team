@@ -45,7 +45,7 @@ sequenceDiagram
     participant Form as New SIR page<br/>new-report/page.tsx,<br/>MainContent.tsx
     participant Presign as Presign route<br/>/api/s3/presign
     participant S3 as AWS S3
-    participant Actions as Server actions<br/>utils/supabase/queries.ts
+    participant Actions as Server actions<br/>utils/supabase/reports.ts
     participant DB as Supabase<br/>PostgreSQL
 
     Note over Steward,DB: Covers US 4.0.6. The Identifier is optional since #147. Before #147 it was required in three places:<br/>the "*" mark in MainContent.tsx, the checks in new-report/page.tsx and the metadata check in /api/s3/presign.<br/>"(proposed)" = the step is not in the code today.

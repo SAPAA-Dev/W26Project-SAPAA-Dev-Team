@@ -47,6 +47,13 @@ describe('SignupPage', () => {
     mockTerms({ ok: true, body: activeTerms });
   });
 
+  it('(#690 AT1) describes filing and viewing site inspections in the web app', async () => {
+    render(<SignupPage />);
+    await screen.findByLabelText('I accept term one.');
+    expect(screen.getByRole('heading', { name: 'Site inspections in your browser' })).toBeVisible();
+    expect(screen.getByText('Apply for access to file site inspection reports and view inspection data in your browser.')).toBeVisible();
+  });
+
   it('(371 AT1) renders the sign-up form with a shared green primary action', () => {
     render(<SignupPage />);
 

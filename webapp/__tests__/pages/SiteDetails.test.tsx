@@ -769,6 +769,18 @@ describe('SiteDetailScreen', () => {
     });
   });
 
+  it('(#621) describes a broad steward filter and reloads site reports after narrowing it', async () => {
+    (useSearchParams as jest.Mock).mockReturnValue(mockSearchParams({ steward: 'Robin' }));
+    jest.mocked(reportsQueries.getSiteReportPage).mockResolvedValueOnce({ searchTooBroad: true });
+
+    render(<SiteDetailScreen />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many people or sites match. Type more of the name.');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Steward name' }), { target: { value: 'Robin Chen' } });
+    expect(await screen.findByRole('button', { name: /June 15, 2024/ })).toBeInTheDocument();
+    expect(reportsQueries.getSiteReportPage).toHaveBeenLastCalledWith(1, 'steward=Robin+Chen');
+  });
+
   describe('Report link navigation', () => {
     it('expands and scrolls to the report named in the ?report= param', async () => {
       // Linked from the all-reports page: /detail/<site>?report=<id>

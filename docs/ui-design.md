@@ -125,6 +125,10 @@ the accessible name and the state of each control. It is not a session with Voic
 | `/reset-password`, `/signup`, Admin account details | Same password toggle as login. | The show or hide buttons for the password and the confirmed password have the same names and `aria-pressed`. Checked in the source and in the component tests. | Fixed in #516 |
 | `/forgot-password`, `/login`, `/reset-password` | — | These pages had no `main` landmark, so a screen reader could not jump to the content. The page content is now in `main`. | Fixed in #516 |
 
+**Email confirmation recovery (#605 F44).** The sign-in status message offers sign-in and
+explains how to request a new email from the sign-up confirmation screen. Tab reaches the
+sign-in controls after the notice. The warning text `#92400E` on `#FEF3C7` is 6.37:1.
+
 `__tests__/pages/Login.test.tsx` checks the toggle's name and `aria-pressed`. Still to do: a session
 with VoiceOver or NVDA on these pages, the verification-code step (it needs a sent code), 200 % zoom,
 mobile touch, and the photo and PDF dialogs on
@@ -232,6 +236,10 @@ The PDF export list, date filter, and PDF use the saved visit date (US 4.0.4 AT4
 date in the export match the date the steward selected. The date uses dark green text on a light
 row background. Tab reaches the date fields and report buttons. Enter or Space selects a report.
 
+**Sites** and **Reports** show **Resume** for the signed-in account's saved classic inspections
+at sites it can open (#680). The card says **Saved on this device**. It uses the existing text
+and button colours, and **Resume** is a link that works with Tab and Enter.
+
 ### 3.8 Aesthetic and Minimalist Design
 
 New profile sections use the retained white cards and green headings. Editing appears when the owner selects Edit profile. Separate archive pages keep archived records out of the normal lists. The layout gives priority to the current task.
@@ -239,6 +247,10 @@ New profile sections use the retained white cards and green headings. Editing ap
 ### 3.9 Help Users Recognize, Diagnose, and Recover from Errors
 
 A failed profile save keeps the form and entered values so the user can retry. A failed profile load offers “Try again”. The site list retains “No sites found” with advice to adjust the search or filters, rather than leaving an unexplained empty area.
+
+An edit-report save failure is announced beside **Save Changes** (#673). The alert uses the
+existing error colours, leaves the keyboard focus in place and says when the answers were
+saved before the photo changes failed.
 
 ### 3.10 Help and Documentation
 
@@ -341,12 +353,9 @@ The main navigation is a tab bar with five tabs: Sites, Reports, Work, Photos an
 | Photos | `/v2/photos` | Approved users | Current. Search, a Site filter, a full-screen photo viewer and Add photos. Replaces the classic `/gallery` and `/admin/gallery` pages. Add photos uses the shared `UploadImages` component (Winter section 19.1). |
 | You (profile) | `/v2/me`, `/v2/me?person=[id]`, `/v2/me?edit=1` | Approved users | Current. Replaces the Sprint 2 `/profile` and `/people/[personId]` pages (section 2). Edit profile opens a sheet. Sprint 4, in review (US 1.0.7, Project 2b): the owner also sees the membership card, the "Accept this year's terms" banner, **Edit my details** and a link to Members. See [5.2.5](#525-membership-card-and-edit-my-details-us-107-project-2b). The owner also sees their activity point total and up to five recent contributions (US 1.0.5). |
 | Settings | `/v2/me/settings` | Approved users | Current. Account (email, role, Edit profile), Help (Contact us, Terms and conditions) and Sign out. |
-| Manage | `/v2/manage` | Admins | Admin home in the Sprint 4 navigation. Links include Accounts, People (with the number of logins waiting for approval), Membership settings, Certificate reviews, Organization tools, API tokens, Access terms, Inspection form editor and Dashboard. Links to classic tools say "Opens classic view". A steward sees a message and a link to the profile. |
+| Manage | `/v2/manage` | Admins | Admin home in the Sprint 4 navigation. Links include Accounts, People (with the number of logins waiting for approval), Membership settings, Certificate reviews, Organization tools, API tokens, Access terms, Inspection form editor and Dashboard. Links to classic tools say "Opens classic view". **System settings** holds **Export all files** (US 3.0.3, #531). A steward sees a message and a link to the profile. |
 | Accounts | `/v2/admin/accounts` | Admins | Current. Replaces the classic `/admin/account-management` page. Linked from Manage as **Accounts** ("Roles, passwords and rejected requests"). The account sheet has **Open person profile**, which opens the editable person sheet at `/v2/admin/people?person=[id]` for the person linked to that login (#528; before, it opened the read-only `/v2/me?person=[id]`). If the login has no person, the sheet says "This account has no linked person." and shows no link. F010 (#475). |
 | People | `/v2/admin/people` | Admins | Sprint 4, in review (US 1.0.7). Search people by name, email or member number, see possible duplicates, and open a person sheet with the member number, logins and history. From the sheet: merge another person into this one, move a login to a new person, give reports by typed email, and undo a change. Linked from Manage ("Member numbers, merge duplicates"). Project 2b adds New person, type and membership filters, Export roster CSV, and a tabbed person sheet. See [5.2.4](#524-people-page-us-107). Sprint 5, in review (T01, PR #520): when logins wait, a **Logins waiting for approval** section above the list shows each email and request with **Approve** and **Open person**, and links to **Accounts** to reject a request or change a role. Heuristics: the Manage People link shows the waiting count (visibility of status), and the text says approving a login does not approve a membership (match with the real world). Contrast: reuses canopy and shale on surface (5.40:1) and st-due-ink on surface for the Manage count (5.24:1). Keyboard: native buttons at least 44 px high whose names include the email, for example "Approve login a@example.com". |
-| Manage | `/v2/manage` | Admins | Admin home in the Sprint 4 navigation. Links include Accounts and approvals, People, Membership settings, Certificate reviews, Organization tools, API tokens, Access terms, Inspection form editor and Dashboard. Links to classic tools say "Opens classic view". Below the links, **System settings** holds the **Export all files** card (US 3.0.3), which moved there from the classic dashboard (#531). A steward sees a message and a link to the profile. |
-| Accounts and approvals | `/v2/admin/accounts` | Admins | Current. Replaces the classic `/admin/account-management` page. The account sheet has **Open person profile**, which opens `/v2/me?person=[id]` for the person linked to that login. If the login has no person, the sheet says "This account has no linked person." and shows no link. F010 (#475). |
-| People | `/v2/admin/people` | Admins | Sprint 4, in review (US 1.0.7). Search people by name, email or member number, see possible duplicates, and open a person sheet with the member number, logins and history. From the sheet: merge another person into this one, move a login to a new person, give reports by typed email, and undo a change. Linked from Manage ("Member numbers, merge duplicates"). Project 2b adds New person, type and membership filters, Export roster CSV, and a tabbed person sheet. See [5.2.4](#524-people-page-us-107). |
 | Membership settings | `/v2/admin/membership` | Admins | Sprint 4, in review (US 1.0.7, membership administration). Tabs for Levels, Custom fields and Groups (Groups is hidden for 2026, see [5.2.4](#524-people-page-us-107)). Linked from Manage and from the People page header. See [5.2.4](#524-people-page-us-107). |
 | Members | `/v2/members` | Approved users | Sprint 4, in review (US 1.0.7, Project 2b). The members roster for the Alberta Societies Act: a searchable grid of member cards. Linked from **You**; it is not a tab. See [5.2.6](#526-members-roster-us-107-project-2b). |
 | API tokens | `/v2/admin/api-tokens` | Admins | Sprint 4 (US 6.0.2). New token form (name and expiry date), the token shown once, and the list of tokens with name, expiry, last used, status and Revoke. A Steward sees "Only admins manage API tokens". |
@@ -354,7 +363,7 @@ The main navigation is a tab bar with five tabs: Sites, Reports, Work, Photos an
 | Organization tools | `/v2/org` | Admins | Sprint 4 POC. Linked from Manage. Links to Organizations, Manage work orders, Site conditions, Volunteer hours, Organization sites and Certification types. |
 | Organizations | `/v2/org/organizations`, `/v2/org/organizations/[id]` | Approved admins view. Super-Users rename and remove. | Sprint 5 (F023). Search by partial name and open the record with its linked sites. Edit and removal actions sit above the site list. |
 | Organization sites | `/v2/org/sites` | Admins | Sprint 4 POC (US 8.0.2). Choose an organization, add a site that is not in the provincial data, and see the organization's sites with "Boundary saved" or "No boundary yet". |
-| Certification types | `/v2/org/certification-types` | Admins with an organization membership | Sprint 4 POC (US 9.0.4). Add a name, description and issuer, or edit the description and issuer. The work party role picker lists types from the work order's organization. |
+| Certification types | `/v2/org/certification-types` | Admins with an organization membership | Sprint 4 POC (US 9.0.4). Add a name, description, issuer and **Expiry date required**, or edit all except the name. The work party role picker lists types from the work order's organization. After an admin adds a type, reopening the scheduler shows it in the role picker. |
 | Access terms editor | `/admin/access-terms` | Approved admins | In progress (US 5.0.8). Edit both terms. A save conflict or an unknown result asks for a reload. The [migration](proposed-access-terms-contract.md) must be applied with the code. |
 | Site conditions (review) | `/v2/org/conditions` | Admins | Sprint 4 POC (US 10.0.3, US 10.0.5). Filter by site, severity and status. Set the severity, mark a condition reviewed, and select conditions of one site for a work order. A resolved condition shows **See the after photo** (US 11.0.4). |
 | Work orders | `/v2/org/work-orders` | Admins | Sprint 4 POC (US 10.0.1, US 10.0.4, US 10.0.5). New work order form with an order type. A repair order has site, asset, what to do, where, target date, estimated hours, skills and conditions to link. A standing inspection order has site, what to do and where, and no end date. The list shows each order with its number, tasks, photos and pins. A standing order lists its inspection visits. An open repair order at an active site has a **Schedule a work party** link for admins who manage its organization (US 11.0.1). Prototype on `feat/org-work`: the admin assigns people from the People directory, edits an open order, closes it after a completion report with an after photo, reopens or deletes it, and filters the list by status and by pickup. Resolved conditions link the after photo. The assigned people show "Picked up" when they chose the order themselves and "Assigned" when an admin added them. |
@@ -373,13 +382,21 @@ or **Member number unavailable**. The number and both messages use the same seco
 colour as the account role. The text wraps on narrow screens. Keyboard focus stays on the
 account row, whose accessible name includes the member number or its message.
 
-PR #355 (in review) adds a Users tab for admins and the steward and report owner controls. See its section at the end of this document.
+[PR #355](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/355) merged on November 3.
+See [Go-live email controls](#go-live-email-controls-november-1-2026) for current account,
+steward and report owner navigation.
 
 The access-terms editor has two labelled text areas. It rejects empty values and keeps edits when a save is refused. When it cannot confirm a save, it asks the admin to reload before trying again. The OAuth access-request form shows the active terms; when the terms change during a request, it clears both checkboxes and shows the new terms. The email sign-up form (US 5.0.5) shows the access-request fields and the two terms, unchecked. The form directs users to add contact details on their profile after approval. Create Account stays disabled until both terms are ticked. Each missing field has its own labelled error next to the field, and the summary error uses `role="alert"`. If the terms cannot load, the form says so and stays disabled. After the first sign-in, the request form uses matching server consent to send the saved answers once.
 After a failure, the form restores the draft on reload and waits for **Send access request**.
 The first invalid sign-up field receives keyboard focus. Inline errors use dark red `#B91C1C`
 on white (6.5:1), and the field focus ring uses dark green `#356B43` on white (6.3:1).
 Changed terms clear both labelled checkboxes.
+
+In the classic **Form Editor**, **Add Question** stays unavailable until a **Radio** or
+**Checkbox** question has a choice with text. The form shows the answer option instruction when
+it opens. After you type in, add or remove an option, the form announces an error if all choices
+are blank. **Save Changes** needs at least one active choice and text for every active choice.
+The inline error uses dark red `#B91C1C` on white (6.47:1).
 
 ### 5.2 Heuristics in the v2 and Sprint 4 screens
 
@@ -421,10 +438,17 @@ needs a change. A save shows a confirmation on the work order. Volunteers can ex
 on its order card and read the date, times and open spots with the same labels the admin used.
 Before the work party table is available, the order cards show their existing actions and the
 admin schedule link is hidden.
+For [#677](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/677), **Work orders** explains
+why the schedule link is missing when the list shows an open repair order and the app confirms the
+login has no organization membership. The hint has a status role and adds no keyboard stop. Text
+contrast is 5.00:1 in day mode (`#5B6B61` on `#F4F1E8`) and 7.77:1 in night mode (`#A9BFA3` on
+`#122A1C`), above the 4.5:1 minimum for normal text. Browser and screen-reader checks are pending.
 
 The two classic site lists count all non-archived reports. This includes inactive reports and reports without a site. The admin dashboard counts active, unarchived SIRs. Site details count active, non-archived reports for that site. The classic Reports page lists active, non-archived reports across all sites. The v2 Reports page also requires each report to have a visible site. The scope text uses the same colours as other secondary text and is visible without a mouse.
 
 #### Report archive reason (F019a, Sprint 5)
+
+![Archived reports](images/user-guide/screen-reference/reports-archived.jpg)
 
 * **Recognition and consistency:** both report archive dialogs label the text area **Reason for
   archive (optional)**. It accepts multiple lines and has a 2,000-character limit.
@@ -439,12 +463,20 @@ failure and access checks. Browser checks and Frank's retest remain pending.
 
 #### Report list controls (H7)
 
+![Your reports](images/user-guide/screen-reference/reports-yours.jpg)
+
+More states: [all reports](images/user-guide/screen-reference/reports-all.jpg).
+
 Classic and v2 show up to 20 reports per page. The all-reports views have site and steward name
 filters. The site detail views have a fixed site and a steward name filter. All four views have
 inclusive inspection date limits and newest or oldest sort. Previous and Next move between pages.
 The result count and page position are visible. While a filter updates, the last page and count
 stay visible, the status says “Updating reports”, and the page buttons are unavailable.
 Loading, empty results and failures have text.
+
+If a search matches too many people or sites, the alert asks for a more specific name (H9).
+Continue typing in the same field to reload the list. The alert uses the existing error surface
+and leaves focus on the current control.
 
 The URL keeps the page and controls for reload and sharing. A filter or sort change returns to
 page one. A classic report link opens the named report on its site, including when the report is
@@ -460,19 +492,32 @@ The classic and v2 permanent delete dialogs use separate headings for records to
 
 #### Report edit action (#373)
 
-**H4 consistency and standards.** The classic site pages, V2 report page, V2 admin Manage menu,
-and V2 fallback link all use **Edit report**. The button name matches the visible label. The
+**H4 consistency and standards.** The classic site pages, V2 report page and V2 admin Manage
+menu all use **Edit report**. The button name matches the visible label. The
 classic tooltips repeat the label. The V2 admin menu gives its hint as an accessible description.
 
 **Keyboard.** Tab reaches each edit button. Enter or Space opens the editor. In the V2 admin
-menu, open **Manage** first. Jest checks Tab order and key activation on the classic pages,
-V2 report page and V2 admin menu. The fallback link uses Enter. A browser check is pending.
+menu, open **Manage** first. Each activation of a V2 edit button opens the editor. The admin
+menu closes before navigation and can open again after Back. Jest checks Tab order, repeat
+activation and the return path. A browser Back check is pending.
 
 **Contrast.** The classic steward label has a text contrast of 9.66:1 at rest and 8.87:1 on
 hover. The classic admin label on an active report has 12.91:1 at rest and 6.30:1 on hover.
 V2 labels have at least 11.03:1 in the day and night themes. These pairs meet the 4.5:1 text
 threshold. The inactive classic admin card uses 70% opacity. Its edit label on hover has about
 3.3:1, which is below the threshold. The figures use the existing colour values and card opacity.
+
+#### Admin account verification email (#502)
+
+If the mail service times out after account creation, the message confirms the account was added
+and asks the admin to have the recipient check their inbox and spam folder. The v2 toast uses
+a polite live region and birch text on canopy (13.54:1). Focus returns to **Add person** when
+the form closes. The classic page reports the result in the browser alert.
+
+The classic **Add New User** modal shows the six-character password minimum beside the labelled
+required field. **Save Changes** leaves the modal open and uses the browser alert to explain a
+missing, short or whitespace-only initial password (H5, error prevention). The field uses the
+existing contrast and keyboard position.
 
 #### Activity points (US 1.0.5)
 
@@ -503,6 +548,10 @@ rows and their Approve buttons. In the classic Filter dialog, Tab reaches Pendin
 Users, then the role and sort choices. In the classic Edit account modal, the decision buttons are Approved, Pending,
 Rejected, in that order.
 
+The **Delete account** confirmation lists the records the account loses, including volunteer hours.
+The warning uses the existing dialog text style, and focus starts on **Cancel** (H5, error
+prevention). The classic confirmation uses the same warning in the browser prompt.
+
 #### 5.2.1 Access-request form and status (US 5.0.6, US 5.0.9)
 
 **PR #508 test review follow-up (November 17).** Status-isolation checks now use two real
@@ -524,17 +573,29 @@ written, not run; they do not establish new visual, contrast or keyboard accepta
 | Recognition rather than recall | The full name and email come from the provider. Both terms show in full, with a link to the Terms and Conditions. The note says where to add contact details later, so the applicant does not look for them on this form. |
 | Recover from errors | A `role="alert"` summary and a message under each field. Focus moves to the first invalid field. A server error keeps the entered values. A saved draft returns after a reload. A failed status read shows an error and a retry action. |
 
+On **Create Account**, Tab reaches **Terms and Conditions** and Enter opens the full terms in a
+new tab. Anyone can read the page. The link uses the form's existing green text on its light
+surface. The browser check is pending. [#675](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/675)
+
 Use Tab to reach **Check status** and **Sign out** in that order. Use Enter or Space to select
 either button. Both have a visible green focus outline. White text on the dark green button
 (`#254431`) and dark green text on white have a contrast of 10.77:1. Status headings name the
 state in text so the color and icon are supplemental.
 
+The waiting views tell applicants to sign in again later. The status card also offers **Check
+status** while the applicant is signed in. The next step is plain text. [#674](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/674)
+
 In **Edit account**, **Rejected** uses the same switch as **Approved** and follows it in the
 Tab order. Turn on either switch with Enter or Space. The other switch turns off. **Save account**
-applies the decision. The switch uses the existing account form contrast and focus styles.
+applies the decision. On your own account, **Approved** is disabled and its hint explains why
+(H5, error prevention). The disabled switch is outside the Tab order. The switch and hint use
+the existing account form contrast and focus styles.
+
+The classic editor disables **Pending** and **Rejected** for the signed-in admin's own account.
+Plain text below the buttons explains the restriction.
 
 **Open person profile** in the account sheet is a link in the Tab order after the email field.
-It opens `/v2/me?person=[id]`, which reads the saved profile each time it opens. An account with
+It opens the editable person sheet at `/v2/admin/people?person=[id]` (#528). An account with
 no linked person shows "This account has no linked person." as plain text, so the admin cannot
 open another person by mistake. The profile link changes no field, so the account approval and
 membership status stay separate. F010 (#475).
@@ -547,6 +608,11 @@ The registration note is plain text, not a control, so it adds no focus stop. It
 The admin work order page has a **Status** filter (All, Open, Completed) and a **Pickup** filter (All, Picked up, Not picked up). "Picked up" counts a person who chose the order themselves; an admin assignment does not count. **Assign people** searches the admin People directory by name, member number or login email, so it finds people outside the members roster. **Edit work order** changes the title, where, target date, hours, skills and asset while the order is open; the site, order type and linked tasks do not change. **Confirm and close** needs a completion report with a stored after photo and every linked task checked; it closes the order in one transaction, marks its linked conditions resolved with that photo, and leaves it in the Completed filter. **Delete for good** hides a completed order; its recorded volunteer hours stay in the reports.
 
 On the Work tab, **Pick up this order** adds the caller to an order that is open to everyone. Several people can pick the same order, and the card names everyone on it. After a pick, **Report done** opens a task checklist, a note and a required after photo. The server refuses clock-in after a report until an admin reopens the order. A completed order is hidden from every volunteer, including the assigned people. A volunteer who still has a running clock keeps the card and its **Clock out** button after an admin removes the assignment.
+
+**Confirm and close** opens a confirmation that names the order and states the number of assigned
+people who have yet to report (#684). Focus starts on **Cancel**, and Escape cancels the dialog.
+The dialog announces its description, keeps the error visible on a refused close and reuses the
+existing confirmation colours.
 
 * **Heuristics:** the filter chips show the current choice with `aria-pressed`. An order shows who picked it or was assigned to it, so a volunteer knows that someone else is on the same work. A completion report needs an after photo and shows the note, the tasks and the photo before the admin closes the order. A resolved condition shows **See the after photo**, so the proof stays with the task. A failed close names the people who are still clocked in, the unchecked tasks or the missing photo.
 * **Contrast:** the filter chips use the shared `chip` style. Secondary text uses `#5B655D` on white (6.06:1), and headings use `#254431` (10.77:1). The completed badge reuses the existing status colours.
@@ -606,6 +672,8 @@ clears the checkbox.
 
 #### 5.2.2 API tokens (US 6.0.2)
 
+![API tokens](images/user-guide/screen-reference/manage-api-tokens.jpg)
+
 | Heuristic | Where it shows |
 |---|---|
 | Visibility of system status | The new token appears at once in a polite live region. Its Copy button changes to "Copied". The list shows Active, Expired or Revoked as text, the expiry date and the last-used time. A token that no one used says "Never used". Loading shows skeleton rows. |
@@ -635,6 +703,9 @@ widths the quick options and date fields stack. Tab moves between controls in th
 closes it before export starts, and focus returns to the site controls. The title and close icon
 use white on forest green. Selection controls use forest green on the light panel.
 
+In Add Site, leaving **Site name** with Tab checks for similar names. The warning stays with the
+current value. A late result for an earlier value cannot insert a warning and move the fields.
+
 The inspection count and pressed state show which reports will export. **Deselect all** clears
 the selection, and the empty-state message explains why export is disabled. The county field
 uses a labelled native select. The About this area fields have visible labels and use the same
@@ -642,6 +713,10 @@ high contrast form colours as the other site fields. A save error is announced a
 draft available for correction. These controls support system keyboard navigation. A blank new
 site uses the bundled content or default SAPAA card. An edit saves About this area only when
 its content changes.
+
+The name field in the add and edit forms accepts up to 200 characters when you type or paste.
+The existing labels, contrast and keyboard controls stay in use. A rejected name keeps the
+form open so you can correct it.
 
 #### F006b link editor (#477)
 
@@ -663,7 +738,9 @@ and support activation with Space. After a save, keyboard focus returns to **Man
 
 **Purpose.** An admin keeps one person record for each volunteer (Frank's F016). The design is in
 [Person Management](person-management.md). The steps are in the
-[Admin guide](user-guide/admin.md#people-and-member-numbers).
+[Admin guide](user-guide/admin.md#4-people-and-member-numbers).
+
+![People directory](images/user-guide/screen-reference/manage-people.jpg)
 
 **Layout.** The page uses the v2 page header with a back link to Settings. Under it are the search
 field ("Search by name, email or member number"), the **Possible duplicates** list (shown only
@@ -747,10 +824,10 @@ page.
 | Error prevention | New person shows the possible matches before Create. The biography counter stops at 500. The leap year is a select, so a year that is not a leap year cannot be typed. Only one email and one phone can be Primary. The server checks every rule again. |
 | Recognition rather than recall | Type icons always have a text label. The login picker of Branch lists each email. |
 | Recover from errors | A refused save shows the server message next to the tab and keeps the typed values. |
-| Help and documentation | Each tab has a one-line hint. The admin steps are in the [Admin guide](user-guide/admin.md#people-and-member-numbers). |
+| Help and documentation | Each tab has a one-line hint. The admin steps are in the [Admin guide](user-guide/admin.md#4-people-and-member-numbers). |
 
 **Membership administration additions.** The steps are in the
-[Admin guide](user-guide/admin.md#membership-settings).
+[Admin guide](user-guide/admin.md#5-membership-settings).
 
 * **Membership settings** (`/v2/admin/membership`). The v2 page header with a back link to
   Settings and a **People** link, and three tabs:
@@ -810,11 +887,11 @@ a second sign next to the name. The membership state chips still sit on surface,
 | Error prevention | A level in use cannot be deleted. The import checks every row and lists likely duplicates before anything is written, and refuses a file over 2 MB or 2000 rows. A choice field needs at least one option. Members can edit it is off until a field is visible to the person. The server checks every rule again. |
 | Recognition rather than recall | The import detects columns from their headers and tags them Detected. The level and field sheets show a live preview. Saved views keep a set of filters by name. |
 | Recover from errors | A bulk action lists each person that could not change, with the reason, and keeps the dialog open. A failed import lists the rows that failed. A refused clipboard says to copy the emails by hand. Load errors show "Try again". |
-| Help and documentation | Each tab and each switch has a one-line hint, for example "Days after the due date before it lapses." The admin steps are in the [Admin guide](user-guide/admin.md#membership-settings). |
+| Help and documentation | Each tab and each switch has a one-line hint, for example "Days after the due date before it lapses." The admin steps are in the [Admin guide](user-guide/admin.md#5-membership-settings). |
 
 **Frank's answers additions (November 9, 2026).** The answers are in
 [Person Management](person-management.md#franks-answers-november-9-2026). The steps are in the
-[Admin guide](user-guide/admin.md#people-and-member-numbers).
+[Admin guide](user-guide/admin.md#4-people-and-member-numbers).
 
 * **Merge: choose the details to keep.** After the admin picks the other person, the merge dialog
   compares the two records ("Comparing the two records"). For each group of details where both
@@ -876,6 +953,8 @@ a second sign next to the name. The membership state chips still sit on surface,
 **Purpose.** A member sees their membership and keeps their own details current. The steps are in
 [My details and the members roster](user-guide/my-details-and-members.md).
 
+![Edit my membership details](images/user-guide/screen-reference/you-membership-edit.jpg)
+
 **Layout.** On **You**, under the name, the owner sees a membership card: photo or initials, the
 member number, the type, the membership type and the state chip, and "Membership expires" with
 the date, or "Waived". A Pending membership says "Waiting for an admin to approve this membership."
@@ -917,6 +996,8 @@ November 24 save and reopen fix:
 **Purpose.** The Alberta Societies Act lets every member inspect the list of members. Members also
 use it to meet other members and plan trips.
 
+![Members roster](images/user-guide/screen-reference/members-roster.jpg)
+
 **Layout.** `/v2/members` has the v2 page header, a search field ("Search members"; name, email, phone
 or interests) and a grid of member cards. Each card has the photo or initials, the name, the pronouns,
 the member number, the type and the membership type, the biography, and (since November 9) the
@@ -957,6 +1038,10 @@ keep focus on their own control. At the first or last photo, the unavailable arr
 Tab order and uses `aria-disabled`. Enter and Space leave the same photo in view. Only the arrow
 icon dims, so its keyboard focus outline stays at full contrast. A rejected Add more photos choice
 leaves the current photo and its fields in the editor.
+
+The picker shows and limits selection to JPEG, PNG or WebP (#672). An unsupported file chosen
+or dropped into the form triggers an alert in the existing error colours. The alert leaves
+the current focus and valid selections in place.
 
 PDF export has a named Close button and linked From, To and image-limit labels. Search sites
 has an accessible name. The same shared dialog supports both the classic pages and v2 callers.
@@ -1100,8 +1185,11 @@ themes remain pending.
 * **Sites without boundaries.** Tab to a site row under **No boundary yet** and press Enter or Space to open its card. The card moves focus to the selected site. For an admin, **Add boundary** is a button with an ink-coloured focus outline. It opens the KML import dialog.
 * **Photo viewer.** Left and Right show the previous or next photo. The buttons have the labels "Previous photo", "Next photo" and "Close photo".
 * **Photo upload and PDF export (F7 and F8).** Both forms open as native modal dialogs. Tab stays inside; Escape closes an idle form and focus returns to the previous control. The photo picker accepts Enter or Space. Site search uses Up, Down and Enter. Escape closes site suggestions before the dialog. Field labels and icon-button names support screen readers. See the accessibility notes above for the checks that still need a human.
+* **Classic Form Editor (#687).** Tab through the option fields to **Add option**. Press Enter or Space to add a field. While you type, focus stays in the field when the error appears. Tab can reach **Add Question** or **Save Changes** once the form is valid.
 * **POC forms.** All controls are native: select, text, number, date, checkbox and file inputs. Each has a visible label. The conditions list has one checkbox and one severity select for each condition, with labels that name the condition number. The work order form has an "Order type" select. A standing order hides the repair fields and lists its visits as plain text, so the list adds no focus stops. When the form refuses a field, focus moves to that field: site, what to do, target date, then hours.
-* **Volunteer work orders.** **Clock in** and **Clock out** are native buttons with visible labels. When fresh data changes the button label, the button keeps keyboard focus. The clock-out failure uses `role="alert"`, and the focus stays on the button. Each work party summary is a Tab stop. Use Enter or Space to show or hide its details. Each role has a **Sign up as <role>** button (US 11.0.2). It is disabled while a sign-up runs and when the role has no open spots. A held role shows "You hold this role" instead. After a sign-up, focus moves to the confirmation (`role="status"`) after it renders, because the button is replaced. A refusal names the missing certificate or says the role is full, in `role="alert"`.
+* **Edit work order (#686).** A repair order requires the **Target date** field. An education order
+  can keep it blank. Both use the native date input in the usual Tab order and existing form colours.
+* **Volunteer work orders.** **Clock in** and **Clock out** are native buttons with visible labels. When fresh data changes the button label, the button keeps keyboard focus. The clock-out failure uses `role="alert"`, and the focus stays on the button. Each work party summary is a Tab stop. Use Enter or Space to show or hide its details. Each role has a button named **Sign up as** and the role name (US 11.0.2). It is disabled while a sign-up runs and when the role has no open spots. A held role shows "You hold this role" instead. After a sign-up, focus moves to the confirmation (`role="status"`) after it renders, because the button is replaced. A refusal names the missing certificate or says the role is full, in `role="alert"`.
 * **Schedule a work party.** The form uses native date and time fields, a role select, spot inputs and certificate checkboxes. It focuses the first invalid field and associates the message with that field. When a certificate choice is missing, it opens the checklist before moving focus. After a save, focus moves to the confirmation on the same work order.
 * **Certification types.** Tab reaches the organization selector, form fields and buttons. Selecting Edit moves focus to the description. An empty or duplicate name moves focus to Name; its inline error clears when the name changes. The page uses the shared input and focus tokens. Each Edit button names its type. The page reports save and error results as text. A browser keyboard and screen-reader check is still needed.
 * **Volunteer hours.** Tab through **Start date**, **End date** and **Run report**. Use Enter or Space to run the report. Missing or reversed dates disable the button and show a text alert. Loading has a status role. Completed and running time are plain lists.
@@ -1111,6 +1199,8 @@ themes remain pending.
 
 * **Accounts sheet (F010, #475).** **Open person profile** is a link with a visible label, in the Tab order after the email field. Enter opens the linked profile. The missing-link message is plain text, so an account without a person adds no dead control.
 
+* **Linked person sheet (#629).** Close or Escape clears the person link from the current history entry. Reload keeps the sheet closed. Closing a sheet opened from the People list returns focus to the row. The Close button keeps its existing style and contrast.
+
 * **People page (US 1.0.7).** Each person row is a native button. The search field has a visible label. The person sheet, the merge search and the confirm dialogs use the native `<dialog>`, so focus stays inside and Escape closes them. Icon buttons have labels that name the target, for example "Move a@example.com to a new person", "Review X and Y" and "Undo: Merged people, 2 logins". **Merge** stays disabled until a reason is typed and the word MERGE is typed exactly, and the dialog shows what moves before that. Each confirm dialog opens with focus on Cancel.
 * **People page, Project 2b.** **New person** and **Export roster CSV** are native buttons. The type picker of New person is a radio group, so the arrow keys move between the three types. The person sheet tabs use `role="tablist"`; only the selected tab is in the Tab order, and Left and Right move between tabs. In the emails and phones lists, Primary is a radio button for each row, and each Remove button names its row, for example "Remove a@example.com". The nearest leap year is a native select. The biography counter is announced with `aria-live="polite"`. The login picker of Branch is a list of checkboxes with the email as the label.
 * **Membership card and Edit my details.** **Accept** in **Membership terms** is a native button. The sheet is a native `<dialog>`. The photo input is a native file input with a visible label. There is no sharing switch (US 1.0.7 AT42).
@@ -1118,14 +1208,38 @@ themes remain pending.
 * **Access-request form.** Native text, email, select, textarea and checkbox inputs. Each has a visible label. The read-only email stays in the Tab order. After a failed submit, focus moves to the first invalid field. The sign-out button is reachable from the form and from the status card. The profile note is plain text and adds no focus stop.
 * **Inspection submission.** After a successful save, the Sites tab announces **Report submitted.** in a polite live region and refreshes the site data. The message uses birch text on canopy. If the save fails, the form keeps the answers and announces the error in an alert before rollback starts. The alert says **Could not submit your report. Your answers are still in the form. Try again.** It stays until the next submit attempt. This supports visibility of system status and recovery from errors. White text (`#FFFFFF`) on dark red (`#B91C1C`) has a contrast ratio of 6.47:1. The alert uses `role="alert"` and requires no keyboard action. Submit stays disabled during cleanup and becomes available when cleanup ends, even if rollback fails. The steward can use Tab and Enter or Space to retry. A successful retry clears the draft and opens Sites. Drafts do not keep photos after a page reload; the form shows the existing reminder to add them again. Browser keyboard and screen-reader checks are pending.
 
+#### Sprint 5 accessibility fixes (#679)
+
+* **Work party sign-up.** A refusal uses an alert with the panel's text colour.
+  Canopy `#122A1C` on birch-2 `#EBE7DA` gives 12.36:1 by day. Birch `#F4F1E8` on
+  `#0D2015` gives 15.06:1 at night. Both pass the 4.5:1 WCAG AA threshold for normal text.
+  Before #679, the clay text on the day panel gave 4.38:1.
+* **Report the work done.** Tab moves from **Note** to the native **Choose a photo** input. The
+  shared two-band outline appears around its label. The focus bands are birch `#F4F1E8` and
+  forest `#1B3A2A`, with 11.03:1 contrast between them.
+* **Logins waiting for approval.** The accessible name starts with the visible words **Open person**
+  and adds the login email. The button opens that login's linked person.
+* **Archived reports.** **Restore** and **Delete for good** include the report in their accessible
+  names. A report whose site was deleted has an on-screen explanation linked to **Restore**.
+* **Report a condition.** The pin error uses an alert and describes both coordinate inputs. Press
+  Enter or Space on a map pin to move to its report in the list. The pin keeps its category and date.
+
+**Heuristics.** The sign-up and pin alerts support visibility of system status. The pin message
+helps users recognize and recover from errors by describing what to enter in both coordinate fields.
+The archived report explains why **Restore** is unavailable.
+
+Jest checks the controls and the rendered accessibility attributes. Browser keyboard and
+screen-reader checks remain open. [#679](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/679)
+
 ### 5.5 Known gaps in the v2 and Sprint 4 screens
 
-* Report a condition: the pin error message has no alert role, and the latitude and longitude fields do not refer to it with `aria-describedby`.
 * The condition map shows a high-severity pin in clay and other pins in forest. The pin label gives the category and the date, but not the severity.
-* The condition map pins are buttons that do nothing when the user selects them.
 * The inspection form and the report editor use the classic style. The form opens the Sites tab after a successful submission.
+* Volunteer hours and Manage work orders: the back link says **Admin**, but it opens the page titled **Organization** (`webapp/app/v2/org/volunteer-hours/page.tsx:46`, `webapp/app/v2/org/work-orders/page.tsx:89`).
 
 ## Certificate uploads
+
+![Certificate waiting for review](images/user-guide/screen-reference/volunteer-certificate-profile.jpg)
 
 - **Upload:** You > Certificates > Add certificate opens a modal. Issuer and issue date are required; the type sets the expiry rule. Each renewal keeps the old approval.
 - **Preview:** Selected PDFs and images show before upload. Cards open a larger viewer. Download, Open file in a new tab and Retry remain available if a preview fails.
@@ -1137,16 +1251,24 @@ themes remain pending.
 
 ## Certificate review
 
+![Certificate reviews](images/user-guide/screen-reference/certificate-reviews.jpg)
+
+![Approve or reject a certificate](images/user-guide/screen-reference/certificate-review-actions.jpg)
+
+More states: [submitted certificate in the queue](images/user-guide/screen-reference/certificate-review-pending.jpg).
+
 - **Access:** An admin linked to the type's organization can review pending proof, including their own. Owners and admins can read saved decisions and notes.
 - **Flow:** Manage > Certificate reviews lists pending entries. The list and profile share one dialog with dates, private preview and download.
 - **Validation:** Rejection needs a reason. Missing required expiry blocks approval but permits rejection. The server checks role, organization and pending status before saving.
 - **Feedback:** Approving… or Rejecting… appears immediately. One database call saves the decision and audit. Success updates the profile and removes the pending entry. Errors keep notes for retry; older decisions without audit say Not recorded.
-- **Contrast:** Status text is 12.36:1 by day and 15.06:1 by night; Approve is 11.03:1 and 8.08:1; Reject and errors are 5.19:1 and 5.75:1. Status labels use words; clickable labels have an underline.
+- **Contrast:** Status text is 12.36:1 by day and 15.06:1 by night; Approve is white on `#356B43` (6.30:1) in both themes; Reject and errors are 5.19:1 and 5.75:1. Status labels use words; clickable labels have an underline.
 - **Keyboard:** Native buttons use Enter or Space and visible focus rings. Targets are at least 44 px; dialog actions are 48 px. Close returns focus to the opener or list after removal. Save errors receive focus.
 
 ## Sprint 5 UX updates
 
 ### Membership terms status (#526)
+
+![Annual membership terms](images/user-guide/screen-reference/you-membership-terms.jpg)
 
 **You → Membership** keeps the annual terms status visible. The heading names the accepted year
 and the text below names the next Edmonton calendar year. This supports visibility of system
@@ -1154,8 +1276,286 @@ status. Pending users can reach **Read the terms** and **Accept** with Tab. An e
 to the action. After acceptance, the link remains and the confirmation announces the save. If
 the focused button disappears, focus moves to the status heading. The icon is decorative.
 
+**Year refresh (#626).** An open **You** tab checks the Edmonton year once a minute and when
+the user returns to the tab. At a year change, the app reads the current membership again.
+If the read fails, **Try again** remains available.
+
 The panel uses the existing surface and text tokens. Body text on the panel has contrast of
 5.40:1 in light mode (`#5B6B61` on `#FBFAF5`) and 6.33:1 in dark mode (`#A9BFA3` on `#1B3A2A`).
+
+### Open a saved map area (#552)
+
+**Open saved area** sits next to the downloaded area's zoom range, tile count and date. These
+details describe the button for screen readers and support recognition instead of recall. Tab
+reaches the button. Enter or Space activates it. Focus stays on the button and an error appears
+as an alert if the map cannot move to the area.
+
+The text, border and focus outline use green (`#356B43`) on cream (`#F7F2EA`) with 5.65:1
+contrast. Hover text on `#E4EBE4` has 5.19:1 contrast. Both ratios meet 4.5:1 for text and
+3:1 for control boundaries and focus indicators. Browser and screen-reader checks are pending.
+
+### PDF export option states (F27, #598)
+
+**Quick Options** and **Advanced Options** expose whether their panels are open. The option
+buttons expose whether they are selected. A section exposes a mixed state when only some of
+its questions are selected. These states support **Visibility of system status**. Quick option
+names stay stable across state changes. Their descriptions include details such as the image
+limit.
+
+Tab reaches the buttons. Enter and Space activate them. The buttons use the PDF export colours
+in the [contrast section](#53-contrast).
+
+The v2 export dialog names its subject so admins can recognize what they are exporting (#692).
+The filtered list scope and selected count are visible in the header and are the dialog's
+accessible description. They use the existing header colours and add no keyboard stop.
+
+### Sprint 5 screen entries
+
+These entries cover the Sprint 5 screens that had no entry with a screenshot. The screenshots
+are from the [screen reference](user-guide/screen-reference.md). The statements come from a source
+review of `sprint-5` on November 27, 2026. No browser, screen-reader or phone check was done for
+this review.
+
+The ratios use the WCAG 2.x relative-luminance formula and the token values in
+`webapp/app/globals.css` and `webapp/app/v2/forest.css`. Text needs 4.5:1. Field borders and
+focus indicators need 3:1. "Day" is the light v2 theme and "night" is `data-theme='night'`.
+
+| Foreground | Background | Where | Ratio | Result |
+|---|---|---|---|---|
+| white `#FFFFFF` | brand-primary `#356B43` | Primary buttons (`primary-action`) in both themes: Approve, Run report, Schedule work party, Accept | 6.30 | Pass |
+| canopy `#122A1C` / birch `#F4F1E8` | surface `#FBFAF5` / forest `#1B3A2A` | Body text on cards, day / night | 14.63 / 11.03 | Pass |
+| shale `#5B6B61` / sage `#A9BFA3` | surface / forest | Hints and secondary text, day / night | 5.40 / 6.33 | Pass |
+| shale / sage | birch-2 `#EBE7DA` / night sunken `#0D2015` | Text in sunken rows: work party details, assignment labels, "No photo" | 4.56 / 8.64 | Pass |
+| birch / canopy | forest / honey `#E9B44C` | Selected filter chip, day / night | 11.03 / 8.08 | Pass |
+| clay-ink `#9A5A2B` / night clay-ink `#E3A274` | surface / forest | Error text on cards, day / night | 5.19 / 5.75 | Pass |
+| canopy `#122A1C` (`--ink`) | birch-2 `#EBE7DA` | Sign-up error inside a work party, day | 12.36 | Pass |
+| birch `#F4F1E8` (`--ink`) | night sunken `#0D2015` | Sign-up error inside a work party, night | 15.06 | Pass |
+| st-recent-ink `#2F6B43` / `#7FC796` | birch / canopy | "Your report was saved." on the site page, day / night | 5.63 / 7.65 | Pass |
+| st-due-ink `#8A6210` / honey | surface / forest | Waiting login count on Manage, day / night | 5.24 / 6.59 | Pass |
+| surface / forest | clay-ink / night clay-ink | Delete certificate button, day / night | 5.19 / 5.75 | Pass |
+| boreal-line `#788477` | surface | Shared field border (`inputCls`), day | 3.75 | Pass |
+| canopy `#122A1C` | surface | Volunteer-hours date field border (`currentColor`), day | 14.63 | Pass |
+| forest `#1B3A2A` / birch | surface / forest | Two-band focus ring, day / night | 11.92 / 11.03 | Pass |
+| `#65796C` / `#356B43` | white `#FFFFFF` | Access terms field border / focus ring | 4.66 / 6.30 | Pass |
+| error `#B91C1C` | white | Access terms field errors | 6.47 | Pass |
+
+#### Manage and the admin inbox
+
+**Purpose.** Manage is the admin home. It links to Accounts, People, Membership settings,
+Certificate reviews, Organization tools, API tokens and the classic tools. The People row shows
+the admin inbox: the number of logins waiting for approval.
+
+![Manage](images/user-guide/screen-reference/manage-home.jpg)
+
+* **Heuristics.** Visibility of system status: the People row says "N logins waiting for approval"
+  in text. Recognition rather than recall: each row has a one-line description. Match with the
+  real world: classic rows say "Opens classic view" before the user leaves v2. A steward sees
+  "Only admins manage the organization" and **Back to your profile**.
+* **Keyboard and names.** Each row is one native link. The accessible name is the row title and
+  its description. The icons are `aria-hidden`. Groups have `h2` headings.
+* **Contrast.** See the table above (waiting count, secondary text and focus ring).
+
+#### Organization tools
+
+**Purpose.** The hub for organization work: Organizations, Manage work orders, Site conditions,
+Volunteer hours, Organization sites and Certification types.
+
+![Organization tools](images/user-guide/screen-reference/organization-home.jpg)
+
+* **Heuristics.** Recognition rather than recall: each card has a title and one sentence that
+  says what the page does. Consistency: the cards use the shared v2 card.
+* **Keyboard and names.** Each card is one native link. The back link is named **Manage**.
+
+#### Volunteer work orders (Work tab)
+
+**Purpose.** A volunteer finds open work, clocks in and out, signs up for a work party role and
+reports the work done.
+
+![Volunteer work orders](images/user-guide/screen-reference/volunteer-work.jpg)
+
+![Work party roles and sign-up](images/user-guide/screen-reference/volunteer-party-signup.jpg)
+
+More states: [open order](images/user-guide/screen-reference/volunteer-open-order.jpg),
+[clock running](images/user-guide/screen-reference/volunteer-clock-running.jpg),
+[clock-out confirmation](images/user-guide/screen-reference/volunteer-clock-completed.jpg).
+
+* **Heuristics.** Visibility of system status: "Clocked in since 10:15 · 20 minutes so far" and
+  "Your time was saved: N minutes." Match with the real world: "Clock in", "Pick up this order",
+  "Report done". Error prevention: **Report done** needs an after photo before it sends. Recover
+  from errors: a failed clock-out says "The time was not saved." and keeps the running clock.
+* **Keyboard and names.** **Clock in**, **Clock out**, **Pick up this order** and **Report done**
+  are native buttons. The clock button and the sign-up buttons use `aria-busy` while a request
+  runs. Each work party is a native
+  `details` element: Tab reaches the summary, and Enter opens or closes it. Each role has a
+  button named **Sign up as** and the role name. After a sign-up, focus moves to the `role="status"` message.
+  The **Report the work done** sheet is a native `<dialog>`: Escape closes it. The tasks are
+  checkboxes in a `fieldset` with the legend **Tasks done**.
+* **Contrast.** The sign-up alert uses `--ink` on the sunken panel. It has 12.36:1 contrast by day
+  and 15.06:1 at night, which both pass the 4.5:1 threshold for normal text.
+
+#### Manage work orders
+
+**Purpose.** An admin creates a work order, filters the list, assigns people, edits, closes,
+reopens or deletes an order, and schedules work parties.
+
+![Manage work orders](images/user-guide/screen-reference/org-work-orders.jpg)
+
+![Saved work order controls](images/user-guide/screen-reference/org-work-order-details.jpg)
+
+More states: [list and filters](images/user-guide/screen-reference/org-work-order-list.jpg).
+
+* **Heuristics.** Visibility of system status: each order lists its number, type, status and the
+  assigned people with "Picked up" or "Assigned". Error prevention: the form marks the site,
+  what-to-do, target-date and hours fields and moves focus to the first field with an error.
+  **Delete for good** asks first. User control: **Reopen** undoes a close.
+* **Keyboard and names.** The **Status** and **Pickup** filters are button groups with
+  `role="group"` and the names "Filter by status" and "Filter by pickup". Each chip has
+  `aria-pressed`. Each field has a visible label; required fields say "(required)". An error
+  field has `aria-invalid` and `aria-describedby`. The delete confirmation opens with focus on
+  **Cancel**. Each order section has a name, for example "People assigned to work order 12".
+* **Contrast.** See the table above (selected chip, sunken rows, error text).
+
+#### Schedule a work party
+
+**Purpose.** An admin sets the time, meeting point, hazard briefing, roles, spots and
+certificate types for a party on one work order.
+
+![Schedule a work party](images/user-guide/screen-reference/org-work-party.jpg)
+
+* **Heuristics.** Recognition rather than recall: the header shows the order number, title and
+  site. Error prevention: a First Aider role is in the form from the start, and **Schedule work
+  party** is disabled when the organization has no certificate type. The form links to
+  **Add a certificate type**.
+* **Keyboard and names.** The form has `fieldset` groups with legends (**Time and place**,
+  **Volunteer roles**, one per role). Start and End are native `datetime-local` inputs. Each
+  **Remove** button has a name such as "Remove General Labourer". An error opens the certificate
+  list if it is closed, then moves focus to the field. **Cancel** is a link back to the order.
+* **Contrast.** The field borders use ink-2 on surface (5.40:1 day). Errors use clay-ink on
+  surface (5.19:1 day, 5.75:1 night).
+
+#### Site condition review
+
+**Purpose.** An admin filters reported conditions, sets the severity, marks a condition reviewed
+and selects conditions of one site for a work order.
+
+![Site condition review](images/user-guide/screen-reference/org-site-conditions.jpg)
+
+* **Heuristics.** Visibility of system status: each card shows "Severity: …" and "Status: …" in
+  text. Error prevention: a resolved condition or a condition in an order cannot be selected. A
+  condition from a second site shows an alert. **Create work order** is disabled until a
+  condition is selected, then shows the count.
+* **Keyboard and names.** The Site, Severity and Status filters are labelled native selects. Each
+  card has the checkbox "Select condition N" and the select "Severity for condition N". The photo
+  has the alternative text "Photo of condition N". **Open in a map** and **See the after photo**
+  open a new tab; the link text does not say so.
+
+#### Volunteer hours
+
+**Purpose.** An admin reports completed and running volunteer time for a date range.
+
+![Volunteer hours report](images/user-guide/screen-reference/org-volunteer-hours.jpg)
+
+![Volunteer hours with a completed shift](images/user-guide/screen-reference/org-volunteer-hours-demo.jpg)
+
+More states: [empty results](images/user-guide/screen-reference/org-volunteer-hours-result.jpg).
+
+* **Heuristics.** Error prevention: an empty or reversed range disables **Run report** and shows a
+  text alert. Visibility of system status: "Loading volunteer hours." has `role="status"`. The
+  two result sections have their own headings, "Completed time: …" and "Still clocked in".
+* **Keyboard and names.** The form has the name "Hours report date range". **Start date** and
+  **End date** are native date inputs inside their labels. The back link is named **Admin**,
+  but it opens the page titled **Organization**.
+
+#### Organization sites
+
+**Purpose.** An admin picks an organization, adds a site that is not in the provincial data and
+opens the organization's sites.
+
+![Organization sites](images/user-guide/screen-reference/org-sites.jpg)
+
+* **Heuristics.** Visibility of system status: each site row says "Boundary saved" or "No
+  boundary yet" in text. "N was added." has `role="status"`. Help: the name hint says "For land
+  that is not in the provincial data."
+* **Keyboard and names.** The back link is an icon with the name "Back to organization tools".
+  The organization select and the site name have visible labels. Each site row is one link.
+
+#### Certification types
+
+**Purpose.** An admin adds a certification type (name, description, issuer and **Expiry date
+required**) or edits the description, issuer and expiry rule of a type.
+
+![Certification types](images/user-guide/screen-reference/org-certification-types-demo.jpg)
+
+An admin with no organization sees "No organization is assigned to your admin account."
+([screenshot](images/user-guide/screen-reference/org-certification-types.jpg)).
+
+* **Heuristics.** Error prevention: an empty or duplicate name shows an error under **Name** and
+  moves focus to it. Visibility of system status: "N was saved." has `role="status"`. The list
+  shows "Expiry date: Required" or "Optional" in text.
+* **Keyboard and names.** **Edit** buttons have names such as "Edit First Aid". Selecting **Edit**
+  moves focus to **Description**. During a save the submit button uses `aria-disabled`, so focus
+  stays on it.
+
+#### Organizations
+
+**Purpose.** An admin searches organizations by name and opens one to see its linked sites
+(F023). The screen reference has no screenshot of this screen.
+
+* **Keyboard and names.** **Search organizations** is a labelled search input. Each result is one
+  link. An empty result says "No organizations match your search." in a `role="status"` line.
+  See the F023 paragraph in [5.2](#52-heuristics-in-the-v2-and-sprint-4-screens) for edit and
+  removal.
+
+#### Report a condition and add an asset (site page)
+
+**Purpose.** A volunteer reports a problem at a site. An admin records an asset.
+
+![Report a condition](images/user-guide/screen-reference/site-report-condition.jpg)
+
+![Add an asset](images/user-guide/screen-reference/site-add-asset.jpg)
+
+More states: [conditions, assets and boundary on the site page](images/user-guide/screen-reference/site-conditions-assets-boundary.jpg).
+
+* **Heuristics.** Match with the real world: "What is the problem", "Belongs to", "Use my
+  location". Visibility of system status: "Your report was saved." and "Asset saved." have
+  `role="status"`. A pin error, failed photo upload or failed save shows a `role="alert"` message
+  and keeps the values.
+* **Keyboard and names.** **Report a condition** has `aria-haspopup="dialog"` and opens a native
+  `<dialog>` sheet. The pin fields are in a `fieldset` with the legend **Pin (required)**. A pin
+  error is linked to **Latitude** and **Longitude**. Enter or Space on a map pin moves focus to
+  its report in the list. The inline asset form has the name "Add asset" or "Edit asset". Opening
+  it moves focus to **Type**. **Save** and **Cancel** return focus to the button that opened it.
+  Each **Edit** button names its asset.
+
+#### Access terms editor (classic)
+
+**Purpose.** An admin edits the two statements that applicants accept (US 5.0.8). Manage links to
+it under **Classic tools**.
+
+![Access terms editor](images/user-guide/screen-reference/admin-access-terms.jpg)
+
+* **Heuristics.** Visibility of system status: the page shows **Updated by** and **Updated at**.
+  "The terms were saved." has `role="status"`. Error prevention: an empty term shows an error
+  and the save does not start. A save that cannot be confirmed disables **Save terms** and shows
+  **Reload page**.
+* **Keyboard and names.** **Access term 1** and **Access term 2** are textareas with `label`
+  and `htmlFor`. An error sets `aria-invalid`, links the message with `aria-describedby` and
+  moves focus to the first invalid term. The fields and button show a 2px `#356B43` focus ring.
+
+### Interface wording (#690)
+
+On **Create Account**, **Site inspections in your browser** introduces filing reports and viewing
+inspection data. **Membership settings** lists groups only when the feature is enabled.
+The back links on **Work orders**, **Site conditions** and
+**Volunteer hours** name their destination, **Organization**. The hub directs users to the site page
+for boundaries and assets. **Search people** names everyone the assignment search can find.
+**Inspected in the last 365 days** tells Admins which sites the count includes.
+These names support consistency and match the tasks users perform. The links and search field have
+accessible names and are reachable with Tab.
+
+At rest, the **Membership settings** description has contrast of 5.40:1 by day (`#5B6B61` on
+`#FBFAF5`) and 6.33:1 by night (`#A9BFA3` on `#1B3A2A`). Both meet the WCAG AA minimum
+of 4.5:1 for normal text.
 
 ---
 
@@ -2308,7 +2708,7 @@ When no images are selected, the modal shows a dashed-border drop zone:
   <p className="text-sm text-[#5B655D]">
     Drop images here or <span className="text-[#356B43] font-semibold underline">browse files</span>
   </p>
-  <p className="text-xs text-[#5B655D]/60 mt-1">JPEG, PNG, HEIC supported</p>
+  <p className="text-xs text-[#5B655D]/60 mt-1">JPEG, PNG or WebP</p>
 </div>
 ```
 
@@ -2451,7 +2851,7 @@ When editing an existing report, previously uploaded images are shown with a loc
 | S3 route | `/api/s3/presign-homepage-images` | `/api/s3/presign` |
 | DB write | `insertHomepageImageUpload` (function) | `attachments` (table) |
 | Edit behaviour | N/A (upload only) | Locked previous + new uploads |
-| File types | JPEG, PNG, HEIC | PNG, JPG, WEBP (10MB limit) |
+| File types | JPEG, PNG or WebP | PNG, JPG, WEBP (10MB limit) |
 
 ### 19.4 Test-Critical Elements
 
@@ -2780,6 +3180,20 @@ The following files contain significant responsive design implementation:
 The classic site gallery uses a dark green X on a light button to close the image view.
 Screen readers announce **Close image**. Use Tab to reach the button and Enter or Space to close the image.
 
+### Classic gallery paging
+
+**Load more images** adds the next page to the classic user or admin gallery without clearing the
+search. Search includes the images loaded so far. The gallery distinguishes a page with no
+matches from the end of the results and shows a retry message if the service is unavailable.
+If the server denies access, the gallery clears the loaded cards, closes any photo preview, and
+asks the user to sign in again before reloading. These states support visibility of system status
+and recovery from errors.
+
+The button is reachable by Tab and works with Enter or Space. Its text and border (`#254431` on
+`#FFFFFF`) have a 10.77:1 contrast ratio. The green focus ring (`#356B43`) reaches at least 5.19:1
+against the gallery background stops (`#F7F2EA`, `#E4EBE4`). The search note (`#5B655D`) reaches
+at least 4.99:1 against those stops. These meet 4.5:1 for normal text and 3:1 for the focus indicator.
+
 ---
 
 ## Appendix A - Quick Reference
@@ -2907,6 +3321,11 @@ These changes apply to the v2 web interface and its shared report/upload forms.
   focus, support Escape, and return focus to the trigger. Buttons retain visible focus styles.
   Photo previous/next controls now have accessible names. Closing nested photo forms does not
   propagate Escape or arrow keys to the surrounding photo viewer.
+- **Visibility of system status:** saving photo details closes the editor, refreshes the photo
+  lists and shows the updated details in the same viewer (#691). The viewer keeps the current
+  photo even when the change moves it out of the search results. On **Photos** and in the
+  **Photos** tab of Site history, losing access closes the viewer and hides the old photo tiles
+  while the list reloads. Select a photo again after the list loads.
 - **Contrast:** existing forest, paper, honey, and error colours are retained. Required labels
   use dark red `#B91C1C` on pale red `#FEE2E2`; the error state also has text, so colour is not
   its only signal. Standard controls keep their existing text/background tokens and a minimum
@@ -3012,6 +3431,10 @@ activation with mocked PDF routes. The client retest includes opening and closin
 - **User control:** **Select all active** selects every active row. A disabled report starts
   unchecked and is included only when the admin selects it. The export contains only the rows
   that stay selected. The average row in the PDF says **Average Score (exported reports)**.
+- **Empty active selection (#629).** When a site or date range contains only disabled reports,
+  a status message explains how to select one. A range with an unpublished report and no active
+  reports gets its own message. The message uses existing error text (`#B91C1C`) on the error
+  surface (`#FEE2E2`) at 5.30:1 and adds no tab stop.
 - **Error prevention:** the label is text inside the existing row button, so the accessible
   name includes it. The label uses the existing error text colour on the existing surface.
   The server sets `includeInactiveReports` from the caller's role. A steward's disabled single
@@ -3036,6 +3459,9 @@ test without changing the UI, contrast or keyboard controls. Browser execution r
 
 ### Complete site delete impact (#418 follow-up)
 
+Screenshots: [archived sites in v2 Sites](images/user-guide/screen-reference/sites-archived-panel.jpg),
+[classic Archived Sites](images/user-guide/screen-reference/admin-archived-sites.jpg).
+
 Both permanent delete dialogs also count work order assignments, work parties, roles,
 certificate requirements, sign-ups and distinct unshared condition and completion photos.
 A missing count keeps confirmation disabled (error prevention). The labels explain the data
@@ -3057,7 +3483,8 @@ without contradictory messages. The button, text colors and keyboard behavior ar
 
 - **Visibility of system status:** the GPX sheet lists the latest five tracks of the site by
   default. Each row names its visit and inspection number, or says **No visit recorded** for an
-  older row. The track count stays in the row that opens the sheet.
+  older row. The track count stays in the row that opens the sheet. After submitting an
+  inspection, reopening the GPX sheet for that site shows the new visit in the picker (#627).
 - **User control:** **Show older files (N)** reveals the remaining tracks, and **Show only the
   latest 5** returns to the short list. The control uses `aria-expanded`. Closing the sheet
   resets the list and the visit choice.

@@ -44,7 +44,7 @@ sequenceDiagram
     actor Admin
     participant Page as Admin sites page<br/>/admin/sites<br/>EditSiteModal
     participant SitePage as Site page<br/>/detail/[namesite]<br/>SitePageEditor
-    participant Actions as Server actions<br/>utils/supabase/queries.ts
+    participant Actions as Server actions<br/>utils/supabase/sites.ts
     participant DB as Supabase<br/>PostgreSQL
 
     Note over Admin,DB: Covers US 2.0.3 and 2.0.5. Both parts exist in the code. updateSite, toggleSiteActive and updateSitePageFields<br/>check the caller on the server with requireApprovedAdmin(). getSitePageFields reads with the signed-in session.<br/><br/>Part 1: US 2.0.3 Deactivate or reactivate a Site

@@ -235,6 +235,33 @@ it('(9.0.6 AT2) keeps the old approval when a renewal fails or reuses a file', a
   }
 });
 
+it('(#681) removes the uploaded file when the save is refused after the upload', async () => {
+  mockDownload.mockResolvedValueOnce({ data: null, error: { message: 'Object not found' } });
+  await expect(saveCertificate(owner, input)).rejects.toThrow('could not be read');
+  mockDownload.mockResolvedValueOnce({ data: new Blob(['<html>renamed</html>'], { type: 'application/pdf' }), error: null });
+  await expect(saveCertificate(owner, input)).rejects.toThrow('must contain a PDF');
+  insertError = { code: 'XX000', message: 'Insert failed' };
+  await expect(saveCertificate(owner, input)).rejects.toThrow('not saved');
+  expect(mockRemove.mock.calls).toEqual([[[path]], [[path]], [[path]]]);
+  expect(tables.volunteer_certificates).toEqual([]);
+});
+
+it('(#681) keeps a refused file that a saved row uses or that is outside the caller folder', async () => {
+  tables.volunteer_certificates = [{ ...structuredClone(old), storage_path: path }];
+  insertError = { code: '23505', message: 'duplicate key' };
+  await expect(saveCertificate(owner, input)).rejects.toThrow('already submitted');
+  await expect(saveCertificate(owner, { ...input, path: path.replace('owner/', 'stranger/') })).rejects.toMatchObject({ status: 400 });
+  expect(mockRemove).not.toHaveBeenCalled();
+});
+
+it('(#681) keeps the refusal when removing the file fails', async () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  mockDownload.mockResolvedValue({ data: null, error: { message: 'Object not found' } });
+  mockRemove.mockResolvedValue({ data: null, error: { message: 'Storage down' } });
+  await expect(saveCertificate(owner, input)).rejects.toMatchObject({ status: 400, message: 'The uploaded file could not be read. Upload it again.' });
+  expect(mockRemove).toHaveBeenCalledWith([path]);
+});
+
 it('(9.0.6 AT3) refuses expiry before issue and permits equal or later dates', async () => {
   await expect(saveCertificate(owner, { ...input, expiryDate: '2025-12-31' })).rejects.toMatchObject({ status: 400, message: 'The expiry date must be on or after the issue date.' });
   expect(mockDownload).not.toHaveBeenCalled();

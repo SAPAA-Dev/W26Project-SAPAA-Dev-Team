@@ -273,4 +273,16 @@ describe('ReportsPage', () => {
     );
     expect(await screen.findByTestId('reports-list')).toBeInTheDocument();
   });
+
+  it('(#621) describes a broad search and loads reports after narrowing it', async () => {
+    window.history.replaceState(null, '', '/reports?q=Robin');
+    jest.mocked(supabaseQueries.getAllSiteReportsPage).mockResolvedValueOnce({ searchTooBroad: true });
+
+    render(<ReportsPage />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many people or sites match. Type more of the name.');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search reports' }), { target: { value: 'Robin Chen' } });
+    expect(await screen.findByTestId('reports-list')).toBeInTheDocument();
+    expect(supabaseQueries.getAllSiteReportsPage).toHaveBeenLastCalledWith('q=Robin+Chen');
+  });
 });

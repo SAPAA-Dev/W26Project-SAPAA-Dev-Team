@@ -5,10 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { schemaFromSql } from '../src/schema.mjs';
+import { schemaFromMigrations, schemaFromSql } from '../src/schema.mjs';
 import { applyGenerated, begin, end } from '../src/markers.mjs';
-import { createProject, erLines, serviceLines } from '../src/generate.mjs';
-import { SERVICES, TSCONFIG } from '../src/config.mjs';
+import { createProject, erLines, modelLines, serviceLines } from '../src/generate.mjs';
+import { MIGRATIONS as MIGRATION_DIRECTORY, MODELS, SERVICES, TSCONFIG } from '../src/config.mjs';
 import { hashOf, svgNames } from '../src/render.mjs';
 
 const MIGRATIONS = [
@@ -29,6 +29,33 @@ const MIGRATIONS = [
 ];
 
 const repositoryRoot = fileURLToPath(new URL('../../../', import.meta.url));
+
+test('(#694) accounts for each API v1 server module', () => {
+  const moduleDirectory = 'webapp/lib/api/v1/server';
+  const modules = fs.readdirSync(path.join(repositoryRoot, moduleDirectory), { recursive: true })
+    .filter((file) => file.endsWith('.ts'));
+  const services = SERVICES.namespaces.ApiV1.map(({ module }) => path.relative(moduleDirectory, module));
+  const helpers = ['db.ts', 'visibility.ts'];
+
+  assert.deepEqual([...services, ...helpers].sort(), modules.sort());
+});
+
+test('(#694) models each table in the web schema diagram', async () => {
+  const schema = await schemaFromMigrations(path.join(repositoryRoot, MIGRATION_DIRECTORY));
+  const tables = [...schema.tables.keys()].filter((table) => !MODELS.exclude.includes(table));
+
+  assert.deepEqual(Object.keys(MODELS.tables).sort(), tables.sort());
+});
+
+test('(#694) emits the work clock model and service in the generated diagrams', async () => {
+  const schema = await schemaFromMigrations(path.join(repositoryRoot, MIGRATION_DIRECTORY));
+  const project = createProject(repositoryRoot, TSCONFIG);
+  const models = modelLines(schema, project, repositoryRoot, MODELS).join('\n');
+  const { lines: services } = serviceLines(project, repositoryRoot, SERVICES);
+
+  assert.match(models, /^class WorkOrderTimeEntry \{\n    <<table work_order_time_entries>>$/m);
+  assert.match(services.join('\n'), /^    class ApiV1WorkClock \{\n        <<webapp\/lib\/api\/v1\/server\/workClock\.ts>>$/m);
+});
 
 test('(#379 AT3 success) draws each query domain from its source module', () => {
   const queryClasses = SERVICES.namespaces.WebApp.filter((entry) => entry.module.startsWith('webapp/utils/supabase/'));

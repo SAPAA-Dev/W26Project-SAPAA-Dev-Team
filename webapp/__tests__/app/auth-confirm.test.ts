@@ -34,10 +34,11 @@ describe('GET /auth/confirm', () => {
     expect(mockExchange).toHaveBeenCalledWith('abc123');
   });
 
-  it('redirects to the error page when the exchange fails', async () => {
-    mockExchange.mockResolvedValue({ data: { session: null }, error: { message: 'invalid flow state' } });
+  it('(#605 F44) redirects a failed exchange to sign-in with only the recovery marker', async () => {
+    mockExchange.mockResolvedValue({ data: { session: null }, error: { message: 'Synthetic exchange error' } });
 
-    expect(await confirm('?code=expired')).toBe('http://localhost:3000/auth/auth-code-error');
+    expect(await confirm('?code=expired&detail=unrelated')).toBe('http://localhost:3000/login?confirmation=retry');
+    expect(mockExchange).toHaveBeenCalledWith('expired');
   });
 
   it('redirects to the error page without calling Supabase when the code is missing', async () => {

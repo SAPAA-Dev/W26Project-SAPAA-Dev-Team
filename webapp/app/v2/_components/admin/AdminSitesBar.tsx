@@ -93,9 +93,13 @@ export default function AdminSitesBar({ sites }: { sites?: SiteSummary[] | null 
             onClose={close}
             onSaved={({ name }) => {
               toast(`${name} added. Assign a steward from its page.`);
-              refreshSite(null, { site: true });
               setPanel(null);
-              router.push(`/v2/sites/${encodeURIComponent(name)}`);
+              // #620: navigating while createSite is still in Next's action queue lets the refetched
+              // reads restore the old URL. Navigate after the action has left the queue, then refetch.
+              setTimeout(() => {
+                router.push(`/v2/sites/${encodeURIComponent(name)}`);
+                refreshSite(null, { site: true });
+              });
             }}
           />
           <InactiveSheet

@@ -800,6 +800,64 @@ describe('W26 US 1.0.22 – (User) Edit My Site Inspections Form', () => {
         expect(mediaQueries.insertInspectionAttachments).not.toHaveBeenCalled();
     });
 
+    it('(#673) announces an answer save failure and allows a successful retry', async () => {
+        jest.mocked(formsQueries.getQuestionsOnline).mockResolvedValue(mockQuestions);
+        jest.mocked(reportsQueries.getFormResponseById).mockResolvedValue(mockResponses);
+        jest.mocked(formsQueries.getQuestionResponseType).mockResolvedValue([
+          { question_id: 32, obs_value: null, obs_comm: true },
+        ]);
+        const update = jest.mocked(reportsQueries.updateSiteInspectionAnswers);
+        update.mockRejectedValueOnce(new Error('Database request failed'));
+        const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+          render(<EditReportPage />);
+          const email = await screen.findByTestId('question-input-32');
+          fireEvent.change(email, { target: { value: 'sample@example.test' } });
+          fireEvent.click(await screen.findByRole('button', { name: /Close/i }));
+
+          const save = screen.getByRole('button', { name: 'Save Changes' });
+          fireEvent.click(save);
+          expect(await screen.findByRole('alert')).toHaveTextContent('The report was not saved. Try again.');
+          expect(save).toBeEnabled();
+          expect(mockPush).not.toHaveBeenCalled();
+
+          fireEvent.click(save);
+          await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/detail/Test%20Site?report=42'));
+          expect(update).toHaveBeenCalledTimes(2);
+          expect(update.mock.calls[0][1]).toContainEqual(expect.objectContaining({ question_id: 32, obs_comm: 'sample@example.test' }));
+          expect(update.mock.calls[1]).toEqual(update.mock.calls[0]);
+          expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        } finally {
+          log.mockRestore();
+        }
+    });
+
+    it('(#673) reports an attachment failure after the answers were saved', async () => {
+        jest.mocked(formsQueries.getQuestionsOnline).mockResolvedValue(mockQuestions);
+        jest.mocked(reportsQueries.getFormResponseById).mockResolvedValue(mockResponses);
+        jest.mocked(mediaQueries.insertInspectionAttachments).mockRejectedValueOnce(new Error('Photo record unavailable'));
+        const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+          render(<EditReportPage />);
+          fireEvent.click(await screen.findByRole('button', { name: /Close/i }));
+          fireEvent.change(document.querySelector('input[type="file"]')!, {
+            target: { files: [new File(['fake-image'], 'trail.jpg', { type: 'image/jpeg' })] },
+          });
+          const caption = await screen.findByPlaceholderText('Longer Description');
+          fireEvent.change(caption, { target: { value: 'A boardwalk' } });
+          fireEvent.change(screen.getByPlaceholderText('Owner of digital file'), { target: { value: 'Test Steward' } });
+
+          fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+          expect(await screen.findByRole('alert')).toHaveTextContent('The answers were saved, but the photo changes did not finish.');
+          expect(reportsQueries.updateSiteInspectionAnswers).toHaveBeenCalledTimes(1);
+          expect(mediaQueries.insertInspectionAttachments).toHaveBeenCalledTimes(1);
+          expect(caption).toHaveValue('A boardwalk');
+          expect(mockPush).not.toHaveBeenCalled();
+        } finally {
+          log.mockRestore();
+        }
+    });
+
     it("if user changes a required question, submission is changed (4.0.4 AT4)", async () => {
         (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(mockQuestions);
         (reportsQueries.getFormResponseById as jest.Mock).mockResolvedValue(mockResponses);

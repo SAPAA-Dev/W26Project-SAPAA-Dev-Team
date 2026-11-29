@@ -271,6 +271,7 @@ export function Sheet({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const descriptionId = `${titleId}-description`;
   const key = useOpenKey(open);
   useDialog(ref, open);
 
@@ -278,6 +279,7 @@ export function Sheet({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
+      aria-describedby={description ? descriptionId : undefined}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -294,7 +296,7 @@ export function Sheet({
             <h2 id={titleId} style={HEADING} className="text-[22px] leading-tight font-bold">
               {title}
             </h2>
-            {description && <p className="mt-1 text-[15px] text-[var(--ink-2)]">{description}</p>}
+            {description && <p id={descriptionId} className="mt-1 text-[15px] text-[var(--ink-2)]">{description}</p>}
           </div>
           <button
             type="button"

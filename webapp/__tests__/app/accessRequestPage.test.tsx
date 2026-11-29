@@ -135,7 +135,7 @@ describe('Access-request status page (US 5.0.9)', () => {
   });
 
   describe('sign-in status on /sites', () => {
-    it('shows a check button and no request form for a fresh account (5.0.9 AT1)', async () => {
+    it('shows when to check again and no request form for a fresh account (5.0.9 AT1, #674)', async () => {
       const requestQuery = query({ data: null });
       mockFrom.mockReturnValue(requestQuery);
 
@@ -143,7 +143,8 @@ describe('Access-request status page (US 5.0.9)', () => {
 
       expect(screen.getByRole('heading', { name: 'Awaiting Admin Approval' })).toBeInTheDocument();
       expect(screen.getByText('Your account has been created successfully, but an administrator needs to review and approve your access before you can use the application.')).toBeInTheDocument();
-      expect(screen.getByText("You'll receive an email notification once you've been approved. This typically happens within 24 hours.")).toBeInTheDocument();
+      expect(screen.getByText('Select Check status now, or sign in again later to see the decision.')).toBeInTheDocument();
+      expect(screen.queryByText(/email notification|within 24 hours/i)).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
       expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
       expect(mockFrom.mock.calls).toEqual([['access_requests']]);
@@ -165,7 +166,7 @@ describe('Access-request status page (US 5.0.9)', () => {
 
       expect(screen.getByRole('heading', { name: 'Your request was rejected' })).toBeInTheDocument();
       expect(screen.queryByText('Awaiting Admin Approval')).not.toBeInTheDocument();
-      expect(screen.queryByText(/This typically happens within 24 hours/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/sign in again later to see the decision/i)).not.toBeInTheDocument();
       expect(screen.queryByText('private-admin-id')).not.toBeInTheDocument();
       expect(mockFrom).not.toHaveBeenCalledWith('access_terms');
       expect(mockRefresh).toHaveBeenCalledTimes(1);

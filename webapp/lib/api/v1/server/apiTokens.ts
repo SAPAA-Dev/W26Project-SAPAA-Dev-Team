@@ -26,7 +26,7 @@ const toApiToken = (row: TokenRow): ApiToken => ({
   revokedAt: row.revoked_at,
 });
 
-/** Only a signed-in Admin (a cookie session, never a token) may manage tokens. */
+/** Only a signed-in Admin (a cookie session, never a token) may manage tokens, and only the tokens they made (#668). */
 function requireSignedInAdmin(caller: Caller) {
   if (caller.token) throw new HttpError(403, 'Only a signed-in Admin can manage tokens.');
   if (!caller.isAdmin) throw new HttpError(403, 'Only an Admin can manage tokens.');
@@ -64,6 +64,7 @@ export async function listApiTokens(caller: Caller): Promise<ApiToken[]> {
   const { data, error } = await db()
     .from('api_tokens')
     .select(COLUMNS)
+    .eq('created_by', caller.userId)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false });
   if (error) throw new Error(error.message);
@@ -96,7 +97,13 @@ export async function revokeApiToken(caller: Caller, rawId: string): Promise<{ i
   requireSignedInAdmin(caller);
   const id = Number(rawId);
   if (!/^\d+$/.test(rawId) || !Number.isSafeInteger(id)) throw new HttpError(404, 'Token not found.');
-  const { data: row, error } = await db().from('api_tokens').select('id, revoked_at').eq('id', id).maybeSingle();
+  // A token of another Admin is "not found", so its id tells the caller nothing (#668).
+  const { data: row, error } = await db()
+    .from('api_tokens')
+    .select('id, revoked_at')
+    .eq('id', id)
+    .eq('created_by', caller.userId)
+    .maybeSingle();
   if (error) throw new Error(error.message);
   if (!row) throw new HttpError(404, 'Token not found.');
   if (row.revoked_at) return { id };
@@ -104,6 +111,7 @@ export async function revokeApiToken(caller: Caller, rawId: string): Promise<{ i
     .from('api_tokens')
     .update({ revoked_at: new Date().toISOString() })
     .eq('id', id)
+    .eq('created_by', caller.userId)
     .is('revoked_at', null);
   if (updateError) throw new Error(updateError.message);
   return { id };

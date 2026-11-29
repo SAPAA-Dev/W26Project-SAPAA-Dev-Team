@@ -67,34 +67,28 @@ describe("Supabase admin-only actions", () => {
   });
 
   it("returns an inactive site for an approved admin (2.0.3 AT4)", async () => {
-  const mockLimit = jest.fn().mockResolvedValue({
-    data: [
-      {
+    const query = Object.assign(Promise.resolve({
+      data: [{
         id: 7,
         namesite: "Inactive Site",
         ab_county: null,
         is_active: false,
         ab_counties: null,
-        form_responses: [],
-      },
-    ],
-    error: null,
-  });
+        latest_dated: [],
+        latest_undated: [],
+      }],
+      error: null,
+    }), {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      is: jest.fn().mockReturnThis(),
+      not: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+    });
+    mockFrom.mockReturnValueOnce(query);
 
-  const mockEq = jest.fn().mockReturnValue({
-    limit: mockLimit,
-  });
-
-  mockFrom.mockReturnValueOnce({
-    select: jest.fn().mockReturnValue({
-      eq: mockEq,
-    }),
-  });
-
-  const result = await sitesQueries.getSiteByNameAdmin("Inactive Site");
-
-  expect(result).toEqual([
-    {
+    await expect(sitesQueries.getSiteByNameAdmin("Inactive Site")).resolves.toEqual([{
       id: 7,
       namesite: "Inactive Site",
       county: null,
@@ -102,13 +96,7 @@ describe("Supabase admin-only actions", () => {
       inspectdate: null,
       is_active: false,
       archived_at: null,
-    },
-  ]);
-
-  expect(mockEq).toHaveBeenCalledTimes(1);
-  expect(mockEq).toHaveBeenCalledWith(
-    "namesite",
-    "Inactive Site"
-  );
-});
+    }]);
+    expect(query.eq).toHaveBeenCalledWith("namesite", "Inactive Site");
+  });
 });

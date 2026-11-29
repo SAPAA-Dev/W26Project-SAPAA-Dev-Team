@@ -1,10 +1,22 @@
 # Winter Team Handoff
 
-This page is for the next student team. It records the state of the v4.0 proof of concept (PoC)
-and the organization model that Frank wants for the winter build.
+This page is for the next student team. It records the state of the v4.0 proof of concept (PoC),
+the organization model that Frank wants and the offline map work for the winter build.
 
 * Part 1: which PoC features exist, where they run, how to check them and what is missing.
 * Part 2: a design spec for organization membership and visibility.
+* Part 3: the offline map reopen problem and how to check a fix.
+
+## Start here
+
+| Task | Where |
+| --- | --- |
+| Set up and run the web app on your computer | [Quick start](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/main/README.md#quick-start-web-application) |
+| How the systems connect, common tasks and who owns what | [Contributing: Start here](contributing.md#start-here) |
+| Release, roll back and restore | [Production deployment runbook](sapaa-dev-production-deployment.md#use-this-runbook) |
+| What changed in the last sprint | [Sprint 5 draft release notes](sprint-5-release.md) |
+| How each screen works | [User Guide](user-guide/index.md) and [Screen Reference](user-guide/screen-reference.md) |
+| Activity points: options that wait for Frank's decision | [Activity points for the winter team](winter-activity-points.md) |
 
 ## Part 1: Proof of concept status
 
@@ -13,7 +25,7 @@ and the organization model that Frank wants for the winter build.
 * The PoC code is in `main` and `sprint-5`. The pages are under **Manage → Organization tools** (`/v2/org`).
 * Frank decided that the PoC does not go on production this term because there is no test environment.
 * The PoC tables and functions come from migrations that a person applies by hand. See [Run the PoC](#run-the-poc).
-* The PoC migrations are not applied to the production database. They run only on a separate PoC or test database.
+* **Production state is not confirmed.** The plan is that the PoC migrations run only on a separate PoC or test database. The [production runbook](sapaa-dev-production-deployment.md#production-migration-state-is-not-confirmed) once said that `api_tokens` and the person tables exist on the production project. Nobody has read the production migration list, so neither statement is checked. Chris Lamers (`lamersc`) checks the list in [#698](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/698). The runbook names the queries and the files to check. Until he writes the result, do not say that the PoC is on production, and do not say that it is not.
 
 ### Story count
 
@@ -65,10 +77,13 @@ Cut or merged in the backlog review: 8.0.4 (part of 8.0.3), 8.0.5, 9.0.5, 10.0.7
 The wider v4 gaps (inventories, obligations, wildlife records, GIS export) are in
 [PoC client requirements](poc-client-requirements.md#what-does-not-match-the-app).
 
+The [activity points design](winter-activity-points.md) records the choices Frank asked the winter
+team to take up separately from the PoC.
+
 ### Run the PoC
 
 1. Follow the [deployment guide](sapaa-dev-production-deployment.md). Do not connect a PoC test to the production database.
-2. Apply all migrations in `webapp/supabase/migrations` in the [documented order](contributing.md#order). The PoC files say "proof of concept" in their first line.
+2. Apply all migrations in `webapp/supabase/migrations` in the [documented order](contributing.md#order). In that table, each PoC file has a dash (-) in the Step column.
 3. On a new hosted Supabase project, check that `service_role` can read the `public` tables after the migrations. In one check, a new project gave it access to 39 of 52 tables, and every page failed with "permission denied for table people". Local Supabase grants this access automatically. Keep the table grants set by the migrations: `public`, `anon`, and `authenticated` stay revoked on `work_party_role_signups`, `site_photo_cleanup`, and `report_archive_notes`, while `service_role` keeps only `select` on `work_party_role_signups`, `select, insert, update` on `site_photo_cleanup`, and `select, insert` on `report_archive_notes`.
 4. Add `organization_admins` rows by hand. No screen adds them. Certification types, work parties and certificate reviews need them.
 5. To make a Super-User, set `people.is_super_user = true` for the person of an approved admin login. Only a Super-User can rename or remove an organization.
@@ -133,3 +148,58 @@ The [organization isolation check](sapaa-dev-production-deployment.md#11-data-lo
 * [Organization rename and removal history](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/546)
 * Stories [8.0.1 Organization profile](poc-backlog-polished.md#us-801-organization-profile-story-points-3) and [9.0.9 Choose which profile fields to use](poc-backlog-polished.md#us-909-choose-which-profile-fields-to-use-story-points-3)
 * Governance items G05 to G07 in [PoC client requirements](poc-client-requirements.md#governance)
+
+## Part 3: Offline map reopen
+
+Frank reported that he saved a map, closed the app and went offline. When he could see the saved
+areas again, he could not select one. He reported this on a laptop and phone. Start with the
+browser app's **Sites → Map** screen. [Issue #552](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/552).
+
+### Saved-area controls and offline startup
+
+At `61633696`, the shared panel in the classic and v2 map screens offered **Delete saved area**.
+The panel now also offers **Open saved area**. It moves the open map to the saved bounds
+and sets the zoom within the saved range.
+
+`lib/map/offline/tileCache.ts` saves Protomaps tiles, styles and display resources in browser
+Cache Storage. It saves the area list in local storage. There is no offline entry for the
+signed-in app. In v2, `app/v2/_components/map/SitesMap.tsx` reads pins, boundaries and GPX tracks
+through the API, and `app/v2/_lib/useApi.ts` keeps those reads in memory. A saved area can be
+listed even though the browser cannot open the app offline or reload its site data.
+
+### Work for the winter team
+
+1. Design an offline entry that can load the saved basemap after the browser app closes, with
+   the existing sign-in and access rules intact. Allow two to four developer days for the
+   basemap-only path and browser tests after an isolated test environment is ready. Estimate
+   offline pins, boundaries and GPX tracks separately after deciding which data can remain on
+   the device and how to remove it on sign-out or account changes.
+
+### Reproduce and verify
+
+1. Start the [isolated Sprint 5 QA environment](sprint-5-qa-environment.md#start-and-verify).
+   The standard launcher omits `NEXT_PUBLIC_PROTOMAPS_API_KEY`, which the save panel needs.
+   Use an approved QA app build with Protomaps test configuration. Verify that its Supabase
+   and storage requests use the local QA endpoints before you sign in as an approved test
+   steward. Open **Sites → Map** and save a small fixture area. Record the map area, tile count,
+   zoom range and browser version.
+2. Turn off network access for the test browser. Keep the tab open. Pan away from the saved
+   area, then use **Open saved area** to return to it. Repeat with the keyboard. Check that
+   the map is within the saved zoom range, cached tiles appear and missing tiles outside the
+   area are indicated. Record which already loaded pins, outlines and tracks stay visible.
+3. Reconnect and close the app. Go offline again. Open `/v2/sites?mode=map` in a fresh tab
+   in the same browser profile. Record whether the app opens, whether it lists areas, and
+   what happens when you try to select the saved area.
+4. After a fix, repeat the close-and-reopen check on desktop and phone. Confirm that a steward
+   can reach the cached basemap and that another account cannot read account-specific data saved
+   for the first account. Capture the opened area using test data and have a reviewer repeat the
+   guide steps.
+
+Five Jest suites passed at `61633696` (147 tests). They cover the save panel, cached tiles and
+the classic and v2 offline behavior with mocks. The saved-area action has separate
+[component checks](traceability-matrix.md#saved-map-areas-552). The Sprint 3 browser run checked offline use
+with the map already open. The isolated QA app and Supabase endpoints were unavailable during
+this review. The close-and-reopen browser test and offline screenshot are pending.
+[Sprint 3 acceptance evidence](sprint-3-release.md#acceptance-evidence).
+[Steward map steps](user-guide/steward.md#save-a-map-area).
+[Guide verification issue #547](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/547).

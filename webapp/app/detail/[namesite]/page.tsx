@@ -20,6 +20,7 @@ import dynamic from 'next/dynamic';
 import { siteDetailSteps } from '@/components/TutorialOverlay';
 import { createClient } from '@/utils/supabase/client';
 import UserNavBar from "@/components/HeaderDropdown";
+import { REPORT_SEARCH_TOO_BROAD } from '@/lib/reportList';
 import SiteLinks from "@/components/SiteLinks";
 import SiteSteward from "./SiteSteward";
 import SitePriority from "./SitePriority";
@@ -464,7 +465,8 @@ export default function SiteDetailScreen() {
             <ReportListFilters list={controls} />
             <ReportPageNav data={reports.error ? undefined : reports.data} updating={reports.updating} onPage={(page) => controls.set('page', String(page))} />
             {reports.error ? (
-              <p role="alert" className="text-brand-deep">Reports did not load.{' '}
+              <p role="alert" className="text-brand-deep">
+                {reports.error.message === REPORT_SEARCH_TOO_BROAD ? REPORT_SEARCH_TOO_BROAD : 'Reports did not load.'}{' '}
                 <button type="button" onClick={reports.refetch} className="min-h-11 font-semibold underline">Try again</button>
               </p>
             ) : !reports.data ? (

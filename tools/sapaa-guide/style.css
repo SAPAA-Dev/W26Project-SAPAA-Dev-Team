@@ -1,0 +1,104 @@
+/* Print styles for the SAPAA App Guide. Colours come from webapp/app/globals.css (boreal palette). */
+:root {
+  --canopy: #122a1c; --forest: #1b3a2a; --forest-2: #2a4a38; --moss: #4f9d69; --sage: #a9bfa3;
+  --shale: #5b6b61; --birch: #f4f1e8; --birch-2: #ebe7da; --bark: #d9d5c7; --honey: #e9b44c;
+  --clay: #d08a55; --clay-ink: #9a5a2b; --lake: #3fa9ae;
+}
+
+@page {
+  size: letter;
+  margin: 20mm 18mm 20mm 18mm;
+  @top-right { content: "The SAPAA App Guide"; font: 8pt "Avenir Next", "Segoe UI", Helvetica, sans-serif; color: var(--shale); }
+  @bottom-center { content: counter(page); font: 9pt "Avenir Next", "Segoe UI", Helvetica, sans-serif; color: var(--shale); }
+}
+@page cover { margin: 0; @top-right { content: none; } @bottom-center { content: none; } }
+
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body {
+  margin: 0; color: var(--canopy); font: 10.5pt/1.55 "Avenir Next", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  hyphens: auto; orphans: 3; widows: 3;
+}
+
+/* Cover */
+.cover {
+  page: cover; height: 279.4mm; width: 215.9mm; padding: 34mm 26mm; position: relative; overflow: hidden;
+  background: radial-gradient(circle at 85% 15%, var(--forest-2) 0, transparent 55%),
+              linear-gradient(160deg, var(--forest) 0%, var(--canopy) 100%);
+  color: var(--birch); break-after: page;
+}
+.cover::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 70mm;
+  background: linear-gradient(170deg, transparent 0 40%, rgba(79,157,105,.35) 40% 60%, rgba(18,42,28,.9) 60%);
+}
+.cover-logo { width: 62mm; display: block; margin-bottom: 38mm; }
+.cover-eyebrow { color: var(--honey); font-size: 10pt; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; }
+.cover-title {
+  font: 600 40pt/1.05 "Iowan Old Style", Palatino, Georgia, serif; margin: 6mm 0 8mm;
+  border-left: 3mm solid var(--honey); padding-left: 6mm;
+}
+.cover-subtitle { font-size: 14pt; line-height: 1.45; max-width: 140mm; color: var(--sage); }
+.cover-meta { position: absolute; left: 26mm; bottom: 26mm; z-index: 1; font-size: 10pt; color: var(--birch); }
+
+/* Contents */
+.toc { break-after: page; }
+.toc ol { list-style: none; padding: 0; margin: 0; }
+.toc a { color: inherit; text-decoration: none; }
+.toc-chapter { margin-top: 3.2mm; font-weight: 600; font-size: 11.5pt; color: var(--forest); border-bottom: .3mm solid var(--bark); padding-bottom: 1mm; }
+.toc-num {
+  display: inline-block; width: 7mm; height: 7mm; line-height: 7mm; margin-right: 3mm; text-align: center;
+  border-radius: 50%; background: var(--forest); color: var(--birch); font-size: 9pt;
+}
+.toc-section { margin-left: 10mm; font-size: 9.5pt; color: var(--shale); line-height: 1.7; }
+
+/* Headings */
+h1, .toc-title { font: 600 26pt/1.15 "Iowan Old Style", Palatino, Georgia, serif; color: var(--forest); margin: 0 0 7mm; padding-bottom: 4mm; border-bottom: 1mm solid var(--honey); }
+.chapter-num { break-before: page; }
+.chapter-num + h1 { break-before: avoid; }
+.chapter-num { display: block; font: 600 10pt "Avenir Next", "Segoe UI", Helvetica, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--moss); margin-bottom: 2mm; }
+h2 { font-size: 15pt; color: var(--forest); margin: 9mm 0 3mm; padding-left: 3mm; border-left: 1.2mm solid var(--honey); break-after: avoid; }
+h3 { font-size: 12pt; color: var(--canopy); margin: 6mm 0 2mm; break-after: avoid; }
+h4 { font-size: 10.5pt; color: var(--shale); margin: 4mm 0 1mm; break-after: avoid; }
+p { margin: 0 0 3mm; }
+p:empty { display: none; }
+a { color: var(--forest); text-decoration-color: var(--moss); }
+strong { color: var(--forest); }
+code { font: 9pt "SF Mono", Menlo, Consolas, monospace; background: var(--birch-2); padding: .3mm 1.2mm; border-radius: 1mm; }
+pre { background: var(--canopy); color: var(--birch); padding: 4mm; border-radius: 2mm; white-space: pre-wrap; break-inside: avoid; }
+pre code { background: none; color: inherit; padding: 0; }
+hr { border: 0; border-top: .3mm solid var(--bark); margin: 6mm 0; }
+
+/* Numbered steps get round badges */
+main ol { counter-reset: step; list-style: none; padding-left: 9mm; }
+main ol > li { counter-increment: step; position: relative; margin-bottom: 2mm; }
+main ol > li::before {
+  content: counter(step); position: absolute; left: -9mm; top: .2mm; width: 6mm; height: 6mm; line-height: 6mm;
+  border-radius: 50%; background: var(--moss); color: #fff; font-size: 8.5pt; font-weight: 700; text-align: center;
+}
+main ul { padding-left: 6mm; }
+main ul > li::marker { color: var(--moss); }
+
+/* Screenshots */
+figure { margin: 3mm auto 5mm; text-align: center; break-inside: avoid; }
+/* No border-radius or shadow on the image itself: Chrome would then embed each picture several times. */
+figure img { max-width: 100%; max-height: 105mm; border: .3mm solid var(--bark); }
+figcaption { margin-top: 1.5mm; font-size: 8.5pt; color: var(--shale); font-style: italic; }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; margin: 3mm 0 5mm; font-size: 9pt; }
+thead { display: table-header-group; }
+th { background: var(--forest); color: var(--birch); text-align: left; padding: 2mm 2.5mm; font-weight: 600; }
+td { padding: 1.8mm 2.5mm; border-bottom: .3mm solid var(--bark); vertical-align: top; }
+tr { break-inside: avoid; }
+tbody tr:nth-child(even) td { background: var(--birch); }
+
+/* Callouts */
+blockquote { margin: 3mm 0 4mm; padding: 3mm 4mm; border-left: 1.5mm solid var(--sage); background: var(--birch); border-radius: 0 2mm 2mm 0; break-inside: avoid; }
+blockquote p:last-child { margin-bottom: 0; }
+.callout-label { display: inline-block; margin-right: 2mm; padding: .2mm 2mm; border-radius: 1mm; font-size: 8pt; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #fff; }
+.callout-tip { border-color: var(--moss); background: #eef5ee; }
+.callout-tip .callout-label { background: var(--moss); }
+.callout-note { border-color: var(--lake); background: #eaf5f5; }
+.callout-note .callout-label { background: #2b7f83; }
+.callout-important, .callout-warning { border-color: var(--clay); background: #fbefe5; }
+.callout-important .callout-label, .callout-warning .callout-label { background: var(--clay-ink); }

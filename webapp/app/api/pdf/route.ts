@@ -4,6 +4,7 @@ import { createClient, createServerSupabase } from '@/utils/supabase/server';
 import { PdfRequest, PdfOptions } from '@/lib/pdf/types';
 import { processPdfJob } from '@/lib/pdf/processPdfJob';
 import { reconcileJob, type JobStatusRow } from '@/lib/export/jobStatus';
+import { HttpError } from '@/lib/api/v1/server/auth';
 
 export const maxDuration = 300;
 
@@ -26,9 +27,12 @@ function parseHiddenQuestionIds(value: unknown): number[] {
   return value.filter((id): id is number => typeof id === 'number' && Number.isInteger(id));
 }
 
-function parseRequest(body: Record<string, unknown> | null): PdfRequest {
+function parseRequest(value: unknown): PdfRequest {
+  const body = typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
   if (!body || !body.mode) {
-    throw new Error('Missing mode in request body');
+    throw new HttpError(400, 'Missing mode in request body');
   }
 
   const options: PdfOptions = {
@@ -49,26 +53,26 @@ function parseRequest(body: Record<string, unknown> | null): PdfRequest {
 
   switch (body.mode) {
     case 'single':
-      if (!body.responseId || typeof body.responseId !== 'number') {
-        throw new Error('Missing or invalid responseId for single mode');
+      if (typeof body.responseId !== 'number' || !Number.isSafeInteger(body.responseId) || body.responseId < 1) {
+        throw new HttpError(400, 'Missing or invalid responseId for single mode');
       }
       return { mode: 'single', responseId: body.responseId, options };
 
     case 'site':
-      if (!body.siteName || typeof body.siteName !== 'string') {
-        throw new Error('Missing or invalid siteName for site mode');
+      if (typeof body.siteName !== 'string' || !body.siteName.trim()) {
+        throw new HttpError(400, 'Missing or invalid siteName for site mode');
       }
       return { mode: 'site', siteName: body.siteName, options };
 
     case 'multi-site':
       if (!Array.isArray(body.siteNames) || body.siteNames.length === 0
         || body.siteNames.some((name) => typeof name !== 'string' || !name.trim())) {
-        throw new Error('Missing or invalid siteNames for multi-site mode');
+        throw new HttpError(400, 'Missing or invalid siteNames for multi-site mode');
       }
       return { mode: 'multi-site', siteNames: body.siteNames, options };
 
     default:
-      throw new Error(`Invalid mode: ${body.mode}`);
+      throw new HttpError(400, 'Invalid mode.');
   }
 }
 
@@ -119,7 +123,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Forbidden - steward or admin access required' }, { status: 403 });
     }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => { throw new HttpError(400, 'The body must be JSON.'); });
     const request = parseRequest(body);
     // The server decides this value. A client field with the same name is overwritten.
     request.options.includeInactiveReports = isAdmin;
@@ -214,8 +218,10 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ jobId: job.id }, { status: 202 });
   } catch (err) {
+    if (err instanceof HttpError && err.status === 400) {
+      return NextResponse.json({ error: err.message }, { status: 400 });
+    }
     console.error('PDF export start error:', err);
-    const message = err instanceof Error ? err.message : 'Failed to start PDF export';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to start PDF export' }, { status: 500 });
   }
 }

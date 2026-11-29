@@ -208,7 +208,7 @@ describe("POST /api/s3/presign", () => {
     expect(body).toEqual({ error: "Missing image metadata" });
   });
 
-  it("returns 400 for unsupported file type", async () => {
+  it.each(["gif", "heic"])("(#672) refuses unsupported image/%s before signing", async (format) => {
     mockGetUser.mockResolvedValue({
       data: { user: { id: "user-1", user_metadata: {} } },
       error: null,
@@ -219,8 +219,8 @@ describe("POST /api/s3/presign", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...validBody,
-        filename: "tree.gif",
-        contentType: "image/gif",
+        filename: `tree.${format}`,
+        contentType: `image/${format}`,
       }),
     });
 
@@ -229,6 +229,7 @@ describe("POST /api/s3/presign", () => {
 
     expect(response.status).toBe(400);
     expect(body).toEqual({ error: "Unsupported file type" });
+    expect(getSignedUrl).not.toHaveBeenCalled();
   });
 
   it("returns 400 when file is too large", async () => {

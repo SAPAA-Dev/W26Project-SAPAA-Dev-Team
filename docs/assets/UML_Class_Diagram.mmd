@@ -242,6 +242,11 @@ classDiagram
             +updateReport(idParam, body) id
             +getReportAnswers(idParam) ReportAnswersForEdit
         }
+        class ApiV1ReportList {
+            <<webapp/lib/api/v1/server/reportList.ts>>
+            +visibleReportRows(selection, scope, count, client) any
+            +readReportPage(caller, scope, selection, filter, stewardQuestionIds) ReportPage
+        }
         class ApiV1Photos {
             <<webapp/lib/api/v1/server/photos.ts>>
             +listPhotos(caller, siteId, includeInactive) Photo[]
@@ -264,6 +269,18 @@ classDiagram
             <<webapp/lib/api/v1/server/me.ts>>
             +getMe(caller) Me
         }
+        class ApiV1Certificates {
+            <<webapp/lib/api/v1/server/certificates.ts>>
+            +certificateRoute(handler) object
+            +listCertificateOptions() list of CertificationType and organizationName
+            +listCertificates(caller, personId) CertificateEntry[]
+            +listCertificateReviews(caller) CertificateReviewEntry[]
+            +reviewCertificate(caller, id, value) CertificateReviewResult
+            +createCertificateUpload(caller, value) PhotoUpload
+            +saveCertificate(caller, value) CertificateEntry
+            +deleteCertificate(caller, id, value) id
+            +certificateDownload(caller, id, preview) Response
+        }
         class ApiV1History {
             <<webapp/lib/api/v1/server/history.ts>>
             +getInspectionHistory(caller, person, pageParam) InspectionHistory
@@ -274,7 +291,20 @@ classDiagram
         }
         class ApiV1Admin {
             <<webapp/lib/api/v1/server/admin.ts>>
-            +getAdminInbox(caller) AdminInbox
+            +getAdminInbox(caller, pendingOnly) AdminInbox or Pick
+        }
+        class ApiV1Tokens {
+            <<webapp/lib/api/v1/server/apiTokens.ts>>
+            +generateToken() string
+            +listApiTokens(caller) ApiToken[]
+            +createApiToken(caller, body, now) CreatedApiToken
+            +revokeApiToken(caller, rawId) id
+        }
+        class ApiV1Data {
+            <<webapp/lib/api/v1/server/data.ts>>
+            +getDataIndex(caller) DataIndex
+            +toCsv(rows) string
+            +readDataset(caller, dataset, params) DataPage or Response
         }
         class ApiV1OrgSites {
             <<webapp/lib/api/v1/server/orgSites.ts>>
@@ -288,6 +318,13 @@ classDiagram
             +getOrganization(caller, rawId) OrganizationDetail
             +renameOrganization(caller, rawId, body) Organization
             +removeOrganization(caller, rawId) id
+        }
+        class ApiV1CertificationTypes {
+            <<webapp/lib/api/v1/server/certificationTypes.ts>>
+            +requireOrganizationAdmin(caller, organizationId) void
+            +listCertificationTypes(caller) OrganizationCertificationTypes[]
+            +createCertificationType(caller, value) CertificationType
+            +editCertificationType(caller, rawId, value) CertificationType
         }
         class ApiV1Assets {
             <<webapp/lib/api/v1/server/assets.ts>>
@@ -321,6 +358,24 @@ classDiagram
             +pickWorkOrder(caller, rawId) id, status, alreadyPicked
             +deleteWorkOrder(caller, rawId) id, deleted
             +reportWorkOrderDone(caller, rawId, body) id, status
+        }
+        class ApiV1WorkParties {
+            <<webapp/lib/api/v1/server/workParties.ts>>
+            +listOrganizationWorkParties(caller) OrganizationWorkParties
+            +listVolunteerWorkParties(caller, now) WorkParty[]
+            +getWorkPartyScheduleOptions(caller, rawId) WorkPartyScheduleOptions
+            +scheduleWorkParty(caller, rawId, value) id
+            +signUpForWorkPartyRole(caller, rawId, value) WorkPartySignUp
+        }
+        class ApiV1WorkClock {
+            <<webapp/lib/api/v1/server/workClock.ts>>
+            +listOpenWorkOrders(caller) ClockedWorkOrder[]
+            +clockIn(caller, rawId, now) WorkOrderClockEntry
+            +clockOut(caller, rawId, now) WorkOrderClockEntry
+        }
+        class ApiV1VolunteerHours {
+            <<webapp/lib/api/v1/server/volunteerHours.ts>>
+            +volunteerHours(caller, request, now) VolunteerHoursReport
         }
     }
 
@@ -378,18 +433,28 @@ classDiagram
 
         class ApiV1Client {
             <<webapp/lib/api/v1/client.ts, used by webapp/app/v2>>
-            +api.sites, site, siteReports, sitePhotos, form
-            +api.boundaries, setBoundaryColor, tracks, siteTracks, uploadTrack, deleteTrack
-            +api.me, inspectionHistory, reports, report, photos, adminInbox
-            +api.organizations, orgSites, saveBoundary, siteAssets, siteConditions, conditions, workOrders
+            +api.sites, site, siteReportPage, siteReports, sitePhotos, form
+            +api.boundaries, setBoundaryColor, tracks, siteTracks, siteVisits, uploadTrack, deleteTrack
+            +api.me, inspectionHistory, reportPage, reports, report, submitReport, reportAnswers, updateReport, photos
+            +api.adminInbox, pendingAdminInbox, apiTokens, createApiToken, revokeApiToken
+            +api.certificates, certificateOptions, uploadCertificate, submitCertificate, deleteCertificate
+            +api.certificateReviews, reviewCertificate, certificationTypes, createCertificationType, editCertificationType
+            +api.organizations, organization, renameOrganization, removeOrganization, orgSites, createOrgSite, saveBoundary
+            +api.siteAssets, createAsset, updateAsset, siteConditions, uploadConditionPhoto, reportCondition, conditions, reviewCondition
+            +api.workOrders, createWorkOrder, updateWorkOrder, assignWorkOrderPerson, unassignWorkOrderPerson, setWorkOrderAudience
+            +api.closeWorkOrder, reopenWorkOrder, deleteWorkOrder, pickWorkOrder, openWorkOrders, clockIn, clockOut, reportWorkOrderDone
+            +api.organizationWorkParties, volunteerWorkParties, scheduleWorkParty, signUpForWorkPartyRole, volunteerHours
         }
 
         class ApiV1Routes {
             <<route /api/v1, webapp/app/api/v1>>
-            +sites, sites/[slug] and its reports, photos, tracks, assets, conditions, boundary
+            +sites, sites/[slug] and its reports, photos, tracks, tracks/visits, assets, conditions, boundary
             +map/boundaries, map/boundaries/color, map/tracks
-            +me, me/history, reports, reports/[id], reports/[id]/answers, photos, form
-            +admin/inbox, org/organizations, org/sites, org/conditions, org/work-orders
+            +me, me/history, me/certificates, reports, reports/[id], reports/[id]/answers, photos, form
+            +data, data/[dataset], admin/inbox, admin/tokens, admin/tokens/[id]
+            +org/organizations, org/sites, org/conditions, org/work-orders and its assignments, close, reopen, work-parties
+            +org/work-parties, org/certificates, org/certification-types, org/volunteer-hours
+            +work-orders and its pick, clock-in, clock-out, report-done, work-parties/[id]/sign-up
         }
 
         class NewReportPage {

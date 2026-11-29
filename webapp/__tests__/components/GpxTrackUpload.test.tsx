@@ -74,20 +74,38 @@ describe('GpxTrackUpload (US 2.0.9)', () => {
     mockVisits.mockResolvedValue([visit]);
   });
 
-  it('uploads a valid .gpx file and shows it as saved (AT1)', async () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('(US 2.0.9 AT1, #569 S2245) uploads a valid GPX file using the browser UUID', async () => {
+    const folder = '6a8f154e-e0ca-4821-95fc-d319b41055af';
+    const randomUUID = jest.spyOn(window.crypto, 'randomUUID').mockReturnValue(folder);
     const { container } = render(<GpxTrackUpload siteId={7} />);
     openModal();
     await chooseVisit();
     chooseFiles(container, [makeFile('visit.gpx')]);
 
     await waitFor(() => expect(statusText(container, 0)).toContain('visit.gpx was saved.'));
+    expect(randomUUID).toHaveBeenCalledTimes(1);
     expect(mockUpload).toHaveBeenCalledTimes(1);
     expect(mockSave).toHaveBeenCalledWith(
       7,
-      expect.stringMatching(/^user-uuid\/[^/]+\/visit\.gpx$/),
+      `user-uuid/${folder}/visit.gpx`,
       'visit.gpx',
       11
     );
+  });
+
+  it('(US 2.0.9 AT1, #569 S2245) explains why the file cannot upload without Web Crypto', async () => {
+    jest.spyOn(window, 'crypto', 'get').mockReturnValue({} as Crypto);
+    const { container } = render(<GpxTrackUpload siteId={7} />);
+    openModal();
+    await chooseVisit();
+    chooseFiles(container, [makeFile('visit.gpx')]);
+
+    await waitFor(() => expect(statusText(container, 0)).toContain('was refused: This browser cannot create a secure upload ID.'));
+    expect(mockUpload).not.toHaveBeenCalled();
+    expect(mockSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Choose GPX files' })).toBeEnabled();
   });
 
   it('refuses every file with a fixed message when the session is gone', async () => {

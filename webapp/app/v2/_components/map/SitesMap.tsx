@@ -148,7 +148,7 @@ function SitesMapView() {
     }
     return [...colorsByType]
       .sort(([left], [right]) => left.localeCompare(right))
-      .map(([label, colors]) => ({ label, colors: [...colors].sort() }));
+      .map(([label, colors]) => ({ label, colors: [...colors].sort((left, right) => left.localeCompare(right)) }));
   }, [results, shownAreas]);
   const index = results?.findIndex((s) => s.slug === query.selected) ?? -1;
   const selected = index >= 0 ? results![index] : null;

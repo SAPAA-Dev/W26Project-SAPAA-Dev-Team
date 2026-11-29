@@ -13,11 +13,11 @@ import {
 } from '@/utils/supabase/reports';
 import { btn, inputCls, Sheet } from '@/app/v2/_components/flows/ui';
 import { formatDate, siteHref } from '@/app/v2/_components/flows/format';
-import { EditReportSheet } from '@/app/v2/_components/flows/EditReport';
+import { openReportEditor } from '@/app/v2/_components/flows/EditReport';
 import { Confirm, errMsg, ImpactList, MenuRow, MenuRule, refreshSite, toast, useIsAdmin } from './shared';
 import { PdfSheet } from './pdf';
 
-type Panel = 'menu' | 'edit' | 'pdf' | 'archive' | 'owner';
+type Panel = 'menu' | 'pdf' | 'archive' | 'owner';
 
 /**
  * The admin row under a report in the site timeline: a Disabled tag when stewards cannot see the report,
@@ -84,7 +84,16 @@ export default function AdminReportActions({ report, returnTo }: { report: Repor
             title={name}
             description={`${report.siteName}, ${formatDate(report.date, 'long')}`}
           >
-            <MenuRow icon={PencilLine} label="Edit report" hint="Fix typos and wrong answers" describeHint onClick={() => setPanel('edit')} />
+            <MenuRow
+              icon={PencilLine}
+              label="Edit report"
+              hint="Fix typos and wrong answers"
+              describeHint
+              onClick={() => {
+                close();
+                openReportEditor(report, editReturnTo);
+              }}
+            />
             <MenuRow icon={UserRoundCog} label="Change report owner" hint="Assign this report to an approved account" onClick={() => setPanel('owner')} />
             <MenuRow
               icon={active ? EyeOff : Eye}
@@ -106,18 +115,6 @@ export default function AdminReportActions({ report, returnTo }: { report: Repor
 
           {panel === 'owner' && <ReportOwnerSheet report={report} onClose={close} />}
 
-          <EditReportSheet
-            open={panel === 'edit'}
-            onClose={close}
-            report={report}
-            title={name}
-            returnTo={editReturnTo}
-            onSaved={() => {
-              toast('Answers saved.');
-              refreshSite(report.siteSlug);
-              close();
-            }}
-          />
           <PdfSheet
             open={panel === 'pdf'}
             onClose={close}

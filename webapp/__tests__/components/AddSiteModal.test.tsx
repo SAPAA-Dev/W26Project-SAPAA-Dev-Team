@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import AddSiteModal from "../../app/admin/sites/components/AddSiteModal";
 import { findSitesWithName, getSiteSuggestions } from "../../utils/supabase/sites";
 
@@ -67,6 +67,11 @@ describe("AddSiteModal (US 2.0.2)", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  it("(#689) caps the classic new site input at 200 characters", () => {
+    renderModal();
+    expect(screen.getByTestId("add-site-name-input")).toHaveAttribute("maxlength", "200");
+  });
+
   it("shows a possible-duplicate warning when the name already exists (2.0.2 AT2)", async () => {
     (findSitesWithName as jest.Mock).mockResolvedValue(["Bilby NA"]);
     renderModal();
@@ -92,6 +97,24 @@ describe("AddSiteModal (US 2.0.2)", () => {
     await waitFor(() =>
       expect(onSave).toHaveBeenCalledWith({ namesite: "Bilby NA East", ab_county: null, protected_area_id: null })
     );
+  });
+
+  it("ignores a late duplicate warning after the admin changes the site name (#553)", async () => {
+    let finishCheck!: (matches: string[]) => void;
+    jest.mocked(findSitesWithName).mockReturnValueOnce(new Promise((resolve) => {
+      finishCheck = resolve;
+    }));
+    renderModal();
+
+    const nameInput = screen.getByTestId("add-site-name-input");
+    fireEvent.change(nameInput, { target: { value: "Bilby NA" } });
+    fireEvent.blur(nameInput);
+    expect(findSitesWithName).toHaveBeenCalledWith("Bilby NA");
+    fireEvent.change(nameInput, { target: { value: "Prairie QA Site" } });
+    await act(async () => finishCheck(["Bilby NA"]));
+
+    expect(nameInput).toHaveValue("Prairie QA Site");
+    expect(screen.queryByTestId("add-site-duplicate-warning")).not.toBeInTheDocument();
   });
 
   it("saves the trimmed name and the chosen county (2.0.2 AT3)", async () => {

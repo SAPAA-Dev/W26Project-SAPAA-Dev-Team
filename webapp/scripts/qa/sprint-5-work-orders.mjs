@@ -181,7 +181,7 @@ async function verify(client, admin, steward, token, photo) {
   const rejected = attempts[1 - winnerIndex];
   assert.equal(saved.status, 'open');
   if (rejected.status === 409) {
-    assert.equal(rejected.payload.error, 'A condition was linked to another order meanwhile. Nothing was saved.');
+    assert.equal(rejected.payload.error, 'A condition changed while saving the work order. Nothing was saved.');
   } else {
     assert.equal(rejected.status, 400);
     assert.equal(rejected.payload.error, `Condition #${shared} is already in work order #${saved.id}.`);

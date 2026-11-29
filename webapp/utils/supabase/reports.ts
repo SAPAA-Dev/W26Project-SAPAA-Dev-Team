@@ -7,9 +7,10 @@ import { deleteObjectsByKeys } from '../media/s3Delete';
 import { READ_DENIED, REPORT_WRITE_DENIED, REPORT_VIEW_DENIED } from './queryErrors';
 import { getDateOfVisitQuestionId } from './forms';
 import { fetchAll, questionIds } from '@/lib/api/v1/server/db';
+import { HttpError } from '@/lib/api/v1/server/auth';
 import { readReportPage, visibleReportRows } from '@/lib/api/v1/server/reportList';
 import { visibleAnswers } from '@/lib/api/v1/server/visibility';
-import { hasReportFilters, positiveReportNumber, readReportList, type ReportPage } from '@/lib/reportList';
+import { hasReportFilters, positiveReportNumber, readReportList, REPORT_SEARCH_TOO_BROAD, type ReportPage, type ReportSearchTooBroad } from '@/lib/reportList';
 import { computeAverageNaturalness } from '@/components/site-detail/siteDetailHelpers';
 import {
   getAttachmentsByResponseId,
@@ -228,8 +229,9 @@ export async function requireReportWriter(responseId: number, errorMessage = REP
     .maybeSingle();
 
   if (error) throw new Error(error.message || 'Failed to check the report owner');
+  if (!data && caller.isAdmin) throw new HttpError(404, errorMessage);
   if (!data || (!caller.isAdmin && data.user_id !== caller.userId)) {
-    throw new Error(errorMessage);
+    throw new HttpError(403, errorMessage);
   }
   return { ...caller, siteId: data.site_id, createdAt: data.created_at ?? null, inspectionDate: data.inspection_date ?? null, inspectionNo: data.inspection_no ?? null };
 }
@@ -440,7 +442,8 @@ export async function getArchivedSiteInspectionReports(): Promise<ArchivedSiteIn
   await requireApprovedAdmin('Only approved admins can manage reports.');
   const supabase = createServerSupabase();
 
-  const { data, error } = await supabase
+  // #631: read every page; one request stops at PostgREST's 1,000 rows without an error.
+  const data = await fetchAll((from, to) => supabase
     .from('form_responses')
     .select(`
       id, user_id, inspection_no, inspection_date, created_at, is_active,
@@ -449,11 +452,9 @@ export async function getArchivedSiteInspectionReports(): Promise<ArchivedSiteIn
       report_archive_notes (reason, author_name, archived_at)
     `)
     .not('archived_at', 'is', null)
-    .order('archived_at', { ascending: false });
-
-  if (error) {
-    throw new Error(error.message || 'Failed to fetch archived Site Inspection Reports');
-  }
+    .order('archived_at', { ascending: false })
+    .order('id', { ascending: false })
+    .range(from, to));
 
   interface ArchivedReportRow {
     id: number;
@@ -469,32 +470,31 @@ export async function getArchivedSiteInspectionReports(): Promise<ArchivedSiteIn
   }
 
   const rows = (data ?? []) as unknown as ArchivedReportRow[];
-  // Load all submitter names together instead of making one request for each report.
   const userIds = [...new Set(
     rows.map((row) => row.user_id).filter((id): id is string => Boolean(id))
   )];
-  let peopleByAuthId = new Map<string, { id: number; displayName: string }>();
+  const peopleByAuthId = new Map<string, { id: number; displayName: string }>();
 
-  if (userIds.length > 0) {
+  // Bound each URL when the archived reports have many distinct submitters.
+  const batchSize = 100;
+  for (let from = 0; from < userIds.length; from += batchSize) {
     // Through the login link, so a report from a merged-in login shows the kept person (1.0.7).
     const { data: people, error: peopleError } = await supabase
       .from('person_logins')
       .select('auth_user_id, people(id, display_name)')
-      .in('auth_user_id', userIds);
+      .in('auth_user_id', userIds.slice(from, from + batchSize));
 
     if (peopleError) {
       throw new Error(peopleError.message || 'Failed to fetch report submitters');
     }
 
-    peopleByAuthId = new Map(
-      ((people ?? []) as unknown as Array<{
-        auth_user_id: string;
-        people: { id: number; display_name: string };
-      }>).map((login) => [
-        login.auth_user_id,
-        { id: login.people.id, displayName: login.people.display_name },
-      ])
-    );
+    const logins = (people ?? []) as unknown as Array<{
+      auth_user_id: string;
+      people: { id: number; display_name: string };
+    }>;
+    for (const login of logins) {
+      peopleByAuthId.set(login.auth_user_id, { id: login.people.id, displayName: login.people.display_name });
+    }
   }
 
   return rows.map((row) => {
@@ -736,7 +736,16 @@ async function formatSiteResponses(rows: FormResponseRow[], caller: Awaited<Retu
   });
 }
 
-export async function getSiteReportPage(siteId: number, search: string): Promise<ReportPage<FormResponse> & { linkedReport: FormResponse | null }> {
+function handleReportSearchError(error: unknown): ReportSearchTooBroad {
+  if (error instanceof HttpError && error.status === 400 && error.message === REPORT_SEARCH_TOO_BROAD) {
+    return { searchTooBroad: true };
+  }
+  throw error;
+}
+
+export async function getSiteReportPage(siteId: number, search: string): Promise<
+  (ReportPage<FormResponse> & { linkedReport: FormResponse | null }) | ReportSearchTooBroad
+> {
   const caller = await requireApprovedCaller(READ_DENIED);
   if (!Number.isSafeInteger(siteId) || siteId <= 0) throw new Error('Site not found');
   const params = new URLSearchParams(search);
@@ -745,7 +754,8 @@ export async function getSiteReportPage(siteId: number, search: string): Promise
   const scope = { view: 'classic-site', siteId } as const;
   const page = await readReportPage<FormResponseRow>(
     caller, scope, SITE_REPORT_SELECTION, filter, stewardIds,
-  );
+  ).catch(handleReportSearchError);
+  if ('searchTooBroad' in page) return page;
 
   // A classic link can point to a report beyond the first page. Keep it accessible on a direct visit.
   const target = positiveReportNumber(params.get('report'));
@@ -798,11 +808,13 @@ interface SiteReportRow {
   sites_pa: { id: number; namesite: string; archived_at: string | null; is_active: boolean | null } | null;
 }
 
-export async function getAllSiteReportsPage(search: string): Promise<ReportPage<SiteReportSummary>> {
+export async function getAllSiteReportsPage(search: string): Promise<ReportPage<SiteReportSummary> | ReportSearchTooBroad> {
   const caller = await requireApprovedCaller('Sign in to view inspection reports.');
   const filter = readReportList(new URLSearchParams(search), 'all');
   const stewardIds = filter.steward || filter.q ? await questionIds('Q13') : [];
-  const page = await readReportPage<SiteReportRow>(caller, { view: 'classic' }, ALL_REPORT_SELECTION, filter, stewardIds);
+  const page = await readReportPage<SiteReportRow>(caller, { view: 'classic' }, ALL_REPORT_SELECTION, filter, stewardIds)
+    .catch(handleReportSearchError);
+  if ('searchTooBroad' in page) return page;
   return { ...page, items: await formatSiteReportSummaries(page.items) };
 }
 

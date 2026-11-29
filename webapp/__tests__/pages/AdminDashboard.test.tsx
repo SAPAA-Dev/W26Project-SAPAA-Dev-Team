@@ -102,8 +102,22 @@ describe("Admin Dashboard", () => {
     jest.mocked(queries.getSirSummary).mockResolvedValue(populatedSummary);
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ items: [] }),
+      json: async () => ({ count: 0 }),
     } as Response);
+  });
+
+  it("(#678) displays the full image count from the two count-only URLs", async () => {
+    jest.mocked(global.fetch)
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ count: 1120 }) } as Response)
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ count: 1430 }) } as Response);
+    render(<Dashboard />);
+
+    const gallery = screen.getByRole("link", { name: /Image Gallery/ });
+    expect(gallery).toHaveTextContent("—");
+    expect(await within(gallery).findByText("2550 images")).toBeInTheDocument();
+    expect(jest.mocked(global.fetch).mock.calls).toEqual([
+      ["/api/gallery?count=1"], ["/api/homepage-images?count=1"],
+    ]);
   });
 
   it("(7.0.3 AT1 success) shows every active SIR summary group", async () => {

@@ -5,8 +5,8 @@ import { useMemo } from 'react';
 import { ChevronRight, FilePen } from 'lucide-react';
 import { api } from '@/lib/api/v1/client';
 import type { Report } from '@/lib/api/v1/types';
-import { useApi } from '@/app/v2/_lib/useApi';
 import { useDrafts } from '@/app/v2/_components/flows/drafts';
+import { useSites } from '@/app/v2/_components/sites/useSites';
 import { AdminArchivedReports } from '@/app/v2/_components/admin/lazy';
 import { Tag } from '@/app/v2/_components/admin/membership/common';
 import { formatDate, monthLabel, reportPerson, since } from '@/app/v2/_components/flows/format';
@@ -32,9 +32,9 @@ export default function ReportsPage() {
   const controls = useReportList('yours');
   const { who } = controls.filter;
   const reports = useReportPage(`reports:page:${who}:`, controls.request, api.reportPage);
-  const me = useApi('me', api.me);
-  const drafts = useDrafts(me.data?.userId);
-  const now = useNow(drafts.length ? 30_000 : null);
+  const { me, sites, draftOwnerId } = useSites();
+  const drafts = useDrafts(draftOwnerId, sites);
+  const now = useNow(drafts.some((draft) => draft.updatedAt) ? 30_000 : null);
 
   const groups = useMemo(() => {
     const out = new Map<string, Report[]>();
@@ -79,8 +79,8 @@ export default function ReportsPage() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{d.siteName}</span>
                       <span className="block text-sm text-[var(--ink-2)]">
-                        Section <span className="num">{Math.min(d.sectionIndex + 1, d.sectionCount)}</span> of{' '}
-                        <span className="num">{d.sectionCount}</span>, saved {since(now - d.updatedAt)}
+                        {d.sectionCount ? `Section ${Math.min((d.sectionIndex ?? 0) + 1, d.sectionCount)} of ${d.sectionCount}` : 'Saved on this device'}
+                        {d.updatedAt ? `, saved ${since(now - d.updatedAt)}` : null}
                       </span>
                     </span>
                     <span className="text-[15px] font-bold">Resume</span>
@@ -93,7 +93,7 @@ export default function ReportsPage() {
         )}
 
         <ReportListFilters list={controls} site />
-        {me.data?.role === 'admin' && who === 'all' && (
+        {me?.role === 'admin' && who === 'all' && (
           // #524: All shows reports on active sites. The Admin Dashboard total also counts inactive sites.
           <label className="mt-3 flex min-h-11 items-center gap-2 text-sm font-semibold">
             <input

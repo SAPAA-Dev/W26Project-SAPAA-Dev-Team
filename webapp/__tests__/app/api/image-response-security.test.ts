@@ -13,7 +13,11 @@ import { listPhotos } from '@/lib/api/v1/server/photos';
 
 jest.mock('@/utils/supabase/server', () => ({ createClient: jest.fn(), createServerSupabase: jest.fn() }));
 jest.mock('@/utils/supabase/reports', () => ({ requireReportWriter: jest.fn() }));
-jest.mock('@/lib/api/v1/server/db', () => ({ db: jest.fn(), fetchAll: jest.fn() }));
+jest.mock('@/lib/api/v1/server/db', () => ({
+  ...jest.requireActual('@/lib/api/v1/server/db'),
+  db: jest.fn(),
+  fetchAll: jest.fn(),
+}));
 jest.mock('@/lib/api/v1/server/sites', () => ({ visibleSites: jest.fn() }));
 jest.mock('next/server', () => ({
   NextResponse: { json: jest.fn((body, init) => ({ status: init?.status ?? 200, json: async () => body })) },
@@ -30,12 +34,12 @@ describe('(upload-audit AT2) browser image response types', () => {
   });
 
   it.each([
-    ['admin homepage', () => adminHomepage()],
+    ['admin homepage', () => adminHomepage(request)],
     ['site homepage', () => siteHomepage(request, context())],
     ['user homepage', () => userHomepage()],
-    ['admin gallery', () => adminGallery()],
+    ['admin gallery', () => adminGallery(request)],
     ['site gallery', () => siteGallery(request, context())],
-    ['user gallery', () => userGallery()],
+    ['user gallery', () => userGallery(request)],
     ['site images', () => siteImages(request)],
     ['v1 photos', () => listPhotos({ userId, email: null, isAdmin: true })],
   ])('%s overrides the object type for safe images and hostile metadata', async (_name, load) => {
@@ -55,6 +59,7 @@ describe('(upload-audit AT2) browser image response types', () => {
             select: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(),
             is: jest.fn().mockReturnThis(), in: jest.fn().mockReturnThis(),
             order: jest.fn().mockReturnThis(),
+            range: jest.fn().mockResolvedValue(result),
             single: jest.fn().mockResolvedValue({ data: { namesite: 'Site' }, error: null }),
             then: (resolve: (value: typeof result) => unknown) => Promise.resolve(result).then(resolve),
           };

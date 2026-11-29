@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import OrgPage from '@/app/v2/org/page';
 import OrgSitesPage from '@/app/v2/org/sites/page';
 import { invalidate } from '@/app/v2/_lib/useApi';
 
@@ -21,6 +22,12 @@ beforeEach(() => {
   mockApi.organizations.mockResolvedValue([{ id: 1, name: 'Edmonton Area Land Trust' }, { id: 2, name: 'Riverlot 56 Natural Area Society' }]);
   mockApi.orgSites.mockResolvedValue([]);
   mockApi.createOrgSite.mockResolvedValue(bunchberry);
+});
+
+it('(#690 AT4) directs boundary and asset work to the site page', () => {
+  render(<OrgPage />);
+  expect(screen.getByRole('link', { name: /Organization sites Add an organization site\. Open the site page to add its boundary and assets\./ }))
+    .toHaveAttribute('href', '/v2/org/sites');
 });
 
 describe('Organization sites page (US 8.0.2)', () => {
@@ -63,13 +70,19 @@ describe('Organization sites page (US 8.0.2)', () => {
     expect(mockApi.createOrgSite).not.toHaveBeenCalled();
   });
 
-  it('(US 8.0.2) marks the name field when the server refuses the name (AT3)', async () => {
-    mockApi.createOrgSite.mockRejectedValue(new Error('A site named "Alder" already exists.'));
+  it.each([
+    ['a duplicate site name', 'A site with this name already exists.', 'true', null],
+    ['a database ID conflict', 'The site could not be saved because of a database ID conflict. Ask a developer to resync the site ID counter.', null, 'alert'],
+  ])('(US 8.0.2 AT1, #634) gives the correct feedback for %s', async (_conflict, message, invalidName, messageRole) => {
+    mockApi.createOrgSite.mockRejectedValue(new Error(message));
     render(<OrgSitesPage />);
     await screen.findByRole('option', { name: 'Edmonton Area Land Trust' });
-    fireEvent.change(screen.getByLabelText(/Site name/), { target: { value: 'Alder' } });
+    const name = screen.getByLabelText(/Site name/);
+    fireEvent.change(name, { target: { value: 'Alder' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add site' }));
-    expect(await screen.findByText(/already exists/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Site name/)).toHaveAttribute('aria-invalid', 'true');
+    expect((await screen.findByText(message)).getAttribute('role')).toBe(messageRole);
+    expect(name.getAttribute('aria-invalid')).toBe(invalidName);
+    expect(name).toHaveAccessibleDescription(invalidName ? message : 'For land that is not in the provincial data.');
+    expect(name).toHaveValue('Alder');
   });
 });

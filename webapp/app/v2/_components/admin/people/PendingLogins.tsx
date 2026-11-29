@@ -53,7 +53,7 @@ export function PendingLogins({ onOpen }: { onOpen: (personId: number, e: React.
               )}
             </span>
             {u.personId !== undefined && (
-              <button type="button" onClick={(e) => onOpen(u.personId!, e)} aria-label={`Open the person for ${u.email}`} className={`${btn.secondary} min-h-11 shrink-0 px-4 text-[15px]`}>
+              <button type="button" onClick={(e) => onOpen(u.personId!, e)} aria-label={`Open person for ${u.email}`} className={`${btn.secondary} min-h-11 shrink-0 px-4 text-[15px]`}>
                 Open person
               </button>
             )}

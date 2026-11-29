@@ -541,7 +541,7 @@ describe('(1.0.7 F016d) Annex: preferred login, membership, next pay, annual ter
 });
 
 describe('(1.0.7 F016-annex) photo', () => {
-  it('stores a PNG in the private bucket under the person, signs it and removes the old one', async () => {
+  it('(QA S5-PM-18) stores a PNG in the private bucket under the person, signs it and removes the old one', async () => {
     const result = await setPersonPhoto(1, form(png()));
     expect(result).toEqual({ success: true, data: { photoUrl: 'https://signed.test/p.jpg' } });
     const [path, , options] = upload.mock.calls[0];
@@ -552,7 +552,7 @@ describe('(1.0.7 F016-annex) photo', () => {
     expect(createSignedUrl).toHaveBeenCalledWith(path, 3600);
   });
 
-  it('refuses no file, a GIF, a file that only claims to be a PNG, a file over 5 MB and a merged person', async () => {
+  it('(QA S5-PM-18) refuses no file, a GIF, a file that only claims to be a PNG, a file over 5 MB and a merged person', async () => {
     const message = 'Choose a JPEG, PNG or WebP photo.';
     expect(await setPersonPhoto(1, new FormData())).toEqual({ success: false, error: message });
     expect(await setPersonPhoto(1, form(new File([Buffer.from('GIF89a')], 'a.gif', { type: 'image/gif' })))).toEqual({ success: false, error: message });

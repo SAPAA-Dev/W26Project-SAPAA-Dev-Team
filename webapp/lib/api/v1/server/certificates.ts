@@ -164,13 +164,38 @@ export async function createCertificateUpload(caller: Caller, value: unknown): P
   return { path: data.path, signedUrl: data.signedUrl };
 }
 
+function ownCertificatePath(caller: Caller, path: unknown): path is string {
+  return typeof path === 'string' && path.startsWith(`${caller.userId}/`)
+    && /^[^/]+\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|jpg|png|webp)$/.test(path);
+}
+
+// #681: the client uploads before this save, so a refused save would leave a file that can hold
+// personal data. Remove the caller's file unless a row uses it. Never throws: the refusal stays the error.
+async function removeRefusedCertificate(caller: Caller, path: unknown): Promise<void> {
+  if (!ownCertificatePath(caller, path)) return;
+  try {
+    const { data, error } = await db().from('volunteer_certificates').select('id').eq('storage_path', path).maybeSingle();
+    if (error || data) return;
+    const { error: removeError } = await db().storage.from(BUCKET).remove([path]);
+    if (removeError) console.error('[api/v1] could not remove a refused certificate file', removeError);
+  } catch (error) {
+    console.error('[api/v1] could not remove a refused certificate file', error);
+  }
+}
+
 export async function saveCertificate(caller: Caller, value: unknown): Promise<CertificateEntry> {
+  try {
+    return await insertCertificate(caller, value);
+  } catch (error) {
+    await removeRefusedCertificate(caller, (value as { path?: unknown } | null)?.path);
+    throw error;
+  }
+}
+
+async function insertCertificate(caller: Caller, value: unknown): Promise<CertificateEntry> {
   const input = object(value);
   const typeId = positiveId(input.typeId);
-  if (typeof input.path !== 'string' || !input.path.startsWith(`${caller.userId}/`)
-    || !/^[^/]+\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|jpg|png|webp)$/.test(input.path)) {
-    throw new HttpError(400, 'The uploaded file must belong to your account.');
-  }
+  if (!ownCertificatePath(caller, input.path)) throw new HttpError(400, 'The uploaded file must belong to your account.');
   if (typeof input.originalFileName !== 'string' || !input.originalFileName.trim() || input.originalFileName.length > 200
     || /[\x00-\x1f\x7f/\\]/.test(input.originalFileName)) throw new HttpError(400, 'Enter a valid file name of at most 200 characters.');
   const { data: type, error: typeError } = await db().from('certification_types').select('expiry_required').eq('id', typeId).maybeSingle();

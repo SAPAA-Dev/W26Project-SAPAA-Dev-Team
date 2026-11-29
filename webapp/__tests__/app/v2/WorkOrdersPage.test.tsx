@@ -20,7 +20,7 @@ jest.mock('@/lib/api/v1/client', () => ({
   },
   api: {
     sites: jest.fn(), siteAssets: jest.fn(), conditions: jest.fn(),
-    workOrders: jest.fn(), createWorkOrder: jest.fn(), organizationWorkParties: jest.fn(),
+    workOrders: jest.fn(), createWorkOrder: jest.fn(), updateWorkOrder: jest.fn(), organizationWorkParties: jest.fn(),
     closeWorkOrder: jest.fn(), reopenWorkOrder: jest.fn(),
   },
 }));
@@ -60,6 +60,19 @@ beforeEach(() => {
   ]);
   (api.workOrders as jest.Mock).mockResolvedValue([order()]);
   (api.organizationWorkParties as jest.Mock).mockResolvedValue({ schedulableOrderIds: [], parties: [] });
+});
+
+it('(#690 AT3) labels the back link Organization on Work orders', async () => {
+  render(<WorkOrdersPage />);
+  await screen.findByText('Replace the gate sign');
+  expect(screen.getByRole('link', { name: 'Organization' })).toHaveAttribute('href', '/v2/org');
+});
+
+it('(#690 AT5) calls the assignment search Search people', async () => {
+  render(<WorkOrdersPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Assign people' }));
+  const sheet = screen.getByRole('dialog', { name: 'Assign people to #5' });
+  expect(within(sheet).getByRole('searchbox', { name: 'Search people' })).toBeVisible();
 });
 
 it('filters by status and by whether a person picked the order up', async () => {
@@ -107,20 +120,50 @@ it('(11.0.1 AT1) links a schedulable order to its form and shows the saved party
     roles: [{ role: 'first_aider', openSpots: 1, certificates: [{ id: 1, name: 'Standard First Aid' }] }],
   };
   mockParams = new URLSearchParams({ scheduled: '23' });
-  (api.organizationWorkParties as jest.Mock).mockResolvedValue({ schedulableOrderIds: [5], parties: [party] });
+  (api.workOrders as jest.Mock).mockResolvedValue([
+    order(),
+    order({ id: 6, siteId: 8, siteSlug: 'West trail', siteName: 'West trail', title: 'Repair another gate' }),
+  ]);
+  (api.organizationWorkParties as jest.Mock).mockResolvedValue({
+    schedulableOrderIds: [5], parties: [party], hasOrganizationAdminAccess: true,
+  });
   render(<WorkOrdersPage />);
   const link = await screen.findByRole('link', { name: 'Schedule a work party' });
   expect(link).toHaveAttribute('href', '/v2/org/work-orders/5/schedule');
+  expect(screen.getByText('Repair another gate')).toBeVisible();
+  expect(screen.queryByText(/your login does not manage an organization/i)).not.toBeInTheDocument();
   const notice = screen.getByText('Work party scheduled.');
   expect(notice).toHaveFocus();
   expect(screen.getByText('West trailhead').closest('details')).toHaveAttribute('open');
   expect(screen.getByText('Watch for loose branches.')).toBeVisible();
 });
 
-it('(11.0.1 AT1) keeps the schedule action off orders outside the admin membership', async () => {
+it.each([true, undefined])('(#677, 11.0.1 AT1) omits the action and hint for access flag %s and no schedulable orders', async (hasOrganizationAdminAccess) => {
+  (api.organizationWorkParties as jest.Mock).mockResolvedValue({
+    schedulableOrderIds: [], parties: [], hasOrganizationAdminAccess,
+  });
   render(<WorkOrdersPage />);
+
   expect(await screen.findByText('Replace the gate sign')).toBeVisible();
   expect(screen.queryByRole('link', { name: 'Schedule a work party' })).not.toBeInTheDocument();
+  expect(screen.queryByText(/your login does not manage an organization/i)).not.toBeInTheDocument();
+});
+
+it('(#677, 11.0.1 AT1) explains missing organization access beside open repair orders', async () => {
+  (api.workOrders as jest.Mock).mockResolvedValue([order(), order({ id: 6, title: 'Old repair', status: 'closed' })]);
+  (api.organizationWorkParties as jest.Mock).mockResolvedValue({
+    schedulableOrderIds: [], parties: [], hasOrganizationAdminAccess: false,
+  });
+  render(<WorkOrdersPage />);
+
+  const hint = await screen.findByText(/your login does not manage an organization/i);
+  expect(hint.closest('[role="status"]')).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Schedule a work party' })).not.toBeInTheDocument();
+
+  const statusFilters = screen.getByRole('group', { name: 'Filter by status' });
+  fireEvent.click(within(statusFilters).getByRole('button', { name: 'Completed' }));
+  expect(screen.getByText('Old repair')).toBeVisible();
+  expect(hint).not.toBeInTheDocument();
 });
 
 async function fill(over: { date?: string } = {}) {
@@ -310,14 +353,14 @@ describe('Selected work-order conditions (#426 F43)', () => {
     mockParams = new URLSearchParams('site=Riverlot 56&conditions=11,14');
     (api.conditions as jest.Mock).mockResolvedValue([openCondition, { ...openCondition, id: 14 }]);
     (api.createWorkOrder as jest.Mock).mockRejectedValue(
-      new ApiError(409, 'A condition was linked to another order meanwhile. Nothing was saved.'),
+      new ApiError(409, 'A condition changed while saving the work order. Nothing was saved.'),
     );
     render(<WorkOrdersPage />);
     await fillSelectedOrder();
     await screen.findByRole('checkbox', { name: /Condition 14:/ });
 
     fireEvent.click(screen.getByRole('button', { name: 'Save work order' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('linked to another order meanwhile');
+    expect(await screen.findByRole('alert')).toHaveTextContent('A condition changed while saving the work order.');
     expect(mockInvalidate).toHaveBeenCalledWith('org-conditions');
   });
 
@@ -501,7 +544,49 @@ describe('(US 10.0.4) repair form validation', () => {
   });
 });
 
+it('(#686, US 10.0.4 AT1) saves an education work order edit with a blank target date', async () => {
+  jest.mocked(api.workOrders).mockResolvedValue([order({ kind: 'education', targetDate: null })]);
+  jest.mocked(api.updateWorkOrder).mockResolvedValue({ id: 5, updated: true });
+  render(<WorkOrdersPage />);
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit work order' }));
+  const dialog = screen.getByRole('dialog', { name: 'Edit work order #5' });
+  expect(within(dialog).getByLabelText('Target date')).not.toBeRequired();
+  fireEvent.change(within(dialog).getByLabelText(/^What to do/), { target: { value: 'New class title' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save work order' }));
+
+  await waitFor(() => expect(api.updateWorkOrder).toHaveBeenCalledWith(5, expect.objectContaining({
+    title: 'New class title',
+    targetDate: null,
+  })));
+  expect(screen.queryByRole('dialog', { name: 'Edit work order #5' })).not.toBeInTheDocument();
+});
+
 describe('issue #365 work order status', () => {
+  it('(#684, US 11.0.4 AT2) shows the unreported count before closing and allows cancellation', async () => {
+    const waiting = {
+      id: 41, personId: 9, memberNo: 'M-1', displayName: 'Pat Steward', assignedBy: 'admin',
+      status: 'assigned' as const, completedConditionIds: [], reportNote: null, photoUrl: null,
+      reportedAt: null, confirmedAt: null,
+    };
+    (api.workOrders as jest.Mock).mockResolvedValue([order({ assignments: [
+      waiting,
+      { ...waiting, id: 42, personId: 10, displayName: 'River Volunteer', status: 'reported_done' },
+    ] })]);
+    render(<WorkOrdersPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm and close' }));
+
+    expect(api.closeWorkOrder).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog', { name: 'Close work order #5?' });
+    expect(dialog).toHaveAccessibleDescription(/1 assigned person has not reported yet/);
+    const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
+    expect(cancel).toHaveFocus();
+    fireEvent.click(cancel);
+    expect(dialog).not.toBeInTheDocument();
+    expect(api.closeWorkOrder).not.toHaveBeenCalled();
+  });
+
   it.each([['open', 'Open'], ['closed', 'Completed'], ['combined', 'Combined']] as const)(
     '(#365 AT3) shows %s as %s on the card', async (status, label) => {
       (api.workOrders as jest.Mock).mockResolvedValue([order({ status })]);
@@ -524,6 +609,12 @@ describe('issue #365 work order status', () => {
     await screen.findByText('Replace the gate sign');
     (api.workOrders as jest.Mock).mockResolvedValue([order({ status: after })]);
     fireEvent.click(screen.getByRole('button', { name: button }));
+    if (action === 'close') {
+      const dialog = screen.getByRole('dialog', { name: 'Close work order #5?' });
+      expect(dialog).toHaveAccessibleDescription(/0 assigned people have not reported yet/);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close work order' }));
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    }
     await waitFor(() => expect(mutate).toHaveBeenCalledWith(5));
     await waitFor(() => expect(screen.getByText('Status', { selector: 'dt' }).nextElementSibling).toHaveTextContent(label));
     // Both organization and volunteer party lists must refresh when an order opens or closes.
@@ -542,9 +633,12 @@ describe('issue #365 work order status', () => {
     (api.workOrders as jest.Mock).mockResolvedValue([order({ status })]);
     render(<WorkOrdersPage />);
     fireEvent.click(await screen.findByRole('button', { name: button }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    const scope = status === 'open' ? within(screen.getByRole('dialog', { name: 'Close work order #5?' })) : screen;
+    const mutationButton = scope.getByRole('button', { name: status === 'open' ? 'Close work order' : button });
+    if (status === 'open') fireEvent.click(mutationButton);
+    expect(await scope.findByRole('alert')).toHaveTextContent(message);
     expect(screen.getByText('Status', { selector: 'dt' }).nextElementSibling).toHaveTextContent(label);
     expect(mockInvalidate).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: button })).toBeEnabled();
+    expect(mutationButton).toBeEnabled();
   });
 });

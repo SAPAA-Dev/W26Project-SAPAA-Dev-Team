@@ -7,8 +7,10 @@ const migration = (name: string) => `\\i '${path.join(__dirname, '../../supabase
 const userId = '41800000-0000-4000-8000-000000000002';
 const target = "(select id from public.sites_pa where namesite = '418 delete target')";
 const other = "(select id from public.sites_pa where namesite = '418 retained site')";
+const followups = migration('20261127000000_site_delete_cleanup_followups.sql');
 const setup = `
   ${migration("20261120180000_complete_site_delete_impact.sql")}
+  ${followups}
   insert into auth.users (id, email) values ('${userId}', '418-cleanup@example.test');
   insert into public.organizations (name) values ('418 organization');
   insert into public.sites_pa (namesite, archived_at) values ('418 delete target', now()), ('418 retained site', now());
@@ -196,7 +198,9 @@ describeLocal('complete site delete impact (#418)', () => {
         await writer.waitFor('order_locked');
         const deleter = sqlSession();
         sessions.push(deleter);
+        // #637: the guard conflicts with the delete lock that permanently_delete_site takes, not the row lock.
         deleter.process.stdin.write(`begin; set local statement_timeout = '5s';
+          select pg_advisory_xact_lock(hashtextextended('site-delete:' || ${siteId}, 0));
           select id from public.sites_pa where id = ${siteId} for update;
           select 'site_locked';\n`);
         await deleter.waitFor('site_locked');
@@ -235,6 +239,7 @@ describeLocal('complete site delete impact (#418)', () => {
     const result = runSql(`
       ${optional.map((table) => `alter table public.${table} rename to ${table}_418_hidden;`).join('\n')}
       ${migration('20261120180000_complete_site_delete_impact.sql')}
+      ${followups}
       insert into public.sites_pa (namesite, archived_at) values ('418 delete target', now());
       set local role service_role;
       select public.permanently_delete_site(${target});`);
@@ -247,6 +252,7 @@ describeLocal('complete site delete impact (#418)', () => {
     const result = runSql(`${setup}
       select public.permanently_delete_site(${target});
       ${migration('20261120180000_complete_site_delete_impact.sql')}
+      ${followups}
       select count(*) from public.site_photo_cleanup where completed_at is null;`);
     expect(result.error).not.toContain('ERROR');
     expect(result.status).toBe(0);
@@ -255,27 +261,135 @@ describeLocal('complete site delete impact (#418)', () => {
 
   it('grants only the cleanup operations needed by the service role (2.0.4 AT2)', () => {
     const result = runSql(`${migration('20261120180000_complete_site_delete_impact.sql')}
+      ${followups}
       select has_table_privilege('service_role', 'public.site_photo_cleanup', 'SELECT'),
         has_table_privilege('service_role', 'public.site_photo_cleanup', 'INSERT'),
         has_table_privilege('service_role', 'public.site_photo_cleanup', 'UPDATE'),
         has_table_privilege('service_role', 'public.site_photo_cleanup', 'DELETE'),
         has_function_privilege('anon', 'public.get_site_delete_photo_paths(bigint)', 'EXECUTE'),
-        has_function_privilege('authenticated', 'public.is_site_delete_photo_referenced(text,bigint)', 'EXECUTE');`);
+        has_function_privilege('authenticated', 'public.is_site_delete_photo_referenced(text,bigint)', 'EXECUTE'),
+        has_function_privilege('authenticated', 'public.site_delete_photos_referenced(text[])', 'EXECUTE'),
+        has_function_privilege('anon', 'public.complete_site_photo_cleanup(text,text[])', 'EXECUTE');`);
     expect(result.error).not.toContain('ERROR');
     expect(result.status).toBe(0);
-    expect(result.output).toBe('t|t|t|f|f|f');
+    expect(result.output).toBe('t|t|t|f|f|f|f|f');
   });
 
   it.each([
     'select * from public.site_photo_cleanup',
     "select public.get_site_delete_photo_paths(1)",
     "select public.is_site_delete_photo_referenced('418/photo.jpg')",
+    "select public.site_delete_photos_referenced(array['418/photo.jpg'])",
+    "select public.site_delete_gpx_referenced(array['418/track.gpx'])",
+    "select public.complete_site_photo_cleanup('gpx-tracks', array['418/photo.jpg'])",
     'select public.permanently_delete_site(1)',
   ])('keeps cleanup data and functions private: %s (2.0.4 AT2 failure)', (query) => {
     const result = runSql(`${migration('20261120180000_complete_site_delete_impact.sql')}
+      ${followups}
       set local role authenticated; ${query};`);
     expect(result.status).not.toBe(0);
     expect(result.error).toContain('permission denied');
   });
+
+  it('(#630) queues the GPX files of a deleted site for the GPX bucket and can finish them', () => {
+    const result = runSql(`${setup}
+      insert into public.gpx_tracks (site_id, user_id, storage_path, original_file_name, track_point_count)
+        values (${target}, '${userId}', '${userId}/630-upload/deleted.gpx', 'deleted.gpx', 2),
+               (${other}, '${userId}', '${userId}/630-upload/kept.gpx', 'kept.gpx', 2);
+      set local role service_role;
+      select public.permanently_delete_site(${target});
+      select jsonb_build_object(
+        'gpx', (select jsonb_agg(photo_path) from public.site_photo_cleanup where bucket = 'gpx-tracks'),
+        'photos', (select jsonb_agg(photo_path order by photo_path) from public.site_photo_cleanup
+          where bucket = 'site-condition-photos'),
+        'tracksLeft', (select jsonb_agg(storage_path) from public.gpx_tracks where storage_path like '${userId}/630-upload/%'));
+      select public.complete_site_photo_cleanup('gpx-tracks', array['${userId}/630-upload/deleted.gpx']);
+      select jsonb_build_object(
+        'gpxPending', (select count(*) from public.site_photo_cleanup where bucket = 'gpx-tracks' and completed_at is null),
+        'photosPending', (select count(*) from public.site_photo_cleanup
+          where bucket = 'site-condition-photos' and completed_at is null));`);
+    expect(result.error).not.toContain('ERROR');
+    expect(result.status).toBe(0);
+    const [impact, queued, finished] = result.output.split('\n').filter(Boolean).map((line) => JSON.parse(line));
+    expect(impact).toMatchObject({ gpxTrackCount: 1 });
+    expect(queued).toEqual({
+      gpx: [`${userId}/630-upload/deleted.gpx`],
+      photos: ['418/after.jpg', '418/original.jpg'],
+      tracksLeft: [`${userId}/630-upload/kept.gpx`],
+    });
+    expect(finished).toEqual({ gpxPending: 0, photosPending: 2 });
+  });
+
+  it('(#630) returns only the GPX paths that a track row still uses, in one call', () => {
+    const result = runSql(`${setup}
+      insert into public.gpx_tracks (site_id, user_id, storage_path, original_file_name, track_point_count)
+        values (${other}, '${userId}', '${userId}/630-upload/kept.gpx', 'kept.gpx', 2);
+      set local role service_role;
+      select to_jsonb(public.site_delete_gpx_referenced(
+        array['${userId}/630-upload/kept.gpx', '${userId}/630-upload/gone.gpx']));`);
+    expect(result.error).not.toContain('ERROR');
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.output.split('\n').at(-1) ?? '[]')).toEqual([`${userId}/630-upload/kept.gpx`]);
+  });
+
+  it('(#622) returns only the paths that a row still references, in one call', () => {
+    const result = runSql(`${setup}
+      select public.permanently_delete_site(${target});
+      set local role service_role;
+      select to_jsonb(public.site_delete_photos_referenced(
+        array['418/shared.jpg', '418/after.jpg', '418/original.jpg', '418/never-used.jpg']));`);
+    expect(result.error).not.toContain('ERROR');
+    expect(result.status).toBe(0);
+    expect(new Set(JSON.parse(result.output.split('\n').at(-1) ?? '[]'))).toEqual(new Set(['418/shared.jpg']));
+  });
+
+  it('(#637) saves a condition photo while the site is being archived, without PT409', async () => {
+    const prepared = runSql(`begin;
+      ${migration('20261120180000_complete_site_delete_impact.sql')}
+      ${followups}
+      insert into public.sites_pa (namesite) values ('637 archive target');
+      select id from public.sites_pa where namesite = '637 archive target';
+      commit;`, false);
+    expect(prepared.error).not.toContain('ERROR');
+    expect(prepared.status).toBe(0);
+    const siteId = Number(prepared.output.split('\n').at(-1));
+    const sessions: ReturnType<typeof sqlSession>[] = [];
+    try {
+      const archiver = sqlSession();
+      sessions.push(archiver);
+      archiver.process.stdin.write(`begin; set local statement_timeout = '10s';
+        select public.archive_site(${siteId}) is not null;
+        select 'site_archived';\n`);
+      await archiver.waitFor('site_archived');
+      const writer = sqlSession();
+      sessions.push(writer);
+      writer.process.stdin.end(`begin; set local statement_timeout = '10s'; set local role service_role;
+        insert into public.site_conditions (site_id, category, latitude, longitude, photo_path)
+          values (${siteId}, 'other', 53, -113, '637/during-archive.jpg');
+        commit;
+        select 'photo_saved';\n`);
+      // Hold the archive lock longer than the one-second retry of 20261126000000.
+      archiver.process.stdin.end(`select pg_sleep(2.5); commit;\n`);
+      const [archiveResult, writeResult] = await Promise.all([archiver.finished, writer.finished]);
+      expect(archiveResult.error).not.toContain('ERROR');
+      expect(archiveResult.status).toBe(0);
+      expect(writeResult.error).not.toContain('PT409');
+      expect(writeResult.error).not.toContain('ERROR');
+      expect(writeResult.status).toBe(0);
+      expect(writeResult.output).toContain('photo_saved');
+      const saved = runSql(`select (select archived_at is not null from public.sites_pa where id = ${siteId}),
+        (select count(*) from public.site_conditions where site_id = ${siteId} and photo_path = '637/during-archive.jpg');`);
+      expect(saved.status).toBe(0);
+      expect(saved.output).toBe('t|1');
+    } finally {
+      for (const session of sessions) {
+        if (!session.process.stdin.writableEnded) session.process.stdin.end('rollback;\n');
+      }
+      await Promise.allSettled(sessions.map((session) => session.finished));
+      const cleanup = runSql(`delete from public.sites_pa where namesite = '637 archive target';`, false);
+      expect(cleanup.error).not.toContain('ERROR');
+      expect(cleanup.status).toBe(0);
+    }
+  }, 20000);
 
 });

@@ -6,10 +6,11 @@ import { cookies } from 'next/headers';
  * Server-only admin client using SUPABASE_SECRET.
  * This module must never be imported into client bundles.
  */
-export function createServerSupabase() {
+export function createServerSupabase(customFetch?: typeof fetch) {
   return createSupabaseClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SECRET!
+    process.env.SUPABASE_SECRET!,
+    customFetch ? { global: { fetch: customFetch } } : undefined,
   );
 }
 

@@ -16,7 +16,8 @@ export default function SignedOutGuard({
   useEffect(() => {
     const client = createClient();
     let userId: string | null | undefined;
-    const isPublic = () => PUBLIC_PATHS.some((path) => window.location.pathname.startsWith(path));
+    const isPublic = () => window.location.pathname === '/terms' ||
+      PUBLIC_PATHS.some((path) => window.location.pathname.startsWith(path));
     const check = async () => {
       if (isPublic() && userId == null) return;
       const { data: { session } } = await client.auth.getSession();

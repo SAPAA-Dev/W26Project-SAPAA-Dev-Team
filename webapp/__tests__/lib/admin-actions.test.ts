@@ -35,6 +35,7 @@ jest.mock("../../utils/supabase/server", () => ({
   createServerSupabase: (...args: unknown[]) => mockCreateServerSupabase(...args),
 }));
 
+import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 import {
   getAllUsers,
   reassignReportOwner,
@@ -346,7 +347,7 @@ describe("admin-actions", () => {
       expect(mockListUsers).toHaveBeenNthCalledWith(2, { page: 2, perPage: 1000 });
     });
 
-    it("returns nothing when a later page fails, so no partial list shows", async () => {
+    it("(#605 F50) fails when a later page fails, so no partial or empty list shows", async () => {
       mockCaller("admin");
       const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
       mockListUsers
@@ -356,12 +357,37 @@ describe("admin-actions", () => {
         })
         .mockResolvedValueOnce({ data: { users: [] }, error: { message: "boom" } });
 
-      expect(await getAllUsers()).toEqual([]);
+      await expect(getAllUsers()).rejects.toThrow('The accounts could not be loaded. Try again.');
       errorSpy.mockRestore();
     });
   });
 
   describe("addUser", () => {
+    it.each([undefined, "", "x".repeat(5)])("(#688) refuses a missing or short new password before creating an account", async (password) => {
+      mockCaller("admin");
+
+      const user = { email: "new@example.test", password } as Parameters<typeof addUser>[0];
+      await expect(addUser(user)).resolves.toEqual({
+        success: false,
+        error: "Password must be at least 6 characters.",
+      });
+      expect(mockCreateUser).not.toHaveBeenCalled();
+      expect(mockResend).not.toHaveBeenCalled();
+    });
+
+    it.each([" ".repeat(6), " \t".repeat(3)])("(#688) refuses a whitespace-only initial password before creating an account", async (password) => {
+      mockCaller("admin");
+      mockCreateUser.mockResolvedValue({ data: {}, error: null });
+      mockResend.mockResolvedValue({ data: {}, error: null });
+
+      await expect(addUser({ email: "new@example.test", password })).resolves.toEqual({
+        success: false,
+        error: "Password must include a non-whitespace character.",
+      });
+      expect(mockCreateUser).not.toHaveBeenCalled();
+      expect(mockResend).not.toHaveBeenCalled();
+    });
+
     it("refuses a steward and creates nothing", async () => {
       mockCaller("steward");
 
@@ -371,17 +397,17 @@ describe("admin-actions", () => {
       expect(mockCreateUser).not.toHaveBeenCalled();
     });
 
-    it("writes role and approval flag to app_metadata for an approved admin", async () => {
+    it.each(["pass123", "  x   "])("writes role, approval and the original password for an approved admin", async (password) => {
       mockCaller("admin");
       mockCreateUser.mockResolvedValue({ data: {}, error: null });
       mockResend.mockResolvedValue({ data: {}, error: null });
 
-      const result = await addUser({ email: "x@y.com", password: "pass123" });
+      const result = await addUser({ email: "x@y.com", password });
 
       expect(result).toEqual({ success: true });
       expect(mockCreateUser).toHaveBeenCalledWith({
         email: "x@y.com",
-        password: "pass123",
+        password,
         app_metadata: { role: "steward", authenticated: false },
       });
     });
@@ -395,15 +421,69 @@ describe("admin-actions", () => {
       expect(mockResend).toHaveBeenCalledWith({ type: "signup", email: "x@y.com" });
     });
 
+    it.each(["superuser", "", null, "Admin"])("(#671) refuses to create an account with unsupported role %j", async (role) => {
+      mockCaller("admin");
+
+      const result = await addUser({ email: "new@example.test", password: "x".repeat(6), role: role as string });
+
+      expect(result).toEqual({ success: false, error: "Choose Admin or Steward." });
+      expect(mockCreateUser).not.toHaveBeenCalled();
+      expect(mockResend).not.toHaveBeenCalled();
+    });
+
+    it.each([null, "false"])("(#671) refuses a supplied non-boolean approval value", async (approval) => {
+      mockCaller("admin");
+
+      const result = await addUser({
+        email: "new@example.test", password: "x".repeat(6), authenticated: approval as unknown as boolean,
+      });
+
+      expect(result).toEqual({ success: false, error: "Invalid account approval value." });
+      expect(mockCreateUser).not.toHaveBeenCalled();
+      expect(mockResend).not.toHaveBeenCalled();
+    });
+
     it("(F010c #502 failure) reports a refused dispatch apart from the created account", async () => {
       mockCaller("admin");
       mockCreateUser.mockResolvedValue({ data: {}, error: null });
-      mockResend.mockResolvedValue({ data: {}, error: { message: "Email rate limit exceeded" } });
+      mockResend.mockResolvedValue({
+        data: {},
+        error: new AuthApiError("Email rate limit exceeded", 429, "over_email_send_rate_limit"),
+      });
 
       expect(await addUser({ email: "x@y.com", password: "pass123" })).toEqual({
         success: true,
         emailError: "Email rate limit exceeded",
       });
+    });
+
+    it.each([
+      new AuthRetryableFetchError("{}", 504),
+      new AuthApiError(" {}", 400, undefined),
+    ])("(F010c #502 failure) keeps the account when dispatch is unconfirmed (%s)", async (error) => {
+      mockCaller("admin");
+      mockCreateUser.mockResolvedValue({ data: {}, error: null });
+      mockResend.mockResolvedValue({ data: {}, error });
+
+      expect(await addUser({ email: "x@y.com", password: "pass123" })).toEqual({
+        success: true,
+        emailDispatchWarning: "SAPAA could not confirm whether the verification email was sent. Ask the recipient to check their inbox and spam folder.",
+      });
+      expect(mockCreateUser).toHaveBeenCalledTimes(1);
+      expect(mockResend).toHaveBeenCalledTimes(1);
+    });
+
+    it("(F010c #502 failure) keeps the account when the dispatch request throws", async () => {
+      mockCaller("admin");
+      mockCreateUser.mockResolvedValue({ data: {}, error: null });
+      mockResend.mockRejectedValueOnce(new Error("Connection lost"));
+
+      expect(await addUser({ email: "x@y.com", password: "pass123" })).toEqual({
+        success: true,
+        emailDispatchWarning: "SAPAA could not confirm whether the verification email was sent. Ask the recipient to check their inbox and spam folder.",
+      });
+      expect(mockCreateUser).toHaveBeenCalledTimes(1);
+      expect(mockResend).toHaveBeenCalledTimes(1);
     });
 
     it("(F010c #502 failure) sends no email when the account was not created", async () => {
@@ -458,6 +538,67 @@ describe("admin-actions", () => {
       expect(await deleteUser(otherId)).toEqual({ success: true });
       expect(mockDeleteUser).toHaveBeenCalledWith(otherId);
     });
+
+    it.each([
+      [404, "user_not_found", "This account no longer exists. Reload Accounts to update the list."],
+      [401, "bad_jwt", "The server could not delete the account. Reload Accounts before trying again."],
+      [500, "unexpected_failure", "The server could not delete the account. Reload Accounts before trying again."],
+      [400, "validation_failed", "This account could not be deleted. Reload Accounts before trying again."],
+      [404, undefined, "This account could not be deleted. Reload Accounts before trying again."],
+    ] as const)("(#670) explains Auth status %i and code %s without internal details", async (status, code, message) => {
+      mockCaller("admin", true, ownId);
+      mockDeleteUser.mockResolvedValue({ error: new AuthApiError("Synthetic gateway details", status, code) });
+      const log = jest.spyOn(console, "error").mockImplementation(() => {});
+
+      try {
+        await expect(deleteUser(otherId)).resolves.toEqual({ success: false, error: message });
+        expect(log.mock.calls).toEqual([
+          ["Account deletion failed", { type: "AuthApiError", status, ...(code && { code }) }],
+        ]);
+      } finally {
+        log.mockRestore();
+      }
+    });
+
+    it("(#670) omits unrecognized SDK codes from deletion diagnostics", async () => {
+      mockCaller("admin", true, ownId);
+      const error = new AuthApiError("Synthetic gateway details", 500, undefined);
+      Object.assign(error, { code: "unrecognized_gateway_code" });
+      mockDeleteUser.mockResolvedValue({ error });
+      const log = jest.spyOn(console, "error").mockImplementation(() => {});
+
+      try {
+        await expect(deleteUser(otherId)).resolves.toEqual({
+          success: false,
+          error: "The server could not delete the account. Reload Accounts before trying again.",
+        });
+        expect(log.mock.calls).toEqual([["Account deletion failed", { type: "AuthApiError", status: 500 }]]);
+      } finally {
+        log.mockRestore();
+      }
+    });
+
+    it("(#670) asks the admin to check Accounts after an unconfirmed deletion", async () => {
+      mockCaller("admin", true, ownId);
+      mockDeleteUser
+        .mockResolvedValueOnce({ error: new AuthRetryableFetchError("Gateway response missing", 504) })
+        .mockRejectedValueOnce(new Error("The connection ended before the response"));
+      const log = jest.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const result = {
+          success: false,
+          error: "The account deletion could not be confirmed. Reload Accounts to check before you try again.",
+        };
+        await expect(deleteUser(otherId)).resolves.toEqual(result);
+        await expect(deleteUser(otherId)).resolves.toEqual(result);
+        expect(log.mock.calls).toEqual([
+          ["Account deletion failed", { type: "AuthRetryableFetchError", status: 504 }],
+          ["Account deletion failed", { type: "UnexpectedError" }],
+        ]);
+      } finally {
+        log.mockRestore();
+      }
+    });
   });
 
   describe("updateUser", () => {
@@ -473,6 +614,39 @@ describe("admin-actions", () => {
 
       expect(result.success).toBe(false);
       expect(mockGetUserById).not.toHaveBeenCalled();
+      expect(mockUpdateUserById).not.toHaveBeenCalled();
+    });
+
+    it("(#671, 5.0.7 AT4) refuses to remove its caller's own approval before reading or writing", async () => {
+      const userId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+      mockCaller("admin", true, userId);
+
+      const result = await updateUser({
+        id: userId.toUpperCase(), email: "admin@example.test", role: "admin", authenticated: false,
+      });
+
+      expect(result).toEqual({ success: false, error: "You cannot remove approval from your own account." });
+      expect(mockGetUserById).not.toHaveBeenCalled();
+      expect(mockRpc).not.toHaveBeenCalled();
+      expect(mockUpdateUserById).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { role: "superuser", authenticated: true, error: "Choose Admin or Steward." },
+      { role: "", authenticated: true, error: "Choose Admin or Steward." },
+      { role: null, authenticated: true, error: "Choose Admin or Steward." },
+      { role: "Admin", authenticated: true, error: "Choose Admin or Steward." },
+      { role: "admin", authenticated: "false", error: "Invalid account approval value." },
+    ])("(#671) refuses an invalid account role or approval before writing", async ({ role, authenticated, error }) => {
+      mockCaller("admin");
+
+      const result = await updateUser({
+        id: "u1", email: "other@example.test", role: role as string, authenticated: authenticated as boolean,
+      });
+
+      expect(result).toEqual({ success: false, error });
+      expect(mockGetUserById).not.toHaveBeenCalled();
+      expect(mockRpc).not.toHaveBeenCalled();
       expect(mockUpdateUserById).not.toHaveBeenCalled();
     });
 
@@ -746,13 +920,15 @@ describe("admin-actions", () => {
       });
     });
 
-    it("(5.0.7 AT5) does not let an admin reject their own account", async () => {
-      mockCaller("admin");
-      mockCreateClient.mockResolvedValue({
-        auth: { getUser: jest.fn().mockResolvedValue({ data: { user: { id: applicantId, app_metadata: { role: "admin", authenticated: true } } }, error: null }) },
-      });
+    it("(5.0.7 AT5, #671) recognizes the same account in both supported UUID cases", async () => {
+      const ownId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+      mockCaller("admin", true, ownId);
 
-      await expect(decideAccessRequest(applicantId, "rejected")).resolves.toEqual({
+      await expect(decideAccessRequest(ownId, "rejected")).resolves.toEqual({
+        success: false,
+        error: "You cannot reject your own account.",
+      });
+      await expect(decideAccessRequest(ownId.toUpperCase(), "rejected")).resolves.toEqual({
         success: false,
         error: "You cannot reject your own account.",
       });

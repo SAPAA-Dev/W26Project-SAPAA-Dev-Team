@@ -164,7 +164,7 @@ describe("Supabase site functions", () => {
   });
 
   describe("getQuestionsOnline", () => {
-    it("maps is_required values from the database", async () => {
+    it("queries active questions and maps is_required values (W26 US 1.0.25 AT1, AT2, AT4, AT5)", async () => {
       const mockData = [
         {
           id: 1,
@@ -201,18 +201,19 @@ describe("Supabase site functions", () => {
         },
       ];
 
-      const orderMock = jest.fn().mockResolvedValue({ data: mockData, error: null });
-      const eqSecond = jest.fn().mockReturnValue({ order: orderMock });
-      const eqFirst = jest.fn().mockReturnValue({ eq: eqSecond });
-      const select = jest.fn().mockReturnValue({ eq: eqFirst });
-
-      mockFrom.mockReturnValueOnce({ select });
+      const query = {
+        select: jest.fn().mockReturnThis(),
+        eq: jest.fn().mockReturnThis(),
+        order: jest.fn().mockResolvedValue({ data: mockData, error: null }),
+      };
+      mockFrom.mockReturnValueOnce(query);
 
       const result = await formsQueries.getQuestionsOnline();
 
-      expect(eqFirst).toHaveBeenCalledWith("is_active", true);
-      expect(eqSecond).toHaveBeenCalledWith("question_options.is_active", true);
-      expect(orderMock).toHaveBeenCalledWith("position", { referencedTable: "question_options", ascending: true });
+      expect(mockFrom).toHaveBeenCalledWith("questions");
+      expect(query.eq).toHaveBeenCalledWith("is_active", true);
+      expect(query.eq).toHaveBeenCalledWith("question_options.is_active", true);
+      expect(query.order).toHaveBeenCalledWith("position", { referencedTable: "question_options", ascending: true });
       expect(result.map((question) => question.is_required)).toEqual([true, false, null]);
     });
 

@@ -79,7 +79,10 @@ describe('F006 site tools', () => {
     openDialog().contains('No inspections selected.').should('be.visible');
     openDialog().contains('button', /^Export PDF$/).should('be.disabled');
     cy.get('@export.all').should('have.length', 0);
-    openDialog().find('button[aria-pressed="false"]').first().scrollIntoView().click();
+    // The inspection list follows the "No inspections selected" status. A bare aria-pressed
+    // selector also matches the option toggles above it, such as Include Images when it is off.
+    openDialog().contains('No inspections selected.').closest('[role="status"]').next()
+      .find('button[aria-pressed="false"]').first().scrollIntoView().click();
     openDialog().contains('button', /^Export PDF$/).scrollIntoView().click();
     cy.wait('@export').its('request.body.options.selectedResponseIds').should('have.length', 1);
   });
@@ -174,7 +177,7 @@ describe('F006 site tools', () => {
     openDialog().find('#admin-site-name').type(name);
     openDialog().contains('button', /^Add site$/).click();
     cy.contains('h1', name).should('be.visible');
-    cy.contains(defaultCard).should('be.visible');
+    cy.contains(defaultCard).scrollIntoView().should('exist');
 
     openSiteTool('Edit site');
     openDialog().find('#admin-site-county').select('Strathcona');

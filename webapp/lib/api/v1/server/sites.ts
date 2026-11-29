@@ -1,18 +1,19 @@
-import { boundaryBounds, type GeoJsonMultiPolygon } from '@/lib/map/boundaries';
 import type { SiteAbout } from '@/lib/sapaa/siteAbout';
 import { SITE_PAGE_FIELDS } from '@/lib/sitePageFields';
 import { getSiteLinks } from '@/utils/supabase/sites';
 import { statusForDays, type SiteDetail, type SiteLink, type SiteSummary } from '../types';
 import { HttpError, type Caller } from './auth';
 import { daysSince, db, fetchAll, naturalnessOf, naturalnessQuestionIds, reportDate } from './db';
-import { canReadHidden } from './visibility';
+import { canReadHidden, selectVisibleSites } from './visibility';
 
 interface AreaRow {
   id: number;
   area_type: string | null;
   hectares: number | string | null;
   area_ha: number | string | null;
-  geometry?: GeoJsonMultiPolygon;
+  // Generated from the geometry by the database (#602), so the list never reads the boundary itself.
+  centre_longitude: number | null;
+  centre_latitude: number | null;
 }
 interface SiteRow {
   id: number;
@@ -36,8 +37,7 @@ interface ReportRow {
  * includeInactive (admins only, see wantsInactive) adds the deactivated ones; archived sites never show.
  */
 export function visibleSites(columns: string, includeInactive = false) {
-  const q = db().from('sites_pa').select(columns).is('archived_at', null);
-  return includeInactive ? q : q.or('is_active.eq.true,is_active.is.null');
+  return selectVisibleSites(db(), columns, includeInactive);
 }
 
 /** Resolves a URL slug (namesite) to a visible site, or 404. */
@@ -89,11 +89,10 @@ async function related(ids: number[] | null) {
 export async function loadSites(
   namesite?: string,
   includeInactive = false,
-  { geometry = true, caller }: { geometry?: boolean; caller?: Caller } = {}
+  { caller }: { caller?: Caller } = {}
 ) {
   const siteRows = fetchAll<SiteRow>((from, to) => {
-    // Without geometry (the map's boundary read has its own copy) a summary has no center.
-    const area = `protected_areas(id, area_type, hectares, area_ha${geometry ? ', geometry' : ''})`;
+    const area = 'protected_areas(id, area_type, hectares, area_ha, centre_longitude, centre_latitude)';
     const aboutColumn = namesite === undefined ? '' : ', about_area';
     const q = visibleSites(`id, namesite, is_active, protected_area_id, ab_counties(county), ${area}${aboutColumn}`, includeInactive);
     return (namesite !== undefined ? q.eq('namesite', namesite) : q).order('namesite').order('id').range(from, to);
@@ -135,7 +134,6 @@ export async function loadSites(
     const days = daysSince(last);
     const area = site.protected_areas ?? undefined;
     if (area) areaBySite.set(site.id, area.id);
-    const bounds = area?.geometry ? boundaryBounds(area.geometry) : null;
     const hectares = area ? Number(area.hectares ?? area.area_ha ?? NaN) : NaN;
     const steward = stewardBySite.get(site.id);
 
@@ -155,8 +153,8 @@ export async function loadSites(
       steward: steward ? { id: steward.id, name: steward.display_name } : null,
       areaType: area?.area_type ?? null,
       hectares: Number.isFinite(hectares) ? hectares : null,
-      center: bounds
-        ? [round5((bounds[0][0] + bounds[1][0]) / 2), round5((bounds[0][1] + bounds[1][1]) / 2)]
+      center: typeof area?.centre_longitude === 'number' && typeof area.centre_latitude === 'number'
+        ? [round5(area.centre_longitude), round5(area.centre_latitude)]
         : null,
     };
   });

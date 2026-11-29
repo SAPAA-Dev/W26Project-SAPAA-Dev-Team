@@ -67,6 +67,33 @@ describe('access terms route (5.0.8 AT9)', () => {
     expect((await middleware(makeRequest('/api/access-terms/old'))).status).toBe(403);
     expect((await middleware(makeRequest('/api/access-terms', 'POST'))).status).toBe(403);
   });
+
+  it.each([['signed out', null], ['awaiting approval', unapproved]])(
+    '(#675) lets a visitor who is %s read the full terms',
+    async (_label, user) => {
+      const { from } = signedInAs(user);
+      expect(await middleware(makeRequest('/terms'))).toEqual({ type: 'next' });
+      expect(from).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([['/terms', 'POST'], ['/terms', 'HEAD'], ['/terms/history', 'GET']])(
+    '(#675) keeps %s %s behind sign-in',
+    async (route, method) => {
+      signedInAs(null);
+      expect(await middleware(makeRequest(route, method))).toEqual({
+        type: 'redirect', location: 'http://localhost/login',
+      });
+    },
+  );
+
+  it('(#675) keeps non-public terms requests behind approval', async () => {
+    signedInAs(unapproved);
+    expect(await middleware(makeRequest('/terms/history'))).toEqual({
+      type: 'redirect', location: 'http://localhost/sites',
+    });
+    expect((await middleware(makeRequest('/terms', 'POST'))).status).toBe(403);
+  });
 });
 
 describe('middleware approval gate (US 3.0.8, #5)', () => {

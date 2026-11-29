@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import AdminSitesBar from '@/app/v2/_components/admin/AdminSitesBar';
+import type { SiteSummary } from '@/lib/api/v1/types';
 import { getSiteDeleteImpact, permanentlyDeleteSite } from '@/utils/supabase/sites';
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }));
@@ -12,7 +13,6 @@ jest.mock('@/app/v2/_components/admin/SiteSheet', () => ({
     data: [{ id: 27, namesite: 'Duck Lake', archived_at: '2026-10-08T20:00:00.000Z' }],
   }),
 }));
-jest.mock('@/app/v2/_components/admin/pdf', () => ({ PdfSheet: () => null, ExportsSheet: () => null }));
 jest.mock('@/app/v2/_components/admin/KmlImportSheet', () => () => null);
 jest.mock('@/utils/supabase/sites', () => ({
   getSiteDeleteImpact: jest.fn(),
@@ -48,6 +48,30 @@ function openDeleteDialog() {
     .getByRole('button', { name: 'Delete for good' }));
   return within(screen.getByRole('dialog', { name: 'Delete Duck Lake for good?' }));
 }
+
+it('(#692) explains the filtered export scope and keeps the selected count current', () => {
+  const sites: SiteSummary[] = ['Duck Lake', 'Spruce Marsh'].map((name, index) => ({
+    id: index + 1, name, slug: name, county: null, isActive: true, lastInspection: null,
+    daysSince: null, status: 'never', reportCount: 0, avgNaturalness: null, steward: null,
+    areaType: null, hectares: null, center: null,
+  }));
+  render(<AdminSitesBar sites={sites} />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'PDF of 2' }));
+  const dialog = screen.getByRole('dialog', { name: 'Export PDF Report' });
+  const scope = '2 sites from this list, as filtered.';
+  expect(within(dialog).getByText(scope)).toBeVisible();
+  expect(dialog).toHaveAccessibleDescription(`2 of 2 Sites ${scope}`);
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Duck Lake', pressed: true }));
+  expect(dialog).toHaveAccessibleDescription(`1 of 2 Sites ${scope}`);
+});
+
+it('(#692) cannot open a bulk PDF export when the filter leaves no sites', () => {
+  render(<AdminSitesBar sites={[]} />);
+  expect(screen.getByRole('button', { name: 'PDF of 0' })).toBeDisabled();
+  expect(screen.queryByRole('dialog', { name: 'Export PDF Report' })).not.toBeInTheDocument();
+});
 
 describe('v2 archived site deletion (US 2.0.4)', () => {
   beforeEach(() => jest.clearAllMocks());

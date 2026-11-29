@@ -276,7 +276,9 @@ export function Toggle({
  */
 export function refreshSite(slug: string | null, { site = false } = {}) {
   const keys = ['reports', 'report:', 'photos', 'admin:archived', 'profile:'];
-  if (slug) keys.push(`site:${slug}`, `site-reports:${slug}`, `site-photos:${slug}`, `site-answers:${slug}`, `admin:responses:${slug}`);
+  if (slug) keys.push(`site:${slug}`, `site-reports:${slug}`, `site-photos:${slug}`, `site-answers:${slug}`, `admin:responses:${slug}`, `site-visits:${slug}`);
+  // #627: a report change also changes which GPX visits can be chosen.
+  else keys.push('site-visits:');
   if (site) keys.push('sites', 'admin:', 'boundaries', 'me');
   keys.forEach(invalidate);
 }

@@ -11,6 +11,8 @@ import Image from "next/image";
 import { Loader2, MapPin, ImageIcon, X, Maximize2, Search, ArrowLeft, Calendar } from "lucide-react";
 import { useRouter } from 'next/navigation';
 import { takeBackDestination } from '@/lib/navigationStack';
+import { useClassicGallery } from "@/lib/useClassicGallery";
+import GalleryLoadMore from "@/components/GalleryLoadMore";
 
 type GalleryItem = {
   id: string;
@@ -28,14 +30,31 @@ type GalleryItem = {
   site_name?: string | null;
   imageUrl: string;
   photographer?: string | null;
+  _sortDate: string;
 };
 
+type GalleryResponseItem = Omit<GalleryItem, "kind" | "_sortDate"> & { created_at?: string | null };
+
+const GALLERY_FEEDS = [
+  {
+    path: "/api/gallery",
+    mapItem: (item: GalleryResponseItem): GalleryItem => ({
+      ...item, kind: "attachments", _sortDate: item.created_at ?? item.date ?? "",
+    }),
+  },
+  {
+    path: "/api/homepage-images",
+    mapItem: (item: GalleryResponseItem): GalleryItem => ({
+      ...item, kind: "homepage_image_uploads", _sortDate: item.date ?? item.created_at ?? "",
+    }),
+  },
+];
 
 export default function GalleryPage() {
   const router = useRouter();
-  const [items, setItems] = useState<GalleryItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedImage, setSelectedImage] = useState<GalleryItem | null>(null);
+  const {
+    items, loading, hasMore, loadingMore, loadMoreError, accessDenied, loadMore, removeItem, selectedImage, setSelectedImage,
+  } = useClassicGallery(GALLERY_FEEDS);
   
   // 1. Add Search State
   const [searchQuery, setSearchQuery] = useState("");
@@ -52,47 +71,6 @@ export default function GalleryPage() {
       };
     }, [selectedImage]);
 
-
-  useEffect(() => {
-    const fetchGallery = async () => {
-      try {
-        const res = await fetch("/api/gallery");
-        const data = await res.json();
-        
-        const res1 = await fetch("/api/homepage-images");
-        const data1 = await res1.json();
-
-        if ((!res.ok)) {
-          throw new Error(data.error || "Failed to load gallery");
-        }
-
-        if ((!res1.ok)) {
-          throw new Error(data1.error || "Failed to load homepage-images");
-        }
-
-        const allItems = [
-          ...(data.items || []).map((item: Omit<GalleryItem, "kind"> & { created_at?: string | null }) => ({
-            ...item,
-            kind: "attachments" as const,
-            _sortDate: item.created_at ?? item.date ?? "",
-          })),
-          ...(data1.items || []).map((item: Omit<GalleryItem, "kind"> & { created_at?: string | null }) => ({
-            ...item,
-            kind: "homepage_image_uploads" as const,
-            _sortDate: item.date ?? item.created_at ?? "",
-          })),
-        ].sort((a, b) => new Date(b._sortDate).getTime() - new Date(a._sortDate).getTime());
-      
-        setItems(allItems || []);
-      } catch (err) {
-        console.error("Gallery fetch error:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchGallery();
-  }, []);
 
   // 2. Client-side filtering logic
   const filteredItems = useMemo(() => {
@@ -184,7 +162,13 @@ export default function GalleryPage() {
             </div>
           </div>
 
-          {loading ? (
+          {hasMore && <GalleryLoadMore loading={loadingMore} error={loadMoreError} onLoadMore={loadMore} />}
+
+          {accessDenied ? (
+            <p role="alert" className="py-8 text-center text-brand-deep">
+              Access to the image gallery was denied. Reload after signing in with an account that has access.
+            </p>
+          ) : loading ? (
             <div className="flex flex-col items-center justify-center py-20 gap-4">
               <Loader2 className="w-10 h-10 animate-spin text-brand-primary" />
               <p className="text-text-muted">Loading gallery...</p>
@@ -195,7 +179,7 @@ export default function GalleryPage() {
                 <Search className="text-text-muted" size={32} />
               </div>
               <p className="text-brand-deep font-semibold text-lg">
-                {items.length === 0 ? "No images found." : "No matching images found."}
+                {hasMore ? "No matching images loaded." : items.length === 0 ? "No images found." : "No matching images found."}
               </p>
               {items.length > 0 && (
                 <p className="text-text-muted mt-1">Try adjusting your search query.</p>
@@ -370,9 +354,7 @@ export default function GalleryPage() {
                       imageKind={selectedImage.kind}
                       onDeleted={(deletedId) => {
                         const deletedKind = selectedImage.kind;
-                        setItems((prev) =>
-                          prev.filter((item) => !(item.id === deletedId && item.kind === deletedKind))
-                        );
+                        removeItem((item) => item.id === deletedId && item.kind === deletedKind);
                         setSelectedImage(null);
                       }}
                     />

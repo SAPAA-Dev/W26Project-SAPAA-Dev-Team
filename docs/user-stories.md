@@ -23,6 +23,16 @@ The [current story map](project-management.md#current-story-map) and [story summ
 show Sprint 4 and Sprint 5 issue status and merged work as of November 17. Use the
 [current matrix](traceability-matrix.md#sprint-4-and-sprint-5-acceptance-evidence) for test evidence.
 
+On November 20, [#329](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/329#issuecomment-7044907112)
+closed after [PR #466](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/466)
+added sites without boundaries to the map list for US 2.0.1 AT1. The closure note calls for
+reopening the issue if a browser check or Frank's retest fails.
+
+On November 27, eleven of the 12 pointed Sprint 5 story issues are closed. The closures after
+November 17 are US 9.0.4 ([#392](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/392)), US 11.0.4 ([#403](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/403)), US 11.0.2 ([#401](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/401)) and US 5.0.5
+([#382](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/382)). US 5.0.8 ([#385](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/385)) is open.
+The GPX request ([#334](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/334)) is closed. A closed issue does not record client acceptance.
+
 ### Earlier story status
 
 Historical status on November 6, 2026. For the November 16 snapshot, see the [Sprint 4 story record](#sprint-4-story-record-november-16-2026) and [project management](project-management.md#sprint-status-update-november-16-2026). Sprint 4 is on `sprint-4`; US 10.0.1 is in review in [PR #428](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/428). The sprint plan is in [Project Management](project-management.md). The test of each acceptance test (AT) is in the [Traceability Matrix](traceability-matrix.md).
@@ -31,7 +41,7 @@ Historical status on November 6, 2026. For the November 16 snapshot, see the [Sp
 |---|---|
 | Done, Sprint 2 (release `sprint-2`) | US 1.0.1, 1.0.2, 2.0.2, 2.0.3, 2.0.4, 2.0.5, 2.0.6, 2.0.10, 3.0.2, 4.0.6, 5.0.4, 7.0.1, 7.0.5, 7.0.6, 7.0.7, 7.0.8 |
 | Done, Sprint 3 (release `sprint-3`) | US 1.0.3, 1.0.4, 1.0.6, 2.0.8, 2.0.9, 2.0.12, 2.0.13, 2.0.14, 3.0.3, 4.0.2, 5.0.2, 6.0.1 |
-| Done, Sprint 3, with an AT1 follow-up in Sprint 4 | US 2.0.1 (AT1 passes locally for sites with and without boundaries. Frank's confirmation is pending in [#329](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/329).) |
+| Done, Sprint 3, with an AT1 follow-up in Sprint 4 | US 2.0.1 (AT1 passes locally for sites with and without boundaries.) |
 | Done, Sprint 3, with AT coverage added in Sprint 4 | US 4.0.4 (AT4: saved edits appear in report views, history, and exports, [#332](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/332)) |
 | Sprint 4, implemented and tested, not merged (Saumya, added November 7) | US 6.0.2 ([#434](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/434)) and US 6.0.3 ([#435](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/435)): read-only API tokens and a command-line tool for two people outside the team who build visualizations |
 | Sprint 4, merged; verification pending | US 1.0.7 (8 points), merged in [PR #443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443). The design is in [Person Management](person-management.md); client verification remains open. |
@@ -42,7 +52,7 @@ Historical status on November 6, 2026. For the November 16 snapshot, see the [Sp
 | Removed | US 3.0.4 (October 26, 2026) |
 | Won't Have | US 2.0.11, 4.0.5, 4.0.7, 7.0.4, 7.0.9 |
 
-Sprint 4 also has the go-live fixes from Frank's November 1 email ([#349](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/349) to [#354](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/354)). They are fixes, not user stories. They are in review in [PR #355](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/355).
+The go-live fixes from Frank's November 1 email ([#349](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/349) to [#354](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/354)) merged into `main` on November 3 in [PR #355](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/355).
 
 ---
 ## 1 - People Management
@@ -856,7 +866,6 @@ The PoC backlog review folds US 8.0.4 (KML) into this story. Browser verificatio
 | US 5.0.9 | View My Access-Request Status | 3 |
 | US 6.0.1 | Store Each Site's Geometry From the Shared Source | 5 |
 | US 7.0.7 | Hide Fields on a SIR Before Export | 5 |
-
 | US 8.0.2 | Add a site that is not in the government data | 2 |
 | US 8.0.3 | Upload a GeoJSON site boundary | 5 |
 | US 8.0.6 | Record fixed site assets | 3 |

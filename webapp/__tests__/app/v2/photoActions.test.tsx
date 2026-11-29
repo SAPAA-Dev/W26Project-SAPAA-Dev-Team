@@ -19,13 +19,14 @@ it('(V3-12 AT1) loads the tools for a steward owner through the lazy wrapper', (
   view.rerender(<LazyPhotoActions photo={{ ...photo, canEdit: false }} onDeleted={jest.fn()} />); expect(screen.queryByText('Lazy photo 1')).not.toBeInTheDocument();
 });
 it('(V3-12 AT1) saves edited fields and refreshes both galleries without a file upload', async () => {
-  const saved = jest.fn(); render(<PhotoActions photo={photo} onDeleted={saved} />);
+  const deleted = jest.fn(); render(<PhotoActions photo={photo} onDeleted={deleted} />);
   expect(screen.queryByRole('button', { name: 'Delete photo' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Edit photo details' }));
   expect(screen.getByLabelText('date')).toHaveValue('2023-07-23');
   fireEvent.change(screen.getByLabelText('caption'), { target: { value: 'New caption' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save photo details' }));
-  await waitFor(() => expect(saved).toHaveBeenCalled());
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit photo details' })).not.toBeInTheDocument());
+  expect(deleted).not.toHaveBeenCalled();
   expect(global.fetch).toHaveBeenCalledWith('/api/site-images?id=1&kind=attachments', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ caption: 'New caption', identifier: 'P1', photographer: 'Ann', date: '2023-07-23' }) }));
   expect(mockInvalidate.mock.calls).toEqual([['photos'], ['site-photos']]);
 });
@@ -34,6 +35,7 @@ it('(V3-12 AT2) keeps the fields and reports a failed save', async () => {
   const saved = jest.fn(); render(<PhotoActions photo={photo} onDeleted={saved} />);
   fireEvent.click(screen.getByRole('button', { name: 'Edit photo details' })); fireEvent.click(screen.getByRole('button', { name: 'Save photo details' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Save failed'); expect(screen.getByLabelText('caption')).toHaveValue('Pond'); expect(saved).not.toHaveBeenCalled();
+  expect(mockInvalidate).not.toHaveBeenCalled();
 });
 it('(V3-12 AT2) hides all tools from another steward and keeps deletion admin-only', () => {
   const view = render(<PhotoActions photo={{ ...photo, canEdit: false }} onDeleted={jest.fn()} />); expect(screen.queryByRole('button')).not.toBeInTheDocument();

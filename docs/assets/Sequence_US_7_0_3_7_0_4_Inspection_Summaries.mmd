@@ -45,7 +45,7 @@ sequenceDiagram
     actor Steward
     participant Dash as Admin dashboard<br/>admin/dashboard
     participant SitePage as Site page<br/>detail/[namesite]
-    participant Server as Server actions<br/>utils/supabase/queries.ts
+    participant Server as Server actions<br/>utils/supabase/statistics.ts,<br/>reports.ts
     participant DB as Supabase DB
 
     Note over Admin,DB: Covers US 7.0.3 and US 7.0.4. Both read web app SIR data through server actions.<br/>US 7.0.3 is implemented on the Admin dashboard. US 7.0.4 is in the MoSCoW group<br/>Would Like But Won't Get and stays here for reference. "(proposed)" applies only to US 7.0.4.

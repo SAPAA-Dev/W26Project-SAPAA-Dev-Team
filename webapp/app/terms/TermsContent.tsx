@@ -10,6 +10,9 @@ export default function TermsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const from = searchParams.get("from");
+  const returnTo = from?.startsWith('/') && !from.startsWith('//') && !/[\\\r\n\t]/.test(from)
+    ? from
+    : '/sites';
 
 
   return (
@@ -18,7 +21,7 @@ export default function TermsContent() {
       <header className="classic-header-gradient text-white">
         <div className="max-w-5xl mx-auto px-4 py-6 flex items-center gap-4">
           <button
-            onClick={() => from ? router.push(from) : router.push('/sites')}
+            onClick={() => router.push(returnTo)}
             className="p-2 hover:bg-white/10 rounded-full transition-colors"
           >
             <ArrowLeft className="w-6 h-6" />
@@ -261,7 +264,7 @@ export default function TermsContent() {
               Last updated: January 2026
             </p>
             <button
-            onClick={() => from ? router.push(from) : router.push('/sites')}
+            onClick={() => router.push(returnTo)}
             className="text-sm font-semibold text-brand-primary underline hover:text-brand-deep transition-colors"
             >
             Return to application

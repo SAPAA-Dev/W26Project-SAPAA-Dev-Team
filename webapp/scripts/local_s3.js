@@ -104,7 +104,10 @@ async function ensureBucket(client, bucket) {
 
 async function uploadSeedImages(client, bucket, webappDir) {
   const assetsDir = path.join(webappDir, '__tests__', 'assets');
-  const files = readdirSync(assetsDir).filter((name) => name.endsWith('.jpg')).sort();
+  const files = readdirSync(assetsDir).filter((name) => name.endsWith('.jpg')).sort((left, right) => {
+    if (left === right) return 0;
+    return left < right ? -1 : 1;
+  });
   for (const name of files) {
     await client.send(new PutObjectCommand({
       Bucket: bucket,

@@ -1,6 +1,8 @@
 /** @jest-environment node */
 
 import { PostgrestClient } from '@supabase/postgrest-js';
+import { GET as getReports } from '@/app/api/v1/reports/route';
+import { GET as getSiteReports } from '@/app/api/v1/sites/[slug]/reports/route';
 import { REPORT_PAGE_SIZE, readReportList } from '@/lib/reportList';
 import { readReportPage } from '@/lib/api/v1/server/reportList';
 import { listReportsPage } from '@/lib/api/v1/server/reports';
@@ -33,10 +35,13 @@ function reply(rows: unknown[], init?: RequestInit, count = rows.length) {
 beforeEach(() => {
   fetchMock.mockReset();
   responses.length = 0;
-  jest.mocked(createServerSupabase).mockReturnValue(
-    new PostgrestClient('https://reports.test', { fetch: fetchMock, retry: false }) as unknown as ReturnType<typeof createServerSupabase>,
+  jest.spyOn(globalThis, 'fetch').mockImplementation(fetchMock);
+  jest.mocked(createServerSupabase).mockImplementation((customFetch = fetchMock) =>
+    new PostgrestClient('https://reports.test', { fetch: customFetch, retry: false }) as unknown as ReturnType<typeof createServerSupabase>,
   );
 });
+
+afterEach(() => jest.restoreAllMocks());
 
 function page(caller: Caller, search = '', scope: Parameters<typeof readReportPage>[1] = { view: 'v2' }) {
   const view = scope.view === 'classic-site' ? 'site' : scope.view === 'classic' ? 'all' : 'yours';
@@ -72,7 +77,7 @@ it.each(['newest', 'oldest'])('returns the %s page in stable date and ID order (
 
 it.each([
   ['site=River%2C%20Lake', 'sites_pa.namesite', 'imatch.River, Lake'],
-  ['q=R-17', 'or', '(inspection_no.imatch."R-17",site_id.in.(7),search_steward.not.is.null,and(user_id.eq.' + owner.userId + ',search_steward_owner.not.is.null))'],
+  ['q=R-17', 'or', '(inspection_no.imatch."R-17",search_site.not.is.null,search_people.not.is.null,search_steward.not.is.null,and(user_id.eq.' + owner.userId + ',search_steward_owner.not.is.null))'],
   ['steward=Robin', 'filter_steward.question_id', 'in.(13)'],
   ['from=2026-10-24', 'inspection_date', 'gte.2026-10-24'],
   ['to=2026-10-24', 'inspection_date', 'lte.2026-10-24'],
@@ -81,10 +86,7 @@ it.each([
     const fixture = dates[1];
     const inspected: string[] = [];
     fetchMock.mockImplementation(async (input, init) => {
-      const url = new URL(String(input));
-      if (/\/person_(logins|report_credits)$/.test(url.pathname)) return reply([], init);
-      if (url.pathname.endsWith('/sites_pa')) return reply([{ id: 7 }], init);
-      const params = url.searchParams;
+      const params = new URL(String(input)).searchParams;
       if (params.get('inspection_date') === 'is.null') return reply([], init);
       inspected.push(init?.method ?? 'GET');
       expect(params.getAll(field)).toContain(value);
@@ -131,10 +133,9 @@ describe.each([
   { view: 'classic-site', read: (search: string) => getSiteReportPage(5, search) },
 ])('$view steward action', ({ view, read }) => {
   it.each([
-    { term: 'Linked name', login: true, rows: [dates[1]] },
-    { term: 'Guest name', login: false, rows: [dates[1]] },
-    { term: 'No match', login: false, rows: [] },
-  ])('uses linked names and the same Q13 filter for $term (#374 AT2)', async ({ term, login, rows }) => {
+    { term: 'Linked name', rows: [dates[1]] },
+    { term: 'No match', rows: [] },
+  ])('matches linked names in SQL and uses the same Q13 filter for $term (#374 AT2, #621)', async ({ term, rows }) => {
     jest.mocked(createClient).mockResolvedValue({
       auth: { getUser: async () => ({ data: { user: {
         id: owner.userId, app_metadata: { authenticated: true },
@@ -148,26 +149,22 @@ describe.each([
         const stewardQuestion = params.get('"question key"') === 'like.Q13%';
         return reply(stewardQuestion ? [{ id: 13 }] : [], init);
       }
-      if (url.pathname.endsWith('/person_report_credits')) return reply([], init);
-      if (url.pathname.endsWith('/person_logins')) {
-        expect(params.get('people.display_name')).toBe(`imatch.${term}`);
-        return reply(login ? [{ auth_user_id: owner.userId }] : [], init);
-      }
       if (params.get('inspection_date') === 'is.null') return reply([], init);
       expect(params.get('site_id')).toBe(view === 'classic-site' ? 'eq.5' : null);
+      expect(params.get('select')).toContain('filter_people:report_people()');
+      expect(params.get('filter_people.display_name')).toBe(`imatch.${term}`);
       expect(params.get('filter_steward.question_id')).toBe('in.(13)');
       expect(params.getAll('filter_steward.or')).toContain(
         `(obs_comm.imatch."${term}",and(obs_comm.is.null,obs_value.imatch."${term}"))`,
       );
+      expect(params.get('or')).toContain('filter_people.not.is.null');
       expect(params.get('or')).toContain('filter_steward.not.is.null');
-      expect(params.get('or')?.includes(`user_id.in.(${owner.userId})`)).toBe(login);
       return reply(rows.map((row) => ({ ...row, answers: [] })), init);
     });
 
     const result = await read(new URLSearchParams({ steward: term }).toString());
-    expect(result.total).toBe(rows.length);
-    expect(result.items.map(({ id }) => id)).toEqual(rows.map(({ id }) => id));
-    expect(fetchMock.mock.calls.some(([input]) => new URL(String(input)).pathname.endsWith('/person_logins'))).toBe(true);
+    expect(result).toMatchObject({ total: rows.length, items: rows.map(({ id }) => ({ id })) });
+    expect(fetchMock.mock.calls.some(([input]) => /\/person_/.test(new URL(String(input)).pathname))).toBe(false);
   });
 });
 
@@ -186,16 +183,13 @@ it('combines the classic all-reports site filter with the report scope (#374 AT2
   }
 });
 
-it('uses the logged-in owner for Yours and matches linked names through person_logins (#374 AT2)', async () => {
+it('uses the logged-in owner for Yours and matches linked names through report_people (#374 AT2)', async () => {
   fetchMock.mockImplementation(async (input, init) => {
     const url = new URL(String(input));
-    if (url.pathname.endsWith('/person_report_credits')) return reply([], init);
-    if (url.pathname.endsWith('/person_logins')) {
-      expect(url.searchParams.get('people.display_name')).toBe('imatch.Robin \\(steward\\)');
-      return reply([{ auth_user_id: owner.userId }], init);
-    }
+    expect(url.pathname).toBe('/form_responses');
+    expect(url.searchParams.get('filter_people.display_name')).toBe('imatch.Robin \\(steward\\)');
     expect(url.searchParams.get('user_id')).toBe(`eq.${owner.userId}`);
-    expect(url.searchParams.get('or')).toContain(`user_id.in.(${owner.userId})`);
+    expect(url.searchParams.get('or')).toContain('filter_people.not.is.null');
     return reply([], init);
   });
   await expect(page(owner, 'steward=Robin%20(steward)')).resolves.toMatchObject({ total: 0 });
@@ -203,7 +197,8 @@ it('uses the logged-in owner for Yours and matches linked names through person_l
 
 describe('#504 search by the name of a person with credited reports', () => {
   // Fake form_responses: report 2 is credited to Pat Doe (no login) and visible; report 3 is credited to Pat Doe but
-  // inactive, so the visible-report rules drop it, as the merge preview count does not.
+  // inactive, so the visible-report rules drop it, as the merge preview count does not. report_people (SQL) returns
+  // Pat Doe for both reports; no site is named after a person.
   const reports = [
     { ...dates[1], is_active: true },
     { ...dates[2], is_active: false },
@@ -212,23 +207,38 @@ describe('#504 search by the name of a person with credited reports', () => {
     fetchMock.mockImplementation(async (input, init) => {
       const url = new URL(String(input));
       const params = url.searchParams;
-      if (url.pathname.endsWith('/person_logins')) return reply([], init);
-      if (url.pathname.endsWith('/sites_pa')) return reply([], init); // no site is named after a person
-      if (url.pathname.endsWith('/person_report_credits')) {
-        const matches = /^imatch\.(pat|doe|pat doe)$/i.test(params.get('people.display_name') ?? '');
-        return reply(matches ? [{ response_id: 2 }, { response_id: 3 }] : [], init);
-      }
+      expect(url.pathname).toBe('/form_responses');
       if (params.get('inspection_date') === 'is.null') return reply([], init);
       expect(params.get('is_active')).toBe('eq.true');
       if (params.get('user_id')) return reply([], init); // credited reports have no login
-      const credited = /[(,]id\.in\.\(([\d,]+)\)/.exec(params.get('or') ?? '')?.[1].split(',').map(Number) ?? [];
-      return reply(reports.filter((row) => row.is_active && credited.includes(row.id)), init);
+      const credited = ['search_people', 'filter_people'].some((alias) =>
+        /^imatch\.(pat|doe|pat doe)$/i.test(params.get(`${alias}.display_name`) ?? '')
+        && params.get('or')?.includes(`${alias}.not.is.null`));
+      return reply(credited ? reports.filter((row) => row.is_active) : [], init);
     });
   });
 
-  it.each(['q=Pat', 'q=pat%20doe', 'steward=Doe'])('finds the visible credited report with %s', async (search) => {
+  it.each(['q=Pat', 'q=pat%20doe', 'steward=Doe'])('(QA S5-PM-39) finds the visible credited report with %s', async (search) => {
     const result = await page(other, `${search}&who=all`);
     expect(result).toMatchObject({ total: 1, items: [reports[0]] });
+  });
+
+  it('(QA S5-PM-39) still finds the credited report when a site also matches the name, and keeps the site restrictions', async () => {
+    const mockedRead = fetchMock.getMockImplementation()!;
+    const reportReads: URLSearchParams[] = [];
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/sites_pa')) return reply([{ id: 9 }], init);
+      if (url.pathname.endsWith('/form_responses')) reportReads.push(url.searchParams);
+      return mockedRead(input, init);
+    });
+
+    expect(await page(other, 'q=Pat&who=all')).toMatchObject({ total: 1, items: [reports[0]] });
+    expect(reportReads.length).toBeGreaterThan(0);
+    for (const params of reportReads) {
+      expect(params.get('sites_pa.archived_at')).toBe('is.null');
+      expect(params.get('sites_pa.or')).toBe('(is_active.eq.true,is_active.is.null)');
+    }
   });
 
   it.each([
@@ -253,6 +263,120 @@ it('refuses token access to personal report filters before reading the database 
   const token = { id: 1, name: 'Export', expiresAt: '2026-12-31' };
   await expect(listReportsPage({ ...admin, token }, new URLSearchParams('steward=Hidden'))).rejects.toMatchObject({ status: 403 });
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+describe('#621 report search matches names and sites in SQL', () => {
+  const searchReports = (search: string) => getReports(new Request(`https://app.test/api/v1/reports?paged=1&who=all&${search}`), undefined);
+  const requests = () => fetchMock.mock.calls.map(([input]) => new URL(String(input)));
+  const reportReads = () => requests().filter((url) => url.pathname === '/form_responses');
+
+  // Every count, binary-search probe and page read carries only the search text: no `id`, `user_id` or `site_id`
+  // list, and no person or site name lookup before the report reads.
+  function expectNoIdList() {
+    expect(reportReads().length).toBeGreaterThan(0);
+    for (const url of reportReads()) {
+      expect(Buffer.byteLength(url.href)).toBeLessThan(2_000);
+      for (const [key, value] of url.searchParams) expect(`${key}=${value}`).not.toMatch(/(^|[(,])(id|user_id|site_id)[.=]in\./);
+    }
+    expect(requests().filter((url) => url.pathname.startsWith('/person_')
+      || url.searchParams.get('namesite')?.startsWith('imatch.'))).toEqual([]);
+  }
+
+  beforeEach(() => {
+    jest.mocked(createClient).mockResolvedValue({
+      auth: { getUser: async () => ({ data: { user: {
+        id: admin.userId, app_metadata: { authenticated: true, role: 'admin' },
+      } }, error: null }) },
+    } as unknown as Awaited<ReturnType<typeof createClient>>);
+  });
+
+  it.each([
+    ['q=Pat', 'search_people'],
+    ['steward=Pat', 'filter_people'],
+  ])('(#621) pages through 1,300 reports credited to Pat with %s and sends no id list', async (search, alias) => {
+    // report_people (SQL) returns Pat for each of these reports. Half have no inspection date, so the page merges two
+    // streams and runs the binary-search probes.
+    const credited = Array.from({ length: 1_300 }, (_, index) => ({
+      id: index + 1, inspection_date: index % 2 ? sameDate : null, created_at: `${sameDate}T12:00:00+00:00`,
+    }));
+    fetchMock.mockImplementation(async (input, init) => {
+      const params = new URL(String(input)).searchParams;
+      const matches = params.get(`${alias}.display_name`) === 'imatch.Pat' && params.get('or')?.includes(`${alias}.not.is.null`);
+      const legacy = params.get('inspection_date') === 'is.null';
+      const rows = matches ? credited.filter((row) => (row.inspection_date === null) === legacy) : [];
+      if (params.get('order')?.endsWith('id.desc')) rows.reverse();
+      const offset = Number(params.get('offset'));
+      return reply(rows.slice(offset, offset + Number(params.get('limit'))), init, rows.length);
+    });
+
+    const result = await page(admin, `${search}&who=all&page=30`);
+    expect(result).toMatchObject({ total: 1_300, page: 30 });
+    expect(result.items).toHaveLength(REPORT_PAGE_SIZE);
+    expect(reportReads().some((url) => url.searchParams.get('limit') === '1')).toBe(true);
+    expect(reportReads().every((url) => url.searchParams.get('select')?.includes(`${alias}:report_people()`))).toBe(true);
+    expectNoIdList();
+  });
+
+  it.each([
+    { view: 'the paged API', search: async () => {
+      const response = await searchReports('q=Robin&steward=Casey');
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toMatchObject({ total: 0, items: [] });
+    } },
+    { view: 'the paged site API', search: async () => {
+      const response = await getSiteReports(
+        new Request('https://app.test/api/v1/sites/River%20Lake/reports?paged=1&steward=Robin'),
+        { params: Promise.resolve({ slug: 'River Lake' }) },
+      );
+      expect(response.status).toBe(200);
+    } },
+    { view: 'classic Reports', search: async () => {
+      await expect(getAllSiteReportsPage('q=Robin&steward=Casey')).resolves.toMatchObject({ total: 0, items: [] });
+    } },
+    { view: 'classic site reports', search: async () => {
+      await expect(getSiteReportPage(7, 'steward=Robin')).resolves.toMatchObject({ total: 0, items: [] });
+    } },
+  ])('(#621) accepts a combined or one-letter-wide search in $view with a short request', async ({ search }) => {
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/sites_pa' && url.searchParams.get('namesite') === 'eq.River Lake') {
+        return reply([{ id: 7, namesite: 'River Lake' }], init);
+      }
+      return reply([], init);
+    });
+
+    await search();
+    expectNoIdList();
+  });
+
+  it('(#621) accepts each long non-ASCII filter alone and refuses both before PostgREST reads reports', async () => {
+    fetchMock.mockImplementation(async (input, init) => reply([], init));
+    const name = encodeURIComponent('漢'.repeat(100));
+    const tooBroad = { error: 'Too many people or sites match. Type more of the name.' };
+
+    for (const search of [`q=${name}`, `steward=${name}`]) {
+      fetchMock.mockClear();
+      const response = await searchReports(search);
+      expect(response.status).toBe(200);
+      expect(reportReads().length).toBeGreaterThan(0);
+      expect(reportReads().every((url) => Buffer.byteLength(url.href) <= 8_000)).toBe(true);
+    }
+
+    fetchMock.mockClear();
+    const response = await searchReports(`q=${name}&steward=${name}`);
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual(tooBroad);
+    expect(reportReads()).toEqual([]);
+  });
+
+  it('keeps unrelated classic report read failures as errors', async () => {
+    fetchMock.mockImplementation(async (input, init) => new URL(String(input)).pathname === '/form_responses'
+      ? new Response(JSON.stringify({ message: 'Report query failed.' }), { status: 503 })
+      : reply([], init));
+
+    await expect(getAllSiteReportsPage('')).rejects.toThrow('Report query failed.');
+    await expect(getSiteReportPage(7, '')).rejects.toThrow('Report query failed.');
+  });
 });
 
 it.each([owner, other, admin])('hydrates only the selected reports and hides private answers for caller %j (#374 AT1, AT4)', async (caller) => {
@@ -318,20 +442,22 @@ it('(#524 AT1 failure) readReportPage gives a non-admin the default site scope e
 it.each(['QA', 'Nora Nologin'])('(QA S5-PM-40) a search for %s keeps the site restrictions on the only sites_pa embed', async (q) => {
   const reads: URL[] = [];
   fetchMock.mockImplementation(async (input, init) => {
-    const url = new URL(String(input));
-    reads.push(url);
-    return reply(url.pathname.endsWith('/sites_pa') ? [{ id: 7 }, { id: 8 }] : [], init);
+    reads.push(new URL(String(input)));
+    return reply([], init);
   });
 
   await page(admin, `who=all&q=${encodeURIComponent(q)}`, { view: 'v2' });
-  const reports = reads.filter((url) => url.pathname.endsWith('/form_responses'));
-  expect(reports.length).toBeGreaterThan(0);
-  for (const { searchParams: params } of reports) {
+  expect(reads.length).toBeGreaterThan(0);
+  for (const { pathname, searchParams: params } of reads) {
+    expect(pathname).toBe('/form_responses');
     // A second embed of sites_pa with its own filters takes over the sites_pa.* filters in PostgREST.
+    // The site name matches through report_site (#621), whose embed name is not sites_pa.
     expect(params.get('select')).not.toMatch(/:sites_pa/);
-    expect([...params.keys()].filter((key) => key.startsWith('search_site'))).toEqual([]);
+    expect(params.get('select')).toContain('search_site:report_site()');
+    expect([...params.keys()].filter((key) => key.startsWith('search_site'))).toEqual(['search_site.namesite']);
+    expect(params.get('search_site.namesite')).toBe(`imatch.${q}`);
     expect(params.get('sites_pa.archived_at')).toBe('is.null');
     expect(params.get('sites_pa.or')).toBe('(is_active.eq.true,is_active.is.null)');
-    expect(params.get('or')).toContain('site_id.in.(7,8)');
+    expect(params.get('or')).toContain('search_site.not.is.null');
   }
 });

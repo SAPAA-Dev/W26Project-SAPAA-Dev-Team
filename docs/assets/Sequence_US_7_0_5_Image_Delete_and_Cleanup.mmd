@@ -45,7 +45,7 @@ sequenceDiagram
     actor Steward
     participant Page as Web pages<br/>admin gallery, admin site page<br/>(DeleteImageButton), new-report
     participant Api as Image delete route<br/>DELETE /api/site-images?id=&kind=
-    participant Server as Server actions<br/>utils/supabase/queries.ts
+    participant Server as Server actions<br/>utils/supabase/reports.ts
     participant DB as Supabase DB<br/>attachments,<br/>homepage_image_uploads
     participant S3 as AWS S3
 

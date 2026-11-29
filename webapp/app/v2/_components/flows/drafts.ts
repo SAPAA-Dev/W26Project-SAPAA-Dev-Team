@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useSyncExternalStore } from 'react';
+import type { SiteSummary } from '@/lib/api/v1/types';
 
 /** localStorage key prefix. The Sites home lists these for its "Resume draft" banner. */
 export const DRAFT_PREFIX = 'boreal-draft:';
@@ -21,9 +22,17 @@ export interface Draft {
   updatedAt: number;
 }
 
-export interface DraftEntry extends Draft {
+export interface DraftEntry {
   slug: string;
+  siteName: string;
+  sectionIndex?: number;
+  sectionCount?: number;
+  updatedAt?: number;
 }
+
+type DraftSite = Pick<SiteSummary, 'id' | 'name' | 'slug'>;
+type DraftSnapshot = { boreal: [string, string | null][]; classic: DraftEntry[] };
+const EMPTY_SNAPSHOT = '{"boreal":[],"classic":[]}';
 
 const isDraft = (d: unknown): d is Draft =>
   !!d && typeof d === 'object' && typeof (d as Draft).siteName === 'string' && typeof (d as Draft).answers === 'object';
@@ -64,37 +73,71 @@ const emit = () => listeners.forEach((l) => l());
 function subscribe(cb: () => void) {
   listeners.add(cb);
   window.addEventListener('storage', cb);
+  window.addEventListener('pageshow', cb);
   return () => {
     listeners.delete(cb);
     window.removeEventListener('storage', cb);
+    window.removeEventListener('pageshow', cb);
   };
 }
 
-// A string snapshot compares by value, so React only re-renders when a draft changes.
-function snapshot(userId?: string): string {
-  if (!userId) return '[]';
-  const prefix = DRAFT_PREFIX + userId + ':';
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function hasClassicDraft(raw: string | null): boolean {
+  if (raw === null) return false;
   try {
-    const keys = Object.keys(localStorage).filter((k) => k.startsWith(prefix));
-    return JSON.stringify(keys.map((k) => [k.slice(prefix.length), localStorage.getItem(k)]));
+    const draft: unknown = JSON.parse(raw);
+    if (!isRecord(draft)) return false;
+    const answers = draft.version === 1 ? draft.responses : 'version' in draft ? null : draft;
+    return isRecord(answers) && (
+      draft.hasAccepted === true || Object.keys(answers).some((key) => /^\d+(_comm)?$/.test(key))
+    );
   } catch {
-    return '[]';
+    return false;
+  }
+}
+
+// A string snapshot compares by value, so React only re-renders when a draft changes.
+function snapshot(userId?: string, sites?: readonly DraftSite[]): string {
+  if (!userId) return EMPTY_SNAPSHOT;
+  const prefix = DRAFT_PREFIX + userId + ':';
+  const classicPrefix = `inspection-draft-${userId}-`;
+  try {
+    const keys = Object.keys(localStorage);
+    const visibleSlugs = sites && new Set(sites.map(({ slug }) => slug));
+    const boreal = keys
+      .filter((key) => key.startsWith(prefix))
+      .map((key) => key.slice(prefix.length))
+      .filter((slug) => !visibleSlugs || visibleSlugs.has(slug))
+      .map((slug) => [slug, localStorage.getItem(prefix + slug)]);
+    const classicKeys = new Set(keys.filter((key) => key.startsWith(classicPrefix)));
+    const classic = (sites ?? []).flatMap(({ id, name, slug }) => {
+      const key = classicPrefix + id;
+      return classicKeys.has(key) && hasClassicDraft(localStorage.getItem(key)) ? [{ siteName: name, slug }] : [];
+    });
+    return JSON.stringify({ boreal, classic });
+  } catch {
+    return EMPTY_SNAPSHOT;
   }
 }
 
 /** Drafts owned by this account, newest first. Empty during the server render. */
-export function useDrafts(userId?: string): DraftEntry[] {
-  const raw = useSyncExternalStore(subscribe, () => snapshot(userId), () => '[]');
+export function useDrafts(userId?: string, sites?: readonly DraftSite[]): DraftEntry[] {
+  const raw = useSyncExternalStore(subscribe, () => snapshot(userId, sites), () => EMPTY_SNAPSHOT);
   return useMemo(() => {
-    const out: DraftEntry[] = [];
-    for (const [slug, json] of JSON.parse(raw) as [string, string | null][]) {
+    const { boreal, classic } = JSON.parse(raw) as DraftSnapshot;
+    const out = new Map<string, DraftEntry>();
+    for (const [slug, json] of boreal) {
       try {
         const d: unknown = JSON.parse(json ?? 'null');
-        if (isDraft(d)) out.push({ ...d, slug });
+        if (isDraft(d)) out.set(slug, { ...d, slug });
       } catch {
         // skip a draft that cannot be read
       }
     }
-    return out.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+    for (const draft of classic) out.set(draft.slug, draft);
+    return [...out.values()].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
   }, [raw]);
 }

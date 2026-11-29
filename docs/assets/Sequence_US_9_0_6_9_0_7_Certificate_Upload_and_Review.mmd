@@ -1,0 +1,87 @@
+---
+title: "US 9.0.6, 9.0.7: Upload My Certificate / Approve a Certificate"
+config:
+  theme: base
+  sequence:
+    actorMargin: 75
+    boxMargin: 12
+    diagramMarginX: 45
+    diagramMarginY: 30
+    messageMargin: 40
+    noteMargin: 16
+    mirrorActors: false
+    width: 190
+    height: 90
+  themeVariables:
+    background: "#ffffff"
+    primaryColor: "#69a8ef"
+    primaryBorderColor: "#333333"
+    primaryTextColor: "#111111"
+    actorBkg: "#69a8ef"
+    actorBorder: "#333333"
+    actorTextColor: "#111111"
+    actorLineColor: "#555555"
+    signalColor: "#333333"
+    signalTextColor: "#111111"
+    activationBkgColor: "#cdd3db"
+    activationBorderColor: "#cdd3db"
+    noteBkgColor: "#ffe344"
+    noteBorderColor: "#d4ba24"
+    noteTextColor: "#111111"
+    labelBoxBkgColor: "#ffffff"
+    labelBoxBorderColor: "#555555"
+    labelTextColor: "#111111"
+    loopTextColor: "#111111"
+    altBackground: "#ffffff"
+  themeCSS: |
+    .actor-line {
+      stroke-dasharray: 10 10 !important;
+      stroke-width: 1.25px !important;
+    }
+---
+sequenceDiagram
+    autonumber off
+    actor Volunteer
+    actor OrgAdmin as Organization admin
+    participant Page as v2 pages<br/>me, admin/certificates
+    participant API as /api/v1 route()<br/>lib/api/v1/server/certificates.ts
+    participant Bucket as Storage bucket<br/>volunteer-certificates
+    participant DB as Supabase DB<br/>volunteer_certificates,<br/>certification_types,<br/>organization_admins
+
+    Note over Volunteer,DB: Covers US 9.0.6 and 9.0.7. route() checks that the caller is signed in and approved.<br/>Every response has Cache-Control private, no-store. RLS has no policy, so only the service role reads and writes.
+
+    Volunteer->>Page: Add a certificate: type, issuer, dates and a file
+    Page->>API: GET /api/v1/me/certificates/types
+    API->>DB: listCertificateOptions(): read certification_types
+    Page->>API: POST /api/v1/me/certificates/upload-url with content type and size
+    API->>API: createCertificateUpload(): PDF, JPEG, PNG or WebP, 1 byte to 15 MiB
+    API->>Bucket: createSignedUploadUrl(userId/uuid.extension)
+    API-->>Page: path and signed URL
+    Page->>Bucket: PUT the file with the signed URL
+    Page->>API: POST /api/v1/me/certificates with type id, path, file name and dates
+    API->>API: saveCertificate(): the path is in the caller's folder, the file name is valid
+    API->>DB: Read certification_types.expiry_required and check the dates
+    API->>Bucket: Download the file, check its size and its first bytes against the extension
+    alt File or dates are not valid
+        API-->>Page: 400 with the reason
+    else Valid
+        API->>DB: Insert volunteer_certificates with status pending
+        Note over DB: Trigger check_certificate_expiry refuses a missing expiry date<br/>when the type requires one.
+        API-->>Page: The pending certificate
+    end
+
+    OrgAdmin->>Page: Open Certificates to review
+    Page->>API: GET /api/v1/org/certificates
+    API->>DB: listCertificateReviews(): requireAdmin(), then pending rows of the types<br/>whose organization lists the caller in organization_admins
+    OrgAdmin->>Page: Open the file
+    Page->>API: GET /api/v1/me/certificates/{id}/file
+    API->>Bucket: certificateDownload(): preview, or a 60-second signed URL
+    OrgAdmin->>Page: Approve, or reject with a reason
+    Page->>API: POST /api/v1/org/certificates/{id}/review
+    API->>DB: reviewCertificate(): requireAdmin(), then<br/>rpc review_volunteer_certificate(p_certificate, p_actor, p_status, p_notes)
+    Note over DB: The function locks the row, checks that the actor is an approved admin of the<br/>type's organization and that the row is pending, then writes the status,<br/>reviewer and notes. Approval needs an expiry date when the type requires one.
+    alt Refused
+        API-->>Page: 400, 403, 404 or 409 with the database message
+    else Saved
+        API-->>Page: approved or rejected
+    end

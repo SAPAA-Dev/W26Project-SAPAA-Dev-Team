@@ -94,7 +94,13 @@ export async function listOrganizationWorkParties(caller: Caller): Promise<Organ
     db().from('organization_admins').select('organization_id').eq('user_id', caller.userId)
       .order('organization_id').range(from, to),
   );
-  if (!memberships?.length) return { schedulableOrderIds: [], parties: [] };
+  const emptyResult = { schedulableOrderIds: [], parties: [] };
+  if (memberships === null) return emptyResult;
+  if (memberships.length === 0) {
+    // A zero-row GET keeps the missing-table error body without reading any party data.
+    const { error } = await db().from('work_parties').select('id').limit(0);
+    return error ? emptyResult : { ...emptyResult, hasOrganizationAdminAccess: false };
+  }
   const organizationIds = memberships.map((membership) => membership.organization_id);
 
   const [orders, parties] = await Promise.all([
@@ -109,11 +115,12 @@ export async function listOrganizationWorkParties(caller: Caller): Promise<Organ
         .order('starts_at').order('id').range(from, to),
     ),
   ]);
-  if (parties === null) return { schedulableOrderIds: [], parties: [] };
+  if (parties === null) return emptyResult;
   const signedUpRoleIds = await readSignedUpRoleIds(caller.userId);
   return {
     schedulableOrderIds: orders.map((order) => order.id),
     parties: parties.map((party) => toParty(party, signedUpRoleIds)),
+    hasOrganizationAdminAccess: true,
   };
 }
 

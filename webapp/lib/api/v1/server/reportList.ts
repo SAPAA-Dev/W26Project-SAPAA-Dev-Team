@@ -1,8 +1,8 @@
 import 'server-only';
 
-import { REPORT_PAGE_SIZE, type ReportListFilter, type ReportPage } from '@/lib/reportList';
-import { db, fetchAll } from './db';
-import type { Caller } from './auth';
+import { REPORT_PAGE_SIZE, REPORT_SEARCH_TOO_BROAD, type ReportListFilter, type ReportPage } from '@/lib/reportList';
+import { db } from './db';
+import { HttpError, type Caller } from './auth';
 
 type Scope =
   | { view: 'classic' }
@@ -12,8 +12,8 @@ type Scope =
 type DateRow = { id: number; inspection_date: string | null; created_at: string | null };
 type CountOptions = { count: 'exact'; head: true };
 
-export function visibleReportRows(selection: string, scope: Scope, count?: CountOptions) {
-  const table = db().from('form_responses');
+export function visibleReportRows(selection: string, scope: Scope, count?: CountOptions, client = db()) {
+  const table = client.from('form_responses');
   let query = (count ? table.select(selection, count) : table.select(selection)).is('archived_at', null);
   const includeInactive = scope.view === 'v2' && scope.includeInactive;
   if (!includeInactive) query = query.eq('is_active', true);
@@ -32,58 +32,45 @@ function literalPattern(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/**
- * Filters for the reports of people whose display name matches: by any linked login, and (#504) by the reports
- * credited to a person (person_report_credits, F016), as the person list counts them.
- * ponytail: ids go in the URL, fine for a few hundred matches.
- */
-async function linkedMatches(name: string) {
-  if (!name) return [];
-  const pattern = literalPattern(name);
-  const [logins, credits] = await Promise.all([
-    fetchAll<{ auth_user_id: string }>((from, to) =>
-      db().from('person_logins').select('auth_user_id, people!inner()')
-        .filter('people.display_name', 'imatch', pattern)
-        .order('auth_user_id').range(from, to)
-    ),
-    fetchAll<{ response_id: number }>((from, to) =>
-      db().from('person_report_credits').select('response_id, people!inner()')
-        .filter('people.display_name', 'imatch', pattern)
-        .order('response_id').range(from, to)
-    ),
-  ]);
-  return [
-    logins.length ? `user_id.in.(${logins.map(({ auth_user_id }) => auth_user_id).join(',')})` : '',
-    credits.length ? `id.in.(${credits.map(({ response_id }) => response_id).join(',')})` : '',
-  ].filter(Boolean);
-}
-
-// Not an embed: PostgREST sends the `sites_pa.*` filters of visibleReportRows to a second, filtered
-// `search_site:sites_pa()` embed and leaves the inner embed unfiltered, so inactive and archived sites leak (QA S5-PM-40).
-async function matchingSites(name: string) {
-  if (!name) return [];
-  return (await fetchAll<{ id: number }>((from, to) =>
-    db().from('sites_pa').select('id').filter('namesite', 'imatch', literalPattern(name)).order('id').range(from, to)
-  )).map(({ id }) => id);
-}
-
 type ReportQuery = ReturnType<typeof visibleReportRows>;
 
-async function filteredReports(
+const REPORT_URL_BUDGET = 8_000; // Leave room below the measured local gateway limit of 8,199 bytes.
+
+// #621: SQL matching removed the id lists, but each search term is in the URL several times. Two long
+// non-ASCII filters, percent-encoded, can still pass the gateway limit, so refuse them before dispatch.
+async function fetchReportQuery(input: RequestInfo | URL, init?: RequestInit) {
+  const url = input instanceof Request ? input.url : String(input);
+  if (Buffer.byteLength(url) > REPORT_URL_BUDGET) return new Response(null, { status: 414 });
+  return fetch(input, init);
+}
+
+async function checkReportQuery<T extends { status: number; error: { message: string } | null }>(query: PromiseLike<T>) {
+  const result = await query;
+  if (result.status === 414) throw new HttpError(400, REPORT_SEARCH_TOO_BROAD);
+  if (result.error) throw new Error(result.error.message);
+  return result;
+}
+
+function filteredReports(
   caller: Caller,
   scope: Scope,
   filter: ReportListFilter,
   stewardQuestionIds: number[],
 ) {
-  const [searchLinked, stewardLinked, searchSites] = await Promise.all([
-    linkedMatches(filter.q), linkedMatches(filter.steward), matchingSites(filter.q),
-  ]);
-
   const embeds: string[] = [];
   const apply: Array<(query: ReportQuery) => void> = [];
 
-  function stewardMatches(alias: string, term: string, linked: string[]) {
-    const matches = [...linked];
+  // #621: names and sites match in SQL (report_people, report_site in 20261127010000_search_reports_in_sql.sql),
+  // so the URL carries only the search text, never a list of matching ids.
+  function embedMatch(alias: string, relationship: string, column: string, term: string) {
+    embeds.push(`${alias}:${relationship}()`);
+    apply.push((query) => { query.filter(`${alias}.${column}`, 'imatch', literalPattern(term)); });
+    return `${alias}.not.is.null`;
+  }
+
+  // report_people: the person of the report's login and (#504) the person credited with the report.
+  function stewardMatches(alias: string, peopleAlias: string, term: string) {
+    const matches = [embedMatch(peopleAlias, 'report_people', 'display_name', term)];
     if (!stewardQuestionIds.length) return matches;
 
     const pattern = JSON.stringify(literalPattern(term));
@@ -112,22 +99,21 @@ async function filteredReports(
 
   if (filter.q) {
     const pattern = literalPattern(filter.q);
-    const matches = stewardMatches('search_steward', filter.q, searchLinked);
-    const siteMatches = searchSites.length ? [`site_id.in.(${searchSites.join(',')})`] : [];
+    // Not a second `sites_pa` embed: it would take the site visibility filters of visibleReportRows (QA S5-PM-40).
+    const siteMatch = embedMatch('search_site', 'report_site', 'namesite', filter.q);
+    const matches = stewardMatches('search_steward', 'search_people', filter.q);
     apply.push((query) => {
-      query.or([`inspection_no.imatch.${JSON.stringify(pattern)}`, ...siteMatches, ...matches].join(','));
+      query.or([`inspection_no.imatch.${JSON.stringify(pattern)}`, siteMatch, ...matches].join(','));
     });
   }
   if (filter.steward) {
-    const matches = stewardMatches('filter_steward', filter.steward, stewardLinked);
-    apply.push((query) => {
-      if (matches.length) query.or(matches.join(','));
-      else query.is('id', null);
-    });
+    const matches = stewardMatches('filter_steward', 'filter_people', filter.steward);
+    apply.push((query) => { query.or(matches.join(',')); });
   }
 
+  const reportClient = db(fetchReportQuery);
   return (selection: string, count?: CountOptions) => {
-    const query = visibleReportRows([selection, ...embeds].join(', '), scope, count);
+    const query = visibleReportRows([selection, ...embeds].join(', '), scope, count, reportClient);
     for (const filterQuery of apply) filterQuery(query);
     if (filter.who === 'mine') query.eq('user_id', caller.userId);
     if (filter.site) query.filter('sites_pa.namesite', 'imatch', literalPattern(filter.site)).not('sites_pa', 'is', null);
@@ -149,7 +135,7 @@ export async function readReportPage<Row extends DateRow>(
   const visibleScope = scope.view === 'v2' && !caller.isAdmin
     ? { ...scope, includeInactive: false, includeInactiveSite: false }
     : scope;
-  const base = await filteredReports(caller, visibleScope, filter, stewardQuestionIds);
+  const base = filteredReports(caller, visibleScope, filter, stewardQuestionIds);
   const ascending = filter.sort === 'oldest';
   const keys = 'id, inspection_date, created_at, sites_pa' + (scope.view === 'classic' ? '()' : '!inner()');
   const stream = (legacy: boolean, select: string, count?: CountOptions) => {
@@ -162,13 +148,11 @@ export async function readReportPage<Row extends DateRow>(
     return count ? query : query.order(column, { ascending, nullsFirst: false }).order('id', { ascending });
   };
   const countRows = async (legacy: boolean) => {
-    const { count, error } = await stream(legacy, keys, { count: 'exact', head: true });
-    if (error) throw new Error(error.message);
+    const { count } = await checkReportQuery(stream(legacy, keys, { count: 'exact', head: true }));
     return count ?? 0;
   };
   const readRows = async <Result extends DateRow>(legacy: boolean, select: string, offset: number, size: number) => {
-    const { data, error } = await stream(legacy, select).range(offset, offset + size - 1);
-    if (error) throw new Error(error.message);
+    const { data } = await checkReportQuery(stream(legacy, select).range(offset, offset + size - 1));
     return (data ?? []) as unknown as Result[];
   };
 

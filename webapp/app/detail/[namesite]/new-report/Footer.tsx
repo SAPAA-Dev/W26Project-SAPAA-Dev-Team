@@ -19,6 +19,7 @@ interface StickyFooterProps {
   onNextSection?: () => void;
   submitLabel?: string;
   isSubmitting?: boolean;
+  saveError?: string | null;
   isSubmitEnabled?: boolean;
   canGoPrevious?: boolean;
   canGoNext?: boolean;
@@ -32,6 +33,7 @@ export default function StickyFooter({
   onNextSection,
   submitLabel,
   isSubmitting = false,
+  saveError,
   isSubmitEnabled = true,
   canGoPrevious = false,
   canGoNext = false,
@@ -59,6 +61,7 @@ export default function StickyFooter({
 
   return (
     <footer className="sticky bottom-0 bg-white border-t-2 border-border-soft p-4 md:px-8 shadow-[0_-4px_20px_rgba(0,0,0,0.05)] z-50">
+      {saveError && <p role="alert" className="mx-auto mb-3 max-w-7xl rounded-xl bg-error-surface px-3 py-2 text-sm text-error">{saveError}</p>}
       <div className="max-w-7xl mx-auto flex flex-col gap-4 lg:flex-row lg:items-end">
         {showSectionNavigation && (
           <div className="flex w-full flex-col gap-3 sm:flex-row lg:w-auto lg:flex-shrink-0">

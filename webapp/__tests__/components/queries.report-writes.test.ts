@@ -492,12 +492,12 @@ describe('report write server actions', () => {
       expect(mockFrom).not.toHaveBeenCalledWith('answers');
     });
 
-    it('returns the answers to the owner', async () => {
+    it('reads the owner’s saved answers without a question visibility filter (W26 US 1.0.25 AT3)', async () => {
       queueReport(OWNER);
       const answers = queue('answers', { data: answerRows, error: null });
 
       await expect(getFormResponseById(41)).resolves.toEqual({ 3: 'Good' });
-      expect(answers.eq).toHaveBeenCalledWith('response_id', 41);
+      expect(answers.eq.mock.calls).toEqual([['response_id', 41]]);
     });
   });
 

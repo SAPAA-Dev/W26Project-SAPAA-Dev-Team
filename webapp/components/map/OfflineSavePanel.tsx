@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Map as MapLibreMap, PointLike } from 'maplibre-gl';
 import { Trash2, X } from 'lucide-react';
 import {
@@ -39,6 +39,7 @@ type PanelStatus = 'ready' | 'downloading' | 'success';
 
 const OFFLINE_MESSAGE = 'Go online to download tiles.';
 const ZERO_TILES_MESSAGE = 'No tiles in this area.';
+const OPEN_AREA_ERROR = 'Could not open this saved area. Try again or download the area again when online.';
 
 const ZOOM_OPTIONS = Array.from(
   { length: MAX_OFFLINE_ZOOM - MIN_OFFLINE_ZOOM + 1 },
@@ -69,6 +70,7 @@ export default function OfflineSavePanel({
 }: OfflineSavePanelProps) {
   const rectangleRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const savedAreaId = useId();
 
   const [zoomMin, setZoomMin] = useState(() => clampZoom(Math.floor(map.getZoom()) - 2));
   const [zoomMax, setZoomMax] = useState(() => clampZoom(Math.floor(map.getZoom()) + 2));
@@ -190,6 +192,24 @@ export default function OfflineSavePanel({
     onClose();
   };
 
+  const handleOpen = (region: SavedRegion) => {
+    const { west, south, east, north } = region.bounds;
+    const { zoomMin, zoomMax } = region;
+    const validZoomRange = zoomMin >= MIN_OFFLINE_ZOOM && zoomMin <= zoomMax && zoomMax <= MAX_OFFLINE_ZOOM;
+
+    try {
+      const camera = map.cameraForBounds([[west, south], [east, north]]);
+      if (!validZoomRange || camera?.zoom === undefined || !Number.isFinite(camera.zoom)) {
+        setError(OPEN_AREA_ERROR);
+        return;
+      }
+      map.jumpTo({ ...camera, zoom: Math.min(zoomMax, Math.max(zoomMin, camera.zoom)) });
+      setError(null);
+    } catch {
+      setError(OPEN_AREA_ERROR);
+    }
+  };
+
   const handleRemove = async (id: string) => {
     await removeRegion(id);
     onRegionRemoved(id);
@@ -239,7 +259,7 @@ export default function OfflineSavePanel({
         )}
       </div>
 
-      <section className="pointer-events-auto absolute right-4 top-4 w-80 rounded-xl border border-border-soft bg-white/95 p-4 shadow-lg">
+      <section className="pointer-events-auto absolute right-4 top-4 max-h-[calc(100%_-_2rem)] w-80 max-w-[calc(100%_-_2rem)] overflow-y-auto rounded-xl border border-border-soft bg-white/95 p-4 shadow-lg">
         <header className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-brand-deep">Save map area</h3>
           <button
@@ -333,8 +353,8 @@ export default function OfflineSavePanel({
 
         {status === 'success' && (
           <div className="mt-3">
-            <p className="rounded-lg bg-border-soft px-3 py-2 text-xs font-medium text-brand-deep">
-              {`Saved ${savedTileCount} tiles. This area works offline now.`}
+            <p role="status" className="rounded-lg bg-border-soft px-3 py-2 text-xs font-medium text-brand-deep">
+              {`Saved ${savedTileCount} tiles. Keep this map open when you go offline.`}
             </p>
             <button
               type="button"
@@ -364,9 +384,9 @@ export default function OfflineSavePanel({
               {savedRegions.map((region) => (
                 <li
                   key={region.id}
-                  className="flex items-center justify-between gap-2 rounded-lg bg-page-cream px-3 py-2"
+                  className="flex flex-wrap items-center gap-2 rounded-lg bg-page-cream px-3 py-2"
                 >
-                  <div>
+                  <div id={`${savedAreaId}-${region.id}`} className="flex-1">
                     <p className="text-xs font-medium text-brand-deep">
                       {`z${region.zoomMin} to z${region.zoomMax}`}
                     </p>
@@ -376,7 +396,17 @@ export default function OfflineSavePanel({
                   </div>
                   <button
                     type="button"
+                    aria-describedby={`${savedAreaId}-${region.id}`}
+                    disabled={downloading}
+                    onClick={() => handleOpen(region)}
+                    className="min-h-11 shrink-0 rounded-lg border border-brand-primary px-2 text-xs font-semibold text-brand-primary hover:bg-border-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary disabled:opacity-50"
+                  >
+                    Open saved area
+                  </button>
+                  <button
+                    type="button"
                     aria-label="Delete saved area"
+                    aria-describedby={`${savedAreaId}-${region.id}`}
                     disabled={downloading}
                     onClick={() => void handleRemove(region.id)}
                     className="rounded p-1 text-text-muted hover:bg-border-soft hover:text-brand-deep disabled:opacity-50"

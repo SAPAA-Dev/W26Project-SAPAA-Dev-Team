@@ -4,7 +4,7 @@
 # Bypass with: git commit --no-verify
 set -e
 
-TYPES='feat|fix|docs|chore|refactor|style|perf|build|ci|test|del'
+TYPES='feat|fix|docs|chore|refactor|style|perf|build|ci|test|del|release'
 
 msg=$(head -n 1 "$1")
 

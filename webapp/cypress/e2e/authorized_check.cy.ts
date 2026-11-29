@@ -22,8 +22,8 @@ describe('Access request status after sign-in (US 5.0.9)', () => {
     cy.contains("Your account has been created successfully").should("be.visible");
     cy.contains("an administrator needs to review and approve your access").should("be.visible");
 
-    cy.contains("You'll receive an email notification").should("be.visible");
-    cy.contains("within 24 hours").should("be.visible");
+    cy.contains("Select Check status now, or sign in again later to see the decision.").should("be.visible");
+    cy.contains(/email notification|within 24 hours/i).should("not.exist");
 
     cy.contains('button', /^Check status$/).should('be.enabled').click();
     cy.contains('h1', 'Awaiting Admin Approval').should('be.visible');
@@ -46,6 +46,7 @@ describe('Access request status after sign-in (US 5.0.9)', () => {
     signIn('REJECTED');
     cy.contains('h1', 'Your request was rejected').should('be.visible');
     cy.contains('h1', /Awaiting Admin Approval|waiting for review/).should('not.exist');
+    cy.contains("Select Check status now, or sign in again later to see the decision.").should('not.exist');
     cy.contains("You'll receive an email notification").should('not.exist');
   });
 

@@ -3,12 +3,12 @@ config:
   layout: elk
 ---
 erDiagram
-    %% CURRENT SCHEMA: WEB APP (generated from the migrations; comments checked on 2026-10-09)
+    %% CURRENT SCHEMA: WEB APP (generated from the migrations; comments checked on 2026-11-27)
     %% One Supabase database holds two inspection systems:
     %%   WEB    = form_responses, answers, sites_pa, S26_pdf_jobs, and others. Used only by webapp/.
-    %%   LEGACY = inspectheader, inspectdetails, and others. Used by FNR/ and
-    %%            googleSheets/code.gs. See ER_Diagram_Legacy.mmd.
-    %%   SHARED = luperson. The only table that all three clients use.
+    %%   LEGACY = inspectheader, inspectdetails, and others. Used by FNR/.
+    %%            googleSheets/code.gs was removed in c7f7cb4. See ER_Diagram_Legacy.mmd.
+    %%   SHARED = luperson. The only table that both clients use.
     %% Data in one system is not visible in the other system.
 
     %% Rules for this diagram:
@@ -23,12 +23,14 @@ erDiagram
     %% - Mermaid does not allow spaces or hyphens in names. The quoted comment
     %%   gives the real column name when it is different. UK on one column means
     %%   unique; "unique (a, b)" means the columns are unique together.
-    %% - Code that reads and writes these tables: webapp/utils/supabase/queries.ts,
-    %%   webapp/utils/form-actions.ts, webapp/utils/steward-actions.ts,
-    %%   webapp/utils/kml-import-actions.ts, webapp/app/api/ (for example
-    %%   webapp/app/api/profile/route.ts) and webapp/lib/pdf/.
+    %% - Code that reads and writes these tables: the domain modules in
+    %%   webapp/utils/supabase/ (sites.ts, reports.ts, media.ts, forms.ts,
+    %%   tracks.ts, users.ts, statistics.ts; queries.ts only re-exports them),
+    %%   webapp/utils/*-actions.ts, webapp/lib/api/v1/server/*.ts (the /api/v1
+    %%   handlers, service-role client after the caller check), webapp/app/api/
+    %%   (for example webapp/app/api/profile/route.ts) and webapp/lib/pdf/.
     %% - The web app keys users by auth.users.id. It uses luperson only to check
-    %%   if an email belongs to a steward (isSteward in queries.ts). There is no
+    %%   if an email belongs to a steward (isSteward in utils/supabase/users.ts). There is no
     %%   foreign key between auth.users and luperson.
     %% - people has one row for each login. The trigger create_person_on_signup
     %%   on auth.users (function create_person_for_new_user) makes it.
@@ -37,6 +39,16 @@ erDiagram
     %%   The KML import (webapp/utils/kml-import-actions.ts) matches rows on (folder, fid).
     %% - The role is in raw_app_meta_data (app_metadata.role and
     %%   app_metadata.authenticated). The RLS policies read it.
+    %% - Most Sprint 4 and Sprint 5 tables (organizations, work_orders,
+    %%   work_order_assignments, work_parties, volunteer_certificates, api_tokens,
+    %%   report_archive_notes, site_photo_cleanup and others) have RLS on with no
+    %%   policy for anon or authenticated. Only the service role reads and writes
+    %%   them, after the server checks the caller.
+    %% - The generator shows unique constraints, not unique indexes. Unique
+    %%   indexes that it does not show: gpx_tracks.storage_path
+    %%   (20261125000000_unique_gpx_track_storage_path.sql) and the partial index
+    %%   on work_order_time_entries (work_order_id, user_id) where
+    %%   clocked_out_at is null (one running clock for each user and order).
 
     %% Tables that the earlier diagram showed but the code does not use:
     %% lumembertype, types, typessub,
@@ -251,6 +263,8 @@ erDiagram
         date date_res
         numeric area_ha
         text boundary_color
+        double centre_longitude
+        double centre_latitude
     }
 
     socials["WEB socials"] {
@@ -283,6 +297,7 @@ erDiagram
         integer track_point_count
         timestamptz created_at
         bigint form_response_id FK
+        jsonb map_line
     }
 
     export_jobs["WEB export_jobs"] {
@@ -614,6 +629,7 @@ erDiagram
         text photo_path PK
         timestamptz created_at
         timestamptz completed_at
+        text bucket
     }
 
     report_archive_notes["WEB report_archive_notes"] {
@@ -622,6 +638,16 @@ erDiagram
         text reason
         uuid author_id FK
         text author_name
+    }
+
+    organization_history["WEB organization_history"] {
+        bigint id PK
+        bigint organization_id
+        text action
+        text previous_name
+        text new_name
+        uuid actor
+        timestamptz created_at
     }
 
     ab_counties |o--o{ sites_pa : "ab_county"
@@ -719,7 +745,7 @@ erDiagram
     form_responses ||--o{ report_archive_notes : "response_id"
     auth_users |o--o{ report_archive_notes : "author_id"
 
-    class ab_counties,sites_pa,form_sections,question_keys,questions,question_options,form_responses,answers,attachments,homepage_image_uploads,S26_pdf_jobs,people,site_stewards,protected_areas,socials,site_page_fields,gpx_tracks,export_jobs,organizations,site_assets,work_orders,site_conditions,access_terms,access_requests,work_order_time_entries,api_tokens,person_logins,person_identity_log,person_emails,person_phones,person_terms_acceptances,person_report_credits,membership_levels,person_field_definitions,person_field_values,person_groups,person_group_members,person_notes,organization_admins,certification_types,work_parties,work_party_roles,work_party_role_certificates,work_order_assignments,volunteer_certificates,work_party_role_signups,site_photo_cleanup,report_archive_notes web
+    class ab_counties,sites_pa,form_sections,question_keys,questions,question_options,form_responses,answers,attachments,homepage_image_uploads,S26_pdf_jobs,people,site_stewards,protected_areas,socials,site_page_fields,gpx_tracks,export_jobs,organizations,site_assets,work_orders,site_conditions,access_terms,access_requests,work_order_time_entries,api_tokens,person_logins,person_identity_log,person_emails,person_phones,person_terms_acceptances,person_report_credits,membership_levels,person_field_definitions,person_field_values,person_groups,person_group_members,person_notes,organization_admins,certification_types,work_parties,work_party_roles,work_party_role_certificates,work_order_assignments,volunteer_certificates,work_party_role_signups,site_photo_cleanup,report_archive_notes,organization_history web
     class luperson shared
     %% END GENERATED: er
 
@@ -739,7 +765,7 @@ erDiagram
 
     %% Other data that the web app reads, not shown as tables:
     %% - Legacy read model sites_detail_fnr_test (getInspectionDetailsOnline in
-    %%   queries.ts). That function has no caller in webapp/app or webapp/components.
+    %%   utils/supabase/reports.ts). That function has no caller in webapp/app or webapp/components.
     %%   The web app does not read sites_report_fnr_test or sites_list_fnr now.
     %%   Commit 77c5b2f6 (October 26, 2026) removed the heatmap route
     %%   webapp/app/api/heatmap/route.ts. See ER_Diagram_Legacy.mmd.
@@ -753,6 +779,12 @@ erDiagram
     %%   archive_site_inspection_report (archiveSiteInspectionReport),
     %%   restore_site_inspection_report (restoreSiteInspectionReport) and
     %%   permanently_delete_site_inspection_report (permanentlyDeleteSiteInspectionReport).
-    %%   All callers are in queries.ts unless a path is given.
-    %% - Image and PDF files are in AWS S3. KML and KMZ imports are staged in the
-    %%   private Supabase Storage bucket kml-imports (admins only, 50 MiB).
+    %%   The callers are in the domain modules of utils/supabase/ unless a path
+    %%   is given. The Sprint 4 and Sprint 5 functions (for example
+    %%   close_work_order, delete_work_order, review_volunteer_certificate,
+    %%   update_site_asset, replace_report_answers) are listed in
+    %%   docs/api-documentation.md, "Database RPC functions".
+    %% - Image and PDF files are in AWS S3. The private Supabase Storage buckets
+    %%   are kml-imports (KML and KMZ staging, 50 MiB), gpx-tracks (50 MiB),
+    %%   site-condition-photos (condition and after photos, 15 MiB),
+    %%   person-photos (5 MiB) and volunteer-certificates (15 MiB).

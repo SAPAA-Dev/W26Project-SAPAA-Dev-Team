@@ -104,6 +104,7 @@ export default function EditReportPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Existing attachments (already in AWS - non-removable, metadata editable)
   const [existingAttachments, setExistingAttachments] = useState<ExistingAttachment[]>([]);
@@ -334,6 +335,7 @@ export default function EditReportPage() {
   // ── Submit handler ────────────────────────────────────────────────────────
 
   const handleSubmit = async () => {
+    setSaveError(null);
     setValidationAttempted(true);
     // 1. Required-fields check (exclude image questions - existing images count)
     const questionNumberMap = buildQuestionNumberMap(questions);
@@ -500,6 +502,10 @@ export default function EditReportPage() {
         );
         setMissingImageMetadataDetails([]);
         setShowRequiredPopup(true);
+      } else {
+        setSaveError(answersSaved
+          ? 'The answers were saved, but the photo changes did not finish. Reload the report before trying again.'
+          : 'The report was not saved. Try again.');
       }
       return;
     } finally {
@@ -654,6 +660,7 @@ export default function EditReportPage() {
         onNextSection={sectionNavigation.goToNextSection}
         submitLabel="Save Changes"
         isSubmitting={isSaving}
+        saveError={saveError}
         isSubmitEnabled={sectionNavigation.isOnLastSection}
         canGoPrevious={sectionNavigation.canGoPrevious}
         canGoNext={sectionNavigation.canGoNext}

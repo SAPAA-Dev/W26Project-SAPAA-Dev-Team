@@ -14,6 +14,8 @@ import { GET } from "@/app/api/gallery/route";
 import { createClient, createServerSupabase } from "@/utils/supabase/server";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
+const request = (query = "") => new Request(`http://localhost/api/gallery${query}`);
+
 jest.mock("@/utils/supabase/server", () => ({
   createClient: jest.fn(),
   createServerSupabase: jest.fn(),
@@ -52,7 +54,7 @@ describe("GET /api/gallery", () => {
       error: null,
     });
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(401);
@@ -65,7 +67,7 @@ describe("GET /api/gallery", () => {
       error: { message: "Auth failed" },
     });
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(401);
@@ -83,7 +85,7 @@ describe("GET /api/gallery", () => {
       error: null,
     });
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(403);
@@ -101,7 +103,7 @@ describe("GET /api/gallery", () => {
       error: null,
     });
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(403);
@@ -121,11 +123,49 @@ describe("GET /api/gallery", () => {
       error: null,
     });
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(403);
     expect(body).toEqual({ error: "Forbidden" });
+  });
+
+  it("(#678) counts admin report photos with the gallery filters and without presigning", async () => {
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: "admin-1", app_metadata: { role: "admin", authenticated: true } } },
+      error: null,
+    });
+    const query = {
+      select: jest.fn().mockReturnThis(),
+      is: jest.fn().mockReturnThis(),
+      in: jest.fn().mockResolvedValue({ data: null, count: 1500, error: null }),
+    };
+    mockFrom.mockReturnValue(query);
+
+    const response = await GET(request("?count=1"));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ count: 1500 });
+    expect(query.select).toHaveBeenCalledWith(
+      "id, form_responses!inner(archived_at)", { count: "exact", head: true },
+    );
+    expect(query.is).toHaveBeenCalledWith("form_responses.archived_at", null);
+    expect(query.in).toHaveBeenCalledWith("content_type", ["image/jpeg", "image/png", "image/webp"]);
+    expect(mockFrom.mock.calls).toEqual([["attachments"]]);
+    expect(getSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it("(#678) denies gallery counts to a steward before reading any rows", async () => {
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: "user-1", app_metadata: { role: "steward", authenticated: true } } },
+      error: null,
+    });
+
+    const response = await GET(request("?count=1"));
+
+    expect(response.status).toBe(403);
+    expect(mockFrom).not.toHaveBeenCalled();
+    expect(getSignedUrl).not.toHaveBeenCalled();
   });
 
   it("returns gallery items successfully for admin (7.0.8 AT3)", async () => {
@@ -218,7 +258,7 @@ describe("GET /api/gallery", () => {
       .mockResolvedValueOnce("https://signed-url.example.com/file1.jpg")
       .mockResolvedValueOnce("https://signed-url.example.com/file2.png");
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -361,7 +401,7 @@ describe("GET /api/gallery", () => {
       .mockResolvedValueOnce("https://signed-url.example.com/file1.jpg")
       .mockRejectedValueOnce(new Error("S3 failed"));
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -406,11 +446,12 @@ describe("GET /api/gallery", () => {
       throw new Error(`Unexpected table: ${table}`);
     });
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(500);
-    expect(body).toEqual({ error: "Failed to fetch attachments" });
+    expect(body).toEqual({ error: "Failed to load gallery" });
+    expect(JSON.stringify(body)).not.toContain("Failed to fetch attachments");
   });
 
   it("returns 500 if sites query fails", async () => {
@@ -480,17 +521,18 @@ describe("GET /api/gallery", () => {
       throw new Error(`Unexpected table: ${table}`);
     });
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(500);
-    expect(body).toEqual({ error: "Failed to fetch sites" });
+    expect(body).toEqual({ error: "Failed to load gallery" });
+    expect(JSON.stringify(body)).not.toContain("Failed to fetch sites");
   });
 
   it("returns 500 on unexpected exception", async () => {
     mockGetUser.mockRejectedValue(new Error("Unexpected auth crash"));
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(500);

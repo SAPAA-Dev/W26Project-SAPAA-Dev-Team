@@ -1,9 +1,7 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import FormEditorPage from '../../app/admin/form-editor/page';
 import * as formActions from '../../utils/form-actions';
-import * as formsQueries from '../../utils/supabase/forms';
-import * as reportsQueries from '../../utils/supabase/reports';
 
 // Mock next/navigation
 jest.mock('next/navigation', () => ({
@@ -65,27 +63,6 @@ jest.mock('../../utils/form-actions', () => ({
   reorderQuestions: jest.fn(),
 }));
 
-// Mock user-facing query functions
-jest.mock('../../utils/supabase/forms', () => ({
-  getQuestionsOnline: jest.fn(),
-  getQuestionResponseType: jest.fn(),
-}));
-jest.mock('../../utils/supabase/reports', () => ({
-  getFormResponseById: jest.fn(),
-  addSiteInspectionReport: jest.fn(),
-  uploadSiteInspectionAnswers: jest.fn(),
-  updateSiteInspectionAnswers: jest.fn(),
-  getResponseOwnerId: jest.fn(),
-}));
-jest.mock('../../utils/supabase/users', () => ({
-  isSteward: jest.fn(),
-  getCurrentUserUid: jest.fn(),
-}));
-jest.mock('../../utils/supabase/sites', () => ({
-  getCurrentSiteId: jest.fn(),
-  getSitesOnline: jest.fn(),
-}));
-
 // ─── Test Data ────────────────────────────────────────────────────────
 
 const mockSections: formActions.FormSection[] = [
@@ -139,284 +116,65 @@ const allAdminQuestions: formActions.FormQuestion[] = [
   },
 ];
 
-// Questions as returned by getQuestionsOnline (user-facing, only is_active=true)
-function getUserFacingQuestions(adminQuestions: formActions.FormQuestion[]): formsQueries.question[] {
-  return adminQuestions
-    .filter(q => q.is_active)
-    .map(q => ({
-      id: q.id,
-      title: q.form_question,
-      text: q.subtext,
-      question_type: q.question_type,
-      section: q.section_id,
-      is_required: q.is_required,
-      answers: q.options.map(o => o.option_text),
-      formorder: q.formorder,
-      sectionTitle: 'General Information',
-      sectionDescription: 'Basic site details',
-      sectionHeader: 'General',
-    }));
-}
-
-// ─── Tests ────────────────────────────────────────────────────────────
-
 describe('Admin Hide/Show Questions on Site Inspection Form', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (formActions.fetchFormSections as jest.Mock).mockResolvedValue(mockSections);
     (formActions.fetchFormQuestions as jest.Mock).mockResolvedValue(allAdminQuestions);
     (formActions.toggleQuestionActive as jest.Mock).mockResolvedValue(undefined);
-    (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(getUserFacingQuestions(allAdminQuestions));
   });
 
-  // AT1: If an admin toggles a question to be hidden, users can no longer access it when filling out the form
+  const questionsWithHidden = allAdminQuestions.map(question =>
+    question.id === 102 ? { ...question, is_active: false } : question
+  );
 
-  describe('Hidden questions are excluded from the user-facing form', () => {
-    it('after hiding a question, getQuestionsOnline no longer returns it', async () => {
-      render(<FormEditorPage />);
-      await waitFor(() => {
-        expect(screen.getByText('Water Quality (Q2)')).toBeInTheDocument();
-      });
+  it('shows the Hidden badge and Show button for a hidden question', async () => {
+    (formActions.fetchFormQuestions as jest.Mock).mockResolvedValue(questionsWithHidden);
+    render(<FormEditorPage />);
 
-      // Simulate: admin hides "Water Quality (Q2)"
-      fireEvent.click(screen.getByTestId('Water Quality (Q2) Hide Button'));
-
-      await waitFor(() => {
-        expect(formActions.toggleQuestionActive).toHaveBeenCalledWith(102, true);
-      });
-
-      // After the toggle, the DB now has is_active=false for question 102.
-      // Simulate what getQuestionsOnline returns after the hide:
-      const questionsAfterHide = allAdminQuestions.map(q =>
-        q.id === 102 ? { ...q, is_active: false } : q
-      );
-      (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(
-        getUserFacingQuestions(questionsAfterHide)
-      );
-
-      // Call getQuestionsOnline as users would when filling out the form
-      const userQuestions = await formsQueries.getQuestionsOnline();
-
-      // The hidden question should NOT be in the user-facing list
-      expect(userQuestions.find((q: formsQueries.question) => q.id === 102)).toBeUndefined();
-      // The other questions should still be present
-      expect(userQuestions.find((q: formsQueries.question) => q.id === 101)).toBeDefined();
-      expect(userQuestions.find((q: formsQueries.question) => q.id === 103)).toBeDefined();
-    });
+    expect(await screen.findByTestId('Water Quality (Q2) Show Button')).toBeInTheDocument();
+    expect(screen.getByText('Hidden')).toBeInTheDocument();
   });
 
-  // AT2: If an admin toggles a question to be hidden, users can no longer edit their responses to it in previous forms
+  it('shows the Hide button for a visible question', async () => {
+    render(<FormEditorPage />);
 
-  describe('Hidden questions are excluded from the edit form', () => {
-    it('after hiding a question, getQuestionsOnline excludes it from edit-report too', async () => {
-      render(<FormEditorPage />);
-      await waitFor(() => {
-        expect(screen.getByText('Water Quality (Q2)')).toBeInTheDocument();
-      });
-
-      // Admin hides question 102
-      fireEvent.click(screen.getByTestId('Water Quality (Q2) Hide Button'));
-
-      await waitFor(() => {
-        expect(formActions.toggleQuestionActive).toHaveBeenCalledWith(102, true);
-      });
-
-      // Simulate post-hide state
-      const questionsAfterHide = allAdminQuestions.map(q =>
-        q.id === 102 ? { ...q, is_active: false } : q
-      );
-      (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(
-        getUserFacingQuestions(questionsAfterHide)
-      );
-
-      // When edit-report calls getQuestionsOnline, the hidden question is excluded
-      const editableQuestions = await formsQueries.getQuestionsOnline();
-      const hiddenQuestion = editableQuestions.find((q: formsQueries.question) => q.id === 102);
-      expect(hiddenQuestion).toBeUndefined();
-      expect(editableQuestions).toHaveLength(2);
-    });
+    expect(await screen.findByTestId('Water Quality (Q2) Hide Button')).toBeInTheDocument();
+    expect(screen.queryByText('Hidden')).not.toBeInTheDocument();
   });
 
-  // AT3: If an admin toggles a question to be hidden, it will still be shown on existing / past reports
+  it('requests hiding a question and updates its status (W26 US 1.0.25 AT1, AT2)', async () => {
+    render(<FormEditorPage />);
+    fireEvent.click(await screen.findByTestId('Water Quality (Q2) Hide Button'));
 
-  describe('Hidden questions still appear in past reports', () => {
-    it('getFormResponseById still returns answers for hidden questions', async () => {
-      // Past report has answers for all questions including the one being hidden
-      const pastReportAnswers: Record<number, string> = {
-        101: 'My Site',
-        102: 'Good',
-        103: 'Looks great',
-      };
-      (reportsQueries.getFormResponseById as jest.Mock).mockResolvedValue(pastReportAnswers);
-
-      render(<FormEditorPage />);
-      await waitFor(() => {
-        expect(screen.getByText('Water Quality (Q2)')).toBeInTheDocument();
-      });
-
-      // Admin hides question 102
-      fireEvent.click(screen.getByTestId('Water Quality (Q2) Hide Button'));
-
-      await waitFor(() => {
-        expect(formActions.toggleQuestionActive).toHaveBeenCalledWith(102, true);
-      });
-
-      // Past report data is fetched by response ID - no is_active filter
-      const reportData = await reportsQueries.getFormResponseById(42);
-
-      // The answer for the hidden question is STILL in the report
-      expect(reportData[102]).toBe('Good');
-      // All answers are preserved
-      expect(reportData[101]).toBe('My Site');
-      expect(reportData[103]).toBe('Looks great');
-    });
+    expect(formActions.toggleQuestionActive).toHaveBeenCalledWith(102, true);
+    expect(await screen.findByTestId('Water Quality (Q2) Show Button')).toBeInTheDocument();
+    expect(screen.getByText('Hidden')).toBeInTheDocument();
   });
 
-  // AT4: If an admin toggles a question to be visible, users will be able to access it when filling out the form
+  it('requests showing a question and updates its status (W26 US 1.0.25 AT4, AT5)', async () => {
+    (formActions.fetchFormQuestions as jest.Mock).mockResolvedValue(questionsWithHidden);
+    render(<FormEditorPage />);
+    fireEvent.click(await screen.findByTestId('Water Quality (Q2) Show Button'));
 
-  describe('Shown questions are included in the user-facing form', () => {
-    it('after showing a hidden question, getQuestionsOnline returns it again', async () => {
-      // Start with question 102 already hidden
-      const questionsWithHidden = allAdminQuestions.map(q =>
-        q.id === 102 ? { ...q, is_active: false } : q
-      );
-      (formActions.fetchFormQuestions as jest.Mock).mockResolvedValue(questionsWithHidden);
-      (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(
-        getUserFacingQuestions(questionsWithHidden)
-      );
-
-      render(<FormEditorPage />);
-      await waitFor(() => {
-        expect(screen.getByText('Water Quality (Q2)')).toBeInTheDocument();
-      });
-
-      // Verify the question currently has a "Show Button" (it's hidden)
-      expect(screen.getByTestId('Water Quality (Q2) Show Button')).toBeInTheDocument();
-
-      // Admin clicks Show to make it visible again
-      fireEvent.click(screen.getByTestId('Water Quality (Q2) Show Button'));
-
-      await waitFor(() => {
-        expect(formActions.toggleQuestionActive).toHaveBeenCalledWith(102, false);
-      });
-
-      // After re-enabling, getQuestionsOnline now returns all 3 questions
-      (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(
-        getUserFacingQuestions(allAdminQuestions)
-      );
-
-      const userQuestions = await formsQueries.getQuestionsOnline();
-
-      // The re-enabled question should now be in the user-facing list
-      expect(userQuestions.find((q: formsQueries.question) => q.id === 102)).toBeDefined();
-      expect(userQuestions).toHaveLength(3);
-    });
+    expect(formActions.toggleQuestionActive).toHaveBeenCalledWith(102, false);
+    expect(await screen.findByTestId('Water Quality (Q2) Hide Button')).toBeInTheDocument();
+    expect(screen.queryByText('Hidden')).not.toBeInTheDocument();
   });
 
-  // AT5: If an admin toggles a question to be visible, users will be able to edit their responses to it in previous forms
-
-  describe('Shown questions are included in the edit form', () => {
-    it('after showing a hidden question, getQuestionsOnline includes it for editing', async () => {
-      // Start with question 102 hidden
-      const questionsWithHidden = allAdminQuestions.map(q =>
-        q.id === 102 ? { ...q, is_active: false } : q
-      );
-      (formActions.fetchFormQuestions as jest.Mock).mockResolvedValue(questionsWithHidden);
-      (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(
-        getUserFacingQuestions(questionsWithHidden)
-      );
-
+  it('shows an error and restores the saved status when hiding fails (W26 US 1.0.25 AT1, AT2)', async () => {
+    const alert = jest.spyOn(window, 'alert').mockImplementation(() => undefined);
+    try {
+      (formActions.toggleQuestionActive as jest.Mock).mockRejectedValueOnce(new Error('Save failed'));
       render(<FormEditorPage />);
-      await waitFor(() => {
-        expect(screen.getByText('Water Quality (Q2)')).toBeInTheDocument();
-      });
+      fireEvent.click(await screen.findByTestId('Water Quality (Q2) Hide Button'));
 
-      // Admin shows the question
-      fireEvent.click(screen.getByTestId('Water Quality (Q2) Show Button'));
-
-      await waitFor(() => {
-        expect(formActions.toggleQuestionActive).toHaveBeenCalledWith(102, false);
-      });
-
-      // Now getQuestionsOnline returns all questions including the re-enabled one
-      (formsQueries.getQuestionsOnline as jest.Mock).mockResolvedValue(
-        getUserFacingQuestions(allAdminQuestions)
-      );
-
-      const editableQuestions = await formsQueries.getQuestionsOnline();
-      const reenabledQuestion = editableQuestions.find((q: formsQueries.question) => q.id === 102);
-
-      expect(reenabledQuestion).toBeDefined();
-      expect(reenabledQuestion!.title).toBe('Water Quality (Q2)');
-      expect(editableQuestions).toHaveLength(3);
-    });
-  });
-
-  // ─── Admin UI behavior when hiding/showing ─────────────────────────
-
-  describe('Admin form editor UI reflects visibility state', () => {
-    it('hidden question shows Hidden badge and Show button in admin view', async () => {
-      const questionsWithHidden = allAdminQuestions.map(q =>
-        q.id === 102 ? { ...q, is_active: false } : q
-      );
-      (formActions.fetchFormQuestions as jest.Mock).mockResolvedValue(questionsWithHidden);
-
-      render(<FormEditorPage />);
-      await waitFor(() => {
-        expect(screen.getByText('Water Quality (Q2)')).toBeInTheDocument();
-      });
-
-      // Hidden question still appears in admin view (admin can see all questions)
-      expect(screen.getByText('Water Quality (Q2)')).toBeInTheDocument();
-      // It should have a "Show Button" since it's hidden
-      expect(screen.getByTestId('Water Quality (Q2) Show Button')).toBeInTheDocument();
-      // It should display a "Hidden" badge
-      expect(screen.getByText('Hidden')).toBeInTheDocument();
-    });
-
-    it('visible question shows Hide button and no Hidden badge', async () => {
-      render(<FormEditorPage />);
-      await waitFor(() => {
-        expect(screen.getByText('Water Quality (Q2)')).toBeInTheDocument();
-      });
-
-      // Active question has a Hide button
-      expect(screen.getByTestId('Water Quality (Q2) Hide Button')).toBeInTheDocument();
-      // No Hidden badge for active questions
+      expect(formActions.toggleQuestionActive).toHaveBeenCalledWith(102, true);
+      expect(await screen.findByTestId('Water Quality (Q2) Hide Button')).toBeInTheDocument();
+      expect(alert).toHaveBeenCalledWith('Could not update question status.');
       expect(screen.queryByText('Hidden')).not.toBeInTheDocument();
-    });
-
-    it('toggling hide updates the admin UI optimistically', async () => {
-      render(<FormEditorPage />);
-      await waitFor(() => {
-        expect(screen.getByTestId('Water Quality (Q2) Hide Button')).toBeInTheDocument();
-      });
-
-      fireEvent.click(screen.getByTestId('Water Quality (Q2) Hide Button'));
-
-      // Button should immediately flip to Show (optimistic update)
-      await waitFor(() => {
-        expect(screen.getByTestId('Water Quality (Q2) Show Button')).toBeInTheDocument();
-      });
-    });
-
-    it('toggling show updates the admin UI optimistically', async () => {
-      const questionsWithHidden = allAdminQuestions.map(q =>
-        q.id === 102 ? { ...q, is_active: false } : q
-      );
-      (formActions.fetchFormQuestions as jest.Mock).mockResolvedValue(questionsWithHidden);
-
-      render(<FormEditorPage />);
-      await waitFor(() => {
-        expect(screen.getByTestId('Water Quality (Q2) Show Button')).toBeInTheDocument();
-      });
-
-      fireEvent.click(screen.getByTestId('Water Quality (Q2) Show Button'));
-
-      // Button should immediately flip to Hide (optimistic update)
-      await waitFor(() => {
-        expect(screen.getByTestId('Water Quality (Q2) Hide Button')).toBeInTheDocument();
-      });
-    });
+    } finally {
+      alert.mockRestore();
+    }
   });
 });

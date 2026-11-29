@@ -63,7 +63,10 @@ export function ImportWizard({ onClose }: { onClose: () => void }) {
 
   // 1.0.7 FA-10: a column named like a year (2025, 2026) is matched to that year's membership. A few nearby years are always offered.
   const thisYear = Number(edmontonToday().slice(0, 4)); // the Edmonton year, as on the server
-  const years = [...new Set([...[-2, -1, 0, 1].map((n) => thisYear + n), ...[...Object.values(mapping), ...Object.values(auto)].flatMap((t) => (YEAR.test(t) ? [Number(t.slice(-4))] : []))])].sort();
+  const years = [...new Set([
+    ...[-2, -1, 0, 1].map((offset) => thisYear + offset),
+    ...[...Object.values(mapping), ...Object.values(auto)].flatMap((target) => YEAR.test(target) ? [Number(target.slice(-4))] : []),
+  ])].sort((left, right) => left - right);
   const targets: [string, string][] = [
     ...BASE_TARGETS,
     ...years.map((y): [string, string] => [`membership_year:${y}`, `Membership year ${y}`]),

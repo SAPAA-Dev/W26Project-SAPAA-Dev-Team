@@ -8,6 +8,8 @@ import Image from "next/image";
 import { Loader2, MapPin, ImageIcon, X, Maximize2, Search, ArrowLeft, Calendar } from "lucide-react";
 import { useRouter } from 'next/navigation';
 import { takeBackDestination } from '@/lib/navigationStack';
+import { useClassicGallery } from "@/lib/useClassicGallery";
+import GalleryLoadMore from "@/components/GalleryLoadMore";
 
 
 type GalleryItem = {
@@ -24,14 +26,25 @@ type GalleryItem = {
   site_name?: string | null;
   imageUrl: string;
   photographer?: string | null;
+  _sortDate: string;
 };
 
+type GalleryResponseItem = Omit<GalleryItem, "_sortDate"> & { created_at?: string | null };
+
+function withSortDate(item: GalleryResponseItem): GalleryItem {
+  return { ...item, _sortDate: item.date ?? item.created_at ?? "" };
+}
+
+const GALLERY_FEEDS = [
+  { path: "/api/user-gallery/sir-upload", mapItem: withSortDate },
+  { path: "/api/user-gallery/homepage-upload", mapItem: withSortDate },
+];
 
 export default function GalleryPage() {
   const router = useRouter();
-  const [items, setItems] = useState<GalleryItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedImage, setSelectedImage] = useState<GalleryItem | null>(null);
+  const {
+    items, loading, hasMore, loadingMore, loadMoreError, accessDenied, loadMore, selectedImage, setSelectedImage,
+  } = useClassicGallery(GALLERY_FEEDS);
   
   // 1. Add Search State
   const [searchQuery, setSearchQuery] = useState("");
@@ -47,49 +60,6 @@ export default function GalleryPage() {
       document.body.style.overflow = "auto";
     };
   }, [selectedImage]);
-
-  useEffect(() => {
-    const fetchGallery = async () => {
-      try {
-        const res = await fetch("/api/user-gallery/sir-upload");
-        const data = await res.json();
-        
-        const res1 = await fetch("/api/user-gallery/homepage-upload");
-        const data1 = await res1.json();
-
-        if ((!res.ok)) {
-          throw new Error(data.error || "Failed to load gallery");
-        }
-
-        if ((!res1.ok)) {
-          throw new Error(data1.error || "Failed to load homepage-images");
-        }
-
-        const allItems = [
-          ...(data.items || []).map((item: GalleryItem & { created_at?: string | null }) => {
-            return {
-              ...item,
-              _sortDate: item.date ?? item.created_at ?? "",
-            };
-          }),
-          ...(data1.items || []).map((item: GalleryItem & { created_at?: string | null }) => {
-            return {
-              ...item,
-              _sortDate: item.date ?? item.created_at ?? "",
-            };
-          }),
-        ].sort((a, b) => new Date(b._sortDate).getTime() - new Date(a._sortDate).getTime());
-       
-        setItems(allItems || []);
-      } catch (err) {
-        console.error("Gallery fetch error:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchGallery();
-  }, []);
 
   // 2. Client-side filtering logic
   const filteredItems = useMemo(() => {
@@ -179,7 +149,13 @@ export default function GalleryPage() {
             </div>
           </div>
 
-          {loading ? (
+          {hasMore && <GalleryLoadMore loading={loadingMore} error={loadMoreError} onLoadMore={loadMore} />}
+
+          {accessDenied ? (
+            <p role="alert" className="py-8 text-center text-brand-deep">
+              Access to the image gallery was denied. Reload after signing in with an account that has access.
+            </p>
+          ) : loading ? (
             <div className="flex flex-col items-center justify-center py-20 gap-4">
               <Loader2 className="w-10 h-10 animate-spin text-brand-primary" />
               <p className="text-text-muted">Loading gallery...</p>
@@ -190,7 +166,7 @@ export default function GalleryPage() {
                 <Search className="text-text-muted" size={32} />
               </div>
               <p className="text-brand-deep font-semibold text-lg">
-                {items.length === 0 ? "No images found." : "No matching images found."}
+                {hasMore ? "No matching images loaded." : items.length === 0 ? "No images found." : "No matching images found."}
               </p>
               {items.length > 0 && (
                 <p className="text-text-muted mt-1">Try adjusting your search query.</p>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Loader2, Search, X } from 'lucide-react';
 import {
   createSite,
@@ -14,6 +14,7 @@ import {
   type SiteSummary as AdminSite,
 } from '@/utils/supabase/sites';
 import { availableProtectedAreas } from '@/lib/sites/availableProtectedAreas';
+import { MAX_SITE_NAME_LENGTH } from '@/lib/sites/name';
 import { api } from '@/lib/api/v1/client';
 import { EMPTY_SITE_ABOUT, getDefaultSiteAbout } from '@/lib/sapaa/siteInfo';
 import { HIGHLIGHT_KINDS, SITE_ABOUT_LIMITS, type HighlightKind, type SiteAbout } from '@/lib/sapaa/siteAbout';
@@ -136,14 +137,23 @@ function SiteForm({
   const [initialAboutContent] = useState(() => serializeAboutContent(initialAbout));
   const [nameError, setNameError] = useState<string | null>(null);
   const [dupes, setDupes] = useState<string[]>([]);
+  const duplicateCheck = useRef<Promise<string[]> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const suggestions = useApi(site ? null : 'admin:site-suggestions', getSiteSuggestions);
 
+  const clearDuplicateWarning = () => {
+    duplicateCheck.current = null;
+    setDupes([]);
+  };
+
   const checkDupes = async (value: string) => {
     if (site || !value.trim()) return;
     // The warning only helps; the database still refuses an exact duplicate.
-    setDupes(await findSitesWithName(value).catch(() => []));
+    const check = findSitesWithName(value).catch(() => []);
+    duplicateCheck.current = check;
+    const matches = await check;
+    if (duplicateCheck.current === check) setDupes(matches);
   };
 
   const save = async () => {
@@ -165,7 +175,7 @@ function SiteForm({
         })
         : await createSite(trimmed, countyId, areaId, aboutToSave);
       if (!result.ok) throw new Error(result.error);
-      onSaved({ name: trimmed });
+      onSaved({ name: site && trimmed.length > MAX_SITE_NAME_LENGTH ? site.namesite : trimmed });
     } catch (e) {
       setError(errMsg(e, 'The site was not saved. Try again.'));
     } finally {
@@ -193,7 +203,7 @@ function SiteForm({
         onText={(v) => {
           setName(v);
           setNameError(null);
-          setDupes([]);
+          clearDuplicateWarning();
         }}
         onBlurText={checkDupes}
         options={nameMatches}
@@ -202,6 +212,7 @@ function SiteForm({
         listLabel="Suggestions from the SAPAA map"
         onPick={(s) => {
           setName(s.name);
+          clearDuplicateWarning();
           void checkDupes(s.name);
         }}
         error={nameError}
@@ -439,6 +450,7 @@ function Combo<T>({
           {...fieldAria(id, error, hint)}
           {...lb.inputProps}
           type="text"
+          maxLength={MAX_SITE_NAME_LENGTH}
           autoComplete="off"
           value={value}
           disabled={disabled}

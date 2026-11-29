@@ -94,7 +94,7 @@ function DistributionChart({ rows, naturalness = false }: {
 
 function DashboardOverview({ summary, galleryImageCount }: {
   summary: SirSummary | null;
-  galleryImageCount: number;
+  galleryImageCount: number | null;
 }) {
   const topSites = summary?.bySite.slice(0, 5) ?? [];
   const lastRecordDate = formatDate(summary?.lastRecordDate, 'medium', { missingLabel: 'N/A' });
@@ -137,7 +137,9 @@ function DashboardOverview({ summary, galleryImageCount }: {
           </span>
           <div>
             <p className="text-sm font-semibold uppercase tracking-wide text-text-muted">Image Gallery</p>
-            <p className="text-3xl font-bold text-brand-deep">{galleryImageCount} images</p>
+            <p className="text-3xl font-bold text-brand-deep">
+              {galleryImageCount === null ? "—" : `${galleryImageCount} images`}
+            </p>
           </div>
         </Link>
         <div className="flex items-center gap-4 rounded-2xl border-2 border-border-soft bg-white p-5 shadow-sm">
@@ -177,7 +179,7 @@ function DashboardOverview({ summary, galleryImageCount }: {
   );
 }
 
-export default function ActiveSirSummary({ galleryImageCount }: { galleryImageCount: number }) {
+export default function ActiveSirSummary({ galleryImageCount }: { galleryImageCount: number | null }) {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [summary, setSummary] = useState<SirSummary | null>(null);

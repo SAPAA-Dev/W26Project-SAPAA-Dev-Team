@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { calls, fakeDb, opsOf, queue, queueRpc, resetFake, rpcCalls, signed } from '@/__mocks__/fakeDb';
+import { calls, fakeDb, opsOf, queue, queueRpc, removed, resetFake, rpcCalls, signed } from '@/__mocks__/fakeDb';
 
 jest.mock('@/lib/api/v1/server/db', () => ({
   ...jest.requireActual('@/lib/api/v1/server/db'),
@@ -265,6 +265,32 @@ describe('(US 10.0.4) edit a work order', () => {
       .toEqual({ id: 5, updated: true });
   });
 
+  it.each([
+    ['an undated order stays undated', null, {}, undefined],
+    ['omission preserves a saved date', '2020-01-01', {}, undefined],
+    ['a null value clears the date', '2020-01-01', { targetDate: null }, null],
+    ['an empty value clears the date', '2020-01-01', { targetDate: '' }, null],
+  ] as const)('(#686, US 10.0.4 AT1) edits an education order: %s', async (_label, savedDate, input, targetDate) => {
+    queue('work_orders', 'select', { data: order() });
+    queue('work_orders', 'select', { data: { ...current, kind: 'education', target_date: savedDate } });
+    queue('work_orders', 'update', { data: { id: 5 } });
+
+    expect(await updateWorkOrder(admin, '5', { title: 'New class title', ...input })).toEqual({ id: 5, updated: true });
+    const update = opsOf('work_orders', 'update')[0].steps.find(([operation]) => operation === 'update')?.[1][0];
+    expect(update).toHaveProperty('title', 'New class title');
+    if (targetDate === undefined) expect(update).not.toHaveProperty('target_date');
+    else expect(update).toHaveProperty('target_date', targetDate);
+  });
+
+  it('(#686, US 10.0.4 AT1) still refuses an invalid education date or a missing repair date', async () => {
+    queue('work_orders', 'select', { data: order() }, { data: { ...current, kind: 'education' } });
+    await expect(updateWorkOrder(admin, '5', { title: 'Class', targetDate: '2026-02-30' }))
+      .rejects.toMatchObject({ status: 400 });
+    queue('work_orders', 'select', { data: order() }, { data: current });
+    await expect(updateWorkOrder(admin, '5', { title: 'Repair' })).rejects.toMatchObject({ status: 400 });
+    expect(opsOf('work_orders', 'update')).toHaveLength(0);
+  });
+
   it('answers 409 when the order closes between the read and the update', async () => {
     queue('work_orders', 'select', { data: order() });
     queue('work_orders', 'select', { data: current });
@@ -440,24 +466,30 @@ describe('(US 11.0.4) completion and close', () => {
     expect(opsOf('work_orders', 'update')).toHaveLength(0);
   });
 
-  it('reopens a closed order and gives confirmed people the report step again', async () => {
+  it('(#682) reopens a closed order through one database call that resets the confirmed people', async () => {
     queue('work_orders', 'select', { data: order({ status: 'closed' }) });
-    queue('work_orders', 'update', { data: { id: 5, status: 'open' } });
-    queue('work_order_assignments', 'update', { data: null });
+    queueRpc('reopen_work_order', { data: null });
 
     expect(await reopenWorkOrder(admin, '5')).toEqual({ id: 5, status: 'open' });
-    expect(opsOf('work_order_assignments', 'update')[0].steps).toEqual(
-      expect.arrayContaining([['update', [{ status: 'assigned', confirmed_at: null, confirmed_by: null }]]]),
-    );
+    expect(rpcCalls).toEqual([{ name: 'reopen_work_order', args: { reopen_order_id: 5 } }]);
+    expect(opsOf('work_order_assignments', 'update')).toHaveLength(0);
+    expect(opsOf('work_orders', 'update')).toHaveLength(0);
   });
 
-  it('leaves the order closed when the assignment reset fails', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+  it('(#682) fails and writes nothing itself when the database reopen fails', async () => {
     queue('work_orders', 'select', { data: order({ status: 'closed' }) });
-    queue('work_order_assignments', 'update', { data: null, error: { message: 'boom' } });
+    queueRpc('reopen_work_order', { data: null, error: { message: 'boom' } });
 
     expect(await status(reopenWorkOrder(admin, '5'))).toBe(500);
+    expect(opsOf('work_order_assignments', 'update')).toHaveLength(0);
     expect(opsOf('work_orders', 'update')).toHaveLength(0);
+  });
+
+  it('(#682) answers 409 when the order changed before the database reopen', async () => {
+    queue('work_orders', 'select', { data: order({ status: 'closed' }) });
+    queueRpc('reopen_work_order', { data: null, error: { code: 'PT409', message: 'The work order is not closed.' } });
+
+    expect(await message(reopenWorkOrder(admin, '5'))).toBe('The work order is not closed.');
   });
 
   it('(US 11.0.4 AT1) lets an assigned person report done with tasks, a note and a stored after photo', async () => {
@@ -555,6 +587,50 @@ describe('(US 11.0.4) completion and close', () => {
 
     expect(await message(reportWorkOrderDone(steward, '5', { completedConditionIds: [99] }))).toBe('A task is not part of this work order.');
     expect(opsOf('work_order_assignments', 'update')).toHaveLength(0);
+  });
+
+  const reachReport = () => {
+    queue('work_orders', 'select', { data: order() });
+    queue('person_logins', 'select', { data: { person_id: 9 } });
+    queue('work_order_assignments', 'select', { data: { id: 41, status: 'assigned' } });
+  };
+
+  it('(#681) removes the uploaded after photo when the report is refused', async () => {
+    queueRpc('is_site_delete_photo_referenced', { data: false }, { data: false }, { data: false });
+    reachReport();
+    queue('site_conditions', 'select', { data: [] });
+    expect(await message(reportWorkOrderDone(steward, '5', { completedConditionIds: [99], photoPath: PHOTO })))
+      .toBe('A task is not part of this work order.');
+    reachReport();
+    expect(await status(reportWorkOrderDone(steward, '5', { note: 'x'.repeat(2001), photoPath: PHOTO }))).toBe(400);
+    reachReport();
+    photoStored();
+    queue('work_order_assignments', 'update', { error: { message: 'boom' } });
+    expect(await message(reportWorkOrderDone(steward, '5', { photoPath: PHOTO }))).toBe('boom');
+
+    expect(rpcCalls).toEqual(Array(3).fill({ name: 'is_site_delete_photo_referenced', args: { p_photo_path: PHOTO } }));
+    expect(removed.fn.mock.calls).toEqual([[[PHOTO]], [[PHOTO]], [[PHOTO]]]);
+  });
+
+  it('(#681) keeps a refused photo that a row uses or that is in another folder, and keeps the refusal', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    queueRpc('is_site_delete_photo_referenced', { data: true });
+    reachReport();
+    queue('site_conditions', 'select', { data: [] });
+    expect(await status(reportWorkOrderDone(steward, '5', { completedConditionIds: [99], photoPath: PHOTO }))).toBe(400);
+    reachReport();
+    queue('site_conditions', 'select', { data: [] });
+    expect(await status(reportWorkOrderDone(steward, '5', { completedConditionIds: [99], photoPath: PHOTO.replace('u1/', 'a1/') }))).toBe(400);
+    expect(rpcCalls).toHaveLength(1);
+    expect(removed.fn).not.toHaveBeenCalled();
+
+    queueRpc('is_site_delete_photo_referenced', { data: false });
+    removed.fn.mockResolvedValue({ data: null, error: { message: 'Storage down' } });
+    reachReport();
+    queue('site_conditions', 'select', { data: [] });
+    expect(await message(reportWorkOrderDone(steward, '5', { completedConditionIds: [99], photoPath: PHOTO })))
+      .toBe('A task is not part of this work order.');
+    expect(removed.fn).toHaveBeenCalledWith([PHOTO]);
   });
 });
 

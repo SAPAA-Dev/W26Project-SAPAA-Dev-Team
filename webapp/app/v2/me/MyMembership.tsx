@@ -23,8 +23,12 @@ export default function MyMembership() {
   const [toast, setToast] = useToast();
   const [accepting, setAccepting] = useState(false);
   const [termsError, setTermsError] = useState<string | null>(null);
-  const year = Number(edmontonToday().slice(0, 4));
-  const termsAccepted = my.data?.profile.termsAcceptances.some((acceptance) => acceptance.year === year) ?? false;
+  const deviceYear = Number(edmontonToday().slice(0, 4));
+  // #626: the server decides with its own clock and supplies termsYear for the labels.
+  const termsAccepted = my.data?.profile.acceptedTermsThisYear ?? false;
+  const year = my.data?.profile.termsYear
+    ?? (termsAccepted ? my.data?.profile.termsAcceptances[0]?.year : undefined)
+    ?? deviceYear;
   const termsHeading = useRef<HTMLHeadingElement>(null);
   const restoreTermsFocus = useRef(false);
 
@@ -33,6 +37,23 @@ export default function MyMembership() {
     restoreTermsFocus.current = false;
     if (document.activeElement === document.body) termsHeading.current?.focus();
   }, [termsAccepted]);
+
+  useEffect(() => {
+    let lastYear = edmontonToday().slice(0, 4);
+    const checkYear = () => {
+      if (document.visibilityState !== 'visible') return;
+      const currentYear = edmontonToday().slice(0, 4);
+      if (currentYear === lastYear) return;
+      lastYear = currentYear;
+      invalidate('my-person');
+    };
+    const timer = window.setInterval(checkYear, 60_000);
+    document.addEventListener('visibilitychange', checkYear);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', checkYear);
+    };
+  }, []);
 
   const refresh = () => {
     invalidate('me');

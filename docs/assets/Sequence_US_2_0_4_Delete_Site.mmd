@@ -44,7 +44,7 @@ sequenceDiagram
     actor Admin
     participant Page as Admin sites page<br/>/admin/sites
     participant Archived as Archived sites page<br/>/admin/sites/archived
-    participant Actions as Server actions<br/>utils/supabase/queries.ts
+    participant Actions as Server actions<br/>utils/supabase/sites.ts
     participant DB as Supabase<br/>PostgreSQL
 
     Note over Admin,DB: Covers US 2.0.4. The team chose archive over a hard delete (#160). "Delete" archives the Site.<br/>An Admin can then restore it or delete it permanently from the archived list.<br/>Every action calls requireApprovedAdmin() first. The RPCs run with the service role client.

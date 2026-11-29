@@ -1,7 +1,8 @@
 import React from 'react';
 import { act, render, renderHook, screen, fireEvent, waitFor } from '@testing-library/react';
-import { useApi } from '@/app/v2/_lib/useApi';
+import { evictCachedRead, useApi } from '@/app/v2/_lib/useApi';
 import { api } from '@/lib/api/v1/client';
+import { completeSiteInspectionSubmission } from '@/utils/supabase/reports';
 import NewReportPage from '../../app/detail/[namesite]/new-report/page';
 
 // --- Mock setup ---
@@ -312,14 +313,20 @@ describe('Prevent Multiple Form Submissions', () => {
     });
   });
 
-  it('refreshes the site views, Reports and You after submission (#362)', async () => {
+  it('refreshes the site views, GPX visits, Reports and You after submission (#362, #627 AT1)', async () => {
     const oldSite = { lastInspection: '2024-01-01', status: 'overdue' };
     const updatedSite = { lastInspection: '2026-11-08', status: 'recent' };
+    const newVisit = { id: 500, inspectionNo: 'INS-500', inspectionDate: '2026-11-08', createdAt: '2026-11-08T18:00:00Z' };
+    const visitsUrl = '/api/v1/sites/Test%20Site/tracks/visits';
     let site = oldSite;
+    let visits: typeof newVisit[] = [];
     const read = jest.fn(async (url: string) => ({
       ok: true,
       headers: { get: () => 'application/json' },
-      json: async () => url === '/api/v1/sites' || url === '/api/v1/reports' ? [site] : site,
+      json: async () => {
+        if (url === visitsUrl) return visits;
+        return url === '/api/v1/sites' || url === '/api/v1/reports' ? [site] : site;
+      },
     }));
     const originalFetch = global.fetch;
     global.fetch = read as unknown as typeof fetch;
@@ -331,6 +338,7 @@ describe('Prevent Multiple Form Submissions', () => {
         reports: useApi('reports', api.reports),
         me: useApi('me', api.me),
         profile: useApi('profile:me', async () => (await fetch('/api/profile')).json()),
+        visits: useApi('site-visits:Test Site', () => api.siteVisits('Test Site')),
       };
     }
 
@@ -342,13 +350,19 @@ describe('Prevent Multiple Form Submissions', () => {
         expect(before.result.current.reports.data).toEqual([oldSite]);
         expect(before.result.current.me.data).toEqual(oldSite);
         expect(before.result.current.profile.data).toEqual(oldSite);
+        expect(before.result.current.visits.data).toEqual([]);
       });
       before.unmount();
 
       mockGetQuestionsOnline.mockResolvedValue(mockQuestion);
       mockAddSiteInspectionReport.mockResolvedValue({ id: 500 });
       mockGetQuestionResponseType.mockResolvedValue([{ question_id: 1, obs_value: 1, obs_comm: 0 }]);
-      mockUploadSiteInspectionAnswers.mockImplementationOnce(async () => { site = updatedSite; });
+      mockUploadSiteInspectionAnswers.mockResolvedValueOnce(undefined);
+      jest.mocked(completeSiteInspectionSubmission).mockImplementationOnce(async () => {
+        site = updatedSite;
+        visits = [newVisit];
+        return { inspectionNo: newVisit.inspectionNo };
+      });
       render(<NewReportPage />);
       fireEvent.click(await screen.findByRole('radio', { name: 'Yes' }));
       fireEvent.click(screen.getByRole('button', { name: /Review & Submit/i }));
@@ -362,17 +376,52 @@ describe('Prevent Multiple Form Submissions', () => {
         expect(after.result.current.reports.data).toEqual([updatedSite]);
         expect(after.result.current.me.data).toEqual(updatedSite);
         expect(after.result.current.profile.data).toEqual(updatedSite);
+        expect(after.result.current.visits.data).toEqual([newVisit]);
       });
-      expect(read.mock.calls.slice(5)).toEqual(expect.arrayContaining([
+      expect(read.mock.calls.slice(6)).toEqual(expect.arrayContaining([
         ['/api/v1/sites', expect.objectContaining({ cache: 'no-cache' })],
         ['/api/v1/sites/Test%20Site?includeInactive=1', expect.objectContaining({ cache: 'no-cache' })],
         ['/api/v1/reports', expect.objectContaining({ cache: 'no-cache' })],
         ['/api/v1/me', expect.objectContaining({ cache: 'no-cache' })],
         ['/api/profile'],
+        [visitsUrl, expect.objectContaining({ cache: 'no-cache' })],
       ]));
       after.unmount();
     } finally {
       global.fetch = originalFetch;
+    }
+  });
+
+  it('(#627 AT1) keeps the cached GPX visits when a report fails to publish', async () => {
+    const visit = { id: 41, inspectionNo: 'INS-041', inspectionDate: '2024-01-01', createdAt: '2024-01-01T18:00:00Z' };
+    evictCachedRead('site-visits:Test Site');
+    const readVisits = jest.spyOn(api, 'siteVisits').mockResolvedValue([visit]);
+    const useVisits = () => useApi('site-visits:Test Site', () => api.siteVisits('Test Site'));
+
+    try {
+      const before = renderHook(useVisits);
+      await waitFor(() => expect(before.result.current.data).toEqual([visit]));
+      before.unmount();
+
+      mockGetQuestionsOnline.mockResolvedValue(mockQuestion);
+      mockAddSiteInspectionReport.mockResolvedValue({ id: 500 });
+      mockGetQuestionResponseType.mockResolvedValue([{ question_id: 1, obs_value: 1, obs_comm: 0 }]);
+      mockUploadSiteInspectionAnswers.mockResolvedValueOnce(undefined);
+      jest.mocked(completeSiteInspectionSubmission).mockRejectedValueOnce(new Error('Publishing failed'));
+      render(<NewReportPage />);
+      fireEvent.click(await screen.findByRole('radio', { name: 'Yes' }));
+      const submitButton = screen.getByRole('button', { name: /Review & Submit/i });
+      fireEvent.click(submitButton);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not submit your report.');
+      await waitFor(() => expect(submitButton).toBeEnabled());
+      expect(mockRollbackSiteInspectionSubmission).toHaveBeenCalledWith(500);
+      expect(mockPush).not.toHaveBeenCalled();
+
+      const after = renderHook(useVisits);
+      expect(after.result.current.data).toEqual([visit]);
+      expect(readVisits).toHaveBeenCalledTimes(1);
+    } finally {
+      readVisits.mockRestore();
     }
   });
 

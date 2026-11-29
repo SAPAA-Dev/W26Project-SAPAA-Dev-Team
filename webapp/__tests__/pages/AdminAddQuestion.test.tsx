@@ -215,6 +215,41 @@ describe('Admin Add Questions to Site Inspection Form', () => {
       });
     });
 
+    it.each([
+      ['Radio', 'option'],
+      ['Checkbox', 'selectall'],
+    ])('(#687 AT1) announces missing options after editing a new %s question', async (label, questionType) => {
+      render(<FormEditorPage />);
+      await screen.findByText('Site Name (Q1)');
+      fireEvent.click(screen.getByRole('button', { name: /Add Question/i }));
+      expect(screen.getByText('Add at least one answer option.')).toBeVisible();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId(`question-type-${label}`));
+      fireEvent.change(screen.getByTestId('add-question-title'), {
+        target: { value: 'New Choice Question (Q70)' },
+      });
+      fireEvent.change(screen.getByTestId('add-question-key'), {
+        target: { value: 'Q70_NewChoice' },
+      });
+      const save = screen.getByTestId('save-new-question');
+      expect(save).toBeDisabled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      const option = screen.getByPlaceholderText('Option 1');
+      fireEvent.change(option, { target: { value: '   ' } });
+      expect(screen.getByRole('alert')).toHaveTextContent('Add at least one answer option.');
+      expect(save).toBeDisabled();
+      fireEvent.click(save);
+      expect(formActions.addQuestion).not.toHaveBeenCalled();
+      fireEvent.change(option, { target: { value: 'Good' } });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      fireEvent.click(save);
+      await waitFor(() => expect(formActions.addQuestion).toHaveBeenCalledWith(
+        1, expect.objectContaining({ question_type: questionType, options: ['Good'] }),
+      ));
+    });
+
     it('saves a new radio question with options', async () => {
       render(<FormEditorPage />);
       await waitFor(() => {
@@ -299,6 +334,7 @@ describe('Admin Add Questions to Site Inspection Form', () => {
       fireEvent.change(screen.getByTestId('add-question-key'), {
         target: { value: 'Q73_Required' },
       });
+      fireEvent.click(screen.getByTestId('question-type-Text'));
 
       // Check the "Required question" checkbox
       const requiredCheckbox = screen.getByRole('checkbox', { name: /Required question/i });
@@ -330,6 +366,7 @@ describe('Admin Add Questions to Site Inspection Form', () => {
       fireEvent.change(screen.getByTestId('add-question-key'), {
         target: { value: 'Q74_New' },
       });
+      fireEvent.click(screen.getByTestId('question-type-Text'));
 
       fireEvent.click(screen.getByTestId('save-new-question'));
 
@@ -470,6 +507,7 @@ describe('Admin Add Questions to Site Inspection Form', () => {
       fireEvent.change(screen.getByTestId('add-question-key'), {
         target: { value: 'Q70_ValidQuestion' },
       });
+      fireEvent.change(screen.getByPlaceholderText('Option 1'), { target: { value: 'Good' } });
 
       expect(screen.getByTestId('save-new-question')).not.toBeDisabled();
 
@@ -500,6 +538,7 @@ describe('Admin Add Questions to Site Inspection Form', () => {
       fireEvent.change(screen.getByTestId('add-question-key'), {
         target: { value: 'Q80_Abc123' },
       });
+      fireEvent.click(screen.getByTestId('question-type-Text'));
 
       fireEvent.click(screen.getByTestId('save-new-question'));
 
@@ -531,6 +570,7 @@ describe('Admin Add Questions to Site Inspection Form', () => {
       fireEvent.change(screen.getByTestId('add-question-key'), {
         target: { value: 'Q76_Fail' },
       });
+      fireEvent.click(screen.getByTestId('question-type-Text'));
 
       fireEvent.click(screen.getByTestId('save-new-question'));
 
@@ -592,6 +632,7 @@ describe('Admin Add Questions to Site Inspection Form', () => {
       fireEvent.change(screen.getByTestId('add-question-key'), {
         target: { value: 'Q78_Refetch' },
       });
+      fireEvent.click(screen.getByTestId('question-type-Text'));
 
       fireEvent.click(screen.getByTestId('save-new-question'));
 
@@ -662,11 +703,8 @@ describe('Admin Add Questions to Site Inspection Form', () => {
 
     it('newly added question appears in admin view after refetch', async () => {
       render(<FormEditorPage />);
-      await waitFor(() => {
-        expect(screen.getByText('Site Name (Q1)')).toBeInTheDocument();
-      });
+      await screen.findByText('Site Name (Q1)');
 
-      // After adding, mock fetchFormQuestions to return updated list including the new question
       const newQuestion: formActions.FormQuestion = {
         id: 201,
         form_question: 'Brand New Question (Q81)',
@@ -680,9 +718,15 @@ describe('Admin Add Questions to Site Inspection Form', () => {
         formorder: 3,
         options: [],
       };
-      (formActions.fetchFormQuestions as jest.Mock).mockResolvedValue([...mockQuestions, newQuestion]);
+      const fetchQuestions = jest.mocked(formActions.fetchFormQuestions);
+      const addQuestion = jest.mocked(formActions.addQuestion);
+      addQuestion.mockImplementationOnce(async () => {
+        fetchQuestions.mockResolvedValue([...mockQuestions, newQuestion]);
+        return { success: true };
+      });
 
       fireEvent.click(screen.getByRole('button', { name: /Add Question/i }));
+      fireEvent.click(screen.getByTestId('question-type-Text'));
 
       fireEvent.change(screen.getByTestId('add-question-title'), {
         target: { value: 'Brand New Question (Q81)' },
@@ -691,12 +735,21 @@ describe('Admin Add Questions to Site Inspection Form', () => {
         target: { value: 'Q81_BrandNew' },
       });
 
-      fireEvent.click(screen.getByTestId('save-new-question'));
+      const savedQuestionToggle = `${newQuestion.form_question} Hide Button`;
+      expect(screen.queryByTestId(savedQuestionToggle)).not.toBeInTheDocument();
+      const save = screen.getByTestId('save-new-question');
+      expect(save).toBeEnabled();
+      fireEvent.click(save);
 
-      // After save + refetch, the new question is displayed in the admin editor
-      await waitFor(() => {
-        expect(screen.getByText('Brand New Question (Q81)')).toBeInTheDocument();
-      });
+      expect(await screen.findByTestId(savedQuestionToggle)).toBeInTheDocument();
+      expect(addQuestion).toHaveBeenCalledWith(1, expect.objectContaining({
+        form_question: 'Brand New Question (Q81)',
+        question_type: 'text',
+        options: [],
+      }));
+      expect(fetchQuestions.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
+        addQuestion.mock.invocationCallOrder[0],
+      );
     });
   });
 

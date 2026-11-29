@@ -7,6 +7,8 @@ import { imageResponseHeaders } from "@/utils/media/imageResponseHeaders";
 import { deleteObjectsByKeys } from "@/utils/media/s3Delete";
 import { isAllowedStorageKey } from "@/utils/media/storageKeys";
 
+import { HttpError } from "@/lib/api/v1/server/auth";
+import { ApprovalRequiredError } from "@/utils/auth-checks";
 import { requireReportWriter } from "@/utils/supabase/reports";
 
 const BUCKET = process.env.AWS_S3_BUCKET_NAME!;
@@ -219,6 +221,7 @@ export async function PATCH(request: Request) {
     const { data: { user }, error: authError } = await client.auth.getUser();
     if (authError || !user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     if (user.app_metadata?.authenticated !== true) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const isAdmin = user.app_metadata?.role === 'admin';
     const { searchParams } = new URL(request.url);
     const imageId = Number(searchParams.get('id'));
     const kind = searchParams.get('kind');
@@ -247,9 +250,24 @@ export async function PATCH(request: Request) {
     if (readError) throw readError;
     if (!photo) return NextResponse.json({ error: 'Photo not found.' }, { status: 404 });
     if (table === 'attachments') {
-      try { await requireReportWriter('response_id' in photo ? photo.response_id : 0); }
-      catch { return NextResponse.json({ error: 'Forbidden' }, { status: 403 }); }
-    } else if (user.app_metadata?.role !== 'admin' && (!('user_id' in photo) || photo.user_id !== user.id)) {
+      const responseId = 'response_id' in photo ? photo.response_id : null;
+      if (typeof responseId !== 'number' || !Number.isSafeInteger(responseId) || responseId < 1) {
+        return isAdmin
+          ? NextResponse.json({ error: 'Report not found.' }, { status: 404 })
+          : NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+      try {
+        await requireReportWriter(responseId);
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 404) {
+          return NextResponse.json({ error: 'Report not found.' }, { status: 404 });
+        }
+        if (error instanceof ApprovalRequiredError || (error instanceof HttpError && error.status === 403)) {
+          return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+        }
+        throw error;
+      }
+    } else if (!isAdmin && (!('user_id' in photo) || photo.user_id !== user.id)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
     const { data: updated, error } = await admin.from(table).update(fields).eq('id', imageId).select('id').single();

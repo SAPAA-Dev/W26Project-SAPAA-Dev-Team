@@ -37,7 +37,7 @@ You are free to make your own interpretation of these quotes; use your interpret
 
 # Tooling guidelines
 ## Git & Github
-Use one of these types for commit messages and branch names: feat, fix, docs, chore, refactor, style, perf, build, ci, test, del.
+Use one of these types for commit messages and branch names: feat, fix, docs, chore, refactor, style, perf, build, ci, test, del, release.
 * Always `git pull` before you do think or make any changes. TARS shouldn't work on any old changes.
 * * You are not allowed to make git worktrees, unless specified by the user. 
 * Format commit messages as `({type}): {description}`.

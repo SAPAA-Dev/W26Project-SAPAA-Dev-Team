@@ -1,3 +1,5 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+
 // Create mock functions before the mock is defined
 const mockSignInWithPassword = jest.fn();
 const mockSignUp = jest.fn();
@@ -22,6 +24,7 @@ jest.mock("../../utils/supabase/client", () => ({
 
 // Import the module AFTER the mock is set up
 import * as authModule from "../../services/auth";
+import { useAuth } from '@/hooks/useAuth';
 
 describe("Supabase Auth Module", () => {
   beforeEach(() => {
@@ -199,16 +202,24 @@ describe("Supabase Auth Module", () => {
   });
 
   describe("subscribeToAuth", () => {
-    it("calls the subscriber once per sign-in", async () => {
-      let emit: (event: string, session: unknown) => void = () => {};
-      mockOnAuthStateChange.mockImplementation((handler) => {
+    const user = { id: 'test-steward', email: 'steward@example.test' };
+    const signedOut = { isAuthenticated: false, user: null, loading: false };
+    const signedIn = { isAuthenticated: true, user, loading: false };
+    const mockUnsubscribe = jest.fn();
+    let emit: (event: string, session: { user: typeof user } | null) => void;
+
+    beforeEach(() => {
+      mockGetSession.mockReset().mockResolvedValue({ data: { session: null } });
+      mockOnAuthStateChange.mockImplementation((handler: typeof emit) => {
         emit = handler;
-        return { data: { subscription: { unsubscribe: jest.fn() } } };
+        return { data: { subscription: { unsubscribe: mockUnsubscribe } } };
       });
-      mockGetSession.mockResolvedValue({ data: { session: null } });
+    });
+
+    it("calls the subscriber once per sign-in", async () => {
       const callback = jest.fn();
       const unsubscribe = authModule.subscribeToAuth(callback);
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await waitFor(() => expect(callback).toHaveBeenCalledWith({ isAuthenticated: false, user: null }));
       callback.mockClear();
 
       const user = { id: "1", email: "a@b.com" };
@@ -220,6 +231,101 @@ describe("Supabase Auth Module", () => {
       expect(callback).toHaveBeenCalledTimes(1);
       expect(callback).toHaveBeenCalledWith({ isAuthenticated: true, user });
       unsubscribe();
+    });
+
+    it.each(['INITIAL_SESSION', 'SIGNED_IN'])('ends loading when the first read fails and accepts %s', async (event) => {
+      mockGetSession.mockRejectedValueOnce(new Error('Network down'));
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const { result } = renderHook(useAuth);
+        expect(result.current.loading).toBe(true);
+        await waitFor(() => expect(result.current).toEqual(signedOut));
+
+        act(() => emit(event, { user }));
+        expect(result.current).toEqual(signedIn);
+      } finally {
+        consoleError.mockRestore();
+      }
+    });
+
+    it.each(['INITIAL_SESSION', 'SIGNED_IN'])('keeps the signed-in state when the first read fails after %s', async (event) => {
+      const initialRead = Promise.withResolvers();
+      mockGetSession.mockReturnValueOnce(initialRead.promise);
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const { result } = renderHook(useAuth);
+        act(() => emit(event, { user }));
+        expect(result.current).toEqual(signedIn);
+
+        await act(async () => initialRead.reject(new Error('Network down')));
+        expect(result.current).toEqual(signedIn);
+      } finally {
+        consoleError.mockRestore();
+      }
+    });
+
+    it('accepts a valid read when the initial session event was empty', async () => {
+      const initialRead = Promise.withResolvers();
+      mockGetSession.mockReturnValueOnce(initialRead.promise);
+      const { result } = renderHook(useAuth);
+      act(() => emit('INITIAL_SESSION', null));
+      expect(result.current).toEqual(signedOut);
+
+      await act(async () => initialRead.resolve({ data: { session: { user } } }));
+      expect(result.current).toEqual(signedIn);
+    });
+
+    it('keeps a valid read when an empty initial session event arrives later', async () => {
+      mockGetSession.mockResolvedValueOnce({ data: { session: { user } } });
+      const { result } = renderHook(useAuth);
+      await waitFor(() => expect(result.current).toEqual(signedIn));
+
+      act(() => emit('INITIAL_SESSION', null));
+      expect(result.current).toEqual(signedIn);
+
+      act(() => emit('SIGNED_OUT', null));
+      expect(result.current).toEqual(signedOut);
+    });
+
+    it('keeps the signed-out state when either initial read returns an older session', async () => {
+      const initialRead = Promise.withResolvers();
+      mockGetSession.mockReturnValueOnce(initialRead.promise);
+      const { result } = renderHook(useAuth);
+      act(() => emit('SIGNED_OUT', null));
+      expect(result.current).toEqual(signedOut);
+
+      act(() => emit('INITIAL_SESSION', { user }));
+      expect(result.current).toEqual(signedOut);
+
+      await act(async () => initialRead.resolve({ data: { session: { user } } }));
+      expect(result.current).toEqual(signedOut);
+    });
+
+    it('does not send pending state to a subscriber after cleanup', async () => {
+      const initialRead = Promise.withResolvers();
+      mockGetSession.mockReturnValueOnce(initialRead.promise);
+      const callback = jest.fn();
+      const unsubscribe = authModule.subscribeToAuth(callback);
+      unsubscribe();
+      await act(async () => initialRead.resolve({ data: { session: { user } } }));
+
+      expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
+      expect(callback).not.toHaveBeenCalled();
+    });
+
+    it.each(['throws', 'rejects'])('reports an error if the first read subscriber %s', async (failure) => {
+      const error = new Error('Cannot update auth state');
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const callback = failure === 'throws'
+        ? jest.fn().mockImplementation(() => { throw error; })
+        : jest.fn().mockRejectedValue(error);
+      const unsubscribe = authModule.subscribeToAuth(callback);
+      try {
+        await waitFor(() => expect(consoleError).toHaveBeenCalledWith('Failed to notify auth subscriber', error));
+      } finally {
+        unsubscribe();
+        consoleError.mockRestore();
+      }
     });
   });
 });

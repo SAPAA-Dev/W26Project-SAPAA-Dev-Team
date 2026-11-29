@@ -28,6 +28,8 @@ export default function SitePriority({ siteId, isAdmin }: { siteId: number; isAd
   const [data, setData] = useState<SitePriorityData | null>(null);
   // A failed lookup is not the same as a site with no scores, so it gets its own message.
   const [loadFailed, setLoadFailed] = useState(false);
+  // #628: editing before the scores load would start from a blank form and overwrite them.
+  const [loaded, setLoaded] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Record<keyof PriorityScores, string>>({ abuses: "", biological: "", time: "" });
   const [message, setMessage] = useState<string | null>(null);
@@ -51,7 +53,8 @@ export default function SitePriority({ siteId, isAdmin }: { siteId: number; isAd
   useEffect(() => {
     getSitePriority(siteId)
       .then((found) => { setData(found); setLoadFailed(found === null); })
-      .catch(() => { setData(null); setLoadFailed(true); });
+      .catch(() => { setData(null); setLoadFailed(true); })
+      .finally(() => setLoaded(true));
   }, [siteId]);
 
   function startEditing() {
@@ -113,7 +116,7 @@ export default function SitePriority({ siteId, isAdmin }: { siteId: number; isAd
         ) : (
           <span className="text-base">To-visit priority not scored yet</span>
         )}
-        {isAdmin && !editing && !loadFailed && (
+        {isAdmin && loaded && !editing && !loadFailed && (
           <button ref={editButtonRef} type="button" onClick={startEditing} className={quietButton} data-testid="site-priority-edit">
             {data?.scores ? "Edit scores" : "Score site"}
           </button>
@@ -185,8 +188,6 @@ export default function SitePriority({ siteId, isAdmin }: { siteId: number; isAd
             </fieldset>
           ))}
 
-          {message && <p className="mt-3 text-sm font-semibold text-boreal-clay" role="alert">{message}</p>}
-
           <div className="mt-4 flex gap-2">
             <button
               type="submit"
@@ -196,11 +197,18 @@ export default function SitePriority({ siteId, isAdmin }: { siteId: number; isAd
             >
               {busy ? "Saving…" : "Save scores"}
             </button>
-            <button type="button" onClick={() => setEditing(false)} className={quietButton}>
+            {/* #628: a save cannot be stopped, so Cancel waits for it; its error then shows in this form. */}
+            <button type="button" onClick={() => setEditing(false)} disabled={busy} className={quietButton}>
               Cancel
             </button>
           </div>
         </form>
+      )}
+
+      {message && (
+        <p className="mt-2 w-fit max-w-md rounded-lg bg-boreal-canopy px-2.5 py-1 text-sm font-semibold text-boreal-clay" role="alert">
+          {message}
+        </p>
       )}
     </div>
   );

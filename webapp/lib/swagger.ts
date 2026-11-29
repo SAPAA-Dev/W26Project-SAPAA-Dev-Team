@@ -1,9 +1,35 @@
+const galleryCountQuery = {
+  name: "count",
+  in: "query",
+  schema: { type: "string", enum: ["1"] },
+  description: "Return only the authorized image record count. No URLs are signed.",
+};
+
+const photoCursorQuery = {
+  name: "cursor",
+  in: "query",
+  schema: { type: "string" },
+  description: "Omit for the first page. Use the previous response's X-Next-Cursor value for the next page.",
+};
+
+const photoCursorHeader = {
+  "X-Next-Cursor": {
+    description: "Cursor for the next page. May be present when no photos could be signed. Omitted after the last page.",
+    schema: { type: "string" },
+  },
+};
+
+const invalidPhotoCursor = {
+  description: "Invalid photo cursor",
+  content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
+};
+
 export const openApiSpec = {
   openapi: "3.0.3",
   info: {
     title: "SAPAA API",
     version: "1.1.0",
-    description: "API documentation for the SAPAA web app",
+    description: "Interactive reference for selected SAPAA routes. See the [SAPAA API documentation](https://ualberta-cmput401.github.io/F26project-SAPAA/api-documentation/) for the full API v1 route reference.",
   },
   servers: [
     { url: "http://localhost:3000" },
@@ -36,6 +62,11 @@ export const openApiSpec = {
         properties: {
           error: { type: "string" },
         },
+      },
+      GalleryCount: {
+        type: "object",
+        required: ["count"],
+        properties: { count: { type: "integer", minimum: 0 } },
       },
 
       GalleryItem: {
@@ -332,21 +363,25 @@ export const openApiSpec = {
         summary: "Get all uploaded inspection gallery images",
         tags: ["Gallery for Image uploads through SITE INSPECTION form"],
         description:
-          "Returns all uploaded inspection image attachments with metadata and signed image URLs. Admin only.",
+          "Returns inspection image attachments with metadata and signed image URLs. Use count=1 to count the same records without loading images. Admin only.",
         security: [{ bearerAuth: [] }],
+        parameters: [galleryCountQuery],
         responses: {
           "200": {
-            description: "Gallery items returned successfully",
+            description: "Gallery items or a count for count=1",
             content: {
               "application/json": {
                 schema: {
-                  type: "object",
-                  properties: {
-                    items: {
-                      type: "array",
-                      items: { $ref: "#/components/schemas/GalleryItem" },
+                  oneOf: [
+                    {
+                      type: "object",
+                      required: ["items"],
+                      properties: {
+                        items: { type: "array", items: { $ref: "#/components/schemas/GalleryItem" } },
+                      },
                     },
-                  },
+                    { $ref: "#/components/schemas/GalleryCount" },
+                  ],
                 },
               },
             },
@@ -559,28 +594,34 @@ export const openApiSpec = {
 
     "/api/homepage-images": {
       get: {
-        summary: "Get all homepage image uploads",
+        summary: "Get a page of homepage image uploads",
         tags: ["Gallery for Image uploads from Homepage"],
         description:
-          "Returns all homepage image uploads with metadata and signed URLs. Admin only.",
+          "Returns up to 50 homepage uploads with metadata and signed URLs. Undated uploads come first, followed by descending dates, using descending image IDs for ties. Use count=1 to count uploads without reading photos. Admin only.",
         security: [{ bearerAuth: [] }],
+        parameters: [photoCursorQuery, galleryCountQuery],
         responses: {
           "200": {
-            description: "Homepage images returned successfully",
+            description: "One page of homepage images or a count for count=1",
+            headers: photoCursorHeader,
             content: {
               "application/json": {
                 schema: {
-                  type: "object",
-                  properties: {
-                    items: {
-                      type: "array",
-                      items: { $ref: "#/components/schemas/HomepageImageItem" },
+                  oneOf: [
+                    {
+                      type: "object",
+                      required: ["items"],
+                      properties: {
+                        items: { type: "array", items: { $ref: "#/components/schemas/HomepageImageItem" }, maxItems: 50 },
+                      },
                     },
-                  },
+                    { $ref: "#/components/schemas/GalleryCount" },
+                  ],
                 },
               },
             },
           },
+          "400": invalidPhotoCursor,
           "401": {
             description: "Unauthorized",
             content: {
@@ -987,14 +1028,16 @@ export const openApiSpec = {
     
     "/api/user-gallery/sir-upload": {
       get: {
-        summary: "Get all inspection image attachments",
+        summary: "Get a page of inspection image attachments",
         tags: ["User Gallery"],
         description:
-          "Returns the inspection image attachments (JPEG, PNG, WebP) of active reports that are not archived, with resolved site names and signed S3 URLs, ordered by id descending. A steward receives the attachments of the reports that they submitted; an admin receives the attachments of every report. Hidden images go only to the report owner or an admin. The items have no storage_key. Requires an approved signed-in user: a signed-out caller gets 401 and an unapproved caller gets 403.",
+          "Returns up to 50 image attachments (JPEG, PNG, WebP) of active, unarchived reports, with site names and signed S3 URLs, ordered by descending ID. Stewards receive attachments from the reports they submitted. Approved admins can page through all matching reports. Hidden images go only to the report owner or an admin. Items have no storage_key.",
         security: [{ bearerAuth: [] }],
+        parameters: [photoCursorQuery],
         responses: {
           "200": {
-            description: "Gallery items returned successfully",
+            description: "One page of report gallery images",
+            headers: photoCursorHeader,
             content: {
               "application/json": {
                 schema: {
@@ -1003,12 +1046,14 @@ export const openApiSpec = {
                     items: {
                       type: "array",
                       items: { $ref: "#/components/schemas/GalleryItem" },
+                      maxItems: 50,
                     },
                   },
                 },
               },
             },
           },
+          "400": invalidPhotoCursor,
           "401": {
             description: "Unauthorized",
             content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
@@ -1270,7 +1315,7 @@ export const openApiSpec = {
       get: {
         summary: "List personal access tokens",
         tags: ["API tokens"],
-        description: "Newest first. Never returns a token, only its name, dates and last use. A signed-in Admin only; a token cannot call this route.",
+        description: "Newest first. Only the tokens that the caller made. Never returns a token, only its name, dates and last use. A signed-in Admin only; a token cannot call this route.",
         responses: {
           "200": {
             description: "The tokens",
@@ -1315,7 +1360,7 @@ export const openApiSpec = {
               },
             },
           },
-          "400": { description: "Check the after, limit and format values. Or the name or expiry date is not valid.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          "400": { description: "`The body must be JSON.`, `Give the token a name.`, or `Pick an expiry date within the next year.`", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
           "401": { description: "Sign in required.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
           "403": { description: "Not an Admin, or a token on a write method, an account page or a token route.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
         },
@@ -1326,7 +1371,7 @@ export const openApiSpec = {
       delete: {
         summary: "Revoke a personal access token",
         tags: ["API tokens"],
-        description: "Sets the revoke time. Revoking a token that is already revoked returns 200 again. A signed-in Admin only.",
+        description: "Sets the revoke time. Revoking a token that is already revoked returns 200 again. A signed-in Admin only, and only for a token that the caller made.",
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
         responses: {
           "200": {
@@ -1335,7 +1380,7 @@ export const openApiSpec = {
           },
           "401": { description: "Sign in required.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
           "403": { description: "Not an Admin, or a token on a write method, an account page or a token route.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
-          "404": { description: "Unknown dataset, or token not found.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          "404": { description: "Token not found. Also for a token that another Admin made.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
         },
       },
     },
@@ -1363,6 +1408,7 @@ export const openApiSpec = {
           },
           "401": { description: "Sign in required, or the token is expired or revoked.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
           "403": { description: "Not an Admin, or a token on a write method, an account page or a token route.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          "429": { description: "Too many requests. Wait a minute and try again.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
         },
       },
     },
@@ -1398,10 +1444,11 @@ export const openApiSpec = {
               "text/csv": { schema: { type: "string", description: "RFC 4180. The first line holds the column names. An empty page is an empty body." } },
             },
           },
-          "400": { description: "Check the after, limit and format values. Or the name or expiry date is not valid.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          "400": { description: "Check the after, limit and format values.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
           "401": { description: "Sign in required, or the token is expired or revoked.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
           "403": { description: "Not an Admin, or a token on a write method, an account page or a token route.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
-          "404": { description: "Unknown dataset, or token not found.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          "404": { description: "`Unknown dataset.` or `This dataset is not available on this server yet.`", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+          "429": { description: "Too many requests. Wait a minute and try again.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
         },
       },
     },

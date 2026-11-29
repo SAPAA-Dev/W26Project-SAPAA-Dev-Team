@@ -1,0 +1,111 @@
+---
+title: "US 10.0.4, 11.0.3, 11.0.4: Work Order Lifecycle"
+config:
+  theme: base
+  sequence:
+    actorMargin: 75
+    boxMargin: 12
+    diagramMarginX: 45
+    diagramMarginY: 30
+    messageMargin: 40
+    noteMargin: 16
+    mirrorActors: false
+    width: 190
+    height: 90
+  themeVariables:
+    background: "#ffffff"
+    primaryColor: "#69a8ef"
+    primaryBorderColor: "#333333"
+    primaryTextColor: "#111111"
+    actorBkg: "#69a8ef"
+    actorBorder: "#333333"
+    actorTextColor: "#111111"
+    actorLineColor: "#555555"
+    signalColor: "#333333"
+    signalTextColor: "#111111"
+    activationBkgColor: "#cdd3db"
+    activationBorderColor: "#cdd3db"
+    noteBkgColor: "#ffe344"
+    noteBorderColor: "#d4ba24"
+    noteTextColor: "#111111"
+    labelBoxBkgColor: "#ffffff"
+    labelBoxBorderColor: "#555555"
+    labelTextColor: "#111111"
+    loopTextColor: "#111111"
+    altBackground: "#ffffff"
+  themeCSS: |
+    .actor-line {
+      stroke-dasharray: 10 10 !important;
+      stroke-width: 1.25px !important;
+    }
+---
+sequenceDiagram
+    autonumber off
+    actor Admin
+    actor Volunteer
+    participant Page as v2 pages<br/>org/work-orders, work-orders
+    participant API as /api/v1 route()<br/>lib/api/v1/server/<br/>workOrders.ts, workClock.ts
+    participant DB as Supabase DB<br/>work_orders, site_conditions,<br/>work_order_assignments,<br/>work_order_time_entries
+    participant Bucket as Storage bucket<br/>site-condition-photos
+
+    Note over Admin,Bucket: Covers US 10.0.4, 11.0.3 and 11.0.4. route() checks that the caller is signed in and approved.<br/>The admin steps call requireAdmin(). The API uses the service-role client. RLS has no policy for these tables.
+
+    Admin->>Page: Create a work order with a site, a title, a target date and open conditions
+    Page->>API: POST /api/v1/org/work-orders
+    API->>API: createWorkOrder(): requireAdmin(), findSite(), check kind, date, hours and skills
+    API->>DB: rpc create_work_order(): insert work_orders and set the linked site_conditions<br/>to in_work_order in one transaction
+    alt A condition changed during the save
+        DB-->>API: PT409, the transaction rolls back
+        API-->>Page: 409, nothing saved
+    else Saved
+        API-->>Page: The new work order
+    end
+
+    alt Admin assigns people
+        Admin->>Page: Assign a person
+        Page->>API: POST /api/v1/org/work-orders/{id}/assignments
+        API->>DB: assignPerson(): order is open, insert work_order_assignments (assigned_by = admin)
+    else Order is open to everyone
+        Volunteer->>Page: Pick up the order
+        Page->>API: POST /api/v1/work-orders/{id}/pick
+        API->>DB: pickWorkOrder(): personIdOf() from person_logins, audience = everyone,<br/>insert work_order_assignments (assigned_by = null)
+    end
+
+    Volunteer->>Page: Open Work orders
+    Page->>API: GET /api/v1/work-orders
+    API->>DB: listOpenWorkOrders(): open orders for everyone, assigned orders that name the caller,<br/>orders with the caller's running clock. Archived and inactive sites are left out.
+    Volunteer->>Page: Clock in
+    Page->>API: POST /api/v1/work-orders/{id}/clock-in
+    API->>DB: clockIn(): order open, assignment not reported_done or confirmed,<br/>insert work_order_time_entries with the server time
+    Note over DB: The insert trigger check_work_order_time_entry locks the order row.<br/>A partial unique index allows one running clock for each user and order.
+    Volunteer->>Page: Clock out
+    Page->>API: POST /api/v1/work-orders/{id}/clock-out
+    API->>DB: clockOut(): set clocked_out_at on the caller's running entry
+
+    Volunteer->>Page: Report the work done with tasks, a note and an after photo
+    Page->>API: POST /api/v1/sites/{slug}/conditions/photo-url
+    API->>Bucket: createConditionPhotoUpload(): signed upload URL in the caller's folder
+    Page->>Bucket: PUT the photo with the signed URL
+    Page->>API: POST /api/v1/work-orders/{id}/report-done
+    API->>Bucket: reportWorkOrderDone(): signPhotoUrls() proves that the photo is stored
+    API->>DB: Set the caller's assignment to reported_done with the tasks, note and photo path
+    API-->>Page: reported_done. The order stays open.
+
+    Admin->>Page: Confirm and close
+    Page->>API: POST /api/v1/org/work-orders/{id}/close
+    API->>DB: closeWorkOrder(): no running clock, a reported_done row, every linked task checked
+    API->>Bucket: signPhotoUrls() proves that each after photo is stored
+    API->>DB: rpc close_work_order(close_order_id, actor_id)
+    Note over DB: One transaction under the order row lock: order closed,<br/>linked conditions resolved with the photo, assignments confirmed.
+    API-->>Page: closed
+
+    opt Admin reopens the order
+        Admin->>Page: Reopen
+        Page->>API: POST /api/v1/org/work-orders/{id}/reopen
+        API->>DB: reopenWorkOrder(): rpc reopen_work_order locks the order, sets confirmed<br/>assignments back to assigned and opens the order in one transaction
+    end
+    opt Admin deletes a closed order
+        Admin->>Page: Delete
+        Page->>API: DELETE /api/v1/org/work-orders/{id}
+        API->>DB: deleteWorkOrder(): rpc delete_work_order sets deleted_at and returns the conditions to reviewed.<br/>Time entries and assignments stay for the volunteer hours.
+    end

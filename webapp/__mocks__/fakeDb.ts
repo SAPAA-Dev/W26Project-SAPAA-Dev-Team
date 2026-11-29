@@ -5,6 +5,7 @@ export const calls: { table: string; op: string; steps: [string, unknown[]][] }[
 export const rpcCalls: { name: string; args: unknown }[] = [];
 const queues = new Map<string, Result[]>();
 export const signed = { fn: jest.fn() };
+export const removed = { fn: jest.fn() };
 
 export function queue(table: string, op: string, ...results: Result[]) {
   queues.set(`${table}:${op}`, [...(queues.get(`${table}:${op}`) ?? []), ...results]);
@@ -17,6 +18,7 @@ export function resetFake() {
   rpcCalls.length = 0;
   queues.clear();
   signed.fn.mockReset();
+  removed.fn.mockReset().mockResolvedValue({ data: [], error: null });
 }
 export const opsOf = (table: string, op: string) => calls.filter((c) => c.table === table && c.op === op);
 
@@ -55,5 +57,5 @@ export const fakeDb = () => ({
     const next = queues.get(`rpc:${name}`)?.shift() ?? { data: null, error: null };
     return Promise.resolve(next);
   },
-  storage: { from: () => ({ createSignedUrls: (...a: unknown[]) => signed.fn(...a) }) },
+  storage: { from: () => ({ createSignedUrls: (...a: unknown[]) => signed.fn(...a), remove: (...a: unknown[]) => removed.fn(...a) }) },
 });

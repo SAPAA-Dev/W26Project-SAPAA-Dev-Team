@@ -6,6 +6,7 @@ import { useListbox } from '@/hooks/useListbox';
 import { useRouter } from 'next/navigation';
 import { edmontonToday } from '@/lib/dates';
 import { fileChecksumCRC32 } from '@/utils/media/fileChecksum';
+import { PHOTO_UPLOAD_TYPES } from '@/utils/media/photoUploadTypes';
 import { getSitesOnline } from "@/utils/supabase/sites";
 import { getCurrentUserUid } from "@/utils/supabase/users";
 import { insertHomepageImageUpload } from "@/utils/supabase/media";
@@ -30,6 +31,9 @@ interface FileEntry {
   identifier: string;
   caption: string;
 }
+
+const PHOTO_TYPE_HINT = 'JPEG, PNG or WebP';
+const UNSUPPORTED_PHOTO = `Choose ${PHOTO_TYPE_HINT} images. Other file types were not added.`;
 
 function generateFilename(site: Site | null, date: string, who: string, identifier: string): string {
   const parts = [
@@ -95,8 +99,11 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
   });
 
   const addFiles = (newFiles: FileList | null) => {
-    if (!newFiles) return;
-    const imageFiles = Array.from(newFiles).filter((f) => f.type.startsWith("image/"));
+    if (!newFiles?.length) return;
+    const selection = Array.from(newFiles);
+    const imageFiles = selection.filter((file) => PHOTO_UPLOAD_TYPES.includes(file.type));
+    if (imageFiles.length < selection.length) setUploadError(UNSUPPORTED_PHOTO);
+    else setUploadError((current) => current === UNSUPPORTED_PHOTO ? null : current);
     if (imageFiles.length === 0) return;
     const newEntries = imageFiles.map(makeEntry);
     pendingFocusRef.current = 'site';
@@ -367,13 +374,13 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
                       browse files
                     </span>
                   </span>
-                  <span className="block text-xs text-text-muted mt-1">JPEG, PNG, HEIC supported</span>
+                  <span className="block text-xs text-text-muted mt-1">{PHOTO_TYPE_HINT}</span>
                 </button>
               )}
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept={PHOTO_UPLOAD_TYPES.join(',')}
                 multiple
                 className="hidden"
                 onChange={(event) => { addFiles(event.target.files); event.target.value = ''; }}
@@ -605,7 +612,7 @@ export default function UploadImages({ open, onClose, onUploaded }: { open?: boo
               {uploadError && (
                 <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-error-surface rounded-xl">
                   <AlertCircle className="w-4 h-4 text-error flex-shrink-0" />
-                  <p className="text-sm text-error">{uploadError}</p>
+                  <p role="alert" className="text-sm text-error">{uploadError}</p>
                 </div>
               )}
               {currentIndex < files.length - 1 && <button type="button" disabled={isSubmitting} onClick={carryForward} className="mb-3 w-full rounded-xl border border-brand-primary px-4 py-3 text-sm font-semibold text-brand-deep">Copy site, date and photographer to remaining photos</button>}

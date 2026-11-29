@@ -13,7 +13,7 @@ const PEEK = 163; // grabber + "N sites" header + the first full row, and a sliv
 const HALF = 0.55; // share of the sheet visible at half
 const GRAB = 22; // grabber strip height
 const SPRING = { type: 'spring', stiffness: 420, damping: 42, mass: 0.9 } as const;
-const ORDER: Detent[] = ['peek', 'half', 'full'];
+const ORDER: readonly [Detent, ...Detent[]] = ['peek', 'half', 'full'];
 
 /** Element height, kept current with a ResizeObserver (transforms don't count). */
 export function useHeight(ref: RefObject<HTMLElement | null>, enabled = true) {
@@ -94,7 +94,10 @@ export default function MapSheet({ mode, header, preview, children, top, onCover
       return;
     }
     const projected = y.get() + info.velocity.y * 0.18;
-    const nearest = ORDER.reduce((a, b) => (Math.abs(yFor(b) - projected) < Math.abs(yFor(a) - projected) ? b : a));
+    const nearest = ORDER.reduce(
+      (best, candidate) => (Math.abs(yFor(candidate) - projected) < Math.abs(yFor(best) - projected) ? candidate : best),
+      ORDER[0],
+    );
     go(nearest);
   };
 

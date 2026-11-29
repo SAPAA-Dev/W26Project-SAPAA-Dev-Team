@@ -2,6 +2,7 @@ jest.mock("next/server", () => ({
   NextResponse: {
     json: jest.fn((body, init) => ({
       status: init?.status ?? 200,
+      headers: new Headers(init?.headers),
       json: async () => body,
     })),
   },
@@ -10,6 +11,8 @@ jest.mock("next/server", () => ({
 import { GET } from "@/app/api/user-gallery/sir-upload/route";
 import { createClient, createServerSupabase } from "@/utils/supabase/server";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+
+const request = (query = "") => new Request(`http://localhost/api/user-gallery/sir-upload${query}`);
 
 jest.mock("@/utils/supabase/server", () => ({
   createClient: jest.fn(),
@@ -44,6 +47,7 @@ function attachment(
 ) {
   return {
     id,
+    cursor_id: id,
     response_id: responseId,
     question_id: "27",
     caption: "A photo",
@@ -72,21 +76,30 @@ function queryChain(result: { data: unknown; error: unknown }) {
     is: jest.fn(),
     eq: jest.fn(),
     in: jest.fn(),
-    order: jest.fn().mockResolvedValue(result),
+    order: jest.fn(),
+    lt: jest.fn(),
+    range: jest.fn().mockResolvedValue(result),
+    then: (resolve: (value: typeof result) => unknown) => Promise.resolve(result).then(resolve),
   };
   chain.select.mockReturnValue(chain);
   chain.is.mockReturnValue(chain);
   chain.eq.mockReturnValue(chain);
   chain.in.mockReturnValue(chain);
+  chain.order.mockReturnValue(chain);
+  chain.lt.mockReturnValue(chain);
   return chain;
 }
 
 function sitesChain(result: { data: unknown; error: unknown }) {
   const chain = {
     select: jest.fn(),
-    in: jest.fn().mockResolvedValue(result),
+    in: jest.fn(),
+    order: jest.fn(),
+    range: jest.fn().mockResolvedValue(result),
   };
   chain.select.mockReturnValue(chain);
+  chain.in.mockReturnValue(chain);
+  chain.order.mockReturnValue(chain);
   return chain;
 }
 
@@ -117,7 +130,7 @@ describe("GET /api/user-gallery/sir-upload", () => {
   it("(#369 AC3) returns 401 if user is not authenticated", async () => {
     mockGetUser.mockResolvedValue({ data: { user: null }, error: null });
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(401);
@@ -130,7 +143,7 @@ describe("GET /api/user-gallery/sir-upload", () => {
       error: { message: "Auth failed" },
     });
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(401);
@@ -143,7 +156,7 @@ describe("GET /api/user-gallery/sir-upload", () => {
       error: null,
     });
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(403);
@@ -165,7 +178,7 @@ describe("GET /api/user-gallery/sir-upload", () => {
     mockTables(attachments, sites);
     (getSignedUrl as jest.Mock).mockResolvedValueOnce("https://signed-url.example.com/file1.jpg");
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -205,12 +218,98 @@ describe("GET /api/user-gallery/sir-upload", () => {
       .mockResolvedValueOnce("https://signed-url.example.com/file1.jpg")
       .mockResolvedValueOnce("https://signed-url.example.com/file2.jpg");
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(200);
     expect(attachments.eq).not.toHaveBeenCalledWith("form_responses.user_id", expect.anything());
     expect(body.items).toHaveLength(2);
+  });
+
+  it("(#678) continues past 1,000 photos with the same visibility and owner filters on each page", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: steward }, error: null });
+    const rows = Array.from({ length: 1001 }, (_, index) =>
+      attachment(String(1001 - index), "42", steward.id, "207"),
+    );
+    const attachments = queryChain({ data: [], error: null });
+    let upperId = 1002;
+    attachments.lt.mockImplementation((_column: string, id: string) => {
+      upperId = Number(id);
+      return attachments;
+    });
+    attachments.range.mockImplementation(async (from: number, to: number) => ({
+      data: rows.filter((row) => Number(row.id) < upperId).slice(from, to + 1), error: null,
+    }));
+    const sites = sitesChain({ data: [{ id: "207", namesite: "Test site" }], error: null });
+    mockTables(attachments, sites);
+    let signing = 0;
+    let peakSigning = 0;
+    (getSignedUrl as jest.Mock).mockImplementation(async () => {
+      peakSigning = Math.max(peakSigning, ++signing);
+      await Promise.resolve();
+      signing--;
+      return "https://images.example.test/test.jpg";
+    });
+
+    let cursor: string | null = null;
+    const photos = [];
+    for (let offset = 0; offset < rows.length; offset += 50) {
+      const response: Response = await GET(request(cursor ? `?cursor=${cursor}` : ""));
+      const { items } = await response.json();
+      expect(response.status).toBe(200);
+      expect(items).toHaveLength(Math.min(50, rows.length - offset));
+      photos.push(...items);
+      cursor = response.headers.get("X-Next-Cursor");
+      if (offset + 50 < rows.length) expect(cursor).toBe(rows[offset + 49].id);
+    }
+
+    expect(cursor).toBeNull();
+    expect(photos.map((photo) => photo.id)).toEqual(rows.map((row) => row.id));
+    expect(photos.at(-1)).toMatchObject({ id: "1", site_name: "Test site" });
+    expect(attachments.range.mock.calls).toEqual(Array.from({ length: 21 }, () => [0, 50]));
+    expect(attachments.order.mock.calls).toEqual(Array.from({ length: 21 }, () => ["id", { ascending: false }]));
+    expect(attachments.is.mock.calls).toEqual(Array.from({ length: 21 }, () => ["form_responses.archived_at", null]));
+    expect(attachments.eq.mock.calls.filter(([name]) => name === "form_responses.is_active"))
+      .toEqual(Array.from({ length: 21 }, () => ["form_responses.is_active", true]));
+    expect(attachments.eq.mock.calls.filter(([name]) => name === "form_responses.user_id"))
+      .toEqual(Array.from({ length: 21 }, () => ["form_responses.user_id", steward.id]));
+    expect(getSignedUrl).toHaveBeenCalledTimes(1001);
+    expect(peakSigning).toBe(8);
+  });
+
+  it("(#678) uses the last source row for the cursor even when there are no signed items", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: admin }, error: null });
+    const rows = Array.from({ length: 51 }, (_, index) =>
+      attachment(String(100 - index), "42", steward.id, "207"),
+    );
+    const attachments = queryChain({ data: rows, error: null });
+    const sites = sitesChain({ data: [], error: null });
+    mockTables(attachments, sites);
+    (getSignedUrl as jest.Mock).mockRejectedValue(new Error("Signing unavailable"));
+    const errorLog = jest.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      const response = await GET(request());
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ items: [] });
+      expect(response.headers.get("X-Next-Cursor")).toBe("51");
+      expect(getSignedUrl).toHaveBeenCalledTimes(50);
+      expect(attachments.eq).not.toHaveBeenCalledWith("form_responses.user_id", expect.anything());
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+
+  it("(#678) returns 400 for a blank cursor before a gallery query", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: steward }, error: null });
+
+    const response = await GET(request("?cursor="));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "Invalid photo cursor" });
+    expect(createServerSupabase).not.toHaveBeenCalled();
+    expect(getSignedUrl).not.toHaveBeenCalled();
   });
 
   it("(#369 AC2) keeps the archived and deactivated report filters", async () => {
@@ -220,7 +319,7 @@ describe("GET /api/user-gallery/sir-upload", () => {
     const sites = sitesChain({ data: [], error: null });
     mockTables(attachments, sites);
 
-    await GET();
+    await GET(request());
 
     expect(attachments.is).toHaveBeenCalledWith("form_responses.archived_at", null);
     expect(attachments.eq).toHaveBeenCalledWith("form_responses.is_active", true);
@@ -240,7 +339,7 @@ describe("GET /api/user-gallery/sir-upload", () => {
     mockTables(attachments, sites);
     (getSignedUrl as jest.Mock).mockResolvedValueOnce("https://signed-url.example.com/hidden.jpg");
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -262,7 +361,7 @@ describe("GET /api/user-gallery/sir-upload", () => {
     mockTables(attachments, sites);
     (getSignedUrl as jest.Mock).mockResolvedValueOnce("https://signed-url.example.com/own-hidden.jpg");
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -290,7 +389,7 @@ describe("GET /api/user-gallery/sir-upload", () => {
     mockTables(attachments, sites);
     (getSignedUrl as jest.Mock).mockResolvedValueOnce("https://signed-url.example.com/own.jpg");
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -321,7 +420,7 @@ describe("GET /api/user-gallery/sir-upload", () => {
       .mockResolvedValueOnce("https://signed-url.example.com/file1.jpg")
       .mockRejectedValueOnce(new Error("S3 failed"));
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -339,11 +438,12 @@ describe("GET /api/user-gallery/sir-upload", () => {
     const sites = sitesChain({ data: [], error: null });
     mockTables(attachments, sites);
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(500);
-    expect(body).toEqual({ error: "Failed to fetch attachments" });
+    expect(body).toEqual({ error: "Failed to load gallery" });
+    expect(JSON.stringify(body)).not.toContain("Failed to fetch attachments");
   });
 
   it("returns 500 if sites query fails", async () => {
@@ -359,17 +459,18 @@ describe("GET /api/user-gallery/sir-upload", () => {
     });
     mockTables(attachments, sites);
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(500);
-    expect(body).toEqual({ error: "Failed to fetch sites" });
+    expect(body).toEqual({ error: "Failed to load gallery" });
+    expect(JSON.stringify(body)).not.toContain("Failed to fetch sites");
   });
 
   it("returns 500 on unexpected exception", async () => {
     mockGetUser.mockRejectedValue(new Error("Unexpected auth crash"));
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(500);

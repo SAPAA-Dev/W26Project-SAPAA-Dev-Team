@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { X, MapPin, Save, Pencil, Search, Eye, EyeOff } from "lucide-react";
 import { County, ProtectedAreaChoice } from "@/utils/supabase/sites";
+import { MAX_SITE_NAME_LENGTH } from "@/lib/sites/name";
 import ProtectedAreaField from "./ProtectedAreaField";
 
 interface EditSiteModalProps {
@@ -97,6 +98,7 @@ export default function EditSiteModal({
             <input
               data-testid="edit-site-name-input"
               type="text"
+              maxLength={MAX_SITE_NAME_LENGTH}
               className="w-full px-4 py-3 bg-page-cream border-2 border-brand-sage rounded-xl text-text-primary placeholder:text-text-muted classic-field-focus focus:border-brand-primary transition-all"
               placeholder="Enter site name"
               value={namesite}

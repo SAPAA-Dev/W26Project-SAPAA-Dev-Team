@@ -449,7 +449,7 @@ export interface ConditionFilter {
 /** US 10.0.3: what an admin may change on review. */
 export interface ConditionReviewInput {
   severity?: ConditionSeverity | null;
-  status?: ConditionStatus;
+  status?: Exclude<ConditionStatus, 'in_work_order'>;
 }
 
 export type WorkOrderKind = 'repair' | 'standing' | 'education';
@@ -566,6 +566,7 @@ export interface WorkPartySignUp {
 export interface OrganizationWorkParties {
   schedulableOrderIds: number[];
   parties: WorkParty[];
+  hasOrganizationAdminAccess?: boolean;
 }
 
 export interface WorkPartyScheduleOptions {

@@ -108,9 +108,9 @@ const homePageItemsForUser = [
 function mockFetchSuccess(items = mockGalleryItems) {
   (global.fetch as jest.Mock).mockImplementation((url: string) => {
     if (url.includes("/api/user-gallery/homepage-upload")) {
-      return Promise.resolve({ ok: true, json: async () => ({ items: homePageItemsForUser }) });
+      return Promise.resolve({ ok: true, headers: new Headers(), json: async () => ({ items: homePageItemsForUser }) });
     }
-    return Promise.resolve({ ok: true, json: async () => ({ items }) });
+    return Promise.resolve({ ok: true, headers: new Headers(), json: async () => ({ items }) });
   });
 }
 
@@ -124,6 +124,71 @@ describe("UserGalleryPage", () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it("(#678) can continue an empty report page and retry without losing the current search", async () => {
+    const nextPage = "/api/user-gallery/sir-upload?cursor=500";
+    const matched = { ...mockGalleryItems[0], identifier: "Wetland marker", caption: "Frost on the marker" };
+    let nextAttempts = 0;
+    (global.fetch as jest.Mock).mockImplementation(async (url: string) => {
+      if (url === nextPage && nextAttempts++ === 0) {
+        return { ok: false, status: 503, json: async () => ({ error: "Gallery unavailable" }) };
+      }
+      const headers = new Headers(url === "/api/user-gallery/sir-upload" ? { "X-Next-Cursor": "500" } : {});
+      return { ok: true, headers, json: async () => ({
+        items: url === nextPage ? [matched] : url.endsWith("homepage-upload") ? homePageItemsForUser : [],
+      }) };
+    });
+    render(<GalleryPage />);
+
+    const more = await screen.findByRole("button", { name: "Load more images" });
+    expect(screen.getByText("Search applies to images loaded so far.")).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText(/search by site/i), { target: { value: "Wetland marker" } });
+    expect(screen.getByText("No matching images loaded.")).toBeInTheDocument();
+
+    fireEvent.click(more);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load more images. Try again.");
+    expect(screen.getByPlaceholderText(/search by site/i)).toHaveValue("Wetland marker");
+    fireEvent.change(screen.getByPlaceholderText(/search by site/i), { target: { value: "Broken Tree Trunk" } });
+    expect(screen.getByRole("img", { name: "Broken Tree Trunk" })).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText(/search by site/i), { target: { value: "Wetland marker" } });
+    fireEvent.click(screen.getByRole("button", { name: "Load more images" }));
+
+    expect(await screen.findByRole("img", { name: "Wetland marker" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load more images" })).not.toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledTimes(4);
+    expect(global.fetch).toHaveBeenNthCalledWith(3, nextPage);
+    expect(global.fetch).toHaveBeenNthCalledWith(4, nextPage);
+  });
+
+  it.each([401, 403])("(#678) clears loaded cards and an open preview when continuation returns %i", async (status) => {
+    const photo = { ...mockGalleryItems[0], identifier: "North trail photo" };
+    let finishContinuation!: (response: Response) => void;
+    const continuation = new Promise<Response>((resolve) => { finishContinuation = resolve; });
+    (global.fetch as jest.Mock).mockImplementation(async (url: string) => {
+      if (url === "/api/user-gallery/sir-upload?cursor=500") return continuation;
+      const isReport = url === "/api/user-gallery/sir-upload";
+      return {
+        ok: true,
+        headers: new Headers(isReport ? { "X-Next-Cursor": "500" } : {}),
+        json: async () => ({ items: isReport ? [photo] : homePageItemsForUser }),
+      };
+    });
+    render(<GalleryPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Load more images" }));
+    fireEvent.click(screen.getByRole("img", { name: "North trail photo" }));
+    expect(screen.getByText(photo.filename)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Broken Tree Trunk" })).toBeInTheDocument();
+    finishContinuation(new Response(null, { status }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Access to the image gallery was denied.");
+    expect(screen.queryByText(photo.filename)).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "North trail photo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Broken Tree Trunk" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load more images" })).not.toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledTimes(3);
   });
 
   it("renders all uploaded image cards after fetch", async () => {
@@ -203,7 +268,7 @@ describe("UserGalleryPage", () => {
 
   it("shows empty state when API returns no images", async () => {
     (global.fetch as jest.Mock).mockImplementation(() =>
-      Promise.resolve({ ok: true, json: async () => ({ items: [] }) })
+      Promise.resolve({ ok: true, headers: new Headers(), json: async () => ({ items: [] }) })
     );
     render(<GalleryPage />);
 

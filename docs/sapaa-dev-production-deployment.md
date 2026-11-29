@@ -3,6 +3,57 @@
 The original pipeline verification is dated **October 31, 2026**. For the current check,
 see the record below. This guide describes the SAPAA Dev web app.
 
+Desk-checked on **November 27, 2026** against `sprint-5` at `a1b9c2ec`
+([#564](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/564)): the workflow triggers,
+the environment variables, the migration order and the commands below match the code. To install SAPAA
+on new accounts, use the [deployment manual](Deployment-manual.md). A release by a person who did not
+write this guide is still needed to confirm the Vercel and Supabase steps.
+
+## Use this runbook
+
+**When to use it:** to release reviewed code from course `main` to the stable production website, to
+apply production database migrations for a release, to roll back a release, or to restore the database.
+
+**Access you need:**
+
+| Step | Access |
+| --- | --- |
+| Push course `prod` and check CI and the release sync | Course repository, with permission to push `prod` |
+| Apply migrations and take a backup | Production Supabase project (dashboard SQL editor), and the database password from the team's approved credential store |
+| Promote or roll back a build | SAPAA Dev Vercel project, with permission to promote |
+| Change the release sync credentials (not needed for each release) | SAPAA-Dev GitHub App settings and course repository Actions settings |
+
+**Before you start:** the release changes are reviewed and merged into course `main`, CI passes on
+`main`, and you know which migrations the release needs. For Sprint 5, the list is in the
+[Sprint 5 draft release notes](sprint-5-release.md#migration-prerequisite).
+
+**Steps:**
+
+1. Check the stable domain and record the deployment that serves it now
+   ([November 17 deployment check](#november-17-deployment-check)). This is the rollback target.
+2. Run the release checks on the release commit ([section 5](#5-get-and-test-the-release-source)).
+3. Check the Vercel environment variables ([section 4](#4-environment-variables)).
+4. Take a database backup ([section 11, backups](#backups-and-restore-g07-backup-part)).
+5. Apply the missing migrations in order
+   ([Production database migrations](contributing.md#production-database-migrations)).
+6. Push course `prod`, check CI and the release sync, then promote the staged build
+   ([section 6](#6-set-up-and-use-the-release-pipeline)).
+7. Check the stable website ([section 7](#7-check-the-stable-production-website)) and record the
+   release in the sprint release record.
+
+**Rollback:** [section 10](#10-roll-back-a-release) for the code, and the
+[restore procedure](#restore-procedure) for the database.
+
+**Escalation:**
+
+| Problem | Contact |
+| --- | --- |
+| CI or the release sync fails, the runner is offline, or a migration fails | The team that owns Platform / CI/CD / releases this sprint ([ownership areas](project-management.md#ownership-areas)) |
+| A schema question before a migration | The Green schema reviewers ([issue #183](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/183)) |
+| Vercel promotion, Vercel settings or production environment values | The production release owner (the client) and the deployment owner |
+| A restore, or a decision about data loss | The client. Do not restore without the client's approval. |
+| The Cybera runner is offline | A repository admin (**Settings → Actions → Runners**). See the [runner audit](sprint-4-review.md#workflow-and-runner-audit). |
+
 ## November 17 deployment check
 
 The [stable SAPAA Dev app](https://w26-project-sapaa-dev-team.vercel.app/login) responded to
@@ -36,9 +87,60 @@ and the [deployed acceptance plan](test-plan.md#deployed-acceptance-plan).
 | Vercel | [sapaa-devs-projects / w26-project-sapaa-dev-team](https://vercel.com/sapaa-devs-projects/w26-project-sapaa-dev-team) | Builds and production releases |
 | Team service email | `devteams@sapaastewards.com` | Team service account; use the team's approved sign-in method |
 | Supabase organization | `CMPUT401 SAPAA` | Database and authentication management |
-| Supabase project | [CMPUT401 SAPAA Proof of Concept](https://supabase.com/dashboard/project/yizmvkfkgahyoqeznvki) | The shared production database, Auth, and Storage |
+| Supabase project | [CMPUT401 SAPAA Proof of Concept](https://supabase.com/dashboard/project/yizmvkfkgahyoqeznvki) | The shared production database, Auth, and Storage. Which migrations it has is [not confirmed](#production-migration-state-is-not-confirmed). |
 | Protomaps | `devteams@sapaastewards.com` | Production map key, named **SAPAA Dev production** |
 | Production website | [w26-project-sapaa-dev-team.vercel.app](https://w26-project-sapaa-dev-team.vercel.app) | Stable user address |
+
+### Production migration state is not confirmed
+
+**Status on November 28, 2026: not confirmed.** This runbook and [winter-handoff.md](winter-handoff.md#where-the-poc-runs)
+said different things about the "CMPUT401 SAPAA Proof of Concept" project that is named above as the shared
+production database. This runbook said that `api_tokens` and the person tables exist there. The handoff said
+that the PoC migrations are not applied to production. Nobody has read the production migration list, so both
+documents now say that the state is unknown ([#698](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/698)).
+Do not use either statement to decide what to apply or what to promote. The production screenshots of
+November 25 show organization tools, which need PoC tables, but a screenshot is not a migration list.
+
+**Owner of the check:** Chris Lamers (`lamersc`), the deployment owner. He reads the production project
+(read-only, in the Supabase SQL editor) and writes the result in #698. Until then the answer is "unknown".
+
+Run these two queries on the production project. They change nothing.
+
+```sql
+select to_regclass('public.organizations') is not null as organizations,
+       to_regclass('public.organization_admins') is not null as organization_admins,
+       to_regclass('public.site_assets') is not null as site_assets,
+       to_regclass('public.api_tokens') is not null as api_tokens,
+       to_regclass('public.person_report_credits') is not null as person_report_credits,
+       to_regclass('public.work_orders') is not null as work_orders,
+       to_regclass('public.volunteer_certificates') is not null as volunteer_certificates,
+       to_regclass('public.work_parties') is not null as work_parties;
+
+select version, name from supabase_migrations.schema_migrations
+where version >= '20261102000000' order by version;
+```
+
+A person applies these files by hand in the SQL editor, and a hand-applied file may not be in
+`schema_migrations`. If a table in the first query exists, count its migration as applied even when the
+second query does not list it. `people` is not a test: `20261004000000_create_user_model.sql` (step 3 of the
+[migration order](contributing.md#order)) already uses it. Check these files, which are PoC only. A `true` in the first
+query for any of the tables, or a row from the second query, means that the file was applied to production:
+
+| File | What to look for |
+| --- | --- |
+| `20261102000000_create_poc_sites_assets_conditions.sql` | `organizations`, `organization_admins`, `site_assets`, `site_conditions` (the file says never to run it on production) |
+| `20261106010000_create_work_order_time_entries.sql` | `work_order_time_entries` |
+| `20261107000100_create_api_tokens.sql` | `api_tokens` (also decides if the read-only API fails with an error and not with access, see [#559](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/559)) |
+| `20261108000000_person_identity.sql`, `20261108000100_person_profile.sql`, `20261108000200_membership_admin.sql`, `20261109000000_person_frank_answers.sql`, `20261110000000_person_review_fixes.sql`, `20261111000000_approve_membership_atomically.sql` | `person_emails`, `person_phones`, `person_logins`, `person_identity_log`, `person_terms_acceptances`, `person_report_credits` |
+| `20261110010000_create_certification_types.sql` | `certification_types` |
+| `20261112010000_create_work_parties.sql`, `20261117000000_work_party_role_signups.sql` | `work_parties`, `work_party_roles`, `work_party_role_certificates` |
+| `20261113010000_work_order_assignments.sql`, `20261113020000_work_order_soft_delete.sql`, `20261113030000_close_work_order_atomically.sql`, `20261113040000_delete_work_order_atomically.sql` | `work_orders`, `work_order_assignments` |
+| `20261114020000_create_volunteer_certificates.sql`, `20261114030000_review_volunteer_certificates.sql`, `20261114040000_allow_certificate_deletion.sql` | `volunteer_certificates` |
+| `20261120173041_remove_unlinked_organization.sql`, `20261120183510_rename_organization.sql`, `20261120200000_update_site_asset.sql`, `20261126000000_retry_site_photo_guard_lock.sql`, `20261127020000_record_organization_history.sql` (when it is on `sprint-5`) | The functions that the file names say, in `pg_proc` |
+
+Write the result in #698 as a list of files: applied, not applied, or not checked. After that, update this
+section, [winter-handoff.md](winter-handoff.md#where-the-poc-runs), the [Security Checklist](Deployment-manual.md#security-checklist)
+and [#619](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/issues/619) to the confirmed state.
 
 GitHub organizations are not shared login usernames. Sign in with your own GitHub account that has repository access. Supabase organization membership, Vercel membership, and app admin approval are separate permissions.
 
@@ -58,6 +160,19 @@ Course main → course prod → CI passes → SAPAA-Dev main
 
 Vercel tracks SAPAA-Dev **main**. **Auto-assign Custom Production Domains is disabled**, as verified in Settings → Environments → Production on October 31. A new build must be promoted before it changes the stable website. The existing live deployment stays in place while the next build runs.
 
+**How the tests gate a release.** `.github/workflows/sapaa-dev-release.yaml` runs only when the
+**CI** workflow finishes with `success` for a push to course `prod`. CI runs the type check, Jest with
+the coverage thresholds (`npm run test:ci`), the production build, lint with `--max-warnings 0`, the
+docs build and the Git hook and sync tests. If one job fails, nothing is copied to SAPAA-Dev and
+Vercel builds nothing. Cypress (`e2e.yaml`) runs on pull requests into `main` and `release`, not on
+`prod`. Migrations are never run by a workflow.
+
+**Why promotion is manual.** It is the client's decision
+([ADR-036](architecture-decisions.md#adr-036-sapaa-dev-release-pipeline-with-manual-promotion),
+October 31, 2026). Frank wants one production link, and he decides what goes live. There is one live
+Supabase project and no staging database, so a build that passes CI can still change real data.
+The staged build lets him check it before users see it.
+
 The sync workflow was merged to course `main` in [PR #345](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/345). The restricted App and Actions credentials are configured. The first hosted run was blocked before tests by the course account billing settings. The owner selected the existing self-hosted runner for CI and release sync. PR #347 merged that configuration. The first complete prod CI and automatic sync passed at `719470e3`; Vercel reported its build complete. The same deployment was then promoted in Brave and checked on the stable address; see the release record below. See section 6 for setup and release checks. A push to course `main` alone is not a release. The course repository is private: use a GitHub account with course access for its links. SAPAA-Dev and Vercel access are separate.
 
 ### Release verification — October 31, 2026
@@ -76,7 +191,16 @@ This record describes one checked release. For the next release, repeat section 
 
 ### Current release state — November 3, 2026
 
-Course `prod` is still at `719470e3`. No release ran after the one above: the newest **Stage SAPAA Dev release** run is [41251999586](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/41251999586). Course `main` has one later commit, `7934e449`, which changes only documents ([PR #348](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/348)). The go-live fixes in [PR #355](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/355) are in review against `main` and are not released. The proof of concept ([PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356)) is on `sprint-4` only, not on `main`.
+At the time of this check, course `prod` was at `719470e3` and the newest **Stage SAPAA Dev release**
+run was [41251999586](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/actions/runs/41251999586).
+Course `main` was at the documentation commit `7934e449`
+([PR #348](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/348)), and the proof of
+concept ([PR #356](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/356)) was on `sprint-4`.
+
+The go-live fixes in [PR #355](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/355)
+merged into `main` later on November 3. The [November 17 deployment check](#november-17-deployment-check)
+records the staged build at `eb8dd203`, which includes that merge. The source SHA serving the
+stable domain still needs confirmation.
 
 The setup screenshots later in this guide show queued or empty states on purpose. Use the linked successful runs above as the completed CI and sync evidence. The production screenshot below proves the final domain and source check. A completed build alone does not prove that the stable production address changed.
 
@@ -151,6 +275,7 @@ Open **Settings → Environment Variables**. Use the existing team credentials. 
 | `AWS_SECRET_ACCESS_KEY` | Matching AWS credential | Server only |
 | `AWS_REGION` | Region of the existing bucket | Server configuration |
 | `AWS_S3_BUCKET_NAME` | Existing team bucket | Server configuration |
+| `SITE_URL` (optional) | The stable production address, `https://w26-project-sapaa-dev-team.vercel.app` | Server configuration. The sign-in callback uses it for its redirect origin. Without it, the app uses the forwarded host. |
 
 Check **Production** scope. Check **Preview** scope if previews use these integrations. Never add a secret with a `NEXT_PUBLIC_` prefix. AWS access key IDs are not AWS console login usernames. This release did not verify an AWS console username; obtain console access from the AWS account owner.
 
@@ -185,13 +310,13 @@ Check that the intended course branches are included:
 
 ```sh
 git merge-base --is-ancestor origin/main HEAD
-git merge-base --is-ancestor origin/sprint-4 HEAD
+git merge-base --is-ancestor origin/sprint-5 HEAD
 git log -5 --oneline
 ```
 
 Exit code zero means the named branch is an ancestor. If a check fails, integrate and review the missing changes before release. Do not copy selected map files without their shared parsers, authorization checks, tests, and API callers.
 
-Since November 2, `sprint-4` holds the proof of concept (PR #356). Its migration, `20261102000000_create_poc_sites_assets_conditions.sql`, is for the proof of concept Supabase project only. The US 9.0.4 migration `20261110010000_create_certification_types.sql` depends on it and is also for the proof of concept project only. These migrations must not run on the production project, so production does not have the proof of concept tables. Check this before a release that includes `sprint-4`.
+Since November 2, the sprint branches hold the proof of concept (PR #356). Its migration, `20261102000000_create_poc_sites_assets_conditions.sql`, is for the proof of concept Supabase project only. The US 9.0.4 migration `20261110010000_create_certification_types.sql` depends on it and is also for the proof of concept project only. These migrations must not run on the production project, so production does not have the proof of concept tables. Check this before each release. In the [migration order](contributing.md#order), each proof of concept file has a dash (-) in the Step column.
 
 The US 5.0.6 branch adds `20261106000000_create_access_requests.sql`. It creates the access-request tables and the active terms version. A release that includes the access-request code needs this migration in production first. A human applies it in the Supabase dashboard (see [Contributing: Production database migrations](contributing.md#production-database-migrations)).
 
@@ -374,7 +499,7 @@ For a repeatable browser check, use Brave Developer Tools → Performance. Recor
 4. Verify the stable domain, source commit, and affected pages again.
 5. Keep the failing commit for diagnosis; do not rewrite shared Git history.
 
-A code rollback does not undo database writes, account changes, file uploads, or schema changes. This release uses existing tables and does not require a production migration. Proposed future SQL changes need human review and application under the repository database rules.
+A code rollback does not undo database writes, account changes, file uploads, or schema changes. Before you roll back across a migration, check that the earlier build works with the new schema. Most migrations add tables, columns and functions. `20261125000000_unique_gpx_track_storage_path.sql` deletes repeated GPX track rows, and only a backup brings them back. SQL changes need human review and application under the repository database rules.
 
 ## 11. Data location, organization isolation, and backups (G02, G05–G07)
 
@@ -393,7 +518,7 @@ deployed. None of the four items is met yet.
 
 Not verified:
 
-- Which S3 bucket the Vercel **production** environment uses. The app's tables (`people`, `api_tokens`, `person_report_credits`) exist only in `yizmvkfkgahyoqeznvki`, which matches section 2, and the deployed `/api/v1/data` reads `api_tokens` from it (November 20, 2026). The local Vercel CLI is not signed in to the `sapaa-devs-projects` team, and environment values were not read. Next step: the deployment owner checks `NEXT_PUBLIC_SUPABASE_URL` and `AWS_S3_BUCKET_NAME` in Vercel without copying their secret values.
+- Which S3 bucket the Vercel **production** environment uses. On November 20, 2026 the team reported that the app's tables (`people`, `api_tokens`, `person_report_credits`) exist only in `yizmvkfkgahyoqeznvki`, and that the deployed `/api/v1/data` reads `api_tokens` from it. Nobody has read the migration list of that project, so this is [not confirmed](#production-migration-state-is-not-confirmed). The local Vercel CLI is not signed in to the `sapaa-devs-projects` team, and environment values were not read. Next step: the deployment owner checks `NEXT_PUBLIC_SUPABASE_URL` and `AWS_S3_BUCKET_NAME` in Vercel without copying their secret values.
 - The Auth email sender (SMTP), Protomaps tiles, GitHub and any other outside processor. Next step: list each processor, what personal data it receives, and its region.
 
 To keep server processing in Canada, the deployment owner can set the Vercel function region to

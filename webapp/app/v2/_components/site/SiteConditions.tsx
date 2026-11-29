@@ -28,6 +28,7 @@ const PLAIN_STYLE = { version: 8 as const, sources: {}, layers: [{ id: 'backgrou
 
 const when = (iso: string) => formatDate(iso, 'medium', { includeTime: true });
 const pinLabel = (c: SiteCondition) => `${CATEGORY_LABEL[c.category]} pin, ${when(c.observedAt)}`;
+const conditionRowId = (id: number) => `site-condition-${id}`;
 
 /** One marker per condition, so two reports at one visit show as two pins (US 10.0.2). */
 function ConditionsMap({ conditions }: { conditions: SiteCondition[] }) {
@@ -51,7 +52,9 @@ function ConditionsMap({ conditions }: { conditions: SiteCondition[] }) {
           const el = document.createElement('button');
           el.type = 'button';
           el.setAttribute('aria-label', pinLabel(c));
-          el.className = `size-5 rounded-full border-2 border-white shadow ${c.severity === 'high' ? 'bg-[var(--clay)]' : 'bg-[var(--accent)]'}`;
+          el.setAttribute('aria-controls', conditionRowId(c.id));
+          el.addEventListener('click', () => document.getElementById(conditionRowId(c.id))?.focus());
+          el.className = `size-5 cursor-pointer rounded-full border-2 border-white shadow ${c.severity === 'high' ? 'bg-[var(--clay)]' : 'bg-[var(--accent)]'}`;
           new Marker({ element: el }).setLngLat([c.longitude, c.latitude]).addTo(map);
           bounds.extend([c.longitude, c.latitude]);
         }
@@ -85,6 +88,10 @@ export default function SiteConditions({ slug }: { slug: string }) {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const set = (patch: Partial<typeof EMPTY>) => setForm((f) => ({ ...f, ...patch }));
+  const pinAria = {
+    'aria-invalid': errors.pin ? true : undefined,
+    'aria-describedby': errors.pin ? 'cond-pin-error' : undefined,
+  };
   const name = form.name || me.data?.person?.name || '';
   const list = conditions.data ?? [];
 
@@ -173,13 +180,19 @@ export default function SiteConditions({ slug }: { slug: string }) {
           <div className="mt-3"><ConditionsMap conditions={list} /></div>
           <ul className={`${card} mt-3 divide-y divide-[var(--line)]`}>
             {list.map((c) => (
-              <li key={c.id} className="flex items-center gap-3 p-3">
+              <li
+                key={c.id}
+                id={conditionRowId(c.id)}
+                aria-labelledby={`${conditionRowId(c.id)}-title`}
+                tabIndex={-1}
+                className="flex items-center gap-3 p-3"
+              >
                 {c.photoUrl && (
                   // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed URL, not a build-time asset
                   <img src={c.photoUrl} alt={`Photo of ${CATEGORY_LABEL[c.category].toLowerCase()}`} className="size-14 shrink-0 rounded-[var(--radius-m)] object-cover" />
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{CATEGORY_LABEL[c.category]}</p>
+                  <p id={`${conditionRowId(c.id)}-title`} className="font-semibold">{CATEGORY_LABEL[c.category]}</p>
                   <p className="text-sm text-[var(--ink-2)]">
                     Reported{c.reportedBy && ` by ${c.reportedBy}`}{c.severity && ` · ${c.severity} severity`} · {when(c.observedAt)}
                   </p>
@@ -241,13 +254,13 @@ export default function SiteConditions({ slug }: { slug: string }) {
             {locating && <p role="status" className="text-sm text-[var(--ink-2)]">{locating}</p>}
             <div className="grid grid-cols-2 gap-3">
               <Field id="cond-lat" label="Latitude">
-                <input {...fieldAria('cond-lat')} aria-invalid={errors.pin ? true : undefined} inputMode="decimal" className={`${inputCls} min-h-12`} value={form.lat} onChange={(e) => set({ lat: e.target.value })} />
+                <input {...fieldAria('cond-lat')} {...pinAria} inputMode="decimal" className={`${inputCls} min-h-12`} value={form.lat} onChange={(e) => set({ lat: e.target.value })} />
               </Field>
               <Field id="cond-lng" label="Longitude">
-                <input {...fieldAria('cond-lng')} aria-invalid={errors.pin ? true : undefined} inputMode="decimal" className={`${inputCls} min-h-12`} value={form.lng} onChange={(e) => set({ lng: e.target.value })} />
+                <input {...fieldAria('cond-lng')} {...pinAria} inputMode="decimal" className={`${inputCls} min-h-12`} value={form.lng} onChange={(e) => set({ lng: e.target.value })} />
               </Field>
             </div>
-            {errors.pin && <p className="text-sm font-semibold text-[var(--clay-ink)]">{errors.pin}</p>}
+            {errors.pin && <p id="cond-pin-error" role="alert" className="text-sm font-semibold text-[var(--clay-ink)]">{errors.pin}</p>}
           </fieldset>
 
           <Field id="cond-photo" label="Photo" hint={photo ? photo.name : 'Take a photo or choose one.'}>

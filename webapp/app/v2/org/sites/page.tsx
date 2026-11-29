@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { api } from '@/lib/api/v1/client';
+import { MAX_SITE_NAME_LENGTH } from '@/lib/sites/name';
 import { invalidate, useApi } from '@/app/v2/_lib/useApi';
 import { PageHeader, SectionTitle, btn, card, ErrorState, Field, fieldAria, inputCls, tabBarPadding } from '@/app/v2/_components/flows/ui';
 import { siteHref } from '@/app/v2/_components/sites/ui';
@@ -95,7 +96,7 @@ export default function OrgSitesPage() {
                   {...fieldAria('site-name', nameError, 'hint')}
                   className={`${inputCls} min-h-12`}
                   value={name}
-                  maxLength={200}
+                  maxLength={MAX_SITE_NAME_LENGTH}
                   onChange={(e) => setName(e.target.value)}
                 />
               </Field>

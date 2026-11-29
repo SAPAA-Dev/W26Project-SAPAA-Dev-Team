@@ -1,12 +1,14 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import AccountManagementPage from '../../app/admin/account-management/page';
+import type { AccountFormData } from '../../app/admin/account-management/components/AccountDetailsModal';
 import * as adminActions from '../../utils/admin-actions';
 
 // Mock next/router
 jest.mock('next/navigation', () => ({
   useRouter: jest.fn(),
 }));
+jest.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: '1' } }) }));
 
 // Mock admin actions
 jest.mock('../../utils/admin-actions', () => ({
@@ -25,12 +27,14 @@ jest.mock('next/image', () => function MockImage(props: React.ImgHTMLAttributes<
 // Mock components
 jest.mock('../../app/admin/AdminNavBar', () => function MockAdminNavBar() { return <div>AdminNavBarMock</div>; });
 jest.mock('../../components/ProtectedRoute', () => function MockProtectedRoute({ children }: { children: React.ReactNode }) { return <div>{children}</div>; });
-jest.mock('../../app/admin/account-management/components/AccountDetailsModal', () => function MockAccountDetailsModal({ user, onClose, onDelete }: { user: { id: string } | null; onClose: () => void; onDelete: (id: string) => void }) {
+jest.mock('../../app/admin/account-management/components/AccountDetailsModal', () => function MockAccountDetailsModal({ user, ownAccount, onClose, onDelete, onSave }: { user: { id: string } | null; ownAccount?: boolean; onClose: () => void; onDelete: (id: string) => void; onSave: (data: AccountFormData) => void }) {
   return (
   <div>
     <div>AccountDetailsModalMock</div>
+    {ownAccount && <div>Own account controls</div>}
     <button onClick={onClose}>Close Modal</button>
     {user && <button onClick={() => onDelete(user.id)}>Delete User</button>}
+    {!user && <button onClick={() => onSave({ email: 'new@example.test', role: 'steward' })}>Save Changes</button>}
   </div>
   );
 });
@@ -432,7 +436,7 @@ describe('AccountManagementPage', () => {
       });
     });
 
-    it('opens edit user modal when user is clicked', async () => {
+    it('(#671) opens the edit modal with own-account controls for the signed-in admin', async () => {
       render(<AccountManagementPage />);
       await waitFor(() => {
         expect(screen.getByText('admin@example.com')).toBeInTheDocument();
@@ -443,6 +447,7 @@ describe('AccountManagementPage', () => {
 
       await waitFor(() => {
         expect(screen.getByText('AccountDetailsModalMock')).toBeInTheDocument();
+        expect(screen.getByText('Own account controls')).toBeInTheDocument();
       });
     });
 
@@ -513,6 +518,27 @@ describe('AccountManagementPage', () => {
   });
 
   describe('Error Handling', () => {
+    it('(F010c #502 failure) closes the form and reloads the list when dispatch is unconfirmed', async () => {
+      const alertSpy = jest.spyOn(window, 'alert').mockImplementation();
+      const emailDispatchWarning = 'SAPAA could not confirm whether the verification email was sent. Ask the recipient to check their inbox and spam folder.';
+      jest.mocked(adminActions.addUser).mockResolvedValueOnce({ success: true, emailDispatchWarning });
+
+      try {
+        render(<AccountManagementPage />);
+        fireEvent.click(await screen.findByRole('button', { name: /Add User/i }));
+        fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+        await waitFor(() => {
+          expect(alertSpy).toHaveBeenCalledTimes(1);
+          expect(alertSpy).toHaveBeenCalledWith(`The account was added. ${emailDispatchWarning}`);
+          expect(screen.queryByText('AccountDetailsModalMock')).not.toBeInTheDocument();
+          expect(adminActions.getAllUsers).toHaveBeenCalledTimes(2);
+        });
+      } finally {
+        alertSpy.mockRestore();
+      }
+    });
+
     it('shows error alert when adding user fails', async () => {
       const alertSpy = jest.spyOn(window, 'alert').mockImplementation();
       (adminActions.addUser as jest.Mock).mockResolvedValue({

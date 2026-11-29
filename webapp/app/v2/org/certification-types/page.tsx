@@ -6,6 +6,7 @@ import { ArrowLeft, Loader2 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api/v1/client';
 import type { CertificationType, OrganizationCertificationTypes } from '@/lib/api/v1/types';
 import { PageHeader, SectionTitle, btn, card, ErrorState, Field, fieldAria, inputCls, tabBarPadding } from '@/app/v2/_components/flows/ui';
+import { invalidate } from '@/app/v2/_lib/useApi';
 
 export default function CertificationTypesPage() {
   const [organizations, setOrganizations] = useState<OrganizationCertificationTypes[] | null>(null);
@@ -82,6 +83,7 @@ export default function CertificationTypesPage() {
       const result = editing
         ? await api.editCertificationType(editing.id, details)
         : await api.createCertificationType({ ...details, name });
+      if (!editing) invalidate('work-party-options:');
       setOrganizations((current) => current?.map((item) => item.id === organization.id
         ? { ...item, types: [...item.types.filter((type) => type.id !== result.id), result].sort((first, second) => first.name.localeCompare(second.name)) }
         : item) ?? null);

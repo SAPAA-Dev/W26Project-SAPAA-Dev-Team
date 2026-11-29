@@ -115,6 +115,141 @@ classDiagram
         +membership_approved_by: string?
     }
 
+    class PersonLogin {
+        <<table person_logins>>
+        +auth_user_id: string
+        +person_id: number
+        +linked_at: timestamp
+        +linked_by: string?
+    }
+
+    class PersonIdentityLog {
+        <<table person_identity_log>>
+        +id: number
+        +action: string
+        +person_id: number
+        +other_person_id: number?
+        +undoes: number?
+        +moved: json
+        +reason: string?
+        +actor: string?
+        +created_at: timestamp
+        +undone_at: timestamp?
+        +undone_by: string?
+    }
+
+    class PersonEmail {
+        <<table person_emails>>
+        +id: number
+        +person_id: number
+        +email: string
+        +label: string?
+        +is_primary: boolean
+        +created_at: timestamp
+    }
+
+    class PersonPhone {
+        <<table person_phones>>
+        +id: number
+        +person_id: number
+        +number: string
+        +kind: string
+        +is_primary: boolean
+        +created_at: timestamp
+    }
+
+    class PersonTermsAcceptance {
+        <<table person_terms_acceptances>>
+        +id: number
+        +person_id: number
+        +year: number
+        +accepted_at: timestamp
+        +recorded_by: string?
+    }
+
+    class PersonReportCredit {
+        <<table person_report_credits>>
+        +id: number
+        +person_id: number
+        +response_id: number
+        +log_id: number?
+        +created_at: timestamp
+    }
+
+    class MembershipLevel {
+        <<table membership_levels>>
+        +code: string
+        +name: string
+        +description: string?
+        +renewal_months: number?
+        +grace_days: number
+        +requires_approval: boolean
+        +active: boolean
+        +shown_in_roster: boolean
+        +colour: string
+        +sort_order: number
+        +created_at: timestamp
+        +renewal_mode: string
+    }
+
+    class PersonFieldDefinition {
+        <<table person_field_definitions>>
+        +id: number
+        +key: string
+        +label: string
+        +help_text: string?
+        +field_type: string
+        +options: string[]?
+        +required: boolean
+        +visibility: string
+        +member_editable: boolean
+        +applies_to: string[]?
+        +sort_order: number
+        +archived: boolean
+        +created_at: timestamp
+        +allow_other: boolean
+    }
+
+    class PersonFieldValue {
+        <<table person_field_values>>
+        +person_id: number
+        +field_id: number
+        +value: json
+        +updated_at: timestamp
+        +updated_by: string?
+    }
+
+    class PersonGroup {
+        <<table person_groups>>
+        +id: number
+        +name: string
+        +description: string?
+        +kind: string
+        +visible_to_members: boolean
+        +archived: boolean
+        +created_at: timestamp
+    }
+
+    class PersonGroupMember {
+        <<table person_group_members>>
+        +group_id: number
+        +person_id: number
+        +role: string?
+        +joined_at: date
+        +added_by: string?
+    }
+
+    class PersonNote {
+        <<table person_notes>>
+        +id: number
+        +person_id: number
+        +body: string
+        +pinned: boolean
+        +created_by: string?
+        +created_at: timestamp
+        +updated_at: timestamp
+    }
+
     class Socials {
         <<table socials>>
         +person_id: number
@@ -138,6 +273,15 @@ classDiagram
         +created_at: timestamp
         +is_active: boolean
         +archived_at: timestamp?
+    }
+
+    class ReportArchiveNote {
+        <<table report_archive_notes>>
+        +response_id: number
+        +archived_at: timestamp
+        +reason: string
+        +author_id: string?
+        +author_name: string
     }
 
     class Answer {
@@ -263,6 +407,8 @@ classDiagram
         +date_res: date?
         +area_ha: number?
         +boundary_color: string?
+        +centre_longitude: number?
+        +centre_latitude: number?
     }
 
     class SitePageField {
@@ -285,6 +431,7 @@ classDiagram
         +track_point_count: number
         +created_at: timestamp
         +form_response_id: number?
+        +map_line: json?
     }
 
     class ExportJob {
@@ -300,11 +447,102 @@ classDiagram
         +missing_count: number?
     }
 
+    class ApiToken {
+        <<table api_tokens>>
+        +id: number
+        +name: string
+        +token_hash: string
+        +created_by: string
+        +created_at: timestamp
+        +expires_at: timestamp
+        +revoked_at: timestamp?
+        +last_used_at: timestamp?
+    }
+
+    class AccessTerms {
+        <<table access_terms>>
+        +id: number
+        +version: number
+        +term_one: string
+        +term_two: string
+        +is_active: boolean
+        +updated_by: string?
+        +created_at: timestamp
+        +updated_at: timestamp
+    }
+
+    class AccessRequest {
+        <<table access_requests>>
+        +id: number
+        +user_id: string
+        +full_name: string
+        +email: string
+        +phone: string?
+        +reason: string
+        +other_details: string?
+        +status: string
+        +terms_version: number
+        +accepted_at: timestamp
+        +decided_by: string?
+        +decided_at: timestamp?
+        +created_at: timestamp
+        +updated_at: timestamp
+    }
+
     class Organization {
         <<table organizations>>
         +id: number
         +name: string
         +created_at: timestamp
+    }
+
+    class OrganizationAdmin {
+        <<table organization_admins>>
+        +organization_id: number
+        +user_id: string
+        +added_by: string?
+        +added_at: timestamp
+    }
+
+    class OrganizationHistory {
+        <<table organization_history>>
+        +id: number
+        +organization_id: number
+        +action: string
+        +previous_name: string
+        +new_name: string?
+        +actor: string
+        +created_at: timestamp
+    }
+
+    class CertificationType {
+        <<table certification_types>>
+        +id: number
+        +organization_id: number
+        +name: string
+        +description: string
+        +issuer: string
+        +expiry_required: boolean
+    }
+
+    class VolunteerCertificate {
+        <<table volunteer_certificates>>
+        +id: number
+        +user_id: string
+        +certification_type_id: number
+        +issuer: string
+        +issue_date: date
+        +expiry_date: date?
+        +status: string
+        +original_file_name: string
+        +storage_path: string
+        +content_type: string
+        +file_size: number
+        +created_at: timestamp
+        +reviewed_by: string?
+        +reviewer_name: string?
+        +reviewed_at: timestamp?
+        +review_notes: string?
     }
 
     class SiteAsset {
@@ -366,6 +604,74 @@ classDiagram
         +deleted_at: timestamp?
     }
 
+    class WorkOrderTimeEntry {
+        <<table work_order_time_entries>>
+        +id: number
+        +work_order_id: number
+        +user_id: string
+        +clocked_in_at: timestamp
+        +clocked_out_at: timestamp?
+    }
+
+    class WorkOrderAssignment {
+        <<table work_order_assignments>>
+        +id: number
+        +work_order_id: number
+        +person_id: number
+        +assigned_by: string?
+        +assigned_at: timestamp
+        +status: string
+        +completed_condition_ids: number[]
+        +report_note: string?
+        +photo_path: string?
+        +reported_at: timestamp?
+        +confirmed_at: timestamp?
+        +confirmed_by: string?
+    }
+
+    class WorkParty {
+        <<table work_parties>>
+        +id: number
+        +work_order_id: number
+        +organization_id: number
+        +starts_at: timestamp
+        +ends_at: timestamp
+        +meeting_point: string
+        +hazard_briefing: string
+        +created_by: string?
+        +created_at: timestamp
+        +starts_on: date
+    }
+
+    class WorkPartyRole {
+        <<table work_party_roles>>
+        +id: number
+        +work_party_id: number
+        +role: string
+        +spots: number
+    }
+
+    class WorkPartyRoleCertificate {
+        <<table work_party_role_certificates>>
+        +work_party_role_id: number
+        +certification_type_id: number
+    }
+
+    class WorkPartyRoleSignup {
+        <<table work_party_role_signups>>
+        +work_party_role_id: number
+        +user_id: string
+        +created_at: timestamp
+    }
+
+    class SitePhotoCleanup {
+        <<table site_photo_cleanup>>
+        +photo_path: string
+        +created_at: timestamp
+        +completed_at: timestamp?
+        +bucket: string
+    }
+
     class LegacyPerson {
         <<table luperson>>
         +id: number
@@ -396,8 +702,24 @@ classDiagram
     Person "1" *-- "0..*" SiteSteward : steward_id
     Person "0..1" <-- "0..*" Person : merged_into
     Person "0..1" <-- "0..*" Person : branched_from
+    Person "1" <-- "0..*" PersonLogin : person_id
+    Person "1" <-- "0..*" PersonIdentityLog : person_id
+    Person "0..1" <-- "0..*" PersonIdentityLog : other_person_id
+    PersonIdentityLog "0..1" <-- "0..*" PersonIdentityLog : undoes
+    Person "1" <-- "0..*" PersonEmail : person_id
+    Person "1" <-- "0..*" PersonPhone : person_id
+    Person "1" <-- "0..*" PersonTermsAcceptance : person_id
+    Person "1" <-- "0..*" PersonReportCredit : person_id
+    FormResponse "1" *-- "0..1" PersonReportCredit : response_id
+    PersonIdentityLog "0..1" <-- "0..*" PersonReportCredit : log_id
+    Person "1" <-- "0..*" PersonFieldValue : person_id
+    PersonFieldDefinition "1" *-- "0..*" PersonFieldValue : field_id
+    PersonGroup "1" *-- "0..*" PersonGroupMember : group_id
+    Person "1" <-- "0..*" PersonGroupMember : person_id
+    Person "1" <-- "0..*" PersonNote : person_id
     Person "1" *-- "0..1" Socials : person_id
     Site "0..1" <-- "0..*" FormResponse : site_id
+    FormResponse "1" *-- "0..*" ReportArchiveNote : response_id
     FormResponse "1" *-- "0..*" Answer : response_id
     Question "1" <-- "0..*" Answer : question_id
     QuestionKey "0..1" <-- "0..*" Question : question_key_id
@@ -410,6 +732,10 @@ classDiagram
     Site "1" *-- "0..*" SitePageField : site_id
     Site "1" *-- "0..*" GpxTrack : site_id
     FormResponse "0..1" <-- "0..*" GpxTrack : form_response_id
+    AccessTerms "1" <-- "0..*" AccessRequest : terms_version
+    Organization "1" *-- "0..*" OrganizationAdmin : organization_id
+    Organization "1" *-- "0..*" CertificationType : organization_id
+    CertificationType "1" <-- "0..*" VolunteerCertificate : certification_type_id
     Site "1" *-- "0..*" SiteAsset : site_id
     SiteAsset "0..1" *-- "0..*" SiteAsset : parent_asset_id
     Site "1" *-- "0..*" SiteCondition : site_id
@@ -418,6 +744,15 @@ classDiagram
     WorkOrder "0..1" <-- "0..*" SiteCondition : work_order_id
     Site "1" *-- "0..*" WorkOrder : site_id
     SiteAsset "0..1" <-- "0..*" WorkOrder : asset_id
+    WorkOrder "1" *-- "0..*" WorkOrderTimeEntry : work_order_id
+    WorkOrder "1" *-- "0..*" WorkOrderAssignment : work_order_id
+    Person "1" *-- "0..*" WorkOrderAssignment : person_id
+    WorkOrder "1" *-- "0..*" WorkParty : work_order_id
+    Organization "1" <-- "0..*" WorkParty : organization_id
+    WorkParty "1" *-- "0..*" WorkPartyRole : work_party_id
+    WorkPartyRole "1" *-- "0..*" WorkPartyRoleCertificate : work_party_role_id
+    CertificationType "1" <-- "0..*" WorkPartyRoleCertificate : certification_type_id
+    WorkPartyRole "1" *-- "0..*" WorkPartyRoleSignup : work_party_role_id
     %% END GENERATED: models
 
     class Site {

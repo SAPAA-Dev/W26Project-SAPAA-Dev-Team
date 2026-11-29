@@ -46,6 +46,42 @@ describe('LoginPage', () => {
     expect(screen.getByRole('button', { name: /Sign In/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Continue with Google/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Continue with Microsoft/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Your email may already be confirmed/)).not.toBeInTheDocument();
+  });
+
+  it('(#605 F44) renders the recovery notice and lets the member sign in', async () => {
+    const originalUrl = window.location.href;
+    window.history.replaceState(null, '', '/login?confirmation=retry&detail=Synthetic+exchange+error');
+    jest.mocked(auth.login).mockResolvedValue({ success: true });
+
+    try {
+      render(<LoginPage />);
+      const notice = await screen.findByRole('status');
+      expect(notice).toHaveTextContent('Your email may already be confirmed. Sign in.');
+      expect(notice).toHaveTextContent('Resend confirmation');
+      expect(screen.queryByText(/Synthetic exchange error/)).not.toBeInTheDocument();
+      expect(auth.login).not.toHaveBeenCalled();
+      expect(mockPush).not.toHaveBeenCalled();
+
+      fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'member@example.test' } });
+      fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'Mock password' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/sites'));
+    } finally {
+      window.history.replaceState(null, '', originalUrl);
+    }
+  });
+
+  it('(#605 F44) ignores an unrecognized recovery marker', () => {
+    const originalUrl = window.location.href;
+    window.history.replaceState(null, '', '/login?confirmation=unexpected-notice');
+    try {
+      render(<LoginPage />);
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.queryByText(/unexpected-notice/)).not.toBeInTheDocument();
+    } finally {
+      window.history.replaceState(null, '', originalUrl);
+    }
   });
 
   it('5.0.2 AT1: links to the password reset page', () => {

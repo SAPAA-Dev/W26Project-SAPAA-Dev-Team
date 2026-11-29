@@ -7,6 +7,7 @@ import { reconcileJob } from '@/lib/export/jobStatus';
 import { isJobStoragePath } from '@/lib/export/jobStoragePath';
 
 const BUCKET = process.env.AWS_S3_BUCKET_NAME!;
+const JOB_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export async function GET(_request: Request, { params }: { params: Promise<{ jobId: string }> }) {
   const { jobId } = await params;
@@ -18,13 +19,20 @@ export async function GET(_request: Request, { params }: { params: Promise<{ job
   if (user.app_metadata?.role !== 'admin' || user.app_metadata?.authenticated !== true) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
+  if (jobId.length !== 36 || !JOB_ID.test(jobId)) {
+    return NextResponse.json({ error: 'Enter a valid export job ID.' }, { status: 400 });
+  }
 
   const { data: storedJob, error } = await createServerSupabase()
     .from('export_jobs')
     .select('id, created_at, status, storage_path, error, created_by')
     .eq('id', jobId)
     .maybeSingle();
-  if (error || !storedJob) return NextResponse.json({ error: 'Job not found' }, { status: 404 });
+  if (error) {
+    console.error('Export job lookup failed', { jobId, error });
+    return NextResponse.json({ error: 'The export status could not be read. Try again.' }, { status: 500 });
+  }
+  if (!storedJob) return NextResponse.json({ error: 'Job not found' }, { status: 404 });
 
   let job;
   try {

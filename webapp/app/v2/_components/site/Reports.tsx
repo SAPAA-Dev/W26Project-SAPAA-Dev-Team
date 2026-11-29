@@ -42,10 +42,10 @@ export function Note({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function Retry({ what, onRetry }: { what: string; onRetry: () => void }) {
+export function Retry({ what, onRetry, message }: { what: string; onRetry: () => void; message?: string }) {
   return (
     <div role="alert" className="rounded-[var(--radius-m)] border border-[var(--line)] bg-[var(--surface)] px-5 py-6 text-center">
-      <p className="text-[15px] font-bold">{what} didn’t load.</p>
+      <p className="text-[15px] font-bold">{message ?? `${what} didn’t load.`}</p>
       <button
         type="button"
         onClick={onRetry}

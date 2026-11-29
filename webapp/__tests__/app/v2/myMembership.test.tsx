@@ -469,7 +469,7 @@ describe('(1.0.7 F016g) this year’s terms', () => {
     pretendNow('2027-01-01T03:00:00Z');
     const saved = { year: 2026, acceptedAt: '2026-11-20T12:00:00Z', recordedByEmail: null };
     m.getMyProfile.mockResolvedValue(mine({ acceptedTermsThisYear: true, termsAcceptances: [saved] }));
-    const { rerender } = render(<MyMembership />);
+    const { unmount } = render(<MyMembership />);
     const terms = await screen.findByRole('region', { name: 'Membership terms' });
     expect(within(terms).getByRole('heading')).toHaveTextContent('2026 membership terms accepted');
     expect(terms).toHaveTextContent('Accept again when 2027 begins in Edmonton.');
@@ -477,9 +477,34 @@ describe('(1.0.7 F016g) this year’s terms', () => {
     expect(within(terms).queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
     realNow();
     pretendNow('2027-01-01T08:00:00Z');
-    rerender(<MyMembership />);
+    // #626: in 2027 the server, by its own clock, no longer counts the 2026 acceptance.
+    m.getMyProfile.mockResolvedValue(mine({ acceptedTermsThisYear: false, termsAcceptances: [saved] }));
+    unmount();
+    invalidate('my-person');
+    render(<MyMembership />);
     expect(await screen.findByRole('button', { name: 'Accept' })).toBeEnabled();
     expect(screen.getByRole('region', { name: 'Membership terms' })).toHaveTextContent('Accept the 2027 membership terms');
+    expect(screen.queryByRole('heading', { name: /membership terms accepted/i })).not.toBeInTheDocument();
+  });
+
+  it('(#526 AT2, #626) trusts the server flag and server year over the device clock', async () => {
+    // The device is already in 2027 in Edmonton and only a 2026 acceptance is listed, but the server says accepted.
+    pretendNow('2027-01-01T08:00:00Z');
+    const saved = { year: 2026, acceptedAt: '2026-11-20T12:00:00Z', recordedByEmail: null };
+    m.getMyProfile.mockResolvedValue(mine({ acceptedTermsThisYear: true, termsYear: 2026, termsAcceptances: [saved] }));
+    render(<MyMembership />);
+    const terms = await screen.findByRole('region', { name: 'Membership terms' });
+    expect(within(terms).getByRole('heading')).toHaveTextContent('2026 membership terms accepted');
+    expect(terms).toHaveTextContent('Accept again when 2027 begins in Edmonton.');
+    expect(within(terms).queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
+  });
+
+  it('(#526 AT2, #626) offers Accept when the server says not accepted, whatever the device year lists', async () => {
+    const year = Number(jest.requireActual('@/lib/dates').edmontonToday().slice(0, 4));
+    const saved = { year, acceptedAt: '2026-11-20T12:00:00Z', recordedByEmail: null };
+    m.getMyProfile.mockResolvedValue(mine({ acceptedTermsThisYear: false, termsAcceptances: [saved] }));
+    render(<MyMembership />);
+    expect(await screen.findByRole('button', { name: 'Accept' })).toBeEnabled();
     expect(screen.queryByRole('heading', { name: /membership terms accepted/i })).not.toBeInTheDocument();
   });
 });
@@ -747,5 +772,60 @@ describe('(1.0.7 FA-6) the Other answer in Edit my details', () => {
     expect(await within(form).findByRole('alert')).toHaveTextContent('the other answer must be 80 characters or fewer');
     fireEvent.change(other, { target: { value: '' } });
     expect(within(form).getByText(/An empty Other is not saved/)).toBeInTheDocument();
+  });
+});
+
+describe('Membership terms year rollover', () => {
+  const saved = { year: 2025, acceptedAt: '2025-11-20T12:00:00Z', recordedByEmail: null };
+  const oldYear = mine({ acceptedTermsThisYear: true, termsAcceptances: [saved] });
+  const newYear = mine({ acceptedTermsThisYear: false, termsAcceptances: [saved] });
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date('2025-12-31T23:59:00Z') });
+    m.getMyProfile.mockResolvedValueOnce(oldYear).mockResolvedValue(newYear);
+  });
+
+  afterEach(() => jest.useRealTimers());
+
+  it('(#526 AT2, #626) refreshes an open profile when the Edmonton year changes', async () => {
+    await act(async () => { render(<MyMembership />); });
+    const terms = screen.getByRole('region', { name: 'Membership terms' });
+    expect(terms).toHaveTextContent('2025 membership terms accepted');
+
+    await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
+    expect(terms).toHaveTextContent('2025 membership terms accepted');
+    expect(m.getMyProfile).toHaveBeenCalledTimes(1);
+
+    await act(async () => { await jest.advanceTimersByTimeAsync(7 * 60 * 60_000 - 1); });
+    expect(terms).toHaveTextContent('2025 membership terms accepted');
+    expect(m.getMyProfile).toHaveBeenCalledTimes(1);
+
+    await act(async () => { await jest.advanceTimersByTimeAsync(1); });
+    expect(terms).toHaveTextContent('Accept the 2026 membership terms');
+    expect(within(terms).getByRole('button', { name: 'Accept' })).toBeEnabled();
+    expect(m.getMyProfile).toHaveBeenCalledTimes(2);
+    expect(m.acceptTermsThisYear).not.toHaveBeenCalled();
+  });
+
+  it('(#526 AT2, #626) checks the year on return to the tab and lets the member retry a failed read', async () => {
+    const visibility = jest.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    try {
+      await act(async () => { render(<MyMembership />); });
+      jest.setSystemTime(new Date('2026-01-01T07:00:00Z'));
+      m.getMyProfile.mockRejectedValueOnce(new Error('No connection.'));
+      await act(async () => { fireEvent(document, new Event('visibilitychange')); });
+      expect(m.getMyProfile).toHaveBeenCalledTimes(1);
+
+      visibility.mockReturnValue('visible');
+      await act(async () => { fireEvent(document, new Event('visibilitychange')); });
+      expect(screen.getByText('Your membership did not load')).toBeInTheDocument();
+      expect(screen.getByText('No connection.')).toBeInTheDocument();
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try again' })); });
+      expect(screen.getByRole('region', { name: 'Membership terms' })).toHaveTextContent('Accept the 2026 membership terms');
+      expect(m.getMyProfile).toHaveBeenCalledTimes(3);
+      expect(m.acceptTermsThisYear).not.toHaveBeenCalled();
+    } finally {
+      visibility.mockRestore();
+    }
   });
 });

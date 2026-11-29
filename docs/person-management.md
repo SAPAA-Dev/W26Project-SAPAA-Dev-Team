@@ -1,6 +1,33 @@
 # Person Management (US 1.0.7)
 
-Status update, November 16, 2026: the implementation merged in [PR #443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443). Client verification and person-management follow-up issues remain open in Sprint 5. Frank’s [PoC status report](https://docs.google.com/document/d/1pSwH9MB4FHdOq2eSD28KBl7QWJYYl91l5mbRQU6n74E/edit) describes further capabilities for review.
+Status update, November 27, 2026: the implementation merged in [PR #443](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/pull/443) and was released with Sprint 4. The Sprint 5 follow-ups below are merged on `sprint-5` (checked at `8e245e2a`). Frank's retests remain open. Frank’s [PoC status report](https://docs.google.com/document/d/1pSwH9MB4FHdOq2eSD28KBl7QWJYYl91l5mbRQU6n74E/edit) describes further capabilities for review.
+
+## Sprint 5 changes (November 27, 2026)
+
+| Change | What the app does now | Source |
+| --- | --- | --- |
+| Approve logins in People (T01) | **Manage** > **People** shows **Logins waiting for approval** when a login waits. Each row has **Approve** and, when the login has a person, **Open person**. Approving a login does not approve a membership. To reject a request or change a role, use **Accounts**. | PR #520 |
+| Possible duplicates follow the search (#500) | The **Possible duplicates** list keeps a pair when either person matches the People search. If no pair matches, the list says so. | PR #520 |
+| Members edit their own first and last names (#501) | **You** > **Edit my details** saves the first and last name to the caller's own person. Other names stay with admins. | PR #520 |
+| Verification email for admin-made logins (#502) | **Add person** on **Accounts** asks the email service to send a verification email. If the dispatch is refused, the admin sees that message apart from the account result. | PR #520 |
+| Merge preview (#503) | The merge dialog lists the inspection number of each report that moves. Only a Super-User gets the preview. | PR #520 |
+| Credited reports in Reports search (#504) | Name search and the Steward filter also find the reports credited to a person with no login. | PR #520 |
+| Accounts link opens the person sheet (#528) | See [Edit another member's profile](#edit-another-members-profile-f010d-528). | PR #520 |
+| Report owner picker (F014a) | **Change report owner** shows `Display Name · SAPAA-000123 · email` for each approved login, sorted by display name. | PR #537 |
+| Member numbers on Accounts | Each login on **Accounts** shows its member number. | PR #539 |
+| Terms status on You | After **Accept**, the membership card shows the accepted year and when the next Edmonton calendar year starts. | PR #543 |
+| Manage inbox | The **Manage** page asks the server only for the waiting logins (`pendingOnly=1`), not the reports and sites. The **People** row shows "*N* logins waiting for approval". | Commit `39a1ccc4` (#640) |
+| Closing a person sheet | When you close a person sheet that you opened from a link, the `person` value leaves the address, so a reload does not open the sheet again. | Commit `bcc952fa` (#642) |
+
+![The People directory in production on November 25, 2026, with the search field, filters and the Possible duplicates list.](images/user-guide/screen-reference/manage-people.jpg)
+
+![The Accounts page in production on November 25, 2026, with the email search and the People, Waiting, Approved, Rejected and Admins filters.](images/user-guide/screen-reference/manage-accounts.jpg)
+
+The [screen reference](user-guide/screen-reference.md#manage-accounts-and-membership) has the other
+person and membership screens: account editing, membership levels, custom fields, the members
+roster and the annual terms. The admin steps are in the
+[Admin guide](user-guide/admin.md#4-people-and-member-numbers). The member steps are in
+[My details and the members roster](user-guide/my-details-and-members.md).
 
 ## Source review update (November 16, 2026)
 
@@ -163,7 +190,7 @@ what the app does now. The tests are labelled "(1.0.7 FA-1)" to "(1.0.7 FA-10)" 
 | Who sees the address and the emergency contact? | Admins only. The Societies Act applies, and the list of members is excluded from privacy legislation. | Never in the roster. The address is in the admin roster CSV. The emergency contact is never exported. |
 | Must a new Person have every field that the Annex marks as required? | The required fields are in his Annex: person type, membership level, expiry (or waived, or lifetime), first and last name (a household or organization: the display name), an email, the street address, and the terms for this year. | A new Person still needs only a name. The People list has a **Profile incomplete** chip and filter, the dashboard has a tile, the person sheet names what is missing, and the member's page says "Your profile is missing: ...". A member cannot clear a required detail that is set (FA-8). |
 | Is the emergency contact required? | No. It is optional. | Optional for everyone. It is not in the Profile incomplete list. |
-| Where are the current records? | A mailing-list spreadsheet with the columns LAST NAME, FIRST NAME, E-MAIL, AREA/ORG, a column for each year (for example 2025, 2026) and Comments. | **Import CSV** detects these columns. A year column sets that year's membership, AREA/ORG goes to Area or organization, and Comments becomes a private admin note. The preview shows the effect on each row (FA-10). See the [Admin guide](user-guide/admin.md#import-franks-mailing-list). |
+| Where are the current records? | A mailing-list spreadsheet with the columns LAST NAME, FIRST NAME, E-MAIL, AREA/ORG, a column for each year (for example 2025, 2026) and Comments. | **Import CSV** detects these columns. A year column sets that year's membership, AREA/ORG goes to Area or organization, and Comments becomes a private admin note. The preview shows the effect on each row (FA-10). See the [Admin guide](user-guide/admin.md#import-the-sapaa-mailing-list). |
 | Should the app send membership emails? | No automated emails. | The app sends none. |
 
 #### Still open
@@ -770,11 +797,11 @@ Person, and the admin edits the Profile and Membership tabs there.
 The supported workflow:
 
 1. Sign in with an approved admin login (a Super-User is one).
-2. Open **Admin** > **Accounts** and select the account.
+2. Open **Manage** > **Accounts** and select the account.
 3. In **Person profile**, select **Open person profile**. The person sheet opens on the People page.
 4. Open the **Profile** tab, change the fields, and select **Save changes**.
 
-You can also open **Admin** > **People** and select the person. The server checks the admin role
+You can also open **Manage** > **People** and select the person. The server checks the admin role
 on every save (`updatePersonProfile`, `setPersonEmails`, `setPersonPhones` and the other actions
 in `webapp/utils/person-actions.ts`). A steward who opens `/v2/admin/people?person=[id]` sees "Only
 admins manage people", and the server refuses a save. #528 changed no server check.
@@ -787,8 +814,8 @@ using". Sometimes he signed in as president (an admin login), sometimes as a con
 two "Frank Potter" person records (F010). He wants every report to go to Frank Potter "irrespective
 of the email" (F014), with `frank.phone@example.com` as his main email, because it is on his phone.
 
-An admin does this on the People page (**You** > **Settings** > **Admin tools** > **People**). The
-steps for each tool are in the [Admin guide](user-guide/admin.md#people-and-member-numbers).
+An admin does this on the People page (**Manage** > **People**). The
+steps for each tool are in the [Admin guide](user-guide/admin.md#4-people-and-member-numbers).
 
 1. **Find every record.** Search for "Frank Potter", then for each of his emails. Write down every
    person record and every login that you find, with its member number.
@@ -915,6 +942,7 @@ The "Change needed" column says what is done (1.0.7 MA-connect) or what the owne
 | Person management, identity history (US 1.0.7) | `person_identity_log.actor`, `undone_by`, `person_logins.linked_by` | Yes for `actor`. History shows the label (1.0.7 MA-history); a login with no person shows "Someone without a person record", never the email (1.0.7 R-F12). `undone_by` and `linked_by` are not shown. | Saumya | Done for `actor`. |
 | Person management, terms and stewards (US 1.0.7) | `person_terms_acceptances.recorded_by`, `site_stewards.assigned_by` | No. Not shown anywhere. | Saumya | None until a screen shows them. Then use `getPersonLabels`. |
 | Inspection reports, site and report lists, v2 (US 1.0.1 and the SIR screens) | `form_responses.user_id` (`reports.ts`, `Reports.tsx`, `reports/[id]/page.tsx`) | Partly. It resolves to the person through `person_logins`, but `PersonRef` has the name only, with no member number. | SIR reports owners | Report to the SIR reports owners: add `memberNo` to `PersonRef` in `reports.ts` and show it. `getPersonLabels` does the same lookup and also follows merged people. |
+| Report owner picker (F014a, #537) | `form_responses.user_id` (`AdminReportActions.tsx`, `getAllUsers`) | Yes. Each approved login shows `Display Name · SAPAA-000123 · email`, sorted by display name. A login with no person shows its email only. | Saumya | Done. |
 | Inspection report, classic "Submitted by" (US 1.0.1 AT3) | `form_responses.user_id` (`SubmittedBy.tsx`, `getPersonByAuthUserId`) | Partly. Name only. | SIR reports owners | Report to the SIR reports owners: show the member number. |
 | Report lists and admin archived reports, classic and v2 | `form_responses.user_id` (`submitterName` in `queries.ts`; `app/reports/page.tsx`, `admin/reports/archived/page.tsx`, `AdminArchivedReports.tsx`) | Partly. Name only. The archived page prints "Unknown steward" when there is no person. | SIR reports owners, Green (admin pages) | Report to them: show the member number. |
 | New report form prefill | None stored. `new-report/page.tsx` and `Questions.tsx` fill name and email from the login (`user_metadata.full_name`, `email`). | No. The form uses the login name and email, not the person. | SIR reports owners | Report to them: prefill the name from the person, and keep the typed email. |
@@ -922,11 +950,11 @@ The "Change needed" column says what is done (1.0.7 MA-connect) or what the owne
 | Fixed assets (US 8.0.6) | `site_assets.created_by` | No. Not shown. | Zanab | Report to Zanab: use `getPersonLabels` if the asset screen shows who added an asset. |
 | Standing work orders (US 10.0.1) | `work_orders.created_by` for kind `standing` | No. Visits show the date only. | Abhinav | Report to Abhinav: show the creator with `getPersonLabels` if wanted. |
 | Clock in and out (US 11.0.3) | `work_order_time_entries.user_id` | No. The clock shows only the caller's own open entry. | Abhinav | Report to Abhinav: when a screen lists entries by volunteer, group them by person, not by login. |
-| Volunteer hours (US 13.0.1) | `work_order_time_entries.user_id` | Not built yet. | Aaron | Report to Aaron: sum the hours of all logins of the person (`person_logins`), and show `getPersonLabels`. Without this, the hours of a merged person split by login. |
+| Volunteer hours (US 13.0.1) | `work_order_time_entries.user_id` | Partly. Built in #440. `volunteerHours.ts` reads `display_name` from `people.auth_user_id`, so only the main login of a person gets a name. It shows no member number. The time of another login shows "Unknown volunteer", and the rows split by login. | Aaron | Report to Aaron: read the names through `person_logins` with `getPersonLabels`, and sum the hours by person. |
 | Export of all files (US 3.0.3), PDF exports | `export_jobs.created_by`, `S26_pdf_jobs.created_by` | No. Used only for access checks and the storage path. | Chris | None. A job belongs to the login that started it, as principle 7 says. |
 | Access requests | `access_requests.user_id`, `decided_by`, `access_terms.updated_by` | The account screens (US 5.0.7) show `decided_by` as the admin's login email, not `getPersonLabels`. Approval is per login (principle 8), and the decision is an audit of which login acted, so the email names that login exactly. A deleted login shows `A removed admin`. `access_terms.updated_by` is not shown. | Green | None. |
 | Site page fields | `site_page_fields.updated_by` | No. Not shown. | Blue | None until a screen shows it. |
-| Accounts page and settings | `auth.users.email` (`AccountsView.tsx`, `account-management/page.tsx`, `me/settings`) | No, on purpose. An account is a login, so it shows the email. | Green | Optional: show the member number next to each login on the Accounts page. |
+| Accounts page and settings | `auth.users.email` (`AccountsView.tsx`, `account-management/page.tsx`, `me/settings`) | Yes on the v2 Accounts page since #539: each login shows its email and "Member number: SAPAA-000123". The settings page shows the email, on purpose, because an account is a login. | Green | Done. |
 
 **What other owners need to do.** Use `getPersonLabels` from `webapp/lib/personLabels.ts` in server
 code. Pass the login ids that you already read, and show `label`. It makes one read of
@@ -1008,8 +1036,8 @@ Human acceptance steps:
 1. Apply or check the field setup. Sign in as an approved volunteer. Save a display name in
    **Edit profile**. In **Edit my details**, save email, phone and emergency contact with
    **Save changes**. Save a size with **Save details**.
-   Check that You shows each value. Confirm that the volunteer cannot edit first, last or other
-   names. Confirm that another member cannot see the emergency details.
+   Check that You shows each value. Confirm that the volunteer can edit first and last names but
+   cannot edit other names. Confirm that another member cannot see the emergency details.
 2. Change the emergency phone. Save, leave You, then open You and Edit my details again.
    Check that the new number appears in both places.
 3. Enter an email with no `@`. Select Save changes. Check that the sheet stays open, the email

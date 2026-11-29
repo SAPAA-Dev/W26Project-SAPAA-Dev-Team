@@ -4,7 +4,7 @@ import { createServerSupabase } from './supabase/server';
 import { fetchAll } from '@/lib/api/v1/server/db';
 import { supabaseAdmin } from '../utils/supabase/admin';
 import { requireApprovedAdmin } from './auth-checks';
-import type { AdminUserAttributes, User as AuthUser } from '@supabase/supabase-js';
+import { isAuthApiError, isAuthRetryableFetchError, type AdminUserAttributes, type User as AuthUser } from '@supabase/supabase-js';
 
 export interface AccessRequestDetails {
   fullName: string;
@@ -80,6 +80,10 @@ function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+function isAccountRole(role: unknown) {
+  return role === 'admin' || role === 'steward';
+}
+
 export async function getAllUsers(): Promise<User[]> {
   try {
     await requireApprovedAdmin(NOT_ADMIN_ERROR);
@@ -95,7 +99,8 @@ export async function getAllUsers(): Promise<User[]> {
 
     if (error) {
       console.error('Failed to list users', error);
-      return [];
+      // #605 F50: an empty list would hide every account and every login waiting for approval.
+      throw new Error('The accounts could not be loaded. Try again.');
     }
 
     users.push(...data.users);
@@ -170,7 +175,7 @@ export async function decideAccessRequest(userId: string, decision: 'approved' |
     if (decision !== 'approved' && decision !== 'rejected') {
       return { success: false, error: 'Choose approve or reject.' };
     }
-    if (decision === 'rejected' && caller.userId === userId) {
+    if (decision === 'rejected' && caller.userId.toLowerCase() === userId.toLowerCase()) {
       return { success: false, error: 'You cannot reject your own account.' };
     }
     return await saveDecision(userId, decision, caller.userId);
@@ -259,7 +264,20 @@ export async function addUser(newUser: { email: string; password: string; role?:
       throw error;
     }
 
+    if (newUser.role !== undefined && !isAccountRole(newUser.role)) {
+      return { success: false, error: 'Choose Admin or Steward.' };
+    }
+    if (newUser.authenticated !== undefined && typeof newUser.authenticated !== 'boolean') {
+      return { success: false, error: 'Invalid account approval value.' };
+    }
+
     const { email, password, role = 'steward', authenticated = false } = newUser;
+    if (typeof password !== 'string' || password.length < 6) {
+      return { success: false, error: 'Password must be at least 6 characters.' };
+    }
+    if (!password.trim()) {
+      return { success: false, error: 'Password must include a non-whitespace character.' };
+    }
 
     const { error } = await supabaseAdmin.auth.admin.createUser({
       email,
@@ -269,19 +287,46 @@ export async function addUser(newUser: { email: string; password: string; role?:
 
     if (error) return { success: false, error: error.message };
 
-    // F010c (#502): createUser sends no email, so the new account stayed unverified. Ask Auth to
-    // send the sign-up verification email, and report a refused dispatch apart from the account.
-    const { error: emailError } = await supabaseAdmin.auth.resend({ type: 'signup', email });
-    if (emailError) {
-      console.error('Verification email not sent', emailError);
-      return { success: true, emailError: emailError.message || 'The email service refused the request.' };
+    // Admin account creation does not dispatch a verification email.
+    try {
+      const { error: emailError } = await supabaseAdmin.auth.resend({ type: 'signup', email });
+      if (!emailError) return { success: true };
+
+      const message = emailError.message.trim();
+      if (isAuthApiError(emailError) && emailError.status < 500 && emailError.status !== 408 && message && message !== '{}') {
+        console.error('Verification email dispatch was refused', { code: emailError.code, status: emailError.status });
+        return { success: true, emailError: message };
+      }
+    } catch {
+      // Auth may have sent the email before the connection failed.
     }
 
-    return { success: true };
+    console.error('Verification email dispatch could not be confirmed');
+    return {
+      success: true,
+      emailDispatchWarning: 'SAPAA could not confirm whether the verification email was sent. Ask the recipient to check their inbox and spam folder.',
+    };
   } catch (e) {
     console.error('Add user failed', e);
     return { success: false, error: errorMessage(e) };
   }
+}
+
+const DELETE_UNCONFIRMED = 'The account deletion could not be confirmed. Reload Accounts to check before you try again.';
+const DELETE_ERROR_CODES = new Set([
+  'bad_jwt', 'no_authorization', 'not_admin', 'unexpected_failure', 'user_not_found', 'validation_failed',
+]);
+
+function logAccountDeleteFailure(error: unknown) {
+  const apiError = isAuthApiError(error);
+  const retryable = isAuthRetryableFetchError(error);
+  const status = apiError || retryable ? error.status : undefined;
+  const code = apiError && error.code && DELETE_ERROR_CODES.has(error.code) ? error.code : undefined;
+  console.error('Account deletion failed', {
+    type: apiError ? 'AuthApiError' : retryable ? 'AuthRetryableFetchError' : 'UnexpectedError',
+    ...(typeof status === 'number' && Number.isInteger(status) && status >= 400 && status <= 599 && { status }),
+    ...(code && { code }),
+  });
 }
 
 export async function deleteUser(userId: string) {
@@ -309,11 +354,28 @@ export async function deleteUser(userId: string) {
 
     const { error } = await supabaseAdmin.auth.admin.deleteUser(accountId);
 
-    if (error) return { success: false, error: error.message };
+    if (error) {
+      logAccountDeleteFailure(error);
+      if (isAuthRetryableFetchError(error)) {
+        return { success: false, error: DELETE_UNCONFIRMED };
+      }
+      if (isAuthApiError(error)) {
+        if (error.status === 404 && error.code === 'user_not_found') {
+          return { success: false, error: 'This account no longer exists. Reload Accounts to update the list.' };
+        }
+        if (error.status === 401 || error.status === 403 || error.status >= 500) {
+          return { success: false, error: 'The server could not delete the account. Reload Accounts before trying again.' };
+        }
+      }
+      return {
+        success: false,
+        error: 'This account could not be deleted. Reload Accounts before trying again.',
+      };
+    }
     return { success: true };
-  } catch (e) {
-    console.error('Delete user failed', e);
-    return { success: false, error: errorMessage(e) };
+  } catch (error) {
+    logAccountDeleteFailure(error);
+    return { success: false, error: DELETE_UNCONFIRMED };
   }
 }
 
@@ -329,14 +391,24 @@ export async function updateUser(data: {
   try {
     const caller = await requireApprovedAdmin(NOT_ADMIN_ERROR);
     const { id, email, password, role, authenticated, accessRejected } = data;
+    if (!isAccountRole(role)) {
+      return { success: false, error: 'Choose Admin or Steward.' };
+    }
+    if (typeof authenticated !== 'boolean') {
+      return { success: false, error: 'Invalid account approval value.' };
+    }
     if (accessRejected !== undefined && typeof accessRejected !== 'boolean') {
       return { success: false, error: 'Invalid account rejection value.' };
     }
     if (accessRejected && authenticated !== false) {
       return { success: false, error: 'An account cannot be approved and rejected at the same time.' };
     }
-    if (accessRejected && caller.userId === id) {
+    const ownAccount = typeof id === 'string' && caller.userId.toLowerCase() === id.toLowerCase();
+    if (ownAccount && accessRejected) {
       return { success: false, error: 'You cannot reject your own account.' };
+    }
+    if (ownAccount && !authenticated) {
+      return { success: false, error: 'You cannot remove approval from your own account.' };
     }
 
     const { data: existing, error: lookupError } = await supabaseAdmin.auth.admin.getUserById(id);

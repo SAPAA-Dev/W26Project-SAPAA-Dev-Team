@@ -1,11 +1,13 @@
 'use server';
 
-import { createServerSupabase, createClient } from './server';
+import { createServerSupabase } from './server';
+import { fetchAll } from '@/lib/api/v1/server/db';
+import { approvedGpxCaller, findVisibleGpxSite, selectCurrentGpxVisits, visibleGpxVisit, type GpxVisitRow } from '@/lib/gpxAccess';
 import {
-  mapTrackCache,
-  MAP_TRACK_CACHE_LIMIT,
+  mapLinePoints,
   parseGpxTrackFile,
-  thinMapTrack,
+  toMapLine,
+  type GpxMapLine,
   type GpxTrackForMap,
   type GpxTrackPoint,
 } from '../../lib/map/gpxTrack';
@@ -18,43 +20,10 @@ const GPX_READ_DENIED = 'Only approved stewards and admins can view GPX tracks.'
 // The gpx_tracks RLS policies allow only approved stewards and admins, and
 // these reads run with the service role, which bypasses RLS. requireApprovedCaller
 // checks only the approval flag, so the role is checked separately here.
-async function requireApprovedTrackReader(): Promise<{ isAdmin: boolean; userId: string }> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.getUser();
-  const user = data.user;
-  const role = user?.app_metadata?.role;
-  if (
-    error !== null
-    || !user
-    || user.app_metadata?.authenticated !== true
-    || (role !== 'steward' && role !== 'admin')
-  ) {
-    throw new Error(GPX_READ_DENIED);
-  }
-  return { isAdmin: role === 'admin', userId: user.id };
-}
-
-// A site id comes from the browser, so the shared visit action applies the same
-// visibility rule as the API: not archived, and active unless the caller is an admin.
-async function requireVisibleSite(siteId: number, isAdmin: boolean): Promise<void> {
-  let query = createServerSupabase()
-    .from('sites_pa')
-    .select('id')
-    .eq('id', siteId)
-    .is('archived_at', null);
-  if (!isAdmin) query = query.or('is_active.eq.true,is_active.is.null');
-  const { data, error } = await query.maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!data) throw new Error('Site not found');
-}
-
-// Archived reports are admin-only (20261010000000_form_responses_select_policy.sql).
-// The service role bypasses that policy, so the visit details are dropped here.
-function showVisit<T extends { archived_at: string | null }>(
-  visit: T | null | undefined,
-  isAdmin: boolean
-): visit is T {
-  return visit !== null && visit !== undefined && (isAdmin || visit.archived_at === null);
+async function requireApprovedTrackReader() {
+  const caller = await approvedGpxCaller();
+  if (!caller) throw new Error(GPX_READ_DENIED);
+  return caller;
 }
 
 export interface GpxTrackVisit {
@@ -77,13 +46,7 @@ interface GpxTrackRow {
   original_file_name: string;
   track_point_count: number;
   created_at: string;
-  form_responses: {
-    id: number;
-    inspection_no: string | null;
-    inspection_date: string | null;
-    created_at: string;
-    archived_at: string | null;
-  } | null;
+  form_responses: GpxVisitRow | null;
 }
 
 export async function getGpxTracksBySite(siteId: number): Promise<GpxTrackSummary[]> {
@@ -100,40 +63,32 @@ export async function getGpxTracksBySite(siteId: number): Promise<GpxTrackSummar
     .order('created_at', { ascending: false });
 
   if (error) throw new Error(error.message || 'Failed to load the GPX tracks of a site');
-  return ((data ?? []) as unknown as GpxTrackRow[]).map((row) => {
-    const visit = row.form_responses;
-    return {
-      id: row.id,
-      originalFileName: row.original_file_name,
-      trackPointCount: row.track_point_count,
-      createdAt: row.created_at,
-      visit: showVisit(visit, caller.isAdmin) ? {
-        id: visit.id,
-        inspectionNo: visit.inspection_no,
-        inspectionDate: visit.inspection_date,
-        createdAt: visit.created_at,
-      } : null,
-    };
-  });
+  return ((data ?? []) as unknown as GpxTrackRow[]).map((row) => ({
+    id: row.id,
+    originalFileName: row.original_file_name,
+    trackPointCount: row.track_point_count,
+    createdAt: row.created_at,
+    visit: visibleGpxVisit(row.form_responses, caller.isAdmin),
+  }));
 }
 
 // The visits a steward may tie a track to: current, active inspection reports
 // of the site. #334.
 export async function getSiteVisits(siteId: number): Promise<GpxTrackVisit[]> {
   const caller = await requireApprovedTrackReader();
-  await requireVisibleSite(siteId, caller.isAdmin);
   const supabase = createServerSupabase();
+  const { data: site, error } = await findVisibleGpxSite(supabase, siteId, caller.isAdmin);
+  if (error) throw new Error(error.message);
+  if (!site) throw new Error('Site not found');
 
-  const { data, error } = await supabase
-    .from('form_responses')
-    .select('id, inspection_no, inspection_date, created_at')
-    .eq('site_id', siteId)
-    .eq('is_active', true)
-    .is('archived_at', null)
-    .order('inspection_date', { ascending: false, nullsFirst: false });
-
-  if (error) throw new Error(error.message || 'Failed to load the visits of a site');
-  return (data ?? []).map((row) => ({
+  // #631: read every page, so a site with more than 1,000 reports still offers its oldest visits.
+  const data = await fetchAll<Omit<GpxVisitRow, 'archived_at'>>((from, to) =>
+    selectCurrentGpxVisits(supabase, siteId, 'id, inspection_no, inspection_date, created_at')
+      .order('inspection_date', { ascending: false, nullsFirst: false })
+      .order('id', { ascending: false })
+      .range(from, to),
+  );
+  return data.map((row) => ({
     id: row.id,
     inspectionNo: row.inspection_no,
     inspectionDate: row.inspection_date,
@@ -172,7 +127,7 @@ export async function getGpxTrackPoints(trackId: number): Promise<GpxTrackPoint[
   }
 }
 
-// A GPX file can be 50 MB, so only a few are downloaded and parsed at the same time.
+// A GPX file can be 50 MB, so only a few tracks without a stored line are downloaded and parsed at the same time.
 const MAP_TRACK_READ_CONCURRENCY = 4;
 
 async function mapWithConcurrency<Item, Result>(
@@ -192,6 +147,33 @@ async function mapWithConcurrency<Item, Result>(
   return results;
 }
 
+interface MapTrackRow {
+  id: number;
+  original_file_name: string;
+  storage_path: string;
+  map_line: GpxMapLine | null;
+}
+
+// #636: a track saved before gpx_tracks.map_line existed is read from its file once, and its line
+// is stored, so later map loads read only the row.
+async function backfillMapLine(supabase: ReturnType<typeof createServerSupabase>, row: MapTrackRow): Promise<GpxMapLine> {
+  const { data: file, error: downloadError } = await supabase.storage
+    .from(GPX_TRACKS_BUCKET)
+    .download(row.storage_path);
+  if (downloadError !== null || file === null) {
+    throw new Error('The stored GPX file could not be read.');
+  }
+  const line = toMapLine(parseGpxTrackFile(new Uint8Array(await file.arrayBuffer())));
+  const { error: saveError } = await supabase
+    .from('gpx_tracks')
+    .update({ map_line: line })
+    .eq('id', row.id)
+    .is('map_line', null);
+  // The line is still drawn now; the next load tries to store it again.
+  if (saveError) console.error('Failed to store the map line of a GPX track', saveError);
+  return line;
+}
+
 // One unreadable file must not hide the other tracks, so it is skipped, not thrown.
 export async function getGpxTracksForMap(): Promise<GpxTrackForMap[]> {
   await requireApprovedTrackReader();
@@ -199,32 +181,18 @@ export async function getGpxTracksForMap(): Promise<GpxTrackForMap[]> {
 
   const { data, error } = await supabase
     .from('gpx_tracks')
-    .select('id, original_file_name, storage_path')
+    .select('id, original_file_name, storage_path, map_line')
     .order('created_at', { ascending: true });
 
   if (error) throw new Error(error.message || 'Failed to load the GPX tracks');
 
   const loaded = await mapWithConcurrency(
-    data ?? [],
+    (data ?? []) as MapTrackRow[],
     MAP_TRACK_READ_CONCURRENCY,
     async (row): Promise<GpxTrackForMap | null> => {
       try {
-        const cached = mapTrackCache.get(row.storage_path);
-        if (cached !== undefined) {
-          return { id: row.id, originalFileName: row.original_file_name, points: cached };
-        }
-        const { data: file, error: downloadError } = await supabase.storage
-          .from(GPX_TRACKS_BUCKET)
-          .download(row.storage_path);
-        if (downloadError !== null || file === null) {
-          throw new Error('The stored GPX file could not be read.');
-        }
-        const points = thinMapTrack(parseGpxTrackFile(new Uint8Array(await file.arrayBuffer())));
-        if (mapTrackCache.size >= MAP_TRACK_CACHE_LIMIT) {
-          mapTrackCache.delete(mapTrackCache.keys().next().value as string);
-        }
-        mapTrackCache.set(row.storage_path, points);
-        return { id: row.id, originalFileName: row.original_file_name, points };
+        const line = row.map_line ?? await backfillMapLine(supabase, row);
+        return { id: row.id, originalFileName: row.original_file_name, points: mapLinePoints(line) };
       } catch (readError) {
         console.error('Failed to read a stored GPX track', readError);
         return null;

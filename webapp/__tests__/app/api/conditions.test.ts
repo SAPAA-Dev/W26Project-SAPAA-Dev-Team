@@ -28,9 +28,14 @@ const row = (id: number, extra = {}) => ({
   inspection_order_id: null, work_order_id: null, sites_pa: { namesite: 'Riverlot 56' }, ...extra,
 });
 
-function setup(tables: Record<string, ReturnType<typeof query>>, storage: Record<string, jest.Mock> = {}) {
+function setup(
+  tables: Record<string, ReturnType<typeof query>>,
+  storage: Record<string, jest.Mock> = {},
+  rpc: jest.Mock = jest.fn(async () => ({ data: true, error: null })),
+) {
   (db as jest.Mock).mockReturnValue({
     from: (t: string) => tables[t],
+    rpc,
     storage: { from: () => storage },
   });
 }
@@ -173,6 +178,38 @@ describe('(US 10.0.2) report a site condition', () => {
   it('throws a server error when the insert fails', async () => {
     setup({ site_conditions: query(fail('boom')) });
     await expect(createSiteCondition(caller, 'Riverlot 56', base)).rejects.toThrow('boom');
+  });
+
+  it('(#681) removes the uploaded photo when the report is refused after the upload', async () => {
+    const remove = jest.fn(async () => ({ data: [], error: null }));
+    const rpc = jest.fn(async () => ({ data: false, error: null }));
+    const missing = query({ data: null, error: null });
+    setup({ site_conditions: query(fail('boom')), site_assets: missing, work_orders: missing }, { remove }, rpc);
+    const refusals = [{ category: 'bear' }, { latitude: 91 }, { severity: 'extreme' }, { assetId: 99 }, { inspectionOrderId: 4 }];
+    for (const extra of refusals) {
+      expect(await status(createSiteCondition(caller, 'Riverlot 56', { ...base, ...extra, photoPath: KEY }))).toBe(400);
+    }
+    expect(rpc).toHaveBeenCalledWith('is_site_delete_photo_referenced', { p_photo_path: KEY });
+    expect(remove.mock.calls).toEqual(Array(refusals.length).fill([[KEY]]));
+  });
+
+  it('(#681) keeps a refused photo that a row uses, that is in another folder, or that cannot be checked', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    const remove = jest.fn(async () => ({ data: [], error: null }));
+    const refuse = (photoPath: string) => createSiteCondition(caller, 'Riverlot 56', { ...base, category: 'bear', photoPath });
+    setup({}, { remove });
+    await expect(refuse(KEY)).rejects.toMatchObject({ status: 400, message: 'Choose what the problem is.' });
+    setup({}, { remove }, jest.fn(async () => ({ data: null, error: { message: 'down' } })));
+    await expect(refuse(KEY)).rejects.toMatchObject({ status: 400 });
+    const rpc = jest.fn(async () => ({ data: false, error: null }));
+    setup({}, { remove }, rpc);
+    await expect(refuse('user-2/0b9b3e0e-5a3c-4c53-9c1f-3f6b2a1d7e10.jpg')).rejects.toMatchObject({ status: 400 });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+
+    remove.mockRejectedValue(new Error('Storage down'));
+    await expect(refuse(KEY)).rejects.toMatchObject({ status: 400, message: 'Choose what the problem is.' });
+    expect(remove).toHaveBeenCalledWith([KEY]);
   });
 });
 

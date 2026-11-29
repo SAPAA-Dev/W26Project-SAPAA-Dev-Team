@@ -1,4 +1,10 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Caller } from './auth';
+
+export function selectVisibleSites(client: SupabaseClient, columns: string, includeInactive: boolean) {
+  const query = client.from('sites_pa').select(columns).is('archived_at', null);
+  return includeInactive ? query : query.or('is_active.eq.true,is_active.is.null');
+}
 
 /**
  * Answer visibility (US 1.0.3, answers.is_hidden). The same rule as getFormResponsesBySite in

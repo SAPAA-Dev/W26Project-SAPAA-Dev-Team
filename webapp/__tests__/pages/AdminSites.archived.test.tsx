@@ -136,6 +136,8 @@ describe('Admin archived sites page (US 2.0.4)', () => {
     expect(screen.getByText('Goose Marsh')).toBeInTheDocument();
     expect(screen.getByText('2 sites archived')).toBeInTheDocument();
     expect(screen.getByText(/Archived Oct 8, 2026/)).toBeInTheDocument();
+    expect(screen.getByText('Last inspection Oct 1, 2026')).toBeInTheDocument();
+    expect(screen.getByText('No inspection date')).toBeInTheDocument();
     expect(screen.getAllByText('Archived')).toHaveLength(2);
   });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X, MapPin, Plus, Pencil, AlertTriangle } from "lucide-react";
 import {
   County,
@@ -11,6 +11,7 @@ import {
 } from "@/utils/supabase/sites";
 import ProtectedAreaField from "./ProtectedAreaField";
 import { useListbox } from "@/hooks/useListbox";
+import { MAX_SITE_NAME_LENGTH } from "@/lib/sites/name";
 
 const MAX_SHOWN_SUGGESTIONS = 8;
 
@@ -36,6 +37,7 @@ export default function AddSiteModal({
   const [protectedAreaId, setProtectedAreaId] = useState<number | null>(null);
   const [nameMissing, setNameMissing] = useState(false);
   const [duplicateNames, setDuplicateNames] = useState<string[]>([]);
+  const duplicateCheck = useRef<Promise<string[]> | null>(null);
   const [suggestions, setSuggestions] = useState<SiteSuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
@@ -62,12 +64,17 @@ export default function AddSiteModal({
 
   if (!visible) return null;
 
+  const clearDuplicateWarning = () => {
+    duplicateCheck.current = null;
+    setDuplicateNames([]);
+  };
+
   const resetForm = () => {
     setNamesite("");
     setCountyId("");
     setProtectedAreaId(null);
     setNameMissing(false);
-    setDuplicateNames([]);
+    clearDuplicateWarning();
     setShowSuggestions(false);
   };
 
@@ -77,12 +84,11 @@ export default function AddSiteModal({
   };
 
   const checkForDuplicates = async (name: string = namesite) => {
-    try {
-      setDuplicateNames(await findSitesWithName(name));
-    } catch {
-      // The warning only helps the admin. If the check fails, the database still refuses an exact duplicate.
-      setDuplicateNames([]);
-    }
+    // The warning only helps the admin. If the check fails, the database still refuses an exact duplicate.
+    const check = findSitesWithName(name).catch(() => []);
+    duplicateCheck.current = check;
+    const matches = await check;
+    if (duplicateCheck.current === check) setDuplicateNames(matches);
   };
 
   const handleSave = async () => {
@@ -102,6 +108,7 @@ export default function AddSiteModal({
     setNamesite(name);
     setNameMissing(false);
     setShowSuggestions(false);
+    clearDuplicateWarning();
     checkForDuplicates(name);
   };
 
@@ -137,6 +144,7 @@ export default function AddSiteModal({
                 data-testid="add-site-name-input"
                 {...listbox.inputProps}
                 type="text"
+                maxLength={MAX_SITE_NAME_LENGTH}
                 autoComplete="off"
                 aria-invalid={nameMissing}
                 className={`w-full px-4 py-3 bg-page-cream border-2 rounded-xl text-text-primary placeholder:text-text-muted classic-field-focus transition-all ${
@@ -147,7 +155,7 @@ export default function AddSiteModal({
                 onChange={(e) => {
                   setNamesite(e.target.value);
                   setNameMissing(false);
-                  setDuplicateNames([]);
+                  clearDuplicateWarning();
                   setShowSuggestions(true);
                   listbox.resetActive();
                 }}

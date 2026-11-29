@@ -413,7 +413,8 @@ describe("GET /api/sites/[siteId]/gallery", () => {
     const body = await response.json();
 
     expect(response.status).toBe(500);
-    expect(body).toEqual({ error: "Failed to fetch attachments" });
+    expect(body).toEqual({ error: "Failed to load gallery" });
+    expect(JSON.stringify(body)).not.toContain("Failed to fetch attachments");
   });
 
   it("returns site_name as null when site lookup returns no row", async () => {

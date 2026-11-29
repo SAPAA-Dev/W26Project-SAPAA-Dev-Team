@@ -278,6 +278,56 @@ describe('FormEditorPage', () => {
 
       expect(screen.getByDisplayValue('Excellent')).toBeInTheDocument();
     });
+
+    it('(#687 AT2) requires at least one answer when all active options are blank', async () => {
+      render(<FormEditorPage />);
+      await screen.findByText('Site Name (Q1)');
+      fireEvent.click(screen.getAllByTestId('edit-question-button')[1]);
+      fireEvent.change(screen.getByDisplayValue('Good'), { target: { value: '   ' } });
+      fireEvent.change(screen.getByDisplayValue('Fair'), { target: { value: '' } });
+      fireEvent.change(screen.getByDisplayValue('Poor'), { target: { value: '' } });
+      const save = screen.getByTestId('save-question-button');
+      expect(screen.getByRole('alert')).toHaveTextContent('Add at least one answer option.');
+      expect(save).toBeDisabled();
+      fireEvent.click(save);
+      expect(formActions.saveQuestion).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['Radio', 'option'],
+      ['Checkbox', 'selectall'],
+    ])('(#687 AT2) blocks a blank active %s option and keeps existing option IDs on save', async (_label, questionType) => {
+      const question = { ...mockQuestions[1], question_type: questionType };
+      jest.mocked(formActions.fetchFormQuestions).mockResolvedValue([
+        mockQuestions[0], question, mockQuestions[2],
+      ]);
+      render(<FormEditorPage />);
+      await screen.findByText('Water Quality (Q2)');
+      fireEvent.click(screen.getAllByTestId('edit-question-button')[1]);
+
+      const fair = screen.getByDisplayValue('Fair');
+      const save = screen.getByTestId('save-question-button');
+      fireEvent.change(fair, { target: { value: '   ' } });
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter text for every active answer option.');
+      expect(save).toBeDisabled();
+      fireEvent.click(save);
+      expect(formActions.saveQuestion).not.toHaveBeenCalled();
+
+      fireEvent.change(fair, { target: { value: 'Acceptable' } });
+      expect(save).toBeEnabled();
+      fireEvent.click(save);
+      await waitFor(() => expect(formActions.saveQuestion).toHaveBeenCalledWith(
+        expect.objectContaining({
+          question_type: questionType,
+          options: [
+            { id: 1, option_text: 'Good', is_active: true },
+            { id: 2, option_text: 'Acceptable', is_active: true },
+            { id: 3, option_text: 'Poor', is_active: true },
+          ],
+        }),
+      ));
+      expect(await screen.findByText('Question saved successfully')).toBeVisible();
+    });
   });
 
   describe('Modify questions - Add new question', () => {
@@ -311,6 +361,7 @@ describe('FormEditorPage', () => {
       fireEvent.change(screen.getByTestId('add-question-key'), {
         target: { value: 'Q70_NewTest' },
       });
+      fireEvent.change(screen.getByPlaceholderText('Option 1'), { target: { value: 'Good' } });
 
       fireEvent.click(screen.getByTestId('save-new-question'));
 
@@ -341,6 +392,7 @@ describe('FormEditorPage', () => {
       fireEvent.change(screen.getByTestId('add-question-key'), {
         target: { value: 'Q70_New' },
       });
+      fireEvent.change(screen.getByPlaceholderText('Option 1'), { target: { value: 'Good' } });
 
       fireEvent.click(screen.getByTestId('save-new-question'));
 
@@ -451,6 +503,7 @@ describe('FormEditorPage', () => {
       fireEvent.change(screen.getByTestId('add-question-key'), {
         target: { value: 'Q70_New' },
       });
+      fireEvent.click(screen.getByTestId('question-type-Text'));
       fireEvent.click(screen.getByTestId('save-new-question'));
 
       await waitFor(() => {
@@ -584,6 +637,7 @@ describe('FormEditorPage', () => {
       fireEvent.change(screen.getByTestId('add-question-key'), {
         target: { value: 'Q70_Fail' },
       });
+      fireEvent.click(screen.getByTestId('question-type-Text'));
       fireEvent.click(screen.getByTestId('save-new-question'));
 
       await waitFor(() => {
@@ -632,6 +686,7 @@ describe('FormEditorPage', () => {
       fireEvent.change(screen.getByTestId('add-question-key'), {
         target: { value: 'Q70_Fail' },
       });
+      fireEvent.click(screen.getByTestId('question-type-Text'));
       fireEvent.click(screen.getByTestId('save-new-question'));
 
       await waitFor(() => {

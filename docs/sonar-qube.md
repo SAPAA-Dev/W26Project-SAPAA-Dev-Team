@@ -83,16 +83,14 @@ File and line numbers in this section are at the scanned commit `5e6009cf`; late
 
 | Rule | Severity | Location | Finding | Action |
 | --- | --- | --- | --- | --- |
-| S2245 | Major | `components/KmlImportModal.tsx:40` | `Math.random()` builds the upload folder name in the fallback path. | Low risk. The fallback runs only when `crypto.randomUUID` is absent, and the folder is inside the caller's path. Replace the fallback with `crypto.getRandomValues`, or refuse if `crypto` is absent. |
+| S2245 | Major | `components/KmlImportModal.tsx:40` | `Math.random()` builds the upload folder name in the fallback path. | Replace the fallback with `crypto.getRandomValues`, or refuse if Web Crypto is unavailable. |
 | S2245 | Major | `components/GpxTrackUpload.tsx:37` | Same fallback in the GPX upload. | Same fix. |
 | S6471 | Minor | `dockerfile:8` | The runtime image runs as `root`. | Add `USER node` to the runner stage after the file copy, and test the image. |
 | S4036 | Minor | `scripts/e2e_seed.js:95` | The script finds a command through `PATH`. | Test-only script. Use an explicit path, or accept the finding. |
 | S4036 | Minor | `scripts/seed_prototype_demo.js:150` | Same in the demo seed. | Same action. |
 
-The two `Math.random()` findings are in a fallback for old browsers. The upload path is not a
-secret and it is scoped to the signed-in user. This report proposes that the team accept these two
-findings with this reason. The decision is not recorded yet; #569 asks the team to mark them
-accepted or replace the fallback.
+Both fallbacks ran only when `crypto.randomUUID` was unavailable.
+See [the follow-up](#5-what-the-team-did) for the two upload fixes.
 
 ### 4.2 Bugs
 
@@ -116,6 +114,10 @@ a count of 76 confirmed production failures. Most of the count is two rule group
 The 43 promise findings and the 23 keyboard findings need a code change with a review of each
 call. A blanket fix is wrong: `void` on every promise hides a real failure, and a keyboard handler
 on every mouse event can add a duplicate action.
+
+The #569 follow-up sorts membership years as numbers and map swatches by their lowercase hex
+values. Local seed images keep the same filename order. The map sheet starts its nearest-position
+search with the first position in its fixed list. The table records the original scan results.
 
 ### 4.3 Code smells
 
@@ -148,8 +150,9 @@ count therefore covers application and test code. The scope table records this b
 - This pull request adds `webapp/sonar-project.properties` and this report. It changes no
   application code.
 - The 5 vulnerabilities and the top bugs are recorded in issue #569 for a follow-up change.
-- The two `Math.random()` findings are proposed as accepted in #569: the fallback is low risk, and
-  the upload path is per user. The team must record the decision.
+- The #569 follow-up covers the two S2245 upload findings. KML and GPX use the browser's UUID or
+  secure random bytes to create the upload folder. They stop before uploading if both are
+  unavailable. The scan results above are from the original run. The new scan is pending.
 - The `S9383` group needs one decision per call. A fast fix with `void` on every call hides a real
   failure. The follow-up change must read each call.
 - Run the same command after the fixes and update this page with the new numbers.

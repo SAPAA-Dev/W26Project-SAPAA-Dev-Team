@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AdminSiteTools from '@/app/v2/_components/admin/AdminSiteTools';
 import AdminReportActions from '@/app/v2/_components/admin/AdminReportActions';
@@ -40,13 +40,11 @@ jest.mock('@/utils/admin-actions', () => ({ getAllUsers: jest.fn(), reassignRepo
 jest.mock('@/utils/steward-actions', () => ({ searchStewards: jest.fn(), assignSiteSteward: jest.fn() }));
 jest.mock('@/app/v2/_components/admin/SiteSheet', () => ({ SiteSheet: () => null }));
 jest.mock('@/app/v2/_components/admin/BoundaryColorSheet', () => ({ BoundaryColorSheet: () => null }));
-jest.mock('@/app/v2/_components/admin/pdf', () => ({ PdfSheet: () => null }));
-jest.mock('@/app/v2/_components/flows/EditReport', () => ({ EditReportSheet: () => null }));
 jest.mock('@/app/v2/_components/flows/ui', () => ({
+  ...jest.requireActual<typeof import('@/app/v2/_components/flows/ui')>('@/app/v2/_components/flows/ui'),
   btn: {},
   inputCls: '',
   ErrorState: () => null,
-  Sheet: jest.requireActual<typeof import('@/app/v2/_components/flows/ui')>('@/app/v2/_components/flows/ui').Sheet,
 }));
 jest.mock('@/app/v2/_components/admin/shared', () => ({
   useIsAdmin: () => true,
@@ -139,7 +137,22 @@ const openLinksForm = () => {
 const pressEscape = (dialog: HTMLElement) => fireEvent(dialog, new Event('cancel', { cancelable: true }));
 
 describe('admin site tools', () => {
-  it('downloads the site reports as CSV and JSON', async () => {
+  it('(#692) names the single site once in the PDF export dialog', async () => {
+    openSiteMenu();
+    const menu = within(screen.getByRole('dialog', { name: 'Manage site' }));
+    fireEvent.click(menu.getByRole('button', { name: 'Export PDF' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Export PDF Report' });
+    expect(dialog).toHaveAccessibleDescription(site.name);
+    expect(within(dialog).getAllByText(site.name)).toHaveLength(1);
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Export PDF' })).toBeEnabled());
+  });
+
+  it('(#633) downloads formula-like report text safely in CSV and unchanged in JSON', async () => {
+    const reports = [{ ...rows[0], naturalness_details: '=Quiet "creek"' }, rows[1]];
+    jest.mocked(getFormResponsesBySiteAdmin).mockResolvedValueOnce(
+      reports as unknown as Awaited<ReturnType<typeof getFormResponsesBySiteAdmin>>,
+    );
     openSiteMenu();
     const downloadCsv = screen.getByRole('button', { name: 'Download CSV' });
     await waitFor(() => expect(downloadCsv).toBeEnabled());
@@ -148,7 +161,7 @@ describe('admin site tools', () => {
     expect([name, type]).toEqual(['Northwest-inspections.csv', 'text/csv']);
     expect(csv.split('\n')).toEqual([
       '"Date","Score","Steward","Naturalness Details","Active"',
-      '"2026-10-01","Good","Ann","Quiet ""creek""","Yes"',
+      `"2026-10-01","Good","Ann","'=Quiet ""creek""","Yes"`,
       '"","","","","No"',
     ]);
     expect(toast).toHaveBeenCalledWith('CSV downloaded: 2 reports.');
@@ -156,7 +169,7 @@ describe('admin site tools', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Download JSON' }));
     const [jsonName, json] = (downloadFile as jest.Mock).mock.calls[1];
     expect(jsonName).toBe('Northwest-inspections.json');
-    expect(JSON.parse(json).inspections).toHaveLength(2);
+    expect(JSON.parse(json)).toEqual({ site, inspections: reports });
   });
 
   it('keeps the exports off until the reports load', async () => {

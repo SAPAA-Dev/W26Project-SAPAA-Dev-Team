@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ArrowUpRight, Building2, ChevronRight, ClipboardList, IdCard, KeyRound, LayoutDashboard, ShieldCheck, SlidersHorizontal, UsersRound } from 'lucide-react';
 import { api } from '@/lib/api/v1/client';
+import { GROUPS_ENABLED } from '@/lib/membershipFeatures';
 import { useApi } from '@/app/v2/_lib/useApi';
 import { EmptyState, PageHeader, SectionTitle, btn, card, tabBarPadding } from '@/app/v2/_components/flows/ui';
 import { plural } from './shared';
@@ -17,7 +18,7 @@ const ICON = 'shrink-0 text-[var(--ink-2)]';
 export default function ManageView() {
   const me = useApi('me', api.me);
   const isAdmin = me.data?.role === 'admin';
-  const inbox = useApi(isAdmin ? 'admin-inbox' : null, api.adminInbox);
+  const inbox = useApi(isAdmin ? 'admin-inbox' : null, api.pendingAdminInbox);
   const pending = inbox.data?.pendingUsers.length;
 
   if (me.data && !isAdmin) {
@@ -68,7 +69,9 @@ export default function ManageView() {
               <SlidersHorizontal size={20} aria-hidden className={ICON} />
               <span className="min-w-0 flex-1">
                 Membership settings
-                <span className="block text-sm font-normal text-[var(--ink-2)]">Levels, custom fields and groups</span>
+                <span className="block text-sm font-normal text-[var(--ink-2)]">
+                  {GROUPS_ENABLED ? 'Levels, custom fields and groups' : 'Levels and custom fields'}
+                </span>
               </span>
               <ChevronRight size={18} aria-hidden className="text-[var(--ink-2)]" />
             </Link>

@@ -366,6 +366,54 @@ describe('PdfExportModal', () => {
     expect(screen.getByText(/Max 5\/inspection/)).toBeInTheDocument();
   });
 
+  it.each([
+    ['Score Summary', true],
+    ['Cover Page', true],
+    ['Include Images', false],
+    ['Empty Answers', false],
+  ])('(F27 AT1) changes the pressed state of %s and keeps its name', async (name, initiallyPressed) => {
+    const user = userEvent.setup();
+    render(<PdfExportModal open onClose={onClose} mode="single" responseId={1} />);
+
+    const option = screen.getByRole('button', { name, pressed: initiallyPressed });
+    expect(option).toHaveAttribute('type', 'button');
+    option.focus();
+    await user.keyboard('[Space]');
+    expect(screen.getByRole('button', { name, pressed: !initiallyPressed })).toBe(option);
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name, pressed: initiallyPressed })).toBe(option);
+  });
+
+  it('(F27 AT2) reports when Quick Options is collapsed or expanded by keyboard', async () => {
+    const user = userEvent.setup();
+    render(<PdfExportModal open onClose={onClose} mode="single" responseId={1} />);
+
+    const quickOptions = screen.getByRole('button', { name: 'Quick Options', expanded: true });
+    expect(quickOptions).toHaveAttribute('type', 'button');
+    await user.tab();
+    expect(quickOptions).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(quickOptions).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Include Images' })).not.toBeInTheDocument();
+    await user.keyboard('[Space]');
+    expect(quickOptions).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Include Images' })).toBeVisible();
+  });
+
+  it('(F27 AT1) reports whether each site is selected', async () => {
+    const user = userEvent.setup();
+    render(<PdfExportModal open onClose={onClose} mode="multi-site" siteNames={['Site A', 'Site B']} />);
+
+    const firstSite = screen.getByRole('button', { name: 'Site A', pressed: true });
+    const otherSite = screen.getByRole('button', { name: 'Site B', pressed: true });
+    expect(firstSite).toHaveAttribute('type', 'button');
+    await user.click(firstSite);
+    expect(firstSite).toHaveAttribute('aria-pressed', 'false');
+    expect(otherSite).toHaveAttribute('aria-pressed', 'true');
+    await user.click(firstSite);
+    expect(firstSite).toHaveAttribute('aria-pressed', 'true');
+  });
+
   // ── Date Range ──
 
   it('shows date range for site mode', () => {
@@ -594,20 +642,69 @@ describe('PdfExportModal', () => {
 
   // ── Advanced Options ──
 
-  it('toggles advanced options panel (7.0.7 AT1)', async () => {
+  it('reports whether Advanced Options is expanded (7.0.7 AT1, F27 AT2)', async () => {
     const user = userEvent.setup();
     render(
       <PdfExportModal open={true} onClose={onClose} mode="site" siteName="Test" />
     );
 
+    const advancedOptions = screen.getByRole('button', { name: 'Advanced Options', expanded: false });
+    expect(advancedOptions).toHaveAttribute('type', 'button');
     expect(screen.queryByText('Sort Order')).not.toBeInTheDocument();
 
-    await user.click(screen.getByText('Advanced Options'));
+    await user.click(advancedOptions);
 
+    expect(advancedOptions).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Sort Order')).toBeInTheDocument();
     expect(screen.getByText('Page Size')).toBeInTheDocument();
     expect(screen.getByText('Newest First')).toBeInTheDocument();
     expect(screen.getByText('US Letter')).toBeInTheDocument();
+    await user.click(advancedOptions);
+    expect(advancedOptions).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Sort Order')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['Newest First', 'Oldest First'],
+    ['US Letter', 'A4'],
+  ])('(F27 AT1) reports the selected option when changing %s to %s', async (initial, alternative) => {
+    const user = userEvent.setup();
+    render(<PdfExportModal open onClose={onClose} mode="single" responseId={1} />);
+
+    await user.click(screen.getByRole('button', { name: 'Advanced Options' }));
+    const initialOption = screen.getByRole('button', { name: initial, pressed: true });
+    const alternativeOption = screen.getByRole('button', { name: alternative, pressed: false });
+    expect(initialOption).toHaveAttribute('type', 'button');
+    expect(alternativeOption).toHaveAttribute('type', 'button');
+    await user.click(alternativeOption);
+    expect(initialOption).toHaveAttribute('aria-pressed', 'false');
+    expect(alternativeOption).toHaveAttribute('aria-pressed', 'true');
+    await user.click(initialOption);
+    expect(initialOption).toHaveAttribute('aria-pressed', 'true');
+    expect(alternativeOption).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('(F27 AT1) reports a section as pressed, mixed or unpressed as its questions change', async () => {
+    const user = userEvent.setup();
+    render(<PdfExportModal open onClose={onClose} mode="single" responseId={1} />);
+
+    await user.click(screen.getByRole('button', { name: 'Advanced Options' }));
+    const flora = await screen.findByRole('button', { name: 'Flora', pressed: true });
+    const flowers = screen.getByRole('button', { name: 'Flowers', pressed: true });
+    const vegetation = screen.getByRole('button', { name: 'Vegetation', pressed: true });
+    expect(flora).toHaveAttribute('type', 'button');
+    expect(flowers).toHaveAttribute('type', 'button');
+    await user.click(flowers);
+    expect(flowers).toHaveAttribute('aria-pressed', 'false');
+    expect(vegetation).toHaveAttribute('aria-pressed', 'true');
+    expect(flora).toHaveAttribute('aria-pressed', 'mixed');
+    await user.click(flora);
+    expect(flora).toHaveAttribute('aria-pressed', 'true');
+    expect(flowers).toHaveAttribute('aria-pressed', 'true');
+    await user.click(flora);
+    expect(flora).toHaveAttribute('aria-pressed', 'false');
+    expect(flowers).toHaveAttribute('aria-pressed', 'false');
+    expect(vegetation).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('shows sections and questions for site mode and multi-site mode (7.0.7 AT1)', async () => {
@@ -943,6 +1040,53 @@ describe('PdfExportModal date range (F013)', () => {
     const { container } = render(<PdfExportModal open onClose={jest.fn()} mode="site" siteName="A" inspections={mockInspections} />);
     setRange(container, '2026-10-01', '2026-10-31');
     expect(screen.getByText('No inspections match this date range.')).toBeInTheDocument();
+  });
+});
+
+describe('PdfExportModal inactive reports (#629 AT2)', () => {
+  const disabledOnlyHint = 'Every report in this range is disabled. Select one to include it.';
+  const disabledReport = { ...mockInspections[0], is_active: false };
+
+  it('explains a disabled-only site until a report is selected', () => {
+    render(<PdfExportModal open onClose={jest.fn()} mode="site" siteName="Test" inspections={[disabledReport]} />);
+    const exportButton = screen.getByRole('button', { name: 'Export PDF' });
+
+    expect(exportButton).toBeDisabled();
+    expect(screen.getByText(disabledOnlyHint)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Jun 15, 2024.*Disabled/ }));
+    expect(exportButton).toBeEnabled();
+    expect(screen.queryByText(disabledOnlyHint)).not.toBeInTheDocument();
+  });
+
+  it('distinguishes disabled-only results from manual deselection and an empty date range', () => {
+    render(
+      <PdfExportModal open onClose={jest.fn()} mode="site" siteName="Test"
+        inspections={[disabledReport, mockInspections[1]]} />,
+    );
+    expect(screen.queryByText(disabledOnlyHint)).not.toBeInTheDocument();
+    const from = screen.getByLabelText('From');
+
+    fireEvent.change(from, { target: { value: '2024-01-01' } });
+    expect(screen.getByText(disabledOnlyHint)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Deselect all' }));
+    expect(screen.getByText('No inspections selected. Please select at least one.')).toBeInTheDocument();
+    expect(screen.queryByText(disabledOnlyHint)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Select all active' }));
+    expect(screen.getByText(disabledOnlyHint)).toBeInTheDocument();
+
+    fireEvent.change(from, { target: { value: '2025-01-01' } });
+    expect(screen.getByText('No inspections match this date range.')).toBeInTheDocument();
+    expect(screen.queryByText(disabledOnlyHint)).not.toBeInTheDocument();
+  });
+
+  it('does not call an unpublished report disabled', () => {
+    render(
+      <PdfExportModal open onClose={jest.fn()} mode="site" siteName="Test"
+        inspections={[{ ...disabledReport, inspection_no: null }]} />,
+    );
+    expect(screen.getByText('Not published')).toBeInTheDocument();
+    expect(screen.getByText('No reports in this range are active. Select one to include it.')).toBeInTheDocument();
+    expect(screen.queryByText(disabledOnlyHint)).not.toBeInTheDocument();
   });
 });
 

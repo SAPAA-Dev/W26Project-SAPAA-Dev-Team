@@ -42,13 +42,14 @@ jest.mock('@/lib/api/v1/server/sites', () => ({ findSite: (...a: unknown[]) => m
 
 import { HttpError, type Caller } from '@/lib/api/v1/server/auth';
 import { createTrackUpload, deleteTrack, getTrackLines, listSiteTracks, listSiteVisits, saveTrack } from '@/lib/api/v1/server/tracks';
+import { GET as getTrackVisitsRoute } from '@/app/api/v1/sites/[slug]/tracks/visits/route';
 
 const steward: Caller = { userId: 'u1', email: 's@x.ca', isAdmin: false };
 const admin: Caller = { userId: 'a1', email: 'a@x.ca', isAdmin: true };
 
-const asRole = (role: string | null) =>
+const asRole = (role: string | null, approved = true) =>
   mockGetUser.mockResolvedValue({
-    data: { user: role ? { app_metadata: { role, authenticated: true } } : null },
+    data: { user: role ? { app_metadata: { role, authenticated: approved } } : null },
     error: role ? null : { message: 'no session' },
   });
 
@@ -69,21 +70,41 @@ beforeEach(() => {
 });
 
 describe('GPX track routes: who may use them (US 2.0.9)', () => {
-  it.each([['viewer'], [null]])('refuses role %s on every operation, before reading anything', async (role) => {
-    asRole(role);
-    for (const call of [
-      () => getTrackLines(),
-      () => listSiteTracks(steward, 'Pembina'),
-      () => listSiteVisits(steward, 'Pembina'),
-      () => createTrackUpload(steward, 'Pembina'),
-      () => saveTrack(steward, 'Pembina', { path: 'p', fileName: 'a.gpx', formResponseId: 11 }),
-      () => deleteTrack(steward, 'Pembina', '3'),
-    ]) {
-      expect(await status(call())).toBe(403);
-    }
-    expect(mockGetTracksForMap).not.toHaveBeenCalled();
-    expect(mockSaveGpxTrack).not.toHaveBeenCalled();
-    expect(mockSignedUpload).not.toHaveBeenCalled();
+  it.each([['viewer', true], [null, false], ['steward', false], ['admin', false]] as const)(
+    '(#636) refuses role %s with approval %s before reading anything', async (role, approved) => {
+      asRole(role, approved);
+      for (const call of [
+        () => getTrackLines(),
+        () => listSiteTracks(steward, 'Pembina'),
+        () => listSiteVisits(steward, 'Pembina'),
+        () => createTrackUpload(steward, 'Pembina'),
+        () => saveTrack(steward, 'Pembina', { path: 'p', fileName: 'a.gpx', formResponseId: 11 }),
+        () => deleteTrack(steward, 'Pembina', '3'),
+      ]) {
+        expect(await status(call())).toBe(403);
+      }
+      expect(mockGetTracksForMap).not.toHaveBeenCalled();
+      expect(mockSaveGpxTrack).not.toHaveBeenCalled();
+      expect(mockSignedUpload).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { role: null, approved: false, status: 401, error: 'Sign in required.' },
+    { role: 'admin', approved: false, status: 403, error: 'Your account is awaiting admin approval.' },
+    { role: 'viewer', approved: true, status: 403, error: 'Only approved stewards and admins can use GPX tracks.' },
+  ])('(#636) keeps the visit route response for role $role with approval $approved', async (fixture) => {
+    asRole(fixture.role, fixture.approved);
+
+    const response = await getTrackVisitsRoute(
+      new Request('http://localhost/api/v1/sites/Pembina/tracks/visits'),
+      { params: Promise.resolve({ slug: 'Pembina' }) },
+    );
+
+    expect(response.status).toBe(fixture.status);
+    expect(await response.json()).toEqual({ error: fixture.error });
+    expect(mockFindSite).not.toHaveBeenCalled();
+    expect(mockGetSiteVisits).not.toHaveBeenCalled();
   });
 
   it('lets stewards and admins read the lines', async () => {
@@ -232,11 +253,16 @@ describe('saveTrack', () => {
     expect(mockSaveGpxTrack).not.toHaveBeenCalled();
   });
 
-  it('(F004 #334 AT2) rejects a missing or invalid visit id', async () => {
-    for (const formResponseId of [undefined, null, 0, -1, 1.5, '11']) {
-      expect(await status(saveTrack(steward, 'Pembina', { path: 'p', fileName: 'a.gpx', formResponseId }))).toBe(400);
+  it('(F004 #334 AT2, S5-GPX-06) rejects a missing or invalid visit id with the upload form message', async () => {
+    const invalid = [undefined, null, 0, -1, 1.5, '11'];
+    for (const formResponseId of invalid) {
+      await expect(saveTrack(steward, 'Pembina', { path: 'p', fileName: 'a.gpx', formResponseId }))
+        .rejects.toMatchObject({ status: 400, message: 'Choose the visit this track belongs to.' });
     }
-    expect(mockSaveGpxTrack).not.toHaveBeenCalled();
+    // #624: saveGpxTrack runs with visit 0 only to refuse the track and remove the staged file.
+    expect(mockFindSite).toHaveBeenCalledTimes(invalid.length);
+    expect(mockSaveGpxTrack).toHaveBeenCalledTimes(invalid.length);
+    for (const call of mockSaveGpxTrack.mock.calls) expect(call).toEqual([7, 'p', 'a.gpx', 0]);
   });
 
   it('hands the checks to saveGpxTrack and maps its answer', async () => {

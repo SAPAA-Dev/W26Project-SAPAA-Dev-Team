@@ -7,7 +7,10 @@ import { prefetch, useApi } from '../../_lib/useApi';
 export function useSites() {
   const sites = useApi('sites', api.sites);
   const me = useApi('me', api.me);
-  return { sites: sites.data, me: me.data ?? null, meSettled: !me.loading, error: sites.error };
+  const draftOwnerId = me.refreshing || me.error || sites.refreshing || sites.error || !sites.data
+    ? undefined
+    : me.data?.userId;
+  return { sites: sites.data, me: me.data ?? null, meSettled: !me.loading, error: sites.error, draftOwnerId };
 }
 
 /**

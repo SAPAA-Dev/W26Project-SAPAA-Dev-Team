@@ -1,40 +1,66 @@
 # SAPAA web app
 
 The web app for the Stewards of Alberta's Protected Areas Association (SAPAA). Volunteer
-stewards fill in site inspection reports for protected areas, attach photos, and look back at
-earlier reports. Admins manage sites, users, the inspection form and the report data, and
-export reports.
+stewards visit about 270 protected areas and file a site inspection report after each visit. The
+app replaces the manual handling of these reports. Stewards fill in reports, attach photos, link
+GPX tracks to a visit and look back at earlier reports. Admins manage sites, people, memberships,
+access requests, the inspection form and the report data, and export reports. The proof of
+concept pages in `app/v2/org/` add organizations, site assets, conditions, work orders, work
+parties, certificates and volunteer hours.
+
+The [User Guide](../docs/user-guide/index.md) and the
+[Screen Reference](../docs/user-guide/screen-reference.md) describe each screen.
 
 ## Stack
 
-* Next.js 16 (App Router) with React 19 and TypeScript
-* Supabase for auth and the Postgres database
+* Next.js 16 (App Router) with React 19 and TypeScript 5
+* Supabase for auth, the Postgres database and file storage (`@supabase/ssr`, `@supabase/supabase-js` 2)
 * AWS S3 for inspection photos (served with presigned URLs)
-* Tailwind CSS and MUI for the UI, MapLibre for maps, Chart.js for the dashboard
+* Tailwind CSS 4 and MUI 7 for the UI, MapLibre GL 6 with Protomaps tiles for maps, Chart.js
+  for the dashboard
 * `@react-pdf/renderer` for PDF exports
-* Jest and Testing Library for unit tests, Cypress for E2E tests
+* Jest 30 and Testing Library for unit tests, Cypress 15 for E2E tests
 
-## Install
+## Quick start
 
-Needs Node.js 22 (the version CI uses).
-The root `.nvmrc` selects that major version. With nvm:
+You need Node.js 22 (the version CI uses) and Docker. Start Docker first.
+The root `.nvmrc` selects Node 22. With nvm:
 
 ```bash
 nvm install
 nvm use
-node --version
-```
-
-```bash
 cd webapp
 npm install
+npm run dev
 ```
+
+Open <http://localhost:3000/login> and sign in with a seed account (see
+[Seed accounts](#seed-accounts)). The first run downloads the Supabase and LocalStack Docker
+images, so it takes longer than the next runs.
 
 ## Environment variables
 
-Copy `.env.example` to `.env.local` and fill in the values. `.env.local` is gitignored. Never
-commit real values. [docs/Deployment-manual.md](../docs/Deployment-manual.md) explains
-where each value comes from.
+`npm run dev` sets the local Supabase and S3 values itself, so a local run needs no `.env.local`.
+To run against a hosted Supabase project or to build for production, copy `.env.example` to
+`.env.local` and fill in the values. `.env.local` is gitignored. Never commit real values.
+
+| Variable | Required | Where the value comes from | Read by |
+| --- | --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase project API settings | Browser and server |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes | Supabase public API key. Row level security applies. | Browser and server |
+| `SUPABASE_SECRET` | Yes | Supabase server API key. It bypasses row level security. Never give it a `NEXT_PUBLIC_` prefix. | Server only |
+| `AWS_ACCESS_KEY_ID` | Yes, for photos | Team AWS IAM credential | Server only |
+| `AWS_SECRET_ACCESS_KEY` | Yes, for photos | Matching AWS credential | Server only |
+| `AWS_REGION` | Yes, for photos | Region of the photo bucket | Server only |
+| `AWS_S3_BUCKET_NAME` | Yes, for photos | Name of the photo bucket | Server only |
+| `NEXT_PUBLIC_PROTOMAPS_API_KEY` | Yes, for map tiles | Protomaps account. The value is put in the build, so set it before `npm run build`. Without it the v2 map shows **Map key not set**. | Browser |
+| `SITE_URL` | No | Public origin of the app, for example the stable production address. The sign-in callback uses it for its redirect. `next dev` ignores it. | Server only |
+| `AWS_ENDPOINT_URL_S3` | No | Set by `scripts/local_s3.js` to send S3 calls to LocalStack. Do not set it for production. | Server only |
+
+The production values and the Vercel settings are in the
+[production deployment runbook](../docs/sapaa-dev-production-deployment.md#4-environment-variables).
+To see map tiles in a local run, export `NEXT_PUBLIC_PROTOMAPS_API_KEY` in your shell before
+`npm run dev`. A production key accepts only the production origin.
 
 ## Run locally
 
@@ -50,7 +76,9 @@ loads `supabase/seed.sql`, creates the seed admin and steward accounts, starts L
 [http://localhost:3000](http://localhost:3000) with the local URLs and keys. Mailpit stays stopped:
 the seed accounts are already confirmed, so no local mail inbox is needed.
 
-Seed accounts (local only):
+### Seed accounts
+
+Local only:
 
 | Email | Role |
 | --- | --- |
@@ -111,12 +139,20 @@ bash scripts/dev_prototype.sh
 
 ### Proof of concept tables
 
-The migration `20261102000000_create_poc_sites_assets_conditions.sql` adds the proof of concept
-tables (organizations, site assets, site conditions and work orders) for the pages in `app/v2/org/`.
-`npm run dev` applies it to the local database like every other migration. It is not for production.
-See [docs/poc-backlog-review.md](../docs/poc-backlog-review.md).
+The migration `20261102000000_create_poc_sites_assets_conditions.sql` and the later proof of
+concept migrations add the tables for the pages in `app/v2/org/` (organizations, site assets,
+site conditions, work orders, work parties, certificates and API tokens). `npm run dev` applies
+them to the local database like every other migration. They are not for the production database.
+In the [migration order](../docs/contributing.md#order), each one has a dash (-) in the Step column. The
+[winter handoff](../docs/winter-handoff.md#run-the-poc) tells how to run the proof of concept.
 
-For deployment, see [docs/Deployment-manual.md](../docs/Deployment-manual.md).
+### Sprint 5 QA environment
+
+`scripts/sprint5_qa.mjs` starts an isolated QA copy of a candidate checkout on its own ports
+(the app on port 55300), separate from `npm run dev`. See
+[docs/sprint-5-qa-environment.md](../docs/sprint-5-qa-environment.md).
+
+For deployment, see the [production deployment runbook](../docs/sapaa-dev-production-deployment.md).
 
 ## Tests and checks
 
@@ -150,7 +186,10 @@ can be the file the worker was running when Node crashed. If it still occurs on 
 `--runInBand`, keep the Node version and the operating system crash report with the test output.
 Do not increase the heap limit without evidence of a heap error.
 
-See [docs/contributing.md](../docs/contributing.md) for branches, commits and the PR process.
+## Contributing
+
+See [docs/contributing.md](../docs/contributing.md) for branches, commits, the PR process and the
+order of the production database migrations.
 
 ## Cypress tests
 

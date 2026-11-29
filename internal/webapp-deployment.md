@@ -178,7 +178,7 @@ This will install all required packages listed in `package.json`:
 - Supabase client libraries
 - Material-UI components
 - Chart.js for data visualization
-- Leaflet for maps
+- MapLibre GL for maps
 - Testing libraries (Jest, React Testing Library)
 
 ### Step 3: Configure Environment Variables
@@ -705,9 +705,7 @@ These endpoints are handled by Next.js and Supabase:
 | `@mui/icons-material` | ^7.3.5 | Material-UI icons |
 | `chart.js` | ^4.5.1 | Chart library |
 | `react-chartjs-2` | ^5.3.1 | React wrapper for Chart.js |
-| `leaflet` | ^1.9.4 | Map library |
-| `react-leaflet` | ^5.0.0 | React wrapper for Leaflet |
-| `leaflet.heat` | ^0.2.0 | Heatmap plugin for Leaflet |
+| `maplibre-gl` | ^6.13.0 | Web maps |
 | `axios` | ^1.13.2 | HTTP client |
 | `lucide-react` | ^0.554.0 | Icon library |
 | `react-icons` | ^5.5.0 | Additional icons |

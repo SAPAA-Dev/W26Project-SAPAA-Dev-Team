@@ -81,12 +81,15 @@ export default function WorkOrdersPage() {
     if (pickedFilter === 'unpicked') return !hasPicked(order);
     return true;
   });
+  const showSchedulingAccessHint = workParties.data?.hasOrganizationAdminAccess === false &&
+    !workParties.refreshing && !workParties.error && !orders.error &&
+    visibleOrders.some((order) => order.kind === 'repair' && order.status === 'open');
   return (
     <>
       <PageHeader
         eyebrow="Organization"
         title="Work orders"
-        back={<Link href="/v2/org" className={btn.onPhoto}>Admin</Link>}
+        back={<Link href="/v2/org" className={btn.onPhoto}>Organization</Link>}
         action={<Link href="/v2/org/conditions" className={btn.onPhoto}>Conditions</Link>}
       />
       <main className="mx-auto max-w-3xl space-y-8 px-4 pt-4 md:px-8" style={tabBarPadding}>
@@ -127,6 +130,13 @@ export default function WorkOrdersPage() {
           {workParties.error && (
             <ErrorState title="Work parties did not load" error={workParties.error} onRetry={workParties.refetch} />
           )}
+          <div role="status">
+            {showSchedulingAccessHint && (
+              <p className="mt-3 text-sm text-[var(--ink-2)]">
+                Your login does not manage an organization. Ask the app owner to link your account to the organization that manages the site before you schedule a work party.
+              </p>
+            )}
+          </div>
           <div className="mt-3">
             {orders.error ? (
               <ErrorState title="Work orders did not load" error={orders.error} onRetry={orders.refetch} />
@@ -228,7 +238,7 @@ function AssignPeopleSheet({
       description={order?.title}
     >
       <div className="flex flex-col gap-4">
-        <SearchField label="Search members" placeholder="Name, email or member number" value={q} onChange={setQ} />
+        <SearchField label="Search people" placeholder="Name, email or member number" value={q} onChange={setQ} />
         <label className="flex min-h-11 items-center gap-2 text-[15px] font-semibold">
           <input
             type="checkbox"
@@ -303,6 +313,7 @@ function EditOrderSheet({ order, onClose, onSaved }: {
   onSaved: () => void;
 }) {
   const standing = order.kind === 'standing';
+  const requiresDate = order.kind === 'repair';
   const assets = useApi(!standing ? `site-assets:${order.siteSlug}` : null, () => api.siteAssets(order.siteSlug));
   const [title, setTitle] = useState(order.title);
   const [where, setWhere] = useState(order.locationNote);
@@ -317,7 +328,7 @@ function EditOrderSheet({ order, onClose, onSaved }: {
     event.preventDefault();
     setError(null);
     if (!title.trim()) return setError('Enter what to do.');
-    if (!standing && !date) return setError('Choose a target date.');
+    if (requiresDate && !date) return setError('Choose a target date.');
     if (!standing && hours !== '' && (!Number.isFinite(Number(hours)) || Number(hours) < 0)) {
       return setError('Enter 0 or more hours.');
     }
@@ -327,7 +338,7 @@ function EditOrderSheet({ order, onClose, onSaved }: {
         title,
         locationNote: where,
         ...(standing ? {} : {
-          targetDate: date,
+          targetDate: date || null,
           estimatedHours: hours === '' ? null : Number(hours),
           skillsNeeded: skills.split(',').map((skill) => skill.trim()).filter(Boolean),
           assetId: assetId ? Number(assetId) : null,
@@ -354,8 +365,8 @@ function EditOrderSheet({ order, onClose, onSaved }: {
         {!standing && (
           <>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="edit-date" label="Target date" required>
-                <input id="edit-date" type="date" className={`${inputCls} h-12`} value={date} onChange={(e) => setDate(e.target.value)} />
+              <Field id="edit-date" label="Target date" required={requiresDate}>
+                <input id="edit-date" type="date" className={`${inputCls} h-12`} value={date} required={requiresDate} onChange={(e) => setDate(e.target.value)} />
               </Field>
               <Field id="edit-hours" label="Estimated hours">
                 <input id="edit-hours" type="number" min={0} step="0.25" inputMode="decimal" className={`${inputCls} h-12`} value={hours} onChange={(e) => setHours(e.target.value)} />
@@ -396,10 +407,13 @@ function OrderCard({ order: o, parties, canSchedule, savedPartyId, onAssign, onC
 }) {
   const standing = o.kind === 'standing';
   const people = o.assignments ?? [];
+  const unreported = people.filter((person) => person.status === 'assigned').length;
+  const unreportedSummary = `${unreported} assigned ${unreported === 1 ? 'person has' : 'people have'} not reported yet.`;
   const saved = parties.some((party) => party.id === savedPartyId);
   const notice = useRef<HTMLParagraphElement>(null);
   const [closing, setClosing] = useState(false);
   const [closeError, setCloseError] = useState<string | null>(null);
+  const [confirmClose, setConfirmClose] = useState(false);
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -410,8 +424,12 @@ function OrderCard({ order: o, parties, canSchedule, savedPartyId, onAssign, onC
     setClosing(true);
     setCloseError(null);
     try {
-      if (action === 'close') await api.closeWorkOrder(o.id);
-      else await api.reopenWorkOrder(o.id);
+      if (action === 'close') {
+        await api.closeWorkOrder(o.id);
+        setConfirmClose(false);
+      } else {
+        await api.reopenWorkOrder(o.id);
+      }
       invalidate('org-conditions');
       invalidate(`site-conditions:${o.siteSlug}`);
       invalidate('work-orders:open');
@@ -429,6 +447,11 @@ function OrderCard({ order: o, parties, canSchedule, savedPartyId, onAssign, onC
     setDeleteError(null);
     try {
       await api.deleteWorkOrder(o.id);
+      // #627: deleting an order returns its conditions to reviewed, as close and reopen change them.
+      invalidate('org-conditions');
+      invalidate(`site-conditions:${o.siteSlug}`);
+      invalidate('work-orders:open');
+      invalidate('work-parties:');
       onChanged();
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : 'The work order was not deleted.');
@@ -527,15 +550,14 @@ function OrderCard({ order: o, parties, canSchedule, savedPartyId, onAssign, onC
               ? 'A person reported the work done. Check the work, then confirm and close.'
               : 'The assigned people report the work done. An admin confirms and closes.'}
         </p>
-        {o.status === 'open' && people.filter((person) => person.status === 'assigned').length > 0 && (
+        {o.status === 'open' && unreported > 0 && (
           <p className="mt-1 text-sm text-[var(--ink-2)]">
-            {people.filter((person) => person.status === 'assigned').length} assigned people have not reported yet.
+            {unreportedSummary}
           </p>
         )}
-        {closeError && <p role="alert" className="mt-2 text-sm font-semibold text-[var(--clay-ink)]">{closeError}</p>}
+        {closeError && !confirmClose && <p role="alert" className="mt-2 text-sm font-semibold text-[var(--clay-ink)]">{closeError}</p>}
         {o.status === 'open' ? (
-          <button type="button" disabled={closing} onClick={() => void changeStatus('close')} className={`${btn.primary} mt-2 min-h-11 px-4 text-[15px]`}>
-            {closing && <Loader2 size={16} aria-hidden className="animate-spin" />}
+          <button type="button" disabled={closing} onClick={() => setConfirmClose(true)} className={`${btn.primary} mt-2 min-h-11 px-4 text-[15px]`}>
             Confirm and close
           </button>
         ) : o.status === 'closed' ? (
@@ -555,6 +577,18 @@ function OrderCard({ order: o, parties, canSchedule, savedPartyId, onAssign, onC
           order={o}
           onClose={() => setEditing(false)}
           onSaved={() => { setEditing(false); onChanged(); }}
+        />
+      )}
+      {confirmClose && o.status === 'open' && (
+        <Confirm
+          open
+          onClose={() => { setCloseError(null); setConfirmClose(false); }}
+          title={`Close work order #${o.id}?`}
+          description={`${unreportedSummary} Closing the order removes it from volunteer lists.`}
+          confirmLabel={closing ? 'Closing' : 'Close work order'}
+          busy={closing}
+          error={closeError}
+          onConfirm={() => void changeStatus('close')}
         />
       )}
       {confirmDelete && (

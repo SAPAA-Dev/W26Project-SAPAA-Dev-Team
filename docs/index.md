@@ -7,10 +7,15 @@ admins use it to manage sites, stewards and reports.
 ## Current status
 
 * Sprints 1 to 4 are released. The latest release record is [Sprint 4 release checks](sprint-4-release.md).
-* SAPAA Dev responds to public page requests and redirects signed-out visitors away from protected pages.
-  The promoted app revision and signed-in acceptance remain open. See the [deployment check](sapaa-dev-production-deployment.md#november-17-deployment-check).
+* Sprint 5 was merged into `main` on November 26, 2026 (PR #618). Fixes continue on `sprint-5`. The Sprint 5
+  tag, the production migrations and the promotion are not done yet. See the
+  [Sprint 5 draft release notes](sprint-5-release.md).
+* Course `prod` is still at the Sprint 4 commit `eb8dd203`. SAPAA Dev responds to public page requests and
+  redirects signed-out visitors away from protected pages. See the
+  [deployment check](sapaa-dev-production-deployment.md#november-17-deployment-check).
 * The [Sprint 4 review](sprint-4-review.md) records the proof of concept, go-live changes, rubric evidence
   and remaining release checks. The [Sprint 5 plan](project-management.md#current-sprint-5-tasks) links to active issues.
+* The [Winter team handoff](winter-handoff.md) is the starting point for the next team.
 
 ## Use the app
 
@@ -19,6 +24,9 @@ illustrated instructions for members, stewards and admins.
 
 Read the [User Guide](user-guide/index.md) for step-by-step instructions with screenshots:
 
+* [Getting started](user-guide/getting-started.md): the first steps for a new user.
+* [The SAPAA App Guide (PDF)](assets/sapaa-app-guide.pdf): the complete guide in one document, for every reader.
+* [Screen reference](user-guide/screen-reference.md): each screen of the app, with a screenshot.
 * [Steward guide](user-guide/steward.md)
 * [Admin guide](user-guide/admin.md)
 * [Proof of concept guide](user-guide/proof-of-concept.md)
@@ -32,6 +40,9 @@ Read the [User Guide](user-guide/index.md) for step-by-step instructions with sc
 ## Design
 
 * [Software Design](software-design.md): the architecture, the data model, the diagrams and the tech stack.
+* [Architecture Decisions](architecture-decisions.md): the record of the main design decisions and their reasons.
+* Schema designs: [certification types](proposed-certification-schema.md) (US 9.0.4),
+  [work parties](proposed-work-party-schema.md) (US 11.0.1) and the [access terms contract](proposed-access-terms-contract.md) (US 5.0.8).
 * [User Model](user-model.md): the roles and the permissions.
 * [UI/UX Design](ui-design.md): the screens, the usability heuristics, the colour contrast and the keyboard use.
 * [API Documentation](api-documentation.md): the REST API and the server actions.
@@ -40,9 +51,10 @@ Read the [User Guide](user-guide/index.md) for step-by-step instructions with sc
 ## Development and release
 
 * [Contributing](contributing.md): set up the project, branches, commits, reviews, tests and migrations.
-* [SAPAA Dev production deployment](sapaa-dev-production-deployment.md): the production environment and the release pipeline.
-* [Sprint 4 release checks](sprint-4-release.md), [Sprint 3 release checks](sprint-3-release.md) and [Branch Integration Audit](branch-integration-audit.md): release records.
+* [SAPAA Dev production deployment](sapaa-dev-production-deployment.md): the runbook for the production environment, the release pipeline and rollback.
+* [Sprint 5 draft release notes](sprint-5-release.md), [Sprint 4 release checks](sprint-4-release.md), [Sprint 3 release checks](sprint-3-release.md) and [Branch Integration Audit](branch-integration-audit.md): release records.
 * [Test Plan](test-plan.md) and [Traceability Matrix](traceability-matrix.md): what we test, and which test covers each acceptance test.
+* [Sprint 5 QA test plan](sprint-5-qa-test-plan.md) and [Sprint 5 QA environment](sprint-5-qa-environment.md): the Sprint 5 checks, fixtures and evidence.
 
 ## Planning and team
 

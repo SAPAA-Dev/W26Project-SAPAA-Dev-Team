@@ -95,7 +95,7 @@ export default function WorkPartyDetails({ party, open, canSignUp }: { party: Wo
         </ul>
         {/* Always mounted, so screen readers announce the text when it changes. */}
         {canSignUp && <p ref={statusRef} tabIndex={-1} role="status" className="font-semibold empty:hidden">{notice}</p>}
-        {error && <p role="alert" className="font-semibold text-[var(--clay-ink)]">{error}</p>}
+        {error && <p role="alert" className="font-semibold text-[var(--ink)]">{error}</p>}
       </div>
     </details>
   );

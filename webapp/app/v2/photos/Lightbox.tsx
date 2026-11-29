@@ -19,26 +19,32 @@ const PILL =
  */
 export function Lightbox({
   photos,
-  index,
-  onIndex,
+  allPhotos = photos,
+  selected,
+  onSelect,
   onClose,
 }: {
   photos: Photo[];
-  index: number | null;
-  onIndex: (i: number) => void;
+  allPhotos?: Photo[];
+  selected: Photo | null;
+  onSelect: (photo: Photo) => void;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const open = index !== null && index < photos.length;
-  useDialog(ref, open);
   // Keep the last photo on screen while the dialog fades out.
-  const [shown, setShown] = useState(index ?? 0);
-  if (open && index !== shown) setShown(index);
-  const i = Math.min(shown, photos.length - 1);
-  const p = photos[i];
+  const [shown, setShown] = useState(selected);
+  if (selected && selected !== shown) setShown(selected);
+  const active = selected ?? shown;
+  const matches = (photo: Photo) => photo.id === active?.id && photo.kind === active?.kind;
+  const i = photos.findIndex(matches);
+  const p = photos[i] ?? allPhotos.find(matches);
+  const open = selected !== null && p !== undefined;
+  useDialog(ref, open);
+  const position = i < 0 ? 1 : i + 1;
+  const count = i < 0 ? 1 : photos.length;
   const go = (d: number) => {
     const to = i + d;
-    if (open && to >= 0 && to < photos.length) onIndex(to);
+    if (open && i >= 0 && to >= 0 && to < photos.length) onSelect(photos[to]);
   };
   const nav = `${btn.onPhoto} absolute top-1/2 -translate-y-1/2 disabled:pointer-events-none disabled:opacity-0`;
 
@@ -46,7 +52,7 @@ export function Lightbox({
     <MotionProvider>
       <dialog
         ref={ref}
-        aria-label={p ? `Photo ${i + 1} of ${photos.length}` : 'Photo'}
+        aria-label={p ? `Photo ${position} of ${count}` : 'Photo'}
         onCancel={(e) => {
           e.preventDefault();
           onClose();
@@ -81,14 +87,14 @@ export function Lightbox({
                 <X size={22} aria-hidden />
               </button>
               <p aria-live="polite" className={`${PILL} num`}>
-                {i + 1} of {photos.length}
+                {position} of {count}
               </p>
             </div>
 
-            <button type="button" onClick={() => go(-1)} disabled={i === 0} aria-label="Previous photo" className={`${nav} left-3`}>
+            <button type="button" onClick={() => go(-1)} disabled={i <= 0} aria-label="Previous photo" className={`${nav} left-3`}>
               <ChevronLeft size={24} aria-hidden />
             </button>
-            <button type="button" onClick={() => go(1)} disabled={i === photos.length - 1} aria-label="Next photo" className={`${nav} right-3`}>
+            <button type="button" onClick={() => go(1)} disabled={i < 0 || i === photos.length - 1} aria-label="Next photo" className={`${nav} right-3`}>
               <ChevronRight size={24} aria-hidden />
             </button>
 

@@ -27,7 +27,11 @@ describe('KmlImportModal', () => {
     mockUpload.mockResolvedValue({ error: null });
   });
 
-  it('tells the page after a successful import', async () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('(US 6.0.1, #569 S2245) imports a staged file using secure random bytes when randomUUID is unavailable', async () => {
+    const getRandomValues = jest.fn((bytes: Uint8Array) => bytes.fill(0x1f));
+    jest.spyOn(window, 'crypto', 'get').mockReturnValue({ getRandomValues } as unknown as Crypto);
     mockImport.mockResolvedValue({ success: true, upserted: 3, skipped: 0, warnings: [] });
     const onImported = jest.fn();
     const { container } = render(<KmlImportModal open onClose={jest.fn()} onImported={onImported} />);
@@ -35,7 +39,23 @@ describe('KmlImportModal', () => {
     chooseFile(container);
 
     expect(await screen.findByText('Imported 3 protected areas.')).toBeInTheDocument();
+    expect(getRandomValues).toHaveBeenCalledWith(expect.any(Uint8Array));
+    const path = mockUpload.mock.calls[0][0];
+    expect(path).toMatch(new RegExp(`^kml-imports/\\d+-${'1f'.repeat(16)}/areas\\.kml$`));
+    expect(mockImport).toHaveBeenCalledWith(path);
     expect(onImported).toHaveBeenCalledTimes(1);
+  });
+
+  it('(US 6.0.1, #569 S2245) explains why staging is unavailable without Web Crypto', async () => {
+    jest.spyOn(window, 'crypto', 'get').mockReturnValue({} as Crypto);
+    mockImport.mockResolvedValue({ success: true, upserted: 1, skipped: 0 });
+    const { container } = render(<KmlImportModal open onClose={jest.fn()} />);
+
+    chooseFile(container);
+
+    expect(await screen.findByText('This browser cannot create a secure upload ID.')).toBeInTheDocument();
+    expect(mockUpload).not.toHaveBeenCalled();
+    expect(mockImport).not.toHaveBeenCalled();
   });
 
   it('(6.0.1 AT3) lists the sites that have no boundary after an import', async () => {

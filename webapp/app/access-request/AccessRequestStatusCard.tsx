@@ -91,9 +91,9 @@ export default function AccessRequestStatusCard({
         <div aria-live="polite">
           <h1 className="text-3xl font-bold text-brand-deep mb-3">{message.heading}</h1>
           <p className="text-text-muted leading-relaxed mb-2">{message.detail}</p>
-          {displayStatus === 'awaiting' && (
+          {(displayStatus === 'awaiting' || displayStatus === 'pending') && (
             <p className="text-sm text-text-muted mb-6">
-              You&apos;ll receive an email notification once you&apos;ve been approved. This typically happens within 24 hours.
+              Select Check status now, or sign in again later to see the decision.
             </p>
           )}
         </div>

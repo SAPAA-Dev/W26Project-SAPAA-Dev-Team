@@ -18,7 +18,7 @@ function getReportVisibility(value: ReportVisibility | ReportVisibility[] | null
   return Array.isArray(value) ? value[0] ?? null : value;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const supabase = await createClient();
 
@@ -40,6 +40,16 @@ export async function GET() {
 
   const admin = createServerSupabase();
   // Archived reports keep their images for restore, but galleries must hide them.
+  if (new URL(request.url).searchParams.get("count") === "1") {
+    const { count, error } = await admin
+      .from("attachments")
+      .select("id, form_responses!inner(archived_at)", { count: "exact", head: true })
+      .is("form_responses.archived_at", null)
+      .in("content_type", ALLOWED_IMAGE_TYPES);
+    if (error || count === null) throw new Error("Report image count unavailable");
+    return NextResponse.json({ count });
+  }
+
   const { data: attachments, error: attachmentsError } = await admin
     .from("attachments")
     .select(`
@@ -63,7 +73,7 @@ export async function GET() {
     if (attachmentsError) {
       console.error("Error fetching attachments:", attachmentsError);
       return NextResponse.json(
-        { error: attachmentsError.message },
+        { error: "Failed to load gallery" },
         { status: 500 }
       );
     }
@@ -81,7 +91,7 @@ export async function GET() {
     if (sitesError) {
       console.error("Error fetching sites:", sitesError);
       return NextResponse.json(
-        { error: sitesError.message },
+        { error: "Failed to load gallery" },
         { status: 500 }
       );
     }

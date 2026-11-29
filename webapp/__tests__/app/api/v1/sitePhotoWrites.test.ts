@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { opsOf, queue, resetFake, signed } from '@/__mocks__/fakeDb';
+import { opsOf, queue, queueRpc, resetFake, rpcCalls, signed } from '@/__mocks__/fakeDb';
 
 const mockGetUser = jest.fn();
 const mockSignedUrl = jest.fn();
@@ -87,24 +87,31 @@ describe.each(['condition', 'completion report'] as const)('%s photo write (US 2
 
 
 describe('condition linking during work order creation (US 2.0.4)', () => {
-  it.each([
-    ['PT409', conflictMessage, 409, conflictMessage],
-    ['23514', 'Another constraint failed', 500, 'Something went wrong.'],
-  ])('returns the correct API error for %s and removes the new order (2.0.4 AT4)', async (code, message, status, expected) => {
+  const postWithConditions = (conditionIds: number[]) => {
     mockGetUser.mockResolvedValue({
       data: { user: { id: 'u1', app_metadata: { role: 'admin', authenticated: true } } }, error: null,
     });
     queue('site_conditions', 'select', {
-      data: [{ id: 11, site_id: 7, status: 'reported', work_order_id: null }],
+      data: conditionIds.map((id) => ({
+        id, site_id: 7, status: 'reviewed', work_order_id: null,
+      })),
     });
-    queue('work_orders', 'insert', { data: { id: 5 } });
-    queue('site_conditions', 'update', { data: null, error: { code, message } });
-    const response = await postWorkOrder(request('/api/v1/org/work-orders', {
-      siteSlug: 'Riverlot 56', title: 'Repair the sign', targetDate: edmontonToday(), conditionIds: [11],
+    return postWorkOrder(request('/api/v1/org/work-orders', {
+      siteSlug: 'Riverlot 56', title: 'Repair the sign', targetDate: edmontonToday(), conditionIds,
     }), undefined);
+  };
+
+  it.each([
+    ['PT409', conflictMessage, 409, conflictMessage],
+    ['23514', 'Another constraint failed', 500, 'Something went wrong.'],
+    ['23514', reuseMessage, 400, reuseMessage],
+  ])('(#682) returns the correct API error for %s with no cleanup writes (2.0.4 AT4)', async (code, message, status, expected) => {
+    queueRpc('create_work_order', { data: null, error: { code, message } });
+    const response = await postWithConditions([11]);
     expect(response.status).toBe(status);
     expect(await response.json()).toEqual({ error: expected });
-    expect(opsOf('work_orders', 'delete')).toHaveLength(1);
-    expect(opsOf('work_orders', 'delete')[0].steps).toContainEqual(['eq', ['id', 5]]);
+    expect(rpcCalls.map(({ name }) => name)).toEqual(['create_work_order']);
+    expect(opsOf('work_orders', 'delete')).toHaveLength(0);
+    expect(opsOf('site_conditions', 'update')).toHaveLength(0);
   });
 });

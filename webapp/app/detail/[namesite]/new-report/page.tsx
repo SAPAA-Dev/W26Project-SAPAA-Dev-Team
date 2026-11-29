@@ -712,6 +712,7 @@ export default function NewReportPage() {
     invalidate('sites');
     invalidate(`site:${namesite}`);
     invalidate(`site-reports:${namesite}`);
+    invalidate(`site-visits:${namesite}`);
     invalidate('reports');
     invalidate('me');
     invalidate('profile:');

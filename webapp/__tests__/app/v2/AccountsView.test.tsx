@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AccountsView from '@/app/v2/_components/admin/AccountsView';
-import { addUser, decideAccessRequest, updateUser, type User } from '@/utils/admin-actions';
+import { addUser, decideAccessRequest, deleteUser, updateUser, type User } from '@/utils/admin-actions';
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ replace: jest.fn() }),
@@ -42,6 +42,17 @@ beforeEach(() => {
       user: { id: applicant.id, app_metadata: {}, user_metadata: {}, aud: 'authenticated', created_at: '2026-11-07T00:00:00Z' },
     },
   });
+});
+
+it('(#671, 5.0.7 AT4) disables the Approved switch on the signed-in admin’s own account', () => {
+  mockUsers = [{ id: 'admin', email: 'admin@example.test', role: 'admin', authenticated: true }];
+  render(<AccountsView />);
+  fireEvent.click(screen.getByRole('button', { name: /admin@example.test/ }));
+
+  const approved = screen.getByRole('switch', { name: /^Approved/ });
+  expect(approved).toBeDisabled();
+  expect(approved).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByText('You cannot remove approval from your own account.')).toBeVisible();
 });
 
 it('saves rejection from the switch under Approved (5.0.9 AT2)', async () => {
@@ -165,12 +176,35 @@ it('(S5-PM-27) disables deletion when the admin opens their own account', () => 
   expect(screen.queryByRole('button', { name: 'Delete account' })).not.toBeInTheDocument();
 });
 
-it('(S5-PM-27) allows an admin to open the delete confirmation for a different account', () => {
+it('(#669, S5-PM-27) lists what a delete removes before asking the admin to confirm', () => {
   render(<AccountsView />);
   fireEvent.click(screen.getByRole('button', { name: /applicant@example.test/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
 
-  expect(screen.getByText('Delete applicant@example.test?')).toBeVisible();
+  const dialog = screen.getByRole('dialog', { name: 'Delete applicant@example.test?' });
+  expect(dialog).toHaveTextContent('If deletion succeeds, this login stops working');
+  expect(dialog).toHaveTextContent('volunteer hours, GPX track records, work party sign-ups, organization admin links');
+  expect(dialog).toHaveTextContent('PDF and file export jobs');
+  expect(dialog).toHaveTextContent('Inspection reports filed with it stay on their sites.');
+  expect(deleteUser).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  expect(dialog).not.toBeInTheDocument();
+  expect(deleteUser).not.toHaveBeenCalled();
+});
+
+it('(#670) explains a refused deletion and keeps the account dialog open', async () => {
+  const message = 'This account could not be deleted. Reload Accounts before trying again.';
+  jest.mocked(deleteUser).mockResolvedValue({ success: false, error: message });
+  render(<AccountsView />);
+  fireEvent.click(screen.getByRole('button', { name: /applicant@example.test/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
+
+  const dialog = screen.getByRole('dialog', { name: 'Delete applicant@example.test?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete account' }));
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(message);
+  expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  expect(deleteUser).toHaveBeenCalledWith(applicant.id);
 });
 
 describe('access request review (5.0.7)', () => {
@@ -294,5 +328,16 @@ describe('F010c (#502) verification email for an Admin-created account', () => {
       await screen.findByText('new@example.test was added, but the verification email was not sent: Email rate limit exceeded'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/on its way/)).not.toBeInTheDocument();
+  });
+
+  it('(F010c #502 failure) closes the form and checks for a saved account when dispatch is unconfirmed', async () => {
+    const emailDispatchWarning = 'SAPAA could not confirm whether the verification email was sent. Ask the recipient to check their inbox and spam folder.';
+    jest.mocked(addUser).mockResolvedValue({ success: true, emailDispatchWarning });
+    addNewAccount();
+
+    expect(await screen.findByText(`new@example.test was added. ${emailDispatchWarning}`)).toBeInTheDocument();
+    expect(screen.queryByText(/not sent|on its way/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Add person' })).toHaveLength(1);
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
   });
 });

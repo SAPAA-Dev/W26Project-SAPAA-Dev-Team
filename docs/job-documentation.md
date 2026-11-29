@@ -41,11 +41,12 @@ documents in this repository.
 
 ### Required skills
 
-- Next.js and React with TypeScript.
+- Next.js (App Router) and React with TypeScript.
 - PostgreSQL. You can write SQL, design tables and use row level security.
 - Database migrations and schema changes on a live system.
 - Git, branches, pull requests and code review.
-- CI/CD with GitHub Actions.
+- CI/CD with GitHub Actions. The workflows run on Node.js 22 on a self-hosted runner.
+- Automated tests with Jest and React Testing Library.
 - Server-side JavaScript and TypeScript. You can debug server actions, API routes and sessions.
 - Clear technical writing in English.
 
@@ -53,9 +54,10 @@ documents in this repository.
 
 - Supabase: auth, storage, RLS and the admin APIs.
 - AWS S3 and IAM policies.
-- MapLibre, Protomaps and geospatial files (GPX, KML and GeoJSON).
+- Tailwind CSS and MUI.
+- MapLibre, Leaflet, Protomaps and geospatial files (GPX, KML and GeoJSON).
 - Expo and React Native for the mobile app.
-- Jest, React Testing Library and Cypress.
+- Cypress end-to-end tests.
 - Accessibility to WCAG 2.2 AA. Keyboard and screen reader checks.
 - MkDocs and Markdown documentation.
 - PDF generation with `@react-pdf/renderer`.
@@ -78,13 +80,15 @@ Start with these documents:
 
 | Document | Purpose |
 | --- | --- |
-| `docs/Deployment-manual.md` | Install the web app, Supabase and S3. Deploy to Vercel. |
-| `docs/sapaa-dev-production-deployment.md` | Accounts, release pipeline, rollback and recovery. |
-| `docs/contributing.md` | Branch names, commit messages, pull requests and review rules. |
-| `docs/api-documentation.md` | The REST API and the server actions. |
-| `docs/user-guide/` | The admin and steward guides. |
-| `.agents/rules/security.md` | Secrets, the service-role key and authorization. |
-| `.agents/rules/database.md` | The schema split and the migration rules. |
+| [Deployment manual](Deployment-manual.md) | Install the web app, Supabase and S3. Deploy to Vercel. |
+| [SAPAA-Dev production deployment](sapaa-dev-production-deployment.md) | Accounts, release pipeline, rollback and recovery. |
+| [AWS architecture](aws-architecture.md) | The S3 bucket, the PDF exports and the other file storage. |
+| [Contributing guide](contributing.md) | Branch names, commit messages, pull requests and review rules. |
+| [API documentation](api-documentation.md) | The REST API and the server actions. |
+| [User guide](user-guide/index.md) | The admin and steward guides. |
+| [StewardLog user manual](FNR-user-manual.md) | The mobile app, if it is in scope. |
+| [`.agents/rules/security.md`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/main/.agents/rules/security.md) | Secrets, the service-role key and authorization. |
+| [`.agents/rules/database.md`](https://github.com/UAlberta-CMPUT401/F26project-SAPAA/blob/main/.agents/rules/database.md) | The schema split and the migration rules. |
 
 ### Engagement
 
@@ -92,14 +96,6 @@ The client will confirm the start date, the hours and the contract terms.
 
 ## Winter 2026 description (history)
 
-The PDF below is the Winter 2026 description. It stays for reference. Do not use it for a new
-hire.
-
-<div style="width: 100%; max-width: 900px; margin: 2rem auto; border: 1px solid #444; border-radius: 8px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-    <embed 
-        src="../assets/SAPAA - Software Developer Job Description.pdf"
-        type="application/pdf" 
-        width="100%" 
-        height="1150" 
-    />
-</div>
+The Winter 2026 description is a PDF:
+[SAPAA - Software Developer Job Description](assets/SAPAA%20-%20Software%20Developer%20Job%20Description.pdf).
+It stays for reference. Do not use it for a new hire.

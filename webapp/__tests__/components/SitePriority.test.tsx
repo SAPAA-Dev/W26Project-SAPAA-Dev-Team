@@ -78,7 +78,7 @@ describe("SitePriority", () => {
     expect(picked("time", "4")).toBeChecked();
   });
 
-  it("shows the server's refusal and keeps the old priority (2.0.12 AT5)", async () => {
+  it("keeps a failed save visible after Cancel (2.0.12 AT5, #628)", async () => {
     (getSitePriority as jest.Mock).mockResolvedValue(SCORED);
     (saveSitePriorityScores as jest.Mock).mockResolvedValue({ success: false, error: "Only an Admin can change the scores." });
     render(<SitePriority siteId={7} isAdmin />);
@@ -88,7 +88,14 @@ describe("SitePriority", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Only an Admin can change the scores.");
     fireEvent.click(screen.getByText("Cancel"));
+    expect(screen.queryByRole("form", { name: "To-visit priority scores" })).not.toBeInTheDocument();
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Only an Admin can change the scores.");
+    expect(alert).toBeVisible();
     expect(screen.getByTestId("site-priority-value")).toHaveTextContent("9");
+
+    fireEvent.click(screen.getByText("Edit scores"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("sends an empty field as null so the server refuses the save", async () => {
@@ -128,6 +135,31 @@ describe("SitePriority", () => {
       fireEvent.click(save);
     });
     expect(saveSitePriorityScores).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no edit button until the saved scores load (#628)", async () => {
+    let resolve: (value: typeof SCORED) => void = () => {};
+    (getSitePriority as jest.Mock).mockReturnValue(new Promise((r) => { resolve = r; }));
+    render(<SitePriority siteId={7} isAdmin />);
+
+    expect(screen.queryByTestId("site-priority-edit")).not.toBeInTheDocument();
+    await act(async () => resolve(SCORED));
+    expect(await screen.findByTestId("site-priority-edit")).toHaveTextContent("Edit scores");
+  });
+
+  it("disables Cancel while a save is running (#628)", async () => {
+    (getSitePriority as jest.Mock).mockResolvedValue(SCORED);
+    let finish: (value: unknown) => void = () => {};
+    (saveSitePriorityScores as jest.Mock).mockReturnValue(new Promise((r) => { finish = r; }));
+    render(<SitePriority siteId={7} isAdmin />);
+
+    fireEvent.click(await screen.findByTestId("site-priority-edit"));
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
+    fireEvent.click(screen.getByTestId("site-priority-save"));
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await act(async () => finish({ success: false, error: "Only an Admin can change the scores." }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Only an Admin can change the scores.");
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
   });
 
   it("moves focus into the form on open and back to the edit button on Cancel (#549)", async () => {

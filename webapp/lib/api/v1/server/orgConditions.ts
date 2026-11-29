@@ -1,7 +1,7 @@
 import { canMoveCondition, isConditionStatus } from '@/lib/poc/conditionStatus';
 import type { ConditionFilter, ConditionSeverity, SiteCondition } from '../types';
 import { HttpError, requireAdmin, type Caller } from './auth';
-import { db } from './db';
+import { db, fetchAll } from './db';
 import { findSite } from './sites';
 import { signPhotoUrls, toSiteCondition, type ConditionRow } from './conditions';
 
@@ -34,15 +34,13 @@ export async function listConditions(caller: Caller, request: Request): Promise<
   const filter = parseFilter(request);
   const site = filter.site ? await findSite(filter.site) : null;
 
-  // ponytail: one PostgREST page (1000 rows); add a cursor if a panel ever holds more open conditions.
-  let query = db().from('site_conditions').select(COLUMNS);
-  if (site) query = query.eq('site_id', site.id);
-  if (filter.severity) query = query.eq('severity', filter.severity);
-  if (filter.status) query = query.eq('status', filter.status);
-  const { data, error } = await query.order('observed_at', { ascending: false }).order('id', { ascending: false });
-  if (error) throw new Error(error.message);
-
-  const rows = (data ?? []) as unknown as ConditionRow[];
+  const rows = await fetchAll<ConditionRow>((from, to) => {
+    let query = db().from('site_conditions').select(COLUMNS);
+    if (site) query = query.eq('site_id', site.id);
+    if (filter.severity) query = query.eq('severity', filter.severity);
+    if (filter.status) query = query.eq('status', filter.status);
+    return query.order('observed_at', { ascending: false }).order('id', { ascending: false }).range(from, to);
+  });
   const photos = await signPhotoUrls([
     ...rows.map((row) => row.photo_path),
     ...rows.map((row) => row.resolved_photo_path ?? null),
@@ -67,6 +65,9 @@ export async function reviewCondition(caller: Caller, id: string, body: unknown)
   }
   if (status !== undefined && !isConditionStatus(status)) {
     throw new HttpError(400, 'The status is not one of the condition statuses.');
+  }
+  if (status === 'in_work_order') {
+    throw new HttpError(400, 'Link this condition to a work order to set its status to In work order.');
   }
 
   const { data: current, error } = await db().from('site_conditions').select('status').eq('id', conditionId).maybeSingle();

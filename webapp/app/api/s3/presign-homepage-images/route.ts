@@ -3,13 +3,13 @@ import { createClient } from "@/utils/supabase/server";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { generateFilename } from "@/utils/media/generateFilename";
+import { PHOTO_UPLOAD_TYPES } from "@/utils/media/photoUploadTypes";
 import { s3Client } from "@/lib/s3/client";
 import { isAllowedStorageKey } from "@/utils/media/storageKeys";
 
 
 const BUCKET = process.env.AWS_S3_BUCKET_NAME!;
 
-const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_SIZE = 10 * 1024 * 1024;
 
 export async function POST(request: Request) {
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     )) {
       return NextResponse.json({ error: "Missing metadata" }, { status: 400 });
     }
-    if (!ALLOWED_TYPES.includes(contentType)) {
+    if (!PHOTO_UPLOAD_TYPES.includes(contentType)) {
       return NextResponse.json({ error: "Unsupported file type" }, { status: 400 });
     }
     if (!Number.isSafeInteger(fileSize) || fileSize <= 0) {

@@ -4,7 +4,7 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { ImageOff, ImagePlus, Images } from 'lucide-react';
 import type { Photo } from '@/lib/api/v1/types';
-import { api } from '@/lib/api/v1/client';
+import { api, ApiError } from '@/lib/api/v1/client';
 import { useApi } from '@/app/v2/_lib/useApi';
 import { monthLabel } from '@/app/v2/_components/flows/format';
 import {
@@ -28,11 +28,17 @@ export default function PhotosPage() {
   const photos = useApi('photos', api.photos);
   const [q, setQ] = useUrlParam('q');
   const [site, setSite] = useUrlParam('site');
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState<Photo | null>(null);
+  const [waitForFreshPhotos, setWaitForFreshPhotos] = useState(false);
   const [adding, setAdding] = useState(false);
   const rail = useEdgeFade<HTMLDivElement>();
 
-  const all = photos.data;
+  const photoAccessLost = photos.error instanceof ApiError && [401, 403, 404].includes(photos.error.status);
+  // A retry clears the error before it replaces any cached photos.
+  if (photoAccessLost && !waitForFreshPhotos) setWaitForFreshPhotos(true);
+  if (waitForFreshPhotos && !photos.error && !photos.refreshing) setWaitForFreshPhotos(false);
+  const all = photoAccessLost || waitForFreshPhotos ? undefined : photos.data;
+  if (open && !all?.some((photo) => photo.kind === open.kind && photo.id === open.id)) setOpen(null);
   /** Sites that have photos, with counts, A to Z: the filter chips. */
   const photoSites = useMemo(() => {
     const counts = new Map<string, number>();
@@ -53,14 +59,14 @@ export default function PhotosPage() {
       .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
   }, [all, shownQ, site]);
 
-  /** Newest month first. `start` is each group's offset in `list`, which the lightbox pages through. */
+  /** Newest month first. */
   const months = useMemo(() => {
-    const out: { key: string; start: number; items: Photo[] }[] = [];
-    list.forEach((p, i) => {
+    const out: { key: string; items: Photo[] }[] = [];
+    for (const p of list) {
       const key = p.date?.slice(0, 7) ?? 'none';
-      if (out.at(-1)?.key !== key) out.push({ key, start: i, items: [] });
+      if (out.at(-1)?.key !== key) out.push({ key, items: [] });
       out.at(-1)!.items.push(p);
-    });
+    }
     return out;
   }, [list]);
 
@@ -169,7 +175,7 @@ export default function PhotosPage() {
             <p className="sr-only" role="status">
               {plural(list.length, 'photo')}
             </p>
-            {months.map(({ key, start, items }) => (
+            {months.map(({ key, items }) => (
               // Off-screen months skip layout and paint until scrolled near.
               <section
                 key={key}
@@ -183,9 +189,9 @@ export default function PhotosPage() {
                   <span className="num text-[13px] text-[var(--ink-2)]">{plural(items.length, 'photo')}</span>
                 </div>
                 <ul className={GRID}>
-                  {items.map((p, i) => (
+                  {items.map((p) => (
                     <li key={`${p.kind}-${p.id}`}>
-                      <Tile photo={p} onOpen={() => setOpen(start + i)} />
+                      <Tile photo={p} onOpen={() => setOpen(p)} />
                     </li>
                   ))}
                 </ul>
@@ -195,7 +201,7 @@ export default function PhotosPage() {
         )}
       </main>
 
-      <Lightbox photos={list} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />
+      <Lightbox photos={list} allPhotos={all} selected={open} onSelect={setOpen} onClose={() => setOpen(null)} />
       <AddPhotosSheet
         open={adding}
         onClose={() => setAdding(false)}

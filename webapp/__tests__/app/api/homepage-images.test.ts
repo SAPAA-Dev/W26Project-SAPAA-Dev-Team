@@ -4,6 +4,7 @@ jest.mock("next/server", () => ({
   NextResponse: {
     json: jest.fn((body, init) => ({
       status: init?.status ?? 200,
+      headers: new Headers(init?.headers),
       json: async () => body,
     })),
   },
@@ -12,6 +13,8 @@ jest.mock("next/server", () => ({
 import { GET } from "@/app/api/homepage-images/route";
 import { createClient } from "@/utils/supabase/server";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+
+const request = (query = "") => new Request(`http://localhost/api/homepage-images${query}`);
 
 jest.mock("@/utils/supabase/server", () => ({
   createClient: jest.fn(),
@@ -45,7 +48,7 @@ describe("GET /api/homepage-images", () => {
       error: null,
     });
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(401);
@@ -58,7 +61,7 @@ describe("GET /api/homepage-images", () => {
       error: { message: "Auth failed" },
     });
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(401);
@@ -71,7 +74,7 @@ describe("GET /api/homepage-images", () => {
       error: null,
     });
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(403);
@@ -84,7 +87,7 @@ describe("GET /api/homepage-images", () => {
       error: null,
     });
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(403);
@@ -98,13 +101,14 @@ describe("GET /api/homepage-images", () => {
       error: null,
     });
 
-    const uploadsOrderMock = jest.fn().mockResolvedValue({
+    const uploadsRangeMock = jest.fn().mockResolvedValue({
       data: null,
       error: { message: "DB error" },
     });
 
     const uploadsSelectMock = jest.fn().mockReturnValue({
-      order: uploadsOrderMock,
+      order: jest.fn().mockReturnThis(),
+      range: uploadsRangeMock,
     });
 
     mockFrom.mockImplementation((table: string) => {
@@ -116,7 +120,7 @@ describe("GET /api/homepage-images", () => {
       throw new Error(`Unexpected table: ${table}`);
     });
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(500);
@@ -129,22 +133,25 @@ describe("GET /api/homepage-images", () => {
       error: null,
     });
 
-    const uploadsOrderMock = jest.fn().mockResolvedValue({
+    const uploadsRangeMock = jest.fn().mockResolvedValue({
       data: [],
       error: null,
     });
 
     const uploadsSelectMock = jest.fn().mockReturnValue({
-      order: uploadsOrderMock,
+      order: jest.fn().mockReturnThis(),
+      range: uploadsRangeMock,
     });
 
-    const sitesInMock = jest.fn().mockResolvedValue({
+    const sitesRangeMock = jest.fn().mockResolvedValue({
       data: [],
       error: null,
     });
 
     const sitesSelectMock = jest.fn().mockReturnValue({
-      in: sitesInMock,
+      in: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      range: sitesRangeMock,
     });
 
     mockFrom.mockImplementation((table: string) => {
@@ -161,7 +168,7 @@ describe("GET /api/homepage-images", () => {
       throw new Error(`Unexpected table: ${table}`);
     });
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -189,22 +196,25 @@ describe("GET /api/homepage-images", () => {
       file_size_bytes: 111111,
     };
 
-    const uploadsOrderMock = jest.fn().mockResolvedValue({
+    const uploadsRangeMock = jest.fn().mockResolvedValue({
       data: [mockUpload],
       error: null,
     });
 
     const uploadsSelectMock = jest.fn().mockReturnValue({
-      order: uploadsOrderMock,
+      order: jest.fn().mockReturnThis(),
+      range: uploadsRangeMock,
     });
 
-    const sitesInMock = jest.fn().mockResolvedValue({
+    const sitesRangeMock = jest.fn().mockResolvedValue({
       data: [{ id: 207, namesite: "Riverlot 56 (NA)" }],
       error: null,
     });
 
     const sitesSelectMock = jest.fn().mockReturnValue({
-      in: sitesInMock,
+      in: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      range: sitesRangeMock,
     });
 
     mockFrom.mockImplementation((table: string) => {
@@ -225,7 +235,7 @@ describe("GET /api/homepage-images", () => {
       "https://signed-url.example.com/tree.jpg"
     );
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -280,22 +290,25 @@ describe("GET /api/homepage-images", () => {
       },
     ];
 
-    const uploadsOrderMock = jest.fn().mockResolvedValue({
+    const uploadsRangeMock = jest.fn().mockResolvedValue({
       data: mockUploads,
       error: null,
     });
 
     const uploadsSelectMock = jest.fn().mockReturnValue({
-      order: uploadsOrderMock,
+      order: jest.fn().mockReturnThis(),
+      range: uploadsRangeMock,
     });
 
-    const sitesInMock = jest.fn().mockResolvedValue({
+    const sitesRangeMock = jest.fn().mockResolvedValue({
       data: [{ id: 207, namesite: "Riverlot 56 (NA)" }],
       error: null,
     });
 
     const sitesSelectMock = jest.fn().mockReturnValue({
-      in: sitesInMock,
+      in: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      range: sitesRangeMock,
     });
 
     mockFrom.mockImplementation((table: string) => {
@@ -316,7 +329,7 @@ describe("GET /api/homepage-images", () => {
       .mockResolvedValueOnce("https://signed-url.example.com/good.jpg")
       .mockRejectedValueOnce(new Error("S3 failed"));
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -336,10 +349,117 @@ describe("GET /api/homepage-images", () => {
     });
   });
 
+  it("(#678) pages more than 1,000 homepage photos, including undated and same-day uploads", async () => {
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: "admin-1", app_metadata: { role: "admin", authenticated: true } } },
+      error: null,
+    });
+    const uploads = Array.from({ length: 1001 }, (_, index) => ({
+      id: 1001 - index,
+      cursor_id: String(1001 - index),
+      site_id: 1001 - index,
+      date: index < 50 ? null : index < 1000 ? "2026-11-02" : "2026-11-01",
+      storage_key: `test-${index}.jpg`, content_type: "image/jpeg",
+    }));
+    let remaining = uploads;
+    const uploadQuery = {
+      select: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      or: jest.fn(),
+      range: jest.fn(async (from: number, to: number) => ({ data: remaining.slice(from, to + 1), error: null })),
+    };
+    uploadQuery.or.mockImplementation((filter: string) => {
+      const dated = /^date\.lt\.(\d{4}-\d{2}-\d{2}),and\(date\.eq\.\1,id\.lt\.(\d+)\)$/.exec(filter);
+      const undated = /^and\(date\.is\.null,id\.lt\.(\d+)\),date\.not\.is\.null$/.exec(filter);
+      if (!dated && !undated) throw new Error("Unexpected date/ID boundary");
+      remaining = uploads.filter((upload) => {
+        if (dated) {
+          const [, date, id] = dated;
+          return upload.date !== null && (upload.date < date || (upload.date === date && upload.id < Number(id)));
+        }
+        return upload.date !== null || upload.id < Number(undated?.[1]);
+      });
+      return uploadQuery;
+    });
+    const sitesIn = jest.fn((_column: string, ids: number[]) => ({
+      order: jest.fn().mockReturnThis(),
+      range: async () => ({ data: ids.map((id) => ({ id, namesite: `Site ${id}` })), error: null }),
+    }));
+    mockFrom.mockImplementation((table: string) => table === "homepage_image_uploads"
+      ? uploadQuery
+      : { select: () => ({ in: sitesIn }) });
+    let signing = 0;
+    let peakSigning = 0;
+    (getSignedUrl as jest.Mock).mockImplementation(async () => {
+      peakSigning = Math.max(peakSigning, ++signing);
+      await Promise.resolve();
+      signing--;
+      return "https://images.example.test/test.jpg";
+    });
+
+    let cursor: string | null = null;
+    const photos = [];
+    for (let offset = 0; offset < uploads.length; offset += 50) {
+      const response: Response = await GET(request(cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""));
+      const { items } = await response.json();
+      expect(response.status).toBe(200);
+      expect(items).toHaveLength(Math.min(50, uploads.length - offset));
+      photos.push(...items);
+      cursor = response.headers.get("X-Next-Cursor");
+      if (offset + 50 < uploads.length) {
+        const last = uploads[offset + 49];
+        expect(cursor).toBe(`${last.date ?? "undated"}:${last.id}`);
+      }
+    }
+
+    expect(cursor).toBeNull();
+    expect(photos.map((photo) => photo.id)).toEqual(uploads.map((upload) => upload.id));
+    expect(photos.at(-1)).toMatchObject({ id: 1, site_name: "Site 1" });
+    expect(uploadQuery.range.mock.calls).toEqual(Array.from({ length: 21 }, () => [0, 50]));
+    expect(uploadQuery.order).toHaveBeenCalledWith("date", { ascending: false, nullsFirst: true });
+    expect(uploadQuery.order).toHaveBeenCalledWith("id", { ascending: false });
+    expect(uploadQuery.or).toHaveBeenNthCalledWith(1, "and(date.is.null,id.lt.952),date.not.is.null");
+    expect(uploadQuery.or).toHaveBeenNthCalledWith(2, "date.lt.2026-11-02,and(date.eq.2026-11-02,id.lt.902)");
+    expect(sitesIn).toHaveBeenCalledTimes(21);
+    for (const [, ids] of sitesIn.mock.calls) expect(ids.length).toBeLessThanOrEqual(50);
+    expect(getSignedUrl).toHaveBeenCalledTimes(1001);
+    expect(peakSigning).toBe(8);
+  });
+
+  it("(#678) rejects an invalid calendar date in a continuation before reading the page", async () => {
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: "admin-1", app_metadata: { role: "admin", authenticated: true } } },
+      error: null,
+    });
+    const response = await GET(request("?cursor=2026-02-31:12"));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "Invalid photo cursor" });
+    expect(mockFrom).not.toHaveBeenCalled();
+    expect(getSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it("(#678) counts admin homepage uploads without loading photos or signing URLs", async () => {
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: "admin-1", app_metadata: { role: "admin", authenticated: true } } },
+      error: null,
+    });
+    const select = jest.fn().mockResolvedValue({ data: null, count: 1234, error: null });
+    mockFrom.mockReturnValue({ select });
+
+    const response = await GET(request("?count=1"));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ count: 1234 });
+    expect(select).toHaveBeenCalledWith("id", { count: "exact", head: true });
+    expect(mockFrom.mock.calls).toEqual([["homepage_image_uploads"]]);
+    expect(getSignedUrl).not.toHaveBeenCalled();
+  });
+
   it("returns 500 on unexpected auth exception", async () => {
     mockGetUser.mockRejectedValue(new Error("Unexpected auth crash"));
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(500);
